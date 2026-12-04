@@ -1,0 +1,30 @@
+name: Bug report
+description: Something on the site or in the admin is not working as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Page address or admin screen.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Public site, Admin / CMS, Checkout and payments, Images, Sign-in and security, Hosting / deploy, Other]
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 15 Safari, Windows Chrome, ...
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or error text

@@ -1,0 +1,19 @@
+name: Feature request
+description: An idea or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would help, and who is it for
+      description: Describe the need before the solution (visitor, Cornelia, an admin).
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed approach
+  - type: textarea
+    id: done
+    attributes:
+      label: How we will know it is done

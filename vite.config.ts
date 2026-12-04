@@ -24,8 +24,24 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
+    // In the Podman dev stack (compose.yaml sets VITE_CONTAINER=1) Vite must
+    // listen on all interfaces, while the browser on the host still connects
+    // to localhost for assets and HMR.
     server: {
+        ...(process.env.VITE_CONTAINER
+            ? {
+                  host: '0.0.0.0',
+                  port: Number(process.env.VITE_PORT ?? 5173),
+                  strictPort: true,
+                  hmr: {
+                      host: process.env.VITE_HMR_HOST ?? 'localhost',
+                      clientPort: Number(process.env.VITE_PORT ?? 5173),
+                  },
+                  cors: true,
+              }
+            : {}),
         watch: {
+            usePolling: Boolean(process.env.VITE_USE_POLLING),
             ignored: [
                 '**/.agents/**',
                 '**/.claude/**',

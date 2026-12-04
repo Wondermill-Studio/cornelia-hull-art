@@ -1,0 +1,133 @@
+# Podman dev stack. Start it with `make up`, which runs
+#   doppler run -- podman compose up -d
+# so every ${VAR} below is supplied by Doppler; the defaults after `:-` only
+# cover a first run without Doppler and are not secrets.
+#
+# Networking: every service shares the `db` container's network namespace
+# (like a Podman pod), so services reach each other on 127.0.0.1 and all
+# published ports are declared on `db`. This avoids container-name DNS, which
+# on Podman needs the separate aardvark-dns host package. Ports bind to
+# 127.0.0.1 only, so nothing is exposed to the local network.
+name: cornelia-hull-art
+
+x-app: &app # Built by `make image` from containers/app/Containerfile.
+    image: localhost/cornelia-hull-art-dev:latest
+    pull_policy: never
+    # Runs as the container's root, which rootless Podman maps to your own
+    # host user, so files written to the bind mount (vendor, node_modules,
+    # storage, generated routes) stay yours. Do not run this stack with
+    # rootful Podman or Docker: those files would become root-owned.
+    network_mode: service:db
+    working_dir: /app
+    volumes:
+        - .:/app
+    # Keys with no value are passed through from the invoking shell only when
+    # set there (Doppler); otherwise Laravel falls back to .env / its defaults.
+    environment: &app-env
+        APP_NAME: ${APP_NAME:-Cornelia Hull}
+        APP_ENV: ${APP_ENV:-local}
+        APP_KEY:
+        APP_DEBUG: ${APP_DEBUG:-true}
+        APP_URL: ${APP_URL:-http://localhost:8000}
+        LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
+        DB_CONNECTION: ${DB_CONNECTION:-mariadb}
+        DB_HOST: ${DB_HOST:-127.0.0.1}
+        DB_PORT: ${DB_PORT:-3306}
+        DB_DATABASE: ${DB_DATABASE:-cornelia}
+        DB_USERNAME: ${DB_USERNAME:-cornelia}
+        DB_PASSWORD: ${DB_PASSWORD:-cornelia}
+        SESSION_DRIVER: ${SESSION_DRIVER:-database}
+        CACHE_STORE: ${CACHE_STORE:-database}
+        QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
+        FILESYSTEM_DISK: ${FILESYSTEM_DISK:-local}
+        MAIL_MAILER: ${MAIL_MAILER:-smtp}
+        MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
+        MAIL_PORT: ${MAIL_PORT:-1025}
+        MAIL_USERNAME:
+        MAIL_PASSWORD:
+        MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-studio@localhost.test}
+        MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Cornelia Hull}
+        STRIPE_KEY:
+        STRIPE_SECRET:
+        STRIPE_WEBHOOK_SECRET:
+        PASSKEYS_USER_HANDLE_SECRET:
+        VITE_APP_NAME: ${APP_NAME:-Cornelia Hull}
+
+services:
+    db:
+        image: docker.io/library/mariadb:11
+        # Podman's default bridge network; no per-project network is created.
+        network_mode: bridge
+        environment:
+            MARIADB_DATABASE: ${DB_DATABASE:-cornelia}
+            MARIADB_USER: ${DB_USERNAME:-cornelia}
+            MARIADB_PASSWORD: ${DB_PASSWORD:-cornelia}
+            MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+        volumes:
+            - db-data:/var/lib/mysql
+        ports:
+            - '127.0.0.1:${APP_PORT:-8000}:8000' # app
+            - '127.0.0.1:${VITE_PORT:-5173}:${VITE_PORT:-5173}' # vite + HMR
+            - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025' # mailpit inbox
+            - '127.0.0.1:${DB_FORWARD_PORT:-3306}:3306' # database clients
+        healthcheck:
+            test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+            interval: 5s
+            timeout: 5s
+            retries: 20
+            start_period: 10s
+
+    app:
+        <<: *app
+        environment:
+            <<: *app-env
+            DEV_ROLE: primary
+        command: php artisan serve --host=0.0.0.0 --port=8000
+        healthcheck:
+            test: ['CMD', 'test', '-f', '/tmp/home/.dev-ready']
+            interval: 3s
+            timeout: 3s
+            retries: 200
+            start_period: 5s
+        depends_on:
+            db:
+                condition: service_healthy
+
+    vite:
+        <<: *app
+        environment:
+            <<: *app-env
+            VITE_CONTAINER: '1'
+            VITE_PORT: ${VITE_PORT:-5173}
+            VITE_HMR_HOST: ${VITE_HMR_HOST:-localhost}
+        command: npm run dev
+        depends_on:
+            app:
+                condition: service_healthy
+
+    queue:
+        <<: *app
+        command: php artisan queue:work --tries=3 --timeout=900 --max-time=3600
+        restart: unless-stopped
+        depends_on:
+            app:
+                condition: service_healthy
+
+    scheduler:
+        <<: *app
+        command: php artisan schedule:work
+        restart: unless-stopped
+        depends_on:
+            app:
+                condition: service_healthy
+
+    mailpit:
+        image: docker.io/axllent/mailpit:latest
+        network_mode: service:db
+        depends_on:
+            db:
+                condition: service_started
+
+volumes:
+    db-data:
+        name: cornelia-hull-art-db-data

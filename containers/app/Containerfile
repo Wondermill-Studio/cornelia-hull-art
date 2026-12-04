@@ -1,0 +1,39 @@
+# Dev image for the app, vite, queue and scheduler services.
+# PHP and Node live in one image because the Wayfinder Vite plugin shells out
+# to `php artisan wayfinder:generate` while Vite is running.
+FROM docker.io/library/node:24-bookworm-slim AS node
+
+FROM docker.io/library/php:8.4-cli-bookworm
+
+COPY --from=ghcr.io/mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
+COPY --from=docker.io/library/composer:2 /usr/bin/composer /usr/local/bin/composer
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        git unzip curl ca-certificates default-mysql-client \
+        jpegoptim optipng pngquant gifsicle webp libavif-bin \
+    && rm -rf /var/lib/apt/lists/* \
+    && install-php-extensions gd imagick exif zip intl pdo_mysql bcmath pcntl opcache
+
+# Node 24 + npm, copied from the official image.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+COPY php.ini /usr/local/etc/php/conf.d/zz-dev.ini
+COPY entrypoint.sh /usr/local/bin/dev-entrypoint
+RUN chmod +x /usr/local/bin/dev-entrypoint
+
+# The stack runs under rootless Podman, where the container's root is the
+# host user. Tool caches and the readiness marker live in a scratch home
+# inside the container, never in the project or the host home directory.
+ENV HOME=/tmp/home \
+    COMPOSER_HOME=/tmp/home/.composer \
+    COMPOSER_ALLOW_SUPERUSER=1 \
+    npm_config_cache=/tmp/home/.npm
+RUN mkdir -p /tmp/home
+
+WORKDIR /app
+ENTRYPOINT ["dev-entrypoint"]
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]

@@ -1,0 +1,4 @@
+# Default Doppler project/config for this checkout. `doppler setup` reads this.
+setup:
+    project: cornelia-hull-art
+    config: dev

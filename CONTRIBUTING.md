@@ -15,8 +15,7 @@
 
 ## Checks
 
-`make ci` runs everything CI runs (`make ci-container` does the same inside
-the dev image):
+`make ci` runs everything CI runs, inside the dev stack (`make up` first):
 
 | Check                          | Command                                         |
 | ------------------------------ | ----------------------------------------------- |

@@ -1,6 +1,5 @@
-# Convenience targets. Container targets wrap `doppler run -- podman compose`;
-# quality targets (test, lint, fix, types, build, ci) run with plain local
-# PHP/Node so they work without containers or Doppler.
+# Convenience targets. Everything except `hooks` runs inside the dev stack
+# (`doppler run -- podman compose`), so start it first with `make up`.
 #
 #   make up DOPPLER=        # run the stack without Doppler (compose defaults + .env)
 
@@ -11,7 +10,7 @@ EXEC    := $(DC) exec app
 IMAGE   := localhost/cornelia-hull-art-dev:latest
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix types build ci ci-container hooks
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix test-db types build ci hooks
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -60,31 +59,30 @@ fresh: ## Drop everything, re-migrate and seed (dev data is lost)
 tinker: ## Open Laravel Tinker in the app container
 	$(EXEC) php artisan tinker
 
-test: ## Run the PHP test suite locally
-	php artisan test
+test-db: ## Create the separate test database if missing (safe to repeat)
+	@$(DC) exec -T db sh -c 'mariadb -uroot -p"$$MARIADB_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS cornelia_test; GRANT ALL PRIVILEGES ON cornelia_test.* TO \"$$MARIADB_USER\"@\"%\";"'
+
+test: test-db ## Run the PHP test suite (MariaDB, database cornelia_test)
+	$(EXEC) php artisan test
 
 lint: ## Check formatting and lint (Pint + vp check)
-	composer lint:check
-	npm run check
+	$(EXEC) composer lint:check
+	$(EXEC) npm run check
 
 fix: ## Auto-fix formatting and lint
-	composer lint
-	npm run check:fix
+	$(EXEC) composer lint
+	$(EXEC) npm run check:fix
 
 types: ## Static analysis (PHPStan + tsc)
-	composer types:check
-	npm run types:check
+	$(EXEC) composer types:check
+	$(EXEC) npm run types:check
 
 build: ## Production asset build
-	npm run build
+	$(EXEC) npm run build
 
-ci: ## Everything CI runs, locally
-	npm run build
-	composer ci:check
-
-ci-container: ## The same checks inside the dev image (no host PHP or Node needed)
-	@podman image exists $(IMAGE) || $(MAKE) image
-	podman run --rm -v .:/app $(IMAGE) sh -c 'npm run build && composer ci:check'
+ci: test-db ## Everything CI runs
+	$(EXEC) npm run build
+	$(EXEC) composer ci:check
 
 hooks: ## Install git hooks (requires lefthook)
 	lefthook install

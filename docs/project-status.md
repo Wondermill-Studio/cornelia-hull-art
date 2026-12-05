@@ -489,7 +489,7 @@ before staging is planned.
 ## Pending owner decisions
 
 Decisions the steward made that the owner may wish to overrule are
-`D-086` to `D-090` in the register.
+`D-086` to `D-104` in the register.
 
 1. **Hosting checks.** Run the steps in
    [hosting-verification.md](hosting-verification.md#2-how-to-check) and
@@ -515,6 +515,16 @@ Decisions the steward made that the owner may wish to overrule are
 9. **A pull request for CI.** GitHub CI runs only on pull requests and on
    `main`, so the new browser job cannot be proven until one exists. Open
    a draft pull request for the phase now, or wait?
+   9a. **Session length** (`D-098`): "Remember me" is gone and a session
+   ends after two hours without use. Longer, or the box back with a short
+   life?
+   9b. **Administrators and administrators** (`D-063`): an administrator can
+   invite further administrators and re-enable one an owner disabled. Limit
+   either to owners?
+   9c. **CI traces:** keep uploading browser traces from the public
+   repository, or stop?
+   9d. **A passkey for Cornelia:** recommended, because a stranger who knows
+   her address can pause password sign-in (`D-099`); a passkey is unaffected.
 10. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
     flat US shipping (`D-011`) and our own payment interface rather than an
     open-source one (`D-004`).

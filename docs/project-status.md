@@ -54,10 +54,10 @@ except for the owner's observations of the host.
 | 7   | Artwork                             | Not started                                                                                                                   |
 | 8   | Prints                              | Not started                                                                                                                   |
 | 9   | Pages                               | Text half done, reviewed. Pictures in pages wait for package 6                                                                |
-| 10  | Site settings                       | In progress                                                                                                                   |
+| 10  | Site settings                       | Done, reviewed                                                                                                                |
 | 11  | People                              | Not started                                                                                                                   |
-| 12  | Account security                    | Not started                                                                                                                   |
-| 13  | Activity screen                     | In progress                                                                                                                   |
+| 12  | Account security                    | In progress                                                                                                                   |
+| 13  | Activity screen                     | Done, reviewed. Artwork entries link to their screen once package 7 exists                                                    |
 | 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                    |
 | 15  | Guide and usability exercise        | Not started                                                                                                                   |
 
@@ -83,6 +83,11 @@ except for the owner's observations of the host.
   published page marks it unsaved although nothing visible changed.
 - Signing in again after a session expires opens the sign-in form in a
   new tab (`D-091`); a blocked pop-up is not handled.
+- Site settings have no version check: if two people save them at the same
+  moment, the later save wins.
+- After a restart of the machine the compose provider could not inspect a
+  stale test-instance container; removing the four disposable `e2e-*`
+  containers by hand cleared it. Noted in case it recurs.
 - Session expiry was simulated by clearing the cookie, not by waiting out
   a real session. Firefox and Safari are untested.
 - On a phone the page editor's toolbar is four rows (231px). Options are
@@ -128,11 +133,19 @@ except for the owner's observations of the host.
   cleaned or refused. `make test`: 346 passed at the last run by the
   steward; the full browser suite passed twice for the building agent
   (200 passed, 133 skipped by design).
+- **Site settings and Activity** (packages 10 and 13). The saved look
+  drives the public pages (asserted on the rendered page), production
+  ignores the `?theme=` preview, and settings entries in the activity log
+  name what changed without the words themselves. `make test`: 391 passed
+  and the browser gate passed when the steward re-ran them; the building
+  agent ran the full browser suite twice (225 passed, 159 skipped by
+  design). The steward viewed the Site settings screen on a laptop.
+- **`make down` and `make up` with the test-instance services** were run
+  for real on 5 December after a restart of the machine, and work.
 - **Not verified:** two requests at truly the same moment against the
   people lock (the lock's presence and the re-check are tested, not two
   live connections). A real passkey sign-in (the cryptographic check is
-  faked in tests). The CI browser job on GitHub. `make up` and `make down`
-  with the new services (dry run only).
+  faked in tests). The CI browser job on GitHub.
 - **Not verified:** anything about the host. The "Documented" column of
   the hosting checklist is Hostinger's public documentation, read on 5
   December, not this account.

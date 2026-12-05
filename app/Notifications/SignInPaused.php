@@ -31,20 +31,24 @@ final class SignInPaused extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $until = $this->until->format('j F Y \a\t g:i a');
+        $until = LinkExpiry::words($this->until);
 
         if ($this->kind === 'password') {
             return (new MailMessage)
-                ->subject(__('Too many wrong passwords for your studio account'))
-                ->line(MailText::line('Someone typed the wrong password for your studio account many times, so signing in with the password is paused until :until.', ['until' => $until]))
-                ->line(MailText::line('You can still sign in with your passkey, or on a computer you have trusted.'))
-                ->line(MailText::line('If this was not you, tell the owner of the site.'));
+                ->subject(__('Signing in to the studio with your password is paused'))
+                ->greeting(MailText::greeting($notifiable))
+                ->line(MailText::line('This email is from the studio of the :site website. Someone typed the wrong password for your studio account many times. To keep your account safe, signing in with your password is paused until :until.', ['site' => MailText::site(), 'until' => $until]))
+                ->line(MailText::line('You can still sign in with your passkey, or on a computer or phone you have trusted.'))
+                ->line(MailText::line('If this was not you, tell the person who looks after the site.'))
+                ->salutation(MailText::signOff());
         }
 
         return (new MailMessage)
-            ->subject(__('Too many wrong codes for your studio account'))
-            ->line(MailText::line('Someone typed your password correctly, then many wrong codes, so signing in with a code is paused until :until.', ['until' => $until]))
-            ->line(MailText::line('You can still sign in with your passkey. The owner of the site can also reset your two-factor sign-in.'))
-            ->line(MailText::line('If this was not you, someone knows your password. Choose a new one with “Forgot your password?” on the sign-in page; that also ends the pause.'));
+            ->subject(__('Signing in to the studio with a code is paused'))
+            ->greeting(MailText::greeting($notifiable))
+            ->line(MailText::line('This email is from the studio of the :site website. Someone typed your password correctly, then many wrong codes. To keep your account safe, signing in with a code is paused until :until.', ['site' => MailText::site(), 'until' => $until]))
+            ->line(MailText::line('You can still sign in with your passkey. The person who looks after the site can also reset your second step, so that you can set it up again.'))
+            ->line(MailText::line('If this was not you, someone knows your password. Choose a new one straight away with “Forgot your password?” on the sign-in page. That also ends the pause.'))
+            ->salutation(MailText::signOff());
     }
 }

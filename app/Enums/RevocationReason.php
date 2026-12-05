@@ -25,14 +25,14 @@ enum RevocationReason: string
     public function label(): string
     {
         return match ($this) {
-            self::AccountDisabled => 'the account was disabled',
+            self::AccountDisabled => 'the account was turned off',
             self::PasswordChanged => 'the password was changed',
             self::PasswordReset => 'the password was reset by email',
             self::TwoFactorTurnedOff => 'the authenticator app was turned off',
-            self::TwoFactorReset => 'two-factor sign-in was reset',
+            self::TwoFactorReset => 'the second step of signing in was reset',
             self::RecoveryCodesRegenerated => 'new recovery codes were made',
             self::PasskeyRemoved => 'a passkey was removed',
-            self::FirstFactorAdded => 'two-factor sign-in was set up',
+            self::FirstFactorAdded => 'the second step of signing in was set up',
             self::EmailChanged => 'the email address was changed',
         };
     }

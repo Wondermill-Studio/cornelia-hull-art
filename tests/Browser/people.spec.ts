@@ -208,7 +208,7 @@ test.describe('journeys', () => {
             await expectPath(again, '/invitation');
             await expect(
                 again.getByRole('heading', {
-                    name: 'This link cannot be used',
+                    name: 'This link no longer works',
                 }),
             ).toBeVisible();
 
@@ -223,7 +223,9 @@ test.describe('journeys', () => {
                 'Active',
             );
             await expect(row).toContainText('Editor');
-            await expect(row).toContainText('Two-factor sign-in is set up');
+            await expect(row).toContainText(
+                'Second step for signing in is set up',
+            );
 
             expect(problems).toEqual([]);
             expect(herProblems).toEqual([]);
@@ -267,7 +269,7 @@ test.describe('journeys', () => {
             await expect(
                 page.locator('[data-test="owner-only-note"]'),
             ).toHaveText(
-                'You can invite editors, and disable an editor’s account or turn it back on. Only an owner can look after owners and administrators, change anyone’s role, reset someone’s two-factor sign-in or send a set-up link.',
+                'You can invite editors, and turn an editor’s account off or back on. Only an owner can look after owners and administrators, change anyone’s role, reset someone’s second step for signing in, or send a set-up link.',
             );
 
             // An owner: nothing to press, and why.
@@ -289,7 +291,7 @@ test.describe('journeys', () => {
             const editorRow = rowOf(page, editor);
             await expect(editorRow.getByRole('button')).toHaveCount(1);
             await expect(
-                editorRow.getByRole('button', { name: /^Disable/ }),
+                editorRow.getByRole('button', { name: /^Turn off/ }),
             ).toBeVisible();
             await expect(
                 editorRow.getByRole('button', { name: /Change .* role/ }),
@@ -325,7 +327,7 @@ test.describe('journeys', () => {
         await expect(stateOf(page, editor)).toHaveText('Active');
 
         // Asked first; "Cancel" changes nothing.
-        await row.getByRole('button', { name: /^Disable/ }).click();
+        await row.getByRole('button', { name: /^Turn off/ }).click();
         let dialog = page.getByRole('alertdialog');
         await expect(dialog).toContainText(
             'Dora Disable is signed out everywhere at once',
@@ -333,14 +335,14 @@ test.describe('journeys', () => {
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         await expect(stateOf(page, editor)).toHaveText('Active');
 
-        await row.getByRole('button', { name: /^Disable/ }).click();
+        await row.getByRole('button', { name: /^Turn off/ }).click();
         dialog = page.getByRole('alertdialog');
         await dialog
-            .getByRole('button', { name: 'Disable the account' })
+            .getByRole('button', { name: 'Turn off the account' })
             .click();
-        await expect(stateOf(page, editor)).toHaveText('Disabled');
+        await expect(stateOf(page, editor)).toHaveText('Turned off');
         await expect(
-            page.getByText('Dora Disable’s account is disabled.'),
+            page.getByText('Dora Disable’s account is turned off.'),
         ).toBeVisible();
 
         // She cannot sign in now.
@@ -348,9 +350,7 @@ test.describe('journeys', () => {
         await submitSignInFor(hers, editor);
         await expect(hers).toHaveURL(/\/login$/);
         await expect(
-            hers
-                .getByText(/These credentials|cannot sign in|disabled/i)
-                .first(),
+            hers.getByText(/email address or password is not right/).first(),
         ).toBeVisible();
 
         await row.getByRole('button', { name: /Turn .* back on/ }).click();
@@ -378,16 +378,16 @@ test.describe('journeys', () => {
 
         await openPeopleAs(page, owner);
         const row = rowOf(page, editor);
-        await expect(row).toContainText('Two-factor sign-in is set up');
+        await expect(row).toContainText('Second step for signing in is set up');
 
         const sent = Date.now() - 2_000;
         await row.getByRole('button', { name: /^Reset/ }).click();
         await page
             .getByRole('alertdialog')
-            .getByRole('button', { name: 'Reset two-factor sign-in' })
+            .getByRole('button', { name: 'Reset their second step' })
             .click();
         await expect(row).toContainText(
-            'Two-factor sign-in is not set up yet. Their set-up link works until',
+            'Second step for signing in not set up yet. Their set-up link works until',
         );
         await expect(
             row.getByRole('button', { name: /new set-up link/ }),
@@ -399,7 +399,7 @@ test.describe('journeys', () => {
         await submitSignInFor(hers, editor);
         await expect(hers).toHaveURL(/\/login$/);
         await expect(
-            hers.getByText(/has not finished setting up its sign-in/),
+            hers.getByText(/has not finished setting up how it signs in/),
         ).toBeVisible();
 
         // The link in her email, then her password.
@@ -413,16 +413,72 @@ test.describe('journeys', () => {
         ).toBeVisible();
         await hers.getByLabel('Email address').fill(editor.email);
         await hers.getByLabel('Password', { exact: true }).fill(password);
-        await hers.getByRole('button', { name: 'Log in' }).click();
+        await hers
+            .getByRole('button', { name: 'Sign in', exact: true })
+            .click();
         await setUpAuthenticator(hers);
 
         await page.reload();
         await expect(rowOf(page, editor)).toContainText(
-            'Two-factor sign-in is set up',
+            'Second step for signing in is set up',
         );
 
         expect(problems).toEqual([]);
         await hers.context().close();
+    });
+
+    test('a refused action says why above the list, and nothing changes', async ({
+        page,
+        browser,
+        request,
+    }) => {
+        const problems = watchForProblems(page);
+        const admin = await createPerson(request, { role: 'administrator' });
+        const owner = await createPerson(request, { role: 'owner' });
+        const editor = await createPerson(request, {
+            role: 'editor',
+            name: 'Rhea Refused',
+        });
+
+        // The administrator's People offers to turn the editor off...
+        await openPeopleAs(page, admin);
+        const row = rowOf(page, editor);
+        await expect(
+            row.getByRole('button', { name: /^Turn off/ }),
+        ).toBeVisible();
+
+        // ...but meanwhile an owner makes the editor an administrator, whom
+        // only an owner may turn off.
+        const owners = await freshPage(browser);
+        const ownerProblems = watchForProblems(owners);
+        await openPeopleAs(owners, owner);
+        await rowOf(owners, editor)
+            .getByRole('button', { name: /^Change/ })
+            .click();
+        const roleDialog = owners.getByRole('dialog');
+        await roleDialog.getByRole('radio', { name: /^Administrator/ }).check();
+        await roleDialog
+            .getByRole('button', { name: 'Make them an administrator' })
+            .click();
+        await expect(rowOf(owners, editor)).toContainText('Administrator');
+
+        await row.getByRole('button', { name: /^Turn off/ }).click();
+        await page
+            .getByRole('alertdialog')
+            .getByRole('button', { name: 'Turn off the account' })
+            .click();
+
+        // The server's reason, above the list; the person is still on.
+        await expect(
+            page.getByRole('alert').filter({ hasText: 'That was not done.' }),
+        ).toContainText('Only an owner can change an administrator.');
+        await expect(stateOf(page, editor)).toHaveText('Active');
+        // And the list now shows what is true: nothing to offer.
+        await expect(row.getByRole('button')).toHaveCount(0);
+
+        expect(problems).toEqual([]);
+        expect(ownerProblems).toEqual([]);
+        await owners.context().close();
     });
 });
 
@@ -457,14 +513,14 @@ for (const scheme of ['light', 'dark'] as Scheme[]) {
 
         await openPeopleAs(page, owner);
         const disable = rowOf(page, off).getByRole('button', {
-            name: /^Disable/,
+            name: /^Turn off/,
         });
         await disable.click();
         await page
             .getByRole('alertdialog')
-            .getByRole('button', { name: 'Disable the account' })
+            .getByRole('button', { name: 'Turn off the account' })
             .click();
-        await expect(stateOf(page, off)).toHaveText('Disabled');
+        await expect(stateOf(page, off)).toHaveText('Turned off');
         // Let the message go, so that it covers nothing in the pictures.
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, {
             timeout: 15_000,

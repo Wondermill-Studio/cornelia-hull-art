@@ -55,7 +55,7 @@ class MailTextTest extends TestCase
         $this->assertSame('Hello Mary-Jane O’Brien.', html_entity_decode((string) MailText::line('Hello :name.', ['name' => 'Mary-Jane O’Brien'])));
 
         $mail = (new EmailAddressChanged('jane_doe+studio@example.com'))->toMail(new AnonymousNotifiable);
-        $this->assertStringContainsString('is now jane_doe+studio@example.com.', $this->text($mail));
+        $this->assertStringContainsString('sign in to the studio with jane_doe+studio@example.com.', $this->text($mail));
     }
 
     private function assertShownAsTyped(MailMessage $mail, string $value): void

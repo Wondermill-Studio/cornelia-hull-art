@@ -1169,7 +1169,7 @@ async function signInThere(tab: Page, person: Person): Promise<void> {
     await expect(tab).toHaveURL(/\/login$/);
     await tab.getByLabel('Email address').fill(person.email);
     await tab.getByLabel('Password', { exact: true }).fill(password);
-    await tab.getByRole('button', { name: 'Log in' }).click();
+    await tab.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 /** The save_id and introduction a save request carried. */

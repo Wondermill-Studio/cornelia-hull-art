@@ -9,19 +9,20 @@ import { login } from '@/routes';
 export default function LinkUnusable() {
     return (
         <>
-            <Head title="This link cannot be used" />
+            <Head title="This link no longer works" />
 
             <div className="space-y-6 text-base">
                 <p>
                     It may have expired, been used already, or been replaced by
                     a newer one. Links like this work once, for three days.
                 </p>
-                <p>Please ask the person who sent it to you for a new one.</p>
+                <p>Ask the person who sent it to you for a new one.</p>
                 <p className="text-muted-foreground">
-                    If you already have an account, you can sign in as usual.
+                    If you have already finished setting up your account, sign
+                    in as usual.
                 </p>
                 <Button asChild variant="outline" size="lg" className="w-full">
-                    <Link href={login()}>Go to sign in</Link>
+                    <Link href={login()}>Go to the sign-in page</Link>
                 </Button>
             </div>
         </>
@@ -29,6 +30,6 @@ export default function LinkUnusable() {
 }
 
 LinkUnusable.layout = {
-    title: 'This link cannot be used',
+    title: 'This link no longer works',
     description: '',
 };

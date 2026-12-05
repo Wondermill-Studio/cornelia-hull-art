@@ -31,9 +31,9 @@ class SignOutDisabledAccounts
         }
 
         if ($request->expectsJson()) {
-            abort(401, __('This account has been disabled.'));
+            abort(401, __('This account has been turned off. If you think it should not be, ask the person who looks after the site.'));
         }
 
-        return redirect()->route('login')->with('status', __('This account has been disabled.'));
+        return redirect()->route('login')->with('status', __('This account has been turned off. If you think it should not be, ask the person who looks after the site.'));
     }
 }

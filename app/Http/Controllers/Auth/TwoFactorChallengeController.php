@@ -8,6 +8,7 @@ use App\Security\PendingSignIn;
 use App\Security\SignInLimits;
 use App\Security\TrustedDevices;
 use App\Support\ActivityRecorder;
+use App\Support\WaitInWords;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse;
@@ -42,7 +43,7 @@ use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
  */
 final class TwoFactorChallengeController extends TwoFactorAuthenticatedSessionController
 {
-    public const PAUSED = 'Too many wrong codes have been typed for this account, so signing in with a code is paused until :time. You can still sign in with a passkey, or ask the owner of the site to reset your two-factor sign-in.';
+    public const PAUSED = 'Too many wrong codes have been typed for this account, so signing in with a code is paused. Please try again in :wait. You can still sign in with a passkey, or ask the person who looks after the site to reset your second step.';
 
     public function __construct(StatefulGuard $guard, private readonly TrustedDevices $trustedDevices)
     {
@@ -70,7 +71,7 @@ final class TwoFactorChallengeController extends TwoFactorAuthenticatedSessionCo
 
             throw ValidationException::withMessages([
                 $field => [__(self::PAUSED, [
-                    'time' => SignInLimits::codesPausedUntil($user)->format('j F \a\t g:i a'),
+                    'wait' => WaitInWords::until(SignInLimits::codesPausedUntil($user)),
                 ])],
             ])->redirectTo(route('two-factor.login'));
         }

@@ -162,7 +162,7 @@ final class SignInLimits
                 '%s: signing in with %s paused until %s, after %d wrong tries',
                 $user->name,
                 $kind === 'password' ? 'the password' : 'a code',
-                $until->format('j F Y, g:i a'),
+                $until->format('j F Y, g:i a T'),
                 $kind === 'password' ? self::PASSWORD_FAILURES : self::CODE_FAILURES,
             ),
             null,

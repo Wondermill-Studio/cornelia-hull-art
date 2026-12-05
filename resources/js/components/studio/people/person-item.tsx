@@ -57,6 +57,10 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
             errorBag: PEOPLE_ERROR_BAG,
             headers: sent.headers,
             preserveScroll: true,
+            // router.visit, unlike router.post, does not keep the page's
+            // state by default: People would be drawn afresh and the refusal
+            // shown above the list ("That was not done.") would be lost.
+            preserveState: true,
             onStart: () => onBusy(true),
             onFinish: () => onBusy(false),
             onError: (errors) =>
@@ -84,12 +88,12 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
     );
 
     const twoFactorWords = person.twoFactor
-        ? 'Two-factor sign-in is set up'
+        ? 'Second step for signing in is set up'
         : person.setUpLink === null
-          ? 'Two-factor sign-in is not set up yet'
+          ? 'Second step for signing in not set up yet'
           : person.setUpLink.expired
-            ? 'Two-factor sign-in is not set up yet. Their set-up link has expired'
-            : `Two-factor sign-in is not set up yet. Their set-up link works until ${friendlyDateInSentence(person.setUpLink.expiresAt)}`;
+            ? 'Second step for signing in not set up yet. Their set-up link no longer works'
+            : `Second step for signing in not set up yet. Their set-up link works until ${friendlyDateInSentence(person.setUpLink.expiresAt)}`;
 
     return (
         <ItemListRow
@@ -143,22 +147,22 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
                                     type="button"
                                     variant="outline"
                                     disabled={busy}
-                                    aria-label={`Disable ${person.name}…`}
+                                    aria-label={`Turn off ${person.name}’s account…`}
                                 >
                                     <PowerOff aria-hidden="true" />
-                                    Disable…
+                                    Turn off…
                                 </Button>
                             }
-                            title={`Disable ${person.name}’s account?`}
+                            title={`Turn off ${person.name}’s account?`}
                             description={`${person.name} is signed out everywhere at once and cannot sign in until the account is turned back on. Nothing they made is removed.`}
-                            confirmLabel="Disable the account"
+                            confirmLabel="Turn off the account"
                             tone="destructive"
                             onConfirm={() =>
                                 act(
                                     disable.url(person.id),
                                     'post',
                                     {},
-                                    `${person.name}’s account is disabled.`,
+                                    `${person.name}’s account is turned off.`,
                                 )
                             }
                         />
@@ -178,7 +182,7 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
                                 </Button>
                             }
                             title={`Turn ${person.name}’s account back on?`}
-                            description={`${person.name} can sign in again with their password and second step. Devices they trusted before stay forgotten.`}
+                            description={`${person.name} can sign in again with their password and second step. Computers and phones they trusted before will ask them for a code again.`}
                             confirmLabel="Turn it back on"
                             onConfirm={() =>
                                 act(
@@ -198,22 +202,22 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
                                     type="button"
                                     variant="outline"
                                     disabled={busy}
-                                    aria-label={`Reset ${person.name}’s two-factor sign-in…`}
+                                    aria-label={`Reset ${person.name}’s second step…`}
                                 >
                                     <KeyRound aria-hidden="true" />
-                                    Reset two-factor…
+                                    Reset second step…
                                 </Button>
                             }
-                            title={`Reset ${person.name}’s two-factor sign-in?`}
-                            description={`Their authenticator app, recovery codes and passkeys are removed, and they are signed out everywhere. They are emailed a link to set up a new second step; their password stays the same. Do this only after speaking to ${person.name}.`}
-                            confirmLabel="Reset two-factor sign-in"
+                            title={`Reset ${person.name}’s second step for signing in?`}
+                            description={`Their authenticator app, recovery codes and passkeys stop working, and they are signed out everywhere. They are emailed a link to set up a new second step. Their password stays the same. Do this only after speaking to ${person.name}.`}
+                            confirmLabel="Reset their second step"
                             tone="destructive"
                             onConfirm={() =>
                                 act(
                                     resetTwoFactor.url(person.id),
                                     'post',
                                     {},
-                                    `Two-factor sign-in is reset. ${person.name} has been emailed a set-up link.`,
+                                    `${person.name}’s second step is reset. They have been emailed a set-up link.`,
                                 )
                             }
                         />

@@ -113,7 +113,7 @@ class FreshAuthenticationTest extends TestCase
 
         // The sixth try is refused even with the right password.
         $this->post(route('password.confirm.store'), ['password' => 'password'])
-            ->assertSessionHasErrors(['password' => 'Too many tries. Please wait 60 seconds and try again.']);
+            ->assertSessionHasErrors(['password' => 'Too many tries. Please wait 60 seconds, then try again.']);
         $this->get(route('trusted-devices.index'))->assertRedirect(route('password.confirm'));
 
         $this->travel(61)->seconds();

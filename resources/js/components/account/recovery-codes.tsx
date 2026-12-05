@@ -14,13 +14,13 @@ function printCodes(codes: string[]): void {
     }
 
     const doc = page.document;
-    doc.title = 'Recovery codes';
+    doc.title = 'Recovery codes for the studio';
 
     const heading = doc.createElement('h1');
     heading.textContent = 'Recovery codes for the studio';
     const note = doc.createElement('p');
     note.textContent =
-        'Each code lets you sign in once if you cannot use your phone. Keep this page somewhere safe.';
+        'If you cannot use your phone, each of these codes lets you sign in to the studio once, instead of the code from your app. Keep this page with your important papers.';
     const list = doc.createElement('ul');
 
     for (const code of codes) {

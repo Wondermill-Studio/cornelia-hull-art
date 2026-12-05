@@ -25,10 +25,12 @@ final class ConfirmNewEmailAddress extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject(__('Confirm your new email address'))
-            ->line(MailText::line('You asked to use this email address to sign in to the studio.'))
+            ->subject(__('Confirm your new email address for the studio'))
+            ->greeting(MailText::greeting($notifiable))
+            ->line(MailText::line('This email is from the studio of the :site website. You asked to sign in to the studio with this email address from now on. To confirm it, use the button below.', ['site' => MailText::site()]))
             ->action(__('Use this email address'), $this->url)
-            ->line(MailText::line('The link works for :minutes minutes. You will need to be signed in to the studio.', ['minutes' => $this->minutes]))
-            ->line(MailText::line('If you did not ask for this, you can ignore this email. Nothing changes until the link is used.'));
+            ->line(MailText::line('The link works for :minutes minutes. Open it on the computer where you are signed in to the studio.', ['minutes' => $this->minutes]))
+            ->line(MailText::line('If you did not ask for this, you can ignore this email. Nothing changes unless the link is used.'))
+            ->salutation(MailText::signOff());
     }
 }

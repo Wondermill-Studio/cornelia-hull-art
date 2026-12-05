@@ -274,7 +274,7 @@ class FortifyServiceProvider extends ServiceProvider
 
             if (RateLimiter::tooManyAttempts($key, 5)) {
                 throw ValidationException::withMessages([
-                    'password' => [__('Too many tries. Please wait :seconds seconds and try again.', ['seconds' => RateLimiter::availableIn($key)])],
+                    'password' => [__('Too many tries. Please wait :seconds seconds, then try again.', ['seconds' => RateLimiter::availableIn($key)])],
                 ]);
             }
 

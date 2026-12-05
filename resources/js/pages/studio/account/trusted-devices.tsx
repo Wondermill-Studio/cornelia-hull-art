@@ -51,7 +51,7 @@ export default function TrustedDevices({
             <PageHeader
                 level={2}
                 title="Trusted devices"
-                description={`Where you ticked “Trust this device”, you are not asked for a code for ${days} days. You still need your password.`}
+                description={`Computers and phones where you ticked “Trust this device” when you signed in. There you are not asked for a code for ${days} days. You still type your password.`}
             />
 
             <div className="space-y-8">

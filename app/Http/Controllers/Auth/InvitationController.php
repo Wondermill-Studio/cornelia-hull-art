@@ -80,7 +80,8 @@ class InvitationController extends Controller
         }
 
         return Inertia::render('auth/accept-invitation', [
-            'name' => $invitation->name,
+            // Not 'name': that is the site's name, shared with every page.
+            'invitedName' => $invitation->name,
             'email' => $invitation->email,
             'role' => $invitation->role->label(),
             'inviter' => $invitation->inviter?->name,

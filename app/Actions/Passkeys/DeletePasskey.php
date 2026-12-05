@@ -26,7 +26,7 @@ use Laravel\Passkeys\Passkey;
  */
 final class DeletePasskey extends BaseDeletePasskey
 {
-    public const LAST_FACTOR = 'This is your only way to finish signing in. Set up an authenticator app or add another passkey before you remove it.';
+    public const LAST_FACTOR = 'This passkey is your only second step, so it cannot be removed. First add another passkey or set up an authenticator app.';
 
     public function __construct(private readonly RevokeAccess $revokeAccess) {}
 

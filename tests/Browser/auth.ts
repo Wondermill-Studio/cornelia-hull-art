@@ -169,7 +169,7 @@ export async function submitSignIn(
     await page.goto('/login');
     await page.getByLabel('Email address').fill(account(name).email);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 /**
@@ -208,7 +208,9 @@ export async function answerTwoFactorChallenge(
                         new URL(candidate.url()).pathname ===
                             '/two-factor-challenge',
                 ),
-                page.getByRole('button', { name: 'Continue' }).click(),
+                page
+                    .getByRole('button', { name: 'Sign in', exact: true })
+                    .click(),
             ]);
 
             if (response.status() === 429) {
@@ -224,7 +226,9 @@ export async function answerTwoFactorChallenge(
                 return;
             }
 
-            await expect(page.getByText(/code was invalid/)).toBeVisible();
+            await expect(
+                page.getByText(/That code did not work/),
+            ).toBeVisible();
             await field.fill('');
         }
 
@@ -350,5 +354,5 @@ export async function submitSignInFor(
     await page.goto('/login');
     await page.getByLabel('Email address').fill(person.email);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }

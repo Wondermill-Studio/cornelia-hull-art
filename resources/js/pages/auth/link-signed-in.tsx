@@ -20,7 +20,7 @@ export default function LinkSignedIn({ signedInAs }: Props) {
             <div className="space-y-6 text-base">
                 <p>
                     <strong>{signedInAs}</strong> is signed in on this browser,
-                    so the link was not used.
+                    so the link from the email was not used.
                 </p>
                 <p>
                     If the link is for someone else, sign out first, then open

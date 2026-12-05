@@ -46,7 +46,7 @@ class UserPolicy
         }
 
         if ($target->isOwner() && $role !== UserRole::Owner && $this->isLastEnabledOwner($target)) {
-            return Response::deny('The last owner cannot be demoted.');
+            return Response::deny('The last owner must stay an owner.');
         }
 
         return Response::allow();
@@ -63,7 +63,7 @@ class UserPolicy
         }
 
         if ($actor->is($target)) {
-            return Response::deny('You cannot disable yourself.');
+            return Response::deny('You cannot turn off your own account.');
         }
 
         if ($refusal = $this->ownerOnlyTarget($actor, $target)) {
@@ -71,7 +71,7 @@ class UserPolicy
         }
 
         if ($target->isOwner() && $this->isLastEnabledOwner($target)) {
-            return Response::deny('The last owner cannot be disabled.');
+            return Response::deny('The last owner cannot be turned off.');
         }
 
         return Response::allow();
@@ -160,11 +160,11 @@ class UserPolicy
     public function resetTwoFactor(User $actor, User $target): Response
     {
         if (! $this->managesPeople($actor) || ! $actor->isOwner()) {
-            return Response::deny('Only an owner can reset two-factor sign-in.');
+            return Response::deny('Only an owner can reset someone’s second step.');
         }
 
         if ($actor->is($target)) {
-            return Response::deny('Manage your own two-factor sign-in under My account.');
+            return Response::deny('Change your own second step under My account.');
         }
 
         return Response::allow();
@@ -189,7 +189,7 @@ class UserPolicy
         }
 
         if ($target->hasSecondFactor()) {
-            return Response::deny('Two-factor sign-in is already set up. To start again, reset it.');
+            return Response::deny('Their second step is already set up. To start again, reset it.');
         }
 
         return Response::allow();

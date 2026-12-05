@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Http\Middleware\ConfirmSubmissions;
 use App\Http\Middleware\StartSession;
+use App\Notifications\PasswordResetEmail;
 use App\Support\SiteAddress;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
@@ -48,6 +49,9 @@ class AppServiceProvider extends ServiceProvider
         });
 
         SiteAddress::pin((string) $this->app->environment(), config('app.url'), $this->app->runningInConsole());
+
+        // "Forgot your password?" email in the studio's words.
+        PasswordResetEmail::register();
     }
 
     /**

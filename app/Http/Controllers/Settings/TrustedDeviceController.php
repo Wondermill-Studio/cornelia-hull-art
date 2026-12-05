@@ -79,7 +79,7 @@ class TrustedDeviceController extends Controller
             ActivityRecorder::record(
                 ActivityAction::DeviceRevoked,
                 $user,
-                sprintf('%s: %s, revoked in My account', $user->name, $count === 1 ? 'its one trusted device' : "all {$count} trusted devices"),
+                sprintf('%s: %s, no longer trusted, from My account', $user->name, $count === 1 ? 'its one trusted device' : "all {$count} trusted devices"),
                 $user,
             );
         }

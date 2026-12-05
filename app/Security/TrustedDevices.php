@@ -151,7 +151,7 @@ final class TrustedDevices
         ActivityRecorder::record(
             ActivityAction::DeviceRevoked,
             $user,
-            sprintf('%s: %s, revoked in My account', $user->name, $device->label),
+            sprintf('%s: %s, no longer trusted, from My account', $user->name, $device->label),
             $user,
         );
     }

@@ -541,7 +541,7 @@ class TrustedDevicesTest extends TestCase
         $this->assertTrue($response->getCookie(TrustedDevices::cookieName(), decrypt: false)?->isCleared());
 
         $entry = ActivityLogEntry::query()->where('action', ActivityAction::DeviceRevoked)->sole();
-        $this->assertStringContainsString('revoked in My account', $entry->summary);
+        $this->assertStringContainsString('no longer trusted, from My account', $entry->summary);
     }
 
     public function test_she_can_revoke_all_her_devices_and_no_one_elses(): void

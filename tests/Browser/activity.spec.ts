@@ -122,7 +122,7 @@ test('it can be narrowed to a person and to a kind of change, and says so when n
 
     await kind.click();
     await page
-        .getByRole('option', { name: 'Reset two-factor sign-in' })
+        .getByRole('option', { name: 'Reset someone’s second step' })
         .click();
     await expect(page).toHaveURL(/action=two_factor_reset/);
     await expect(

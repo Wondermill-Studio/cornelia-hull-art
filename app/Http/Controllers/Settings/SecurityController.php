@@ -101,7 +101,7 @@ class SecurityController extends Controller
 
         ActivityRecorder::record(ActivityAction::PasswordChanged, $user, $user->name, $user);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password changed. You have been signed out everywhere else.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password changed. You have been signed out on every other computer and phone.')]);
 
         return back();
     }

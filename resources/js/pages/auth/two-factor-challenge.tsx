@@ -30,7 +30,7 @@ export default function TwoFactorChallenge() {
             return {
                 title: 'Use a recovery code',
                 description:
-                    'Type one of the recovery codes you kept when you set up the app. Each works once.',
+                    'Type one of the recovery codes you kept when you set up the app. Each code works once.',
                 toggleText: 'Use the code from my app instead',
             };
         }
@@ -38,8 +38,8 @@ export default function TwoFactorChallenge() {
         return {
             title: 'Type the code from your app',
             description:
-                'Open the authenticator app on your phone and type the 6-digit code it shows.',
-            toggleText: 'I can’t use my phone: use a recovery code',
+                'Open the authenticator app on your phone and type the 6-digit code it shows now.',
+            toggleText: 'I can’t use my phone. Use a recovery code instead',
         };
     }, [showRecoveryInput]);
 
@@ -132,10 +132,11 @@ export default function TwoFactorChallenge() {
                                         id="trust_device_help"
                                         className="pl-7 text-sm text-muted-foreground"
                                     >
-                                        Tick this on your own computer and you
-                                        won’t be asked for a code here for{' '}
-                                        {TRUSTED_DAYS} days; never tick it on a
-                                        shared computer.
+                                        You will not be asked for a code on this
+                                        computer for {TRUSTED_DAYS} days. You
+                                        will still type your password. Tick this
+                                        only on your own computer, never on a
+                                        shared one.
                                     </p>
                                 </div>
                             )}
@@ -145,7 +146,7 @@ export default function TwoFactorChallenge() {
                                 className="w-full"
                                 disabled={processing}
                             >
-                                Continue
+                                Sign in
                             </Button>
 
                             <div className="text-center text-sm">

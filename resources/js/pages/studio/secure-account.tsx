@@ -65,20 +65,20 @@ export default function SecureAccount({
     const finish = () => router.visit(home());
 
     const titles: Record<Choice, string> = {
-        choose: 'Make your account safer',
+        choose: 'Set up a second step for signing in',
         passkey: 'Use a passkey',
         app: 'Use an authenticator app',
     };
 
     return (
         <>
-            <Head title="Make your account safer" />
+            <Head title="Set up a second step for signing in" />
 
             <PageHeader
                 title={titles[choice]}
                 description={
                     choice === 'choose'
-                        ? 'Before you use the studio, choose a second way to show it is you, as well as your password. You only do this once.'
+                        ? 'After your password, the studio will also check that it is really you, with a passkey or with a code from your phone. Then a password alone is never enough to get into your account. Choose one below. You only do this once.'
                         : undefined
                 }
             />
@@ -96,7 +96,7 @@ export default function SecureAccount({
                                     />
                                 }
                                 title="Use a passkey (recommended)"
-                                description="Your laptop’s fingerprint, face or PIN. Nothing to type, nothing to lose."
+                                description="Your computer checks it is you with your fingerprint, your face or the PIN you use to unlock it. Nothing to type and nothing to carry."
                                 onChoose={() => setChoice('passkey')}
                             />
                         )}
@@ -110,7 +110,7 @@ export default function SecureAccount({
                                     />
                                 }
                                 title="Use an authenticator app"
-                                description="An app on your phone shows a 6-digit code to type when you sign in."
+                                description="An app on your phone, such as Google Authenticator or Microsoft Authenticator, shows a 6-digit code for you to type when you sign in."
                                 onChoose={() => setChoice('app')}
                             />
                         )}
@@ -118,9 +118,9 @@ export default function SecureAccount({
 
                     {canUsePasskey && !browserMakesPasskeys && (
                         <p role="status" className="text-base">
-                            This browser cannot make passkeys, so the
-                            authenticator app is the way here. You can add a
-                            passkey later from a browser that can.
+                            This browser cannot make passkeys, so use an
+                            authenticator app here. You can add a passkey later
+                            from a browser that can.
                         </p>
                     )}
                 </div>

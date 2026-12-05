@@ -29,11 +29,13 @@ final class SetUpYourSignIn extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject(__('Set up your studio sign-in'))
-            ->line(MailText::line('Here is a new link to finish setting up your sign-in to the studio.'))
-            ->line(MailText::line('Open it on your own computer, then sign in with your password. You will then be asked to set up a passkey or an authenticator app.'))
+            ->subject(__('Finish setting up your studio sign-in'))
+            ->greeting(MailText::greeting($notifiable))
+            ->line(MailText::line('This email is from the studio of the :site website. Here is a new link to finish setting up how you sign in to the studio.', ['site' => MailText::site()]))
+            ->line(MailText::line('Open the link on your own computer, then sign in with your email address and password. You will then be asked to set up your second step for signing in: a passkey or an authenticator app.'))
             ->action(__('Set up my sign-in'), $this->link)
-            ->line(MailText::line('The link works once, until :time. Any link sent to you before this one no longer works.', ['time' => LinkExpiry::words($this->expiresAt)]))
-            ->line(MailText::line('If you were not expecting this, tell the owner of the site.'));
+            ->line(MailText::line('The link works once, until :time. Any link we sent you before this one no longer works.', ['time' => LinkExpiry::words($this->expiresAt)]))
+            ->line(MailText::line('If you were not expecting this email, tell the person who looks after the site.'))
+            ->salutation(MailText::signOff());
     }
 }

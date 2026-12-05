@@ -50,7 +50,7 @@ export default function Passkeys({
             <PageHeader
                 level={2}
                 title="Passkeys"
-                description="Sign in with your computer’s fingerprint, face or PIN instead of a code."
+                description="A passkey lets your computer confirm it is you with your fingerprint, your face or its PIN, so you do not need a code."
             />
 
             {!canManagePasskeys ? (

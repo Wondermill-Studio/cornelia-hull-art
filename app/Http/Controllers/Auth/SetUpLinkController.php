@@ -22,7 +22,7 @@ use Inertia\Response;
  */
 class SetUpLinkController extends Controller
 {
-    public const OPENED = 'Thank you. Now sign in with your email address and password, and you will be taken to set up the second step of your sign-in.';
+    public const OPENED = 'Thank you. Now sign in with your email address and password. Then you will set up the second step of your sign-in.';
 
     public function open(Request $request, string $token): RedirectResponse
     {

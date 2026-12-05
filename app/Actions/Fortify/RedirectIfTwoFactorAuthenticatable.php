@@ -7,6 +7,7 @@ use App\Security\PendingSignIn;
 use App\Security\SetUpLinks;
 use App\Security\SignInLimits;
 use App\Security\TrustedDevices;
+use App\Support\WaitInWords;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -80,8 +81,8 @@ final class RedirectIfTwoFactorAuthenticatable extends FortifyRedirectIfTwoFacto
         if (SignInLimits::passwordPaused($account, $email)
             && ! ($account !== null && $this->trustedDevices->current($request, $account) !== null)) {
             throw ValidationException::withMessages([
-                Fortify::username() => [__('Too many wrong passwords for this account. Signing in with the password is paused until :time. You can still sign in with a passkey.', [
-                    'time' => SignInLimits::passwordPausedUntil($account, $email)->format('g:i a'),
+                Fortify::username() => [__('Too many wrong passwords for this account, so signing in with a password is paused. Please try again in :wait, or sign in with a passkey.', [
+                    'wait' => WaitInWords::until(SignInLimits::passwordPausedUntil($account, $email)),
                 ])],
             ]);
         }

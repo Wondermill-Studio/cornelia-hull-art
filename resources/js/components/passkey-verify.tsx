@@ -6,6 +6,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
+import { passkeyProblemInWords } from '@/lib/account';
 
 type Props = {
     routes?: {
@@ -15,6 +16,8 @@ type Props = {
     label?: string;
     loadingLabel?: string;
     separator?: string;
+    /** What she is doing, for the words of a problem. */
+    when?: 'sign-in' | 'confirm';
 };
 
 export default function PasskeyVerify({
@@ -22,8 +25,9 @@ export default function PasskeyVerify({
     label,
     loadingLabel,
     separator,
+    when = 'sign-in',
 }: Props = {}) {
-    const { verify, isLoading, error, isSupported } = usePasskeyVerify({
+    const { verify, isLoading, errorInstance, isSupported } = usePasskeyVerify({
         ...(routes && {
             routes: {
                 options: routes.options.url,
@@ -39,6 +43,8 @@ export default function PasskeyVerify({
         return null;
     }
 
+    const problem = passkeyProblemInWords(errorInstance, when);
+
     return (
         <>
             <div className="grid gap-2">
@@ -51,11 +57,11 @@ export default function PasskeyVerify({
                 >
                     {isLoading ? <Spinner /> : <KeyRound className="h-4 w-4" />}
                     {isLoading
-                        ? (loadingLabel ?? 'Authenticating...')
+                        ? (loadingLabel ?? 'Waiting for your passkey…')
                         : (label ?? 'Sign in with a passkey')}
                 </Button>
-                {error && (
-                    <InputError message={error} className="text-center" />
+                {problem && (
+                    <InputError message={problem} className="text-center" />
                 )}
             </div>
 
@@ -63,9 +69,9 @@ export default function PasskeyVerify({
                 <div className="absolute inset-0 flex items-center">
                     <Separator className="w-full" />
                 </div>
-                <div className="relative flex justify-center text-xs uppercase">
+                <div className="relative flex justify-center text-sm">
                     <span className="bg-background px-2 text-muted-foreground">
-                        {separator ?? 'Or continue with email'}
+                        {separator ?? 'Or sign in with your password'}
                     </span>
                 </div>
             </div>

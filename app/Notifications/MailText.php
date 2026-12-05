@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Models\User;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -35,6 +36,33 @@ final class MailText
             fn (string|int $value): string => self::escape((string) $value),
             $replace,
         )));
+    }
+
+    /**
+     * "Hello Cornelia," when the email goes to a person with a name; "Hello,"
+     * when it goes only to an address (a new address, an invitation's).
+     */
+    public static function greeting(object $notifiable, ?string $name = null): HtmlString
+    {
+        $name ??= $notifiable instanceof User ? $notifiable->name : null;
+
+        return $name === null || trim($name) === ''
+            ? new HtmlString((string) __('Hello,'))
+            : self::line('Hello :name,', ['name' => $name]);
+    }
+
+    /**
+     * The sign-off of every studio email, in place of Laravel's "Regards,"
+     * and the site's name, which reads as if Cornelia Hull wrote it herself.
+     */
+    public static function signOff(): HtmlString
+    {
+        return self::line('Sent by the :site website', ['site' => self::site()]);
+    }
+
+    public static function site(): string
+    {
+        return (string) config('app.name');
     }
 
     public static function escape(string $value): string

@@ -85,7 +85,7 @@ test.describe('journeys', () => {
         await expect(
             page.getByRole('heading', {
                 level: 1,
-                name: 'Make your account safer',
+                name: 'Set up a second step for signing in',
             }),
         ).toBeVisible();
         // No menu: nothing else in the studio is reachable.
@@ -110,7 +110,7 @@ test.describe('journeys', () => {
         await page.getByRole('button', { name: 'Next' }).click();
         await page.locator('input[name="code"]').fill('000000');
         await page.getByRole('button', { name: 'Check the code' }).click();
-        await expect(page.getByText(/code was invalid/)).toBeVisible();
+        await expect(page.getByText(/That code did not work/)).toBeVisible();
 
         await page.locator('input[name="code"]').fill(totp(key));
         await page.getByRole('button', { name: 'Check the code' }).click();

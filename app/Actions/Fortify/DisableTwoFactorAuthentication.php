@@ -26,7 +26,7 @@ use Laravel\Fortify\Actions\DisableTwoFactorAuthentication as FortifyDisableTwoF
  */
 final class DisableTwoFactorAuthentication extends FortifyDisableTwoFactorAuthentication
 {
-    public const ONLY_FACTOR = 'Add a passkey before you turn off the authenticator app. You need one or the other to sign in.';
+    public const ONLY_FACTOR = 'The app is your only second step, so it cannot be turned off. First add a passkey.';
 
     public function __construct(private readonly RevokeAccess $revokeAccess) {}
 

@@ -70,7 +70,7 @@ final class EmailChange
 
             if ($pending === null || ! hash_equals(self::hash($pending), $hash)) {
                 throw ValidationException::withMessages([
-                    'email' => [__('This link is no longer valid. If you still want to change your address, ask again under My account.')],
+                    'email' => [__('This link no longer works. If you still want to change your email address, ask again under My account.')],
                 ]);
             }
 

@@ -27,7 +27,7 @@ use function Illuminate\Support\defer;
 final class PasswordResetLinkController extends FortifyPasswordResetLinkController
 {
     /** True whatever the address (Laravel's own "We have emailed…" is not). */
-    public const ANSWER = 'If that address belongs to a studio account, a link to choose a new password is on its way. It may take a few minutes.';
+    public const ANSWER = 'If that email address has a studio account, a link to choose a new password is on its way. It may take a few minutes. If nothing comes, look in your junk mail folder too.';
 
     public const PER_IP_PER_MINUTE = 10;
 

@@ -89,7 +89,7 @@ class DisablingTest extends TestCase
 
             $this->get($url)
                 ->assertRedirect(route('login'))
-                ->assertSessionHas('status', 'This account has been disabled.');
+                ->assertSessionHas('status', 'This account has been turned off. If you think it should not be, ask the person who looks after the site.');
             $this->assertGuest();
         }
     }
@@ -138,7 +138,7 @@ class DisablingTest extends TestCase
 
         $this->postJson(route('passkey.login'), $this->passkeyAssertion())
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['credential' => 'Unable to sign in with this account.']);
+            ->assertJsonValidationErrors(['credential' => 'This account cannot sign in. If you think it should, ask the person who looks after the site.']);
 
         $this->assertGuest();
     }

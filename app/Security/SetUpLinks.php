@@ -51,7 +51,7 @@ final class SetUpLinks
     /** How long after opening the link this browser may sign in with it. */
     public const SESSION_MINUTES = OpenedLink::MINUTES;
 
-    public const REFUSED = 'This account has not finished setting up its sign-in. Open the set-up link we emailed you, then sign in here. If the link has expired, ask the studio owner to send you a new one.';
+    public const REFUSED = 'This account has not finished setting up how it signs in. Open the set-up link we emailed you, then sign in here. If the link no longer works, ask the person who looks after the site to send you a new one.';
 
     private const SESSION_KEY = 'set_up_link';
 

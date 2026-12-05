@@ -79,9 +79,9 @@ function NewRecoveryCodes() {
     return (
         <div className="space-y-4">
             <p className="text-base">
-                You were given recovery codes when you set up the app. Each lets
-                you sign in once if you cannot use your phone. If you have lost
-                them, or used most of them, make a new set.
+                You were given recovery codes when you set up the app. Each one
+                lets you sign in once if you cannot use your phone. If you have
+                lost them, or used most of them, make a new set.
             </p>
             <ConfirmDialog
                 trigger={
@@ -128,7 +128,7 @@ export default function TwoFactor({
             <PageHeader
                 level={2}
                 title="Authenticator app"
-                description="An app on your phone that shows a 6-digit code to type when you sign in."
+                description="An app on your phone that shows a new 6-digit code every 30 seconds, for you to type when you sign in."
             />
 
             {!canManageTwoFactor ? (

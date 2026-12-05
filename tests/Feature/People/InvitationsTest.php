@@ -214,7 +214,8 @@ class InvitationsTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('auth/accept-invitation')
-                ->where('name', 'Ada Lovelace')
+                ->where('invitedName', 'Ada Lovelace')
+                ->where('name', config('app.name'))
                 ->where('email', 'ada@example.com')
                 ->where('role', 'Editor'));
         $this->assertStringNotContainsString($token, (string) $response->getContent());

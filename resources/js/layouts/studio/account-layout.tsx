@@ -16,7 +16,7 @@ import { edit as password } from '@/routes/user-password';
  */
 const sections: { label: string; href: string; also?: string[] }[] = [
     {
-        label: 'Name and email',
+        label: 'Name and email address',
         href: profile().url,
         also: [accountEmail().url],
     },

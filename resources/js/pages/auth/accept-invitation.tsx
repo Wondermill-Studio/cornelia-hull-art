@@ -3,10 +3,15 @@ import PasswordInput from '@/components/password-input';
 import { Field } from '@/components/studio';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { passwordHint } from '@/lib/account';
 import { accept } from '@/routes/invitation';
 
 type Props = {
-    name: string;
+    /**
+     * The invited person's name. Not `name`: that is the site's name, shared
+     * with every page, which the layout shows at the top.
+     */
+    invitedName: string;
     email: string;
     /** The role in words: "Editor". */
     role: string;
@@ -22,7 +27,7 @@ type Props = {
  * password is sent. Next comes setting up the second step of signing in.
  */
 export default function AcceptInvitation({
-    name,
+    invitedName,
     email,
     role,
     inviter,
@@ -40,7 +45,9 @@ export default function AcceptInvitation({
                 >
                     <div>
                         <dt className="text-sm text-muted-foreground">Name</dt>
-                        <dd className="font-semibold break-words">{name}</dd>
+                        <dd className="font-semibold break-words">
+                            {invitedName}
+                        </dd>
                     </div>
                     <div>
                         <dt className="text-sm text-muted-foreground">
@@ -65,7 +72,7 @@ export default function AcceptInvitation({
                 </dl>
 
                 <p className="text-muted-foreground">
-                    This page works until {expiresAt}.
+                    This invitation works until {expiresAt}.
                 </p>
 
                 <Form
@@ -77,7 +84,7 @@ export default function AcceptInvitation({
                         <>
                             <Field
                                 label="Choose a password"
-                                hint="You will type it each time you sign in."
+                                hint={`You will type it when you sign in. ${passwordHint(passwordRules)}`}
                                 error={errors.password}
                             >
                                 <PasswordInput
@@ -119,5 +126,5 @@ export default function AcceptInvitation({
 AcceptInvitation.layout = {
     title: 'Choose your password',
     description:
-        'Welcome to the studio. Choose a password, then set up a second step for signing in.',
+        'Welcome to the studio. First choose a password. Next you will set up a second step for signing in, so that a password alone is never enough to get into your account.',
 };

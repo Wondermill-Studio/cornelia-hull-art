@@ -80,10 +80,10 @@ export default function People({
                             className="max-w-prose text-base text-muted-foreground"
                             data-test="owner-only-note"
                         >
-                            You can invite editors, and disable an editor’s
-                            account or turn it back on. Only an owner can look
-                            after owners and administrators, change anyone’s
-                            role, reset someone’s two-factor sign-in or send a
+                            You can invite editors, and turn an editor’s account
+                            off or back on. Only an owner can look after owners
+                            and administrators, change anyone’s role, reset
+                            someone’s second step for signing in, or send a
                             set-up link.
                         </p>
                     )}

@@ -17,11 +17,11 @@ export default function Profile({
 
     return (
         <>
-            <Head title="Name and email" />
+            <Head title="Name and email address" />
 
             <PageHeader
                 level={2}
-                title="Name and email"
+                title="Name and email address"
                 description="Your name is shown in the studio and in the activity list."
             />
 

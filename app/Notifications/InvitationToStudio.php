@@ -35,9 +35,9 @@ final class InvitationToStudio extends Notification
         $site = (string) config('app.name');
 
         return (new MailMessage)
-            ->subject(__('You are invited to the :site studio', ['site' => $site]))
-            ->greeting(MailText::line('Hello :name,', ['name' => $this->name]))
-            ->line(MailText::line(':inviter has invited you to the studio of the :site website, where its pictures and pages are looked after.', [
+            ->subject(__('You are invited to the studio of the :site website', ['site' => $site]))
+            ->greeting(MailText::greeting($notifiable, $this->name))
+            ->line(MailText::line(':inviter has invited you to the studio of the :site website. The studio is the private part of the website where its pictures and pages are looked after.', [
                 'inviter' => $this->inviter,
                 'site' => $site,
             ]))
@@ -48,14 +48,15 @@ final class InvitationToStudio extends Notification
                     UserRole::Editor => 'an editor',
                 },
                 'what' => match ($this->role) {
-                    UserRole::Owner => __('You will be able to do everything, including managing other owners.'),
-                    UserRole::Administrator => __('You will be able to do everything except manage the owner.'),
+                    UserRole::Owner => __('You will be able to do everything in the studio, including looking after owners and administrators.'),
+                    UserRole::Administrator => __('You will be able to look after artwork, pages, site settings and activity, and look after editors.'),
                     UserRole::Editor => __('You will be able to add and change artwork and pages.'),
                 },
             ]))
-            ->line(MailText::line('Open the link to choose your password. Then you will set up a second step for signing in, a passkey or an authenticator app, to keep your account safe.'))
+            ->line(MailText::line('To join, open the link below and choose a password. Then you will set up a second step for signing in: a passkey, which uses your computer’s fingerprint, face or PIN, or an authenticator app on your phone. With the second step, your password alone is never enough to get into your account.'))
             ->action(__('Choose my password'), $this->link)
             ->line(MailText::line('The link works once, until :time.', ['time' => LinkExpiry::words($this->expiresAt)]))
-            ->line(MailText::line('If you were not expecting this, you can ignore this email. Nothing happens unless the link is used.'));
+            ->line(MailText::line('If you were not expecting this email, you can ignore it. Nothing happens unless the link is used.'))
+            ->salutation(MailText::signOff());
     }
 }

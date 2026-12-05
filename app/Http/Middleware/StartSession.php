@@ -59,7 +59,7 @@ class StartSession extends LaravelStartSession
     ];
 
     /** What she reads when a request could not have its turn. */
-    public const TRY_AGAIN = 'This page was busy with something else you were doing. Nothing was lost. Please try again.';
+    public const TRY_AGAIN = 'The studio was still busy with something else you were doing, so this was not done. Nothing was changed. Please go back to the page you were on and try again.';
 
     /** Cache key prefix: the session with this id was just replaced by a new one. */
     private const REPLACED = 'session-replaced:';

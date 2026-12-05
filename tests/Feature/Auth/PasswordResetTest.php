@@ -171,4 +171,30 @@ class PasswordResetTest extends TestCase
             'password_confirmation' => 'a-new-long-password',
         ])->assertRedirect(route('password.request'))->assertSessionHasErrors('email');
     }
+
+    public function test_a_reset_link_answers_the_same_whether_or_not_the_address_has_an_account(): void
+    {
+        $user = User::factory()->editor()->create();
+        $wrong = str_repeat('a1', 32);
+
+        $answer = function (string $email) use ($wrong): array {
+            $response = $this->post(route('password.update'), [
+                'token' => $wrong,
+                'email' => $email,
+                'password' => 'a-new-long-password',
+                'password_confirmation' => 'a-new-long-password',
+            ]);
+
+            $errors = json_decode((string) json_encode(session('errors')), true);
+            session()->flush();
+
+            return [$response->getStatusCode(), $errors];
+        };
+
+        $known = $answer($user->email);
+        $unknown = $answer('nobody-here@example.test');
+
+        $this->assertSame($known, $unknown);
+        $this->assertStringContainsString('no longer works', (string) json_encode($known[1]));
+    }
 }

@@ -39,7 +39,7 @@ class EmailController extends Controller
 
         $emailChange->request($user, (string) $request->validated('email'));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('We have sent a link to the new address.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('We have sent a link to your new email address. Open it to finish the change.')]);
 
         return to_route('account-email.show');
     }
@@ -51,7 +51,7 @@ class EmailController extends Controller
 
         $emailChange->cancel($user);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The change was cancelled. Your address stays as it was.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('The change is cancelled. Your email address stays as it was.')]);
 
         return to_route('account-email.show');
     }

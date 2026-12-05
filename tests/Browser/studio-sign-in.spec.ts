@@ -47,7 +47,9 @@ test('a disabled person cannot sign in', async ({ page, request }) => {
     await submitSignInFor(page, disabled);
 
     await expect(
-        page.getByText('These credentials do not match our records.'),
+        page.getByText(
+            'The email address or password is not right. Please check them and try again.',
+        ),
     ).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
 

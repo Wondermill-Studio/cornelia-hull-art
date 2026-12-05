@@ -33,7 +33,7 @@ class EnsureSecondFactor
     /** Studio routes open to a person without a second factor. */
     public const ALLOWED_ROUTES = ['studio.secure-account'];
 
-    public const MESSAGE = 'Set up two-factor sign-in before using the studio.';
+    public const MESSAGE = 'Set up the second step of your sign-in before using the studio.';
 
     public function handle(Request $request, Closure $next): Response
     {

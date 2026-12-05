@@ -5,6 +5,7 @@ import SecurityController from '@/actions/App/Http/Controllers/Settings/Security
 import PasswordInput from '@/components/password-input';
 import { ActionBar, Field, PageHeader } from '@/components/studio';
 import { Button } from '@/components/ui/button';
+import { passwordHint } from '@/lib/account';
 import { NOT_CONFIRMED, submission } from '@/lib/submission';
 
 export default function Password({ passwordRules }: { passwordRules: string }) {
@@ -20,7 +21,7 @@ export default function Password({ passwordRules }: { passwordRules: string }) {
             <PageHeader
                 level={2}
                 title="Password"
-                description="Choose a long password that you do not use anywhere else."
+                description="Choose a password that you do not use anywhere else. Changing it signs you out on every other computer and phone."
             />
 
             <Form
@@ -67,7 +68,11 @@ export default function Password({ passwordRules }: { passwordRules: string }) {
                             />
                         </Field>
 
-                        <Field label="New password" error={errors.password}>
+                        <Field
+                            label="New password"
+                            hint={passwordHint(passwordRules)}
+                            error={errors.password}
+                        >
                             <PasswordInput
                                 ref={passwordInput}
                                 name="password"

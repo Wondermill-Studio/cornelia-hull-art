@@ -30,7 +30,7 @@ class SignInLimitsTest extends TestCase
 {
     use FakesPasskeyVerification, RefreshDatabase, TwoFactorCodes;
 
-    private const PAUSED_PASSWORD = 'Too many wrong passwords for this account.';
+    private const PAUSED_PASSWORD = 'Too many wrong passwords for this account, so signing in with a password is paused.';
 
     protected function setUp(): void
     {

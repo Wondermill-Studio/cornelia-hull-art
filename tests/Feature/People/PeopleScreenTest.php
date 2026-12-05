@@ -116,7 +116,7 @@ class PeopleScreenTest extends TestCase
             ->where('people.2.roles', [])
             ->where('people.2.roleReason', 'Only an owner can change someone’s role.')
             ->where('people.2.disable', ['allowed' => true, 'reason' => null])
-            ->where('people.2.resetTwoFactor', ['allowed' => false, 'reason' => 'Only an owner can reset two-factor sign-in.'])
+            ->where('people.2.resetTwoFactor', ['allowed' => false, 'reason' => 'Only an owner can reset someone’s second step.'])
             ->where('people.2.sendSetUpLink', ['allowed' => false, 'reason' => 'Only an owner can send a set-up link.'])
             // Other administrators, enabled or not: nothing, and why.
             ->where('people.3.name', 'D Other Admin')
@@ -325,7 +325,7 @@ class PeopleScreenTest extends TestCase
         Notification::assertSentTo($editor, SetUpYourSignIn::class);
 
         $this->actAs($owner, 'post', route('studio.people.set-up-link', $withFactor))
-            ->assertSessionHasErrors(['person' => 'Two-factor sign-in is already set up. To start again, reset it.']);
+            ->assertSessionHasErrors(['person' => 'Their second step is already set up. To start again, reset it.']);
         Notification::assertNotSentTo($withFactor, SetUpYourSignIn::class);
     }
 

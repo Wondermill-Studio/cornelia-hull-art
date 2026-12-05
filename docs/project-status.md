@@ -151,6 +151,11 @@ except for the owner's observations of the host.
   saved.
 - Two preloaded font weights are unused on some pages (Instrument Sans
   600 on sign-in, Cormorant 600 on the Alpine dusk home).
+- **Plain-language review (`D-113`).** Every sign-in, security, People
+  and email text she can see was reworded; the agent looked at 112
+  screenshots and read each email whole. The steward looked at the set-up
+  choice and the code screen. Not seen: the wording beside a real Windows
+  Hello window; the production password hint.
 - Session expiry was simulated by clearing the cookie, not by waiting out
   a real session. Firefox and Safari are untested.
 - On a phone the page editor's toolbar is four rows (231px). Options are

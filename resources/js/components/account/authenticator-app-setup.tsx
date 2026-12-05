@@ -35,7 +35,7 @@ type Props = {
 };
 
 const SOMETHING_WENT_WRONG =
-    'Something went wrong. Please reload the page and try again.';
+    'The set-up could not go on. Please reload the page and try again.';
 
 /**
  * Setting up an authenticator app, one step at a time: scan the square,
@@ -137,9 +137,13 @@ export function AuthenticatorAppSetup({ onDone, onBack }: Props) {
                     <li>
                         On your phone, open an authenticator app, such as Google
                         Authenticator or Microsoft Authenticator, and choose to
-                        add an account.
+                        add an account. If you do not have one yet, install it
+                        from your phone’s app store first.
                     </li>
-                    <li>Point the phone’s camera at this square.</li>
+                    <li>
+                        Point the phone’s camera at the square below. The app
+                        then adds the studio to its list.
+                    </li>
                 </ol>
 
                 <div className="flex justify-center">
@@ -159,8 +163,8 @@ export function AuthenticatorAppSetup({ onDone, onBack }: Props) {
 
                 <div className="space-y-2">
                     <p className="text-base">
-                        If the phone cannot read the square, type this key into
-                        the app instead:
+                        If the phone cannot read the square, choose to enter a
+                        set-up key in the app, and type this one:
                     </p>
                     <div className="flex items-stretch overflow-hidden rounded-lg border border-input">
                         <code
@@ -219,6 +223,13 @@ export function AuthenticatorAppSetup({ onDone, onBack }: Props) {
                     <Label htmlFor="setup-code" className="text-base">
                         Type the 6-digit code the app shows now
                     </Label>
+                    <p
+                        id="setup-code-hint"
+                        className="text-base text-muted-foreground"
+                    >
+                        The code changes every 30 seconds. If it changes while
+                        you type, type the new one.
+                    </p>
                     <InputOTP
                         id="setup-code"
                         name="code"
@@ -227,6 +238,7 @@ export function AuthenticatorAppSetup({ onDone, onBack }: Props) {
                         onChange={(value) => form.setData('code', value)}
                         disabled={form.processing}
                         pattern={REGEXP_ONLY_DIGITS}
+                        aria-describedby="setup-code-hint"
                         autoFocus
                     >
                         <InputOTPGroup>
@@ -277,9 +289,11 @@ export function AuthenticatorAppSetup({ onDone, onBack }: Props) {
                     The app is set up. Now keep these recovery codes.
                 </p>
                 <p>
-                    If you ever lose your phone, each code lets you sign in
-                    once. Print them or write them down, and keep them with your
-                    important papers. You will not see them again.
+                    Recovery codes are spare codes for the day you cannot use
+                    your phone: each one lets you sign in once instead of the
+                    code from the app. Print them or write them down, and keep
+                    them with your important papers. You will not see them
+                    again.
                 </p>
             </div>
 

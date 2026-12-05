@@ -8,7 +8,7 @@ const states: Record<PersonState, { label: string; icon: LucideIcon }> = {
     active: { label: 'Active', icon: CircleCheck },
     invited: { label: 'Invited, not yet joined', icon: Clock },
     expired: { label: 'Invitation expired', icon: MailWarning },
-    disabled: { label: 'Disabled', icon: CircleSlash },
+    disabled: { label: 'Turned off', icon: CircleSlash },
 };
 
 /**

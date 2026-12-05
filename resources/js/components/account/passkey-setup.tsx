@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/spinner';
 import {
     askForPasswordAgain,
     needsFreshSignIn,
+    passkeyProblemInWords,
     thisBrowserName,
 } from '@/lib/account';
 
@@ -30,22 +31,23 @@ export function PasskeySetup({
     label = 'Make a passkey',
 }: Props) {
     const [name, setName] = useState(thisBrowserName);
-    const { register, isLoading, error, isSupported } = usePasskeyRegister({
-        onSuccess: onDone,
-        onError: (problem) => {
-            if (needsFreshSignIn(problem)) {
-                askForPasswordAgain();
-            }
-        },
-    });
+    const { register, isLoading, errorInstance, isSupported } =
+        usePasskeyRegister({
+            onSuccess: onDone,
+            onError: (problem) => {
+                if (needsFreshSignIn(problem)) {
+                    askForPasswordAgain();
+                }
+            },
+        });
 
     if (!isSupported) {
         return (
             <div className="space-y-4">
                 <p role="status" className="text-base">
                     This browser cannot make passkeys. Use an authenticator app
-                    instead, or try again in an up-to-date browser such as
-                    Chrome, Edge, Safari or Firefox.
+                    instead, or try again in an up-to-date browser such as Edge,
+                    Chrome, Safari or Firefox.
                 </p>
                 {onBack && (
                     <Button
@@ -72,15 +74,19 @@ export function PasskeySetup({
     return (
         <form onSubmit={submit} className="space-y-6">
             <p className="text-base">
-                When you press the button, your computer will ask for your
-                fingerprint, your face or its PIN: the same one you use to
-                unlock it. From then on, that is how you sign in here.
+                A passkey lets this computer confirm it is you, so you do not
+                need a code. When you press the button, your computer opens a
+                window of its own and asks for your fingerprint, your face or
+                your PIN: the one you use to unlock this computer. Do what that
+                window asks. From then on, that is how you sign in here.
             </p>
 
             <Field
                 label="A name for this passkey"
-                hint="So you can tell it apart later."
-                error={error ?? undefined}
+                hint="So you can tell it apart later. The name we suggest is fine."
+                error={
+                    passkeyProblemInWords(errorInstance, 'make') ?? undefined
+                }
             >
                 <Input
                     name="passkey-name"

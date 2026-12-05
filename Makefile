@@ -8,9 +8,11 @@ COMPOSE ?= podman compose
 DC      := $(DOPPLER) $(COMPOSE)
 EXEC    := $(DC) exec app
 IMAGE   := localhost/cornelia-hull-art-dev:latest
+BROWSER_IMAGE := mcr.microsoft.com/playwright:v1.65.2-noble
+BROWSER := $(DC) --profile browser run --rm browser
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix test-db types build ci hooks
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix test-db types build ci browser-image e2e screenshots hooks
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -83,6 +85,15 @@ build: ## Production asset build
 ci: test-db ## Everything CI runs
 	$(EXEC) npm run build
 	$(EXEC) composer ci:check
+
+browser-image: ## Fetch the Playwright browser image if missing (about 2 GB)
+	@podman image exists $(BROWSER_IMAGE) || podman pull $(BROWSER_IMAGE)
+
+e2e: browser-image ## Browser tests in a headless browser (ARGS="..." passes Playwright options)
+	$(BROWSER) npx playwright test $(ARGS)
+
+screenshots: browser-image ## Screenshot every styleguide page, theme and viewport into storage/app/browser/screenshots
+	$(BROWSER) npx playwright test --config=playwright.screenshots.config.ts $(ARGS)
 
 hooks: ## Install git hooks (requires lefthook)
 	lefthook install

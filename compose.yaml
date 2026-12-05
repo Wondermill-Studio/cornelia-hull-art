@@ -130,6 +130,27 @@ services:
             db:
                 condition: service_started
 
+    # Headless browser for end-to-end tests and screenshots. Not started by
+    # `make up`; run on demand with `make e2e` or `make screenshots`. The
+    # official Playwright image carries the browsers, so nothing is added to
+    # the app image or the host. Its version must match @playwright/test in
+    # package.json.
+    browser:
+        profiles: [browser]
+        image: mcr.microsoft.com/playwright:v1.65.2-noble
+        pull_policy: never
+        network_mode: service:db
+        working_dir: /app
+        volumes:
+            - .:/app
+        environment:
+            PLAYWRIGHT_BASE_URL: ${APP_URL:-http://corneliahull.localhost:8000}
+            HOME: /tmp/home
+        command: npx playwright test
+        depends_on:
+            app:
+                condition: service_healthy
+
 volumes:
     db-data:
         name: cornelia-hull-art-db-data

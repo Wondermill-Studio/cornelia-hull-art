@@ -157,6 +157,11 @@ const groups: SwatchGroup[] = [
                 swatchClassName: 'bg-scenery-deep',
                 usage: 'Scenery tint, deeper band',
             },
+            {
+                token: 'ripple',
+                swatchClassName: 'bg-ripple',
+                usage: 'Glints on the water in the footer',
+            },
         ],
     },
 ];

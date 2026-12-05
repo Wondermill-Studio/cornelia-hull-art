@@ -1,7 +1,9 @@
 import { Head, usePage } from '@inertiajs/react';
+import { MoreLink } from '@/components/site/site-link';
 import { styleguideSections } from '@/components/styleguide/sections';
 import { cn } from '@/lib/utils';
 import { styleguide } from '@/routes';
+import { home as styleguideHome } from '@/routes/styleguide';
 import type { ThemeScheme } from '@/types';
 
 type ThemeOption = {
@@ -53,6 +55,13 @@ export default function Styleguide({ themes }: { themes: ThemeOption[] }) {
                             </a>
                         ))}
                     </nav>
+                    <MoreLink
+                        href={styleguideHome.url({
+                            query: { theme: theme.slug },
+                        })}
+                    >
+                        See the home page layout in this theme
+                    </MoreLink>
                     <nav aria-label="Sections">
                         <ul className="flex flex-wrap gap-x-6 gap-y-2 text-small">
                             {styleguideSections.map((section) => (

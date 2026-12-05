@@ -1,0 +1,236 @@
+import { Head, usePage } from '@inertiajs/react';
+import { ArtworkImage } from '@/components/site/artwork-image';
+import { CategoryCard } from '@/components/site/category-card';
+import { Panel } from '@/components/site/panel';
+import { QuoteBlock } from '@/components/site/quote-block';
+import { SceneryHero } from '@/components/site/scenery-hero';
+import { SectionHeading } from '@/components/site/section-heading';
+import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
+import { TurnItOver } from '@/components/site/turn-it-over';
+import {
+    placeholderImages,
+    sampleCategories,
+    sampleSiteName,
+} from '@/components/styleguide/sample-content';
+import SiteLayout from '@/layouts/site-layout';
+import { cn } from '@/lib/utils';
+import { styleguide } from '@/routes';
+import { home as styleguideHome } from '@/routes/styleguide';
+import type { SiteNavLink, ThemeScheme } from '@/types';
+
+type ThemeOption = {
+    slug: string;
+    name: string;
+    scheme: ThemeScheme;
+    description: string;
+};
+
+/**
+ * Review strip above the page: what this is, the theme switcher (plain
+ * links, so a switch reloads the page with the theme's stylesheet) and a
+ * way back to the styleguide.
+ */
+function ReviewBar({
+    themes,
+    current,
+}: {
+    themes: ThemeOption[];
+    current: string;
+}) {
+    return (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b bg-background px-5 py-2.5 text-small sm:px-10 lg:px-20">
+            <p className="font-semibold">
+                Home layout sample · placeholder content · not in production
+            </p>
+            <nav aria-label="Themes">
+                <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                    {themes.map((option) => (
+                        <li key={option.slug}>
+                            <SiteLink
+                                native
+                                href={styleguideHome.url({
+                                    query: { theme: option.slug },
+                                })}
+                                aria-current={
+                                    option.slug === current ? 'page' : undefined
+                                }
+                                className={cn(
+                                    'text-link underline-offset-4 hover:underline aria-[current=page]:font-semibold aria-[current=page]:text-foreground',
+                                    focusRing,
+                                )}
+                            >
+                                {option.name}
+                            </SiteLink>
+                        </li>
+                    ))}
+                </ul>
+            </nav>
+            <MoreLink
+                href={styleguide.url({ query: { theme: current } })}
+                className="text-small"
+            >
+                Styleguide
+            </MoreLink>
+        </div>
+    );
+}
+
+export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
+    const { theme } = usePage().props;
+    const query = { query: { theme: theme.slug } };
+    const galleryHref = `${styleguide.url(query)}#gallery`;
+
+    const nav: SiteNavLink[] = [
+        { label: 'Home', href: styleguideHome.url(query) },
+        { label: 'Gallery', href: galleryHref },
+        { label: 'About', href: '#about' },
+        { label: 'Contact', href: '#contact' },
+    ];
+
+    const featured = [
+        placeholderImages.paintingPortrait,
+        placeholderImages.stoneRound,
+        placeholderImages.stoneTall,
+    ];
+
+    return (
+        <>
+            <Head title={`Home sample · ${theme.name}`} />
+            <SiteLayout
+                siteName={sampleSiteName}
+                homeHref={styleguideHome.url(query)}
+                nav={nav}
+                footerLinks={nav.slice(1)}
+                notice={<ReviewBar themes={themes} current={theme.slug} />}
+            >
+                <SceneryHero
+                    eyebrow="Placeholder tagline · objects · paintings"
+                    title="A sample headline, painted on stone"
+                    action={{ label: 'Enter the gallery', href: galleryHref }}
+                />
+
+                <div className="relative z-10 -mt-10 px-4 sm:px-10 lg:px-24">
+                    <Panel asChild>
+                        <section
+                            aria-labelledby="featured-title"
+                            className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10"
+                        >
+                            <div className="flex flex-col gap-4 lg:col-span-4">
+                                <SectionHeading
+                                    id="featured-title"
+                                    eyebrow="Featured"
+                                    title="A sample featured piece"
+                                    lead="Placeholder description of the featured piece, a sentence or so long."
+                                />
+                                <MoreLink href={galleryHref}>
+                                    View the piece
+                                </MoreLink>
+                            </div>
+                            <ul className="grid grid-cols-3 items-end gap-4 sm:gap-7 lg:col-span-8">
+                                {featured.map((image) => (
+                                    <li key={image.src}>
+                                        <ArtworkImage image={image} />
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    </Panel>
+                </div>
+
+                <section
+                    aria-labelledby="categories-title"
+                    className="flex flex-col items-center gap-9 px-5 pt-20 pb-16 sm:px-10 lg:px-20 lg:pt-28 lg:pb-22"
+                >
+                    <SectionHeading
+                        id="categories-title"
+                        title="Find your way in"
+                        align="center"
+                    />
+                    <ul className="grid w-full max-w-6xl gap-10 sm:grid-cols-3 sm:gap-6">
+                        {sampleCategories.map((category, index) => (
+                            <li
+                                key={category.value}
+                                className="flex justify-center"
+                            >
+                                <CategoryCard
+                                    name={category.name}
+                                    count={category.count}
+                                    href={galleryHref}
+                                    shape={index as 0 | 1 | 2}
+                                    illustration={
+                                        <ArtworkImage
+                                            fit="contain"
+                                            image={{
+                                                ...category.image,
+                                                alt: '',
+                                            }}
+                                        />
+                                    }
+                                    className="w-full"
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+
+                <div className="px-4 sm:px-10 lg:px-24">
+                    <Panel variant="solid" asChild>
+                        <section
+                            aria-labelledby="turn-title"
+                            className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12 lg:p-16"
+                        >
+                            <div className="flex flex-col gap-4 lg:col-span-5">
+                                <SectionHeading
+                                    id="turn-title"
+                                    eyebrow="From the worktable"
+                                    title="Turn it over"
+                                    lead="Placeholder: one scene on the front, another on the reverse. Many pieces hold more than one."
+                                />
+                                <MoreLink href={galleryHref}>
+                                    See the sample piece
+                                </MoreLink>
+                            </div>
+                            <TurnItOver
+                                className="lg:order-first lg:col-span-7"
+                                front={{
+                                    image: placeholderImages.stoneFront,
+                                    label: 'Front',
+                                }}
+                                reverse={{
+                                    image: placeholderImages.stoneReverse,
+                                    label: 'Reverse',
+                                }}
+                            />
+                        </section>
+                    </Panel>
+                </div>
+
+                <section
+                    id="about"
+                    aria-labelledby="about-title"
+                    className="flex scroll-mt-8 flex-col items-center gap-5 px-5 pt-24 pb-8 text-center sm:px-10 lg:pt-30"
+                >
+                    <SectionHeading
+                        id="about-title"
+                        title="About the artist"
+                        align="center"
+                    />
+                    <QuoteBlock>
+                        [A few words from the artist about the places and
+                        creatures she paints. Placeholder.]
+                    </QuoteBlock>
+                    <p className="max-w-2xl text-body text-muted-foreground">
+                        [Short biography in her own words. Placeholder.]
+                    </p>
+                    <div
+                        id="contact"
+                        className="flex scroll-mt-8 flex-wrap justify-center gap-x-7 gap-y-2"
+                    >
+                        <MoreLink href="#about">Her story</MoreLink>
+                        <MoreLink href="#contact">Contact</MoreLink>
+                    </div>
+                </section>
+            </SiteLayout>
+        </>
+    );
+}

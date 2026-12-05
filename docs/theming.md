@@ -46,6 +46,7 @@ fallbacks, and `@theme inline` there turns them into utilities.
 | `--tile`                                    | `bg-tile`                                                | Artwork tiles on a frosted panel       |
 | `--header`, `--header-blur`                 | `bg-header`, `backdrop-blur-header`                      | Site header fill (may be transparent)  |
 | `--scenery`, `--scenery-deep`               | `from-scenery`, `via-scenery-deep`                       | Scenery tint, e.g. the footer gradient |
+| `--ripple`                                  | `via-ripple`, `bg-ripple`                                | Glints on the water in the footer      |
 | `--panel-radius`, `--tile-radius`           | `rounded-panel`, `rounded-tile`                          | Panels; tiles                          |
 | `--heading-font`, `--body-font`             | `font-heading`, `font-body`                              | Font stacks                            |
 | `--heading-weight`                          | via `text-display`, `text-h1`–`h4`                       | Heading weight                         |
@@ -86,3 +87,8 @@ Body and muted text must reach WCAG AA (4.5:1) on `--background`, and
 shared components in the active theme, with a theme switcher. To add a
 section, append `{ id, title, component }` to `styleguideSections` in
 `resources/js/components/styleguide/sections.ts`.
+
+`/styleguide/home` (also not in production) assembles the home page from
+the [public-site components](components.md) with placeholder content and
+the images in `public/placeholders/`. Check a theme there with
+`?theme={slug}` too.

@@ -85,6 +85,7 @@
     --color-header: var(--header);
     --color-scenery: var(--scenery);
     --color-scenery-deep: var(--scenery-deep);
+    --color-ripple: var(--ripple);
 
     --blur-glass: var(--glass-blur);
     --blur-header: var(--header-blur);
@@ -167,6 +168,7 @@
     --header-blur: 0px;
     --scenery: var(--muted);
     --scenery-deep: var(--muted);
+    --ripple: var(--card);
     --panel-radius: calc(var(--radius) * 2);
     --tile-radius: var(--radius);
     --heading-font: var(--font-sans);

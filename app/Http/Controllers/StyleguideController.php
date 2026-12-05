@@ -8,22 +8,48 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * A review page for the themes and the shared UI kit. Not served in
+ * Review pages for the themes and the shared UI kit. Not served in
  * production.
  */
 class StyleguideController extends Controller
 {
-    public function __invoke(Themes $themes): Response
+    /**
+     * Every token and shared component in the active theme.
+     */
+    public function index(Themes $themes): Response
     {
         abort_if(app()->isProduction(), 404);
 
         return Inertia::render('site/styleguide', [
-            'themes' => array_values(array_map(fn (Theme $theme): array => [
-                'slug' => $theme->slug,
-                'name' => $theme->name,
-                'scheme' => $theme->scheme,
-                'description' => $theme->description,
-            ], $themes->all())),
+            'themes' => $this->themeOptions($themes),
         ]);
+    }
+
+    /**
+     * The home page layout assembled from the public components, with
+     * placeholder content.
+     */
+    public function home(Themes $themes): Response
+    {
+        abort_if(app()->isProduction(), 404);
+
+        return Inertia::render('site/styleguide-home', [
+            'themes' => $this->themeOptions($themes),
+        ]);
+    }
+
+    /**
+     * The registered themes, for the theme switcher.
+     *
+     * @return list<array{slug: string, name: string, scheme: 'light'|'dark', description: string}>
+     */
+    private function themeOptions(Themes $themes): array
+    {
+        return array_values(array_map(fn (Theme $theme): array => [
+            'slug' => $theme->slug,
+            'name' => $theme->name,
+            'scheme' => $theme->scheme,
+            'description' => $theme->description,
+        ], $themes->all()));
     }
 }

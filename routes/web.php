@@ -7,7 +7,8 @@ Route::inertia('/', 'welcome')->name('home');
 
 // Public, themed pages. Their page components live in resources/js/pages/site/.
 Route::middleware('themed')->group(function () {
-    Route::get('styleguide', StyleguideController::class)->name('styleguide');
+    Route::get('styleguide', [StyleguideController::class, 'index'])->name('styleguide');
+    Route::get('styleguide/home', [StyleguideController::class, 'home'])->name('styleguide.home');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

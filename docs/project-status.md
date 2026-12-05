@@ -10,14 +10,14 @@ started or blocked, something is verified, or a defect is found.
 
 ## Summary
 
-|                    |                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | 2, Design system: accepted by the owner on 5 December 2026; pull request open, awaiting CI and his authorisation to merge |
-| Working branch     | `phase-2-design-system`                                                                                                   |
-| `main`             | Phase 1, MariaDB everywhere, and one round of dependency upgrades; CI green                                               |
-| Open pull requests | The Phase 2 pull request into `main`                                                                                      |
-| Next gate          | The owner authorises the merge. Separately, he approves the [Phase 3 plan](plans/phase-3-studio-and-catalog.md)           |
-| Blocked on         | The owner's authorisation to merge; his decisions on the Phase 3 plan                                                     |
+|                    |                                                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | 2, Design system: accepted by the owner on 5 December 2026; pull request open with CI green, awaiting his authorisation to merge |
+| Working branch     | `phase-2-design-system`                                                                                                          |
+| `main`             | Phase 1, MariaDB everywhere, and one round of dependency upgrades; CI green                                                      |
+| Open pull requests | The Phase 2 pull request into `main`                                                                                             |
+| Next gate          | The owner authorises the merge. Separately, he approves the [Phase 3 plan](plans/phase-3-studio-and-catalog.md)                  |
+| Blocked on         | The owner's authorisation to merge; his decisions on the Phase 3 plan                                                            |
 
 Do not merge or start Phase 3 until the owner says so.
 
@@ -97,13 +97,13 @@ headless Chromium or produced by an automated run, not inferred.
 
 ### Automated
 
-| Check                                                                             | Result                                                                                                                                                                                 |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make ci`: production build, Pint, `vp check`, PHPStan level 7, `tsc`, PHPUnit    | Pass. 108 PHP tests, 350 assertions                                                                                                                                                    |
-| `make e2e`: Playwright on desktop, tablet and mobile, against the Vite dev server | Pass. 140 passed, 43 skipped by design (behaviour tests that do not depend on viewport run on desktop only)                                                                            |
-| The same full suite against compiled production assets (Vite stopped)             | Pass. 140 passed, 43 skipped. `make e2e-build` runs the smoke subset this way: 18 passed                                                                                               |
-| Stability                                                                         | The site specs passed 3 repeats on all viewports; the editor specs passed 5 repeats                                                                                                    |
-| GitHub CI                                                                         | Has not run on this branch: CI runs on `main` and on pull requests, and no pull request is open. It will run when the Phase 2 pull request is opened. Browser tests are not in CI yet. |
+| Check                                                                             | Result                                                                                                                                                                                                                              |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make ci`: production build, Pint, `vp check`, PHPStan level 7, `tsc`, PHPUnit    | Pass. 108 PHP tests, 350 assertions                                                                                                                                                                                                 |
+| `make e2e`: Playwright on desktop, tablet and mobile, against the Vite dev server | Pass. 140 passed, 43 skipped by design (behaviour tests that do not depend on viewport run on desktop only)                                                                                                                         |
+| The same full suite against compiled production assets (Vite stopped)             | Pass. 140 passed, 43 skipped. `make e2e-build` runs the smoke subset this way: 18 passed                                                                                                                                            |
+| Stability                                                                         | The site specs passed 3 repeats on all viewports; the editor specs passed 5 repeats                                                                                                                                                 |
+| GitHub CI on the Phase 2 pull request                                             | Pass: lint and static analysis, tests, production build. The first run failed two tests, which had only ever passed with the Vite dev server running; they were corrected on the branch. A later documentation-only commit skips CI |
 
 ### Browser test coverage
 
@@ -361,8 +361,7 @@ Verify before the photo pipeline is finalised in Phase 3.
 
 ## Next steps
 
-1. GitHub CI passes on the Phase 2 pull request; fix any failure on the
-   branch.
+1. _(Done: GitHub CI passes on the Phase 2 pull request.)_
 2. The owner authorises the merge.
 3. _(Done: the pull request is open.)_
 4. The owner reviews the Phase 3 plan and answers its questions. Phase 3

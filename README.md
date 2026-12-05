@@ -30,6 +30,7 @@ make up                # builds the dev image on first run, then starts the stac
 
 ## Documentation
 
+- [Project brief](docs/project-brief.md): goals, design, decisions, state
 - [Development environment](docs/development.md)
 - [Secrets and Doppler](docs/secrets.md)
 - [Architecture](docs/architecture.md)

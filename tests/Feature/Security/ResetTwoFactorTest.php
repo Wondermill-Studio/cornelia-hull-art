@@ -8,6 +8,7 @@ use App\Models\ActivityLogEntry;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Notifications\TwoFactorWasReset;
+use App\Security\SetUpLinks;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -48,7 +49,7 @@ class ResetTwoFactorTest extends TestCase
         Notification::assertNotSentTo($owner, TwoFactorWasReset::class);
     }
 
-    public function test_after_a_reset_her_password_leads_only_to_the_set_up_screen(): void
+    public function test_after_a_reset_her_password_and_the_emailed_link_lead_only_to_the_set_up_screen(): void
     {
         Notification::fake();
         $owner = User::factory()->owner()->create();
@@ -56,6 +57,19 @@ class ResetTwoFactorTest extends TestCase
 
         app(ResetTwoFactor::class)($owner, $editor);
 
+        // The password alone: refused (security review M-5).
+        $this->post(route('login.store'), ['email' => $editor->email, 'password' => 'password'])
+            ->assertSessionHasErrors(['email' => SetUpLinks::REFUSED]);
+        $this->assertGuest();
+
+        // With the emailed link opened first: in, and held on set-up.
+        $link = null;
+        Notification::assertSentTo($editor, TwoFactorWasReset::class, function (TwoFactorWasReset $notification) use (&$link): bool {
+            $link = $notification->link;
+
+            return true;
+        });
+        $this->get((string) $link)->assertRedirect(route('login'));
         $this->post(route('login.store'), ['email' => $editor->email, 'password' => 'password'])
             ->assertRedirect(route('studio.home'));
         $this->get(route('studio.home'))->assertRedirect(route('studio.secure-account'));

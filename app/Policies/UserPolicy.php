@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\StudioPermission;
 use App\Enums\UserRole;
+use App\Models\Invitation;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
@@ -32,8 +33,12 @@ class UserPolicy
 
         $current = $target->studioRole();
 
-        if (($role === UserRole::Owner || $current === UserRole::Owner) && ! $actor->isOwner()) {
-            return Response::deny('Only an owner can grant or remove the owner role.');
+        if ($current === UserRole::Owner && ! $actor->isOwner()) {
+            return Response::deny('Only an owner can change an owner.');
+        }
+
+        if ($role === UserRole::Owner && ! $actor->isOwner()) {
+            return Response::deny('Only an owner can make someone an owner.');
         }
 
         if ($role->rank() > $this->rankOf($actor)) {
@@ -62,7 +67,7 @@ class UserPolicy
         }
 
         if ($target->isOwner() && ! $actor->isOwner()) {
-            return Response::deny('Only an owner can disable an owner.');
+            return Response::deny('Only an owner can change an owner.');
         }
 
         if ($target->isOwner() && $this->isLastEnabledOwner($target)) {
@@ -82,7 +87,27 @@ class UserPolicy
         }
 
         if ($target->isOwner() && ! $actor->isOwner()) {
-            return Response::deny('Only an owner can re-enable an owner.');
+            return Response::deny('Only an owner can change an owner.');
+        }
+
+        return Response::allow();
+    }
+
+    /**
+     * Act on this person on the People screen at all. Nobody acts on
+     * themselves there: their own account is changed under My account, and
+     * their own role or disabled state not at all from People (another
+     * person with the right does it). Checked before every People action,
+     * together with the action's own ability below.
+     */
+    public function managePerson(User $actor, User $target): Response
+    {
+        if (! $this->managesPeople($actor)) {
+            return Response::deny('You cannot manage people.');
+        }
+
+        if ($actor->is($target)) {
+            return Response::deny('This is you. You can change your own account under My account.');
         }
 
         return Response::allow();
@@ -90,9 +115,10 @@ class UserPolicy
 
     /**
      * Invite someone with this role. Only an owner invites an owner, and
-     * nobody invites above their own level. Package 11 checks this when the
-     * invitation is sent and again, against the inviter as they are then,
-     * when it is accepted: Gate::forUser($inviter)->authorize('invite', [User::class, $role]).
+     * nobody invites above their own level. Checked when the invitation is
+     * sent (App\Actions\People\InvitePerson) or sent again, and again when it
+     * is accepted, against whoever sent it last as they are then
+     * (App\Actions\People\AcceptInvitation).
      */
     public function invite(User $actor, UserRole $role): Response
     {
@@ -112,6 +138,39 @@ class UserPolicy
     }
 
     /**
+     * Send an invitation again, with a new link: the same as inviting with
+     * its role, so an administrator cannot send again an owner's invitation
+     * to be an owner. Whoever sends it again becomes its inviter.
+     */
+    public function resendInvitation(User $actor, Invitation $invitation): Response
+    {
+        $invite = $this->invite($actor, $invitation->role);
+
+        if ($invite->denied() && $invitation->role === UserRole::Owner) {
+            return Response::deny('Only an owner can change an invitation to be an owner.');
+        }
+
+        return $invite;
+    }
+
+    /**
+     * Cancel an invitation. An invitation to be an owner touches ownership:
+     * only an owner cancels it.
+     */
+    public function cancelInvitation(User $actor, Invitation $invitation): Response
+    {
+        if (! $this->managesPeople($actor)) {
+            return Response::deny('You cannot manage people.');
+        }
+
+        if ($invitation->role === UserRole::Owner && ! $actor->isOwner()) {
+            return Response::deny('Only an owner can change an invitation to be an owner.');
+        }
+
+        return Response::allow();
+    }
+
+    /**
      * Reset someone else's two-factor sign-in. Owner only (plan section 9,
      * "Accounts"); a person manages their own under My account.
      */
@@ -123,6 +182,31 @@ class UserPolicy
 
         if ($actor->is($target)) {
             return Response::deny('Manage your own two-factor sign-in under My account.');
+        }
+
+        return Response::allow();
+    }
+
+    /**
+     * Email someone a new set-up link (App\Security\SetUpLinks), for a person
+     * who has no second factor and whose link has expired or been lost. Like
+     * the reset it follows, owner only: the link lets whoever also knows the
+     * password choose the person's second factor.
+     */
+    public function sendSetUpLink(User $actor, User $target): Response
+    {
+        $reset = $this->resetTwoFactor($actor, $target);
+
+        if ($reset->denied()) {
+            return $actor->is($target) ? $reset : Response::deny('Only an owner can send a set-up link.');
+        }
+
+        if ($target->isDisabled()) {
+            return Response::deny('Turn this account back on first.');
+        }
+
+        if ($target->hasSecondFactor()) {
+            return Response::deny('Two-factor sign-in is already set up. To start again, reset it.');
         }
 
         return Response::allow();

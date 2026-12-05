@@ -8,6 +8,7 @@ use App\Security\TrustedDevices;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\FakesPasskeyVerification;
+use Tests\Support\OpensSetUpLinks;
 use Tests\Support\TwoFactorCodes;
 use Tests\TestCase;
 
@@ -20,7 +21,7 @@ use Tests\TestCase;
  */
 class RememberMeTest extends TestCase
 {
-    use FakesPasskeyVerification, RefreshDatabase, TwoFactorCodes;
+    use FakesPasskeyVerification, OpensSetUpLinks, RefreshDatabase, TwoFactorCodes;
 
     /**
      * R-6. The reviewer's test asked that the cookie last no longer than a
@@ -54,6 +55,7 @@ class RememberMeTest extends TestCase
     public function test_the_password_alone_and_on_a_trusted_device_issue_none(): void
     {
         $withoutFactor = User::factory()->editor()->withoutTwoFactor()->create();
+        $this->openSetUpLinkFor($withoutFactor);
         $response = $this->post(route('login.store'), ['email' => $withoutFactor->email, 'password' => 'password', 'remember' => '1']);
         $this->assertAuthenticatedAs($withoutFactor);
         $this->assertNoRememberCookie($response, $withoutFactor);

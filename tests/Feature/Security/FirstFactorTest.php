@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passkeys\Actions\StorePasskey as PackageStorePasskey;
+use Tests\Support\OpensSetUpLinks;
 use Tests\Support\TwoFactorCodes;
 use Tests\TestCase;
 
@@ -23,7 +24,7 @@ use Tests\TestCase;
  */
 class FirstFactorTest extends TestCase
 {
-    use RefreshDatabase, TwoFactorCodes;
+    use OpensSetUpLinks, RefreshDatabase, TwoFactorCodes;
 
     protected function setUp(): void
     {
@@ -46,8 +47,11 @@ class FirstFactorTest extends TestCase
         $recaller = Auth::guard('web')->getRecallerName();
         $oldCookie = $user->id.'|'.$user->getRememberToken().'|'.$user->getAuthPassword();
 
-        // The attacker, who knows only the password, signs in: held on the
-        // set-up screen, with a session of their own.
+        // The attacker, who knows the password, signs in: held on the set-up
+        // screen, with a session of their own. Since M-5 the password alone
+        // no longer does this; the attacker here has the set-up link too,
+        // the worst case, so the enrolment rule is still what is tested.
+        $this->openSetUpLinkFor($user);
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect(route('studio.home'));
         $this->get(route('studio.home'))->assertRedirect(route('studio.secure-account'));

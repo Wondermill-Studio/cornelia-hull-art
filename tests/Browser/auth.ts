@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { settle } from './support';
 import { totp, untilNextStep } from './totp';
 
 /**
@@ -170,6 +171,12 @@ export type Person = {
     /** Null for a person made without an authenticator app. */
     totpSecret: string | null;
     recoveryCodes: string[];
+    /**
+     * For a person made without a second factor: their set-up link, as it
+     * would be emailed (App\\Security\\SetUpLinks). Such an account signs in
+     * with its password only in a browser that has opened it first.
+     */
+    setUpUrl: string | null;
 };
 
 export async function createPerson(
@@ -185,6 +192,63 @@ export async function createPerson(
     }
 
     return (await response.json()) as Person;
+}
+
+/**
+ * Opens a person's set-up link in this browser, as she would from her email,
+ * so that her first password sign-in may go on to setting up a second step.
+ * The link works once, at that sign-in.
+ */
+export async function openSetUpLink(
+    page: Page,
+    url: string | null,
+): Promise<void> {
+    if (url === null) {
+        throw new Error('This person has no set-up link.');
+    }
+
+    await openSecretLink(page, new URL(url).pathname);
+    await expectPath(page, '/login');
+    await settle(page);
+    await expect(
+        page.getByText(/Now sign in with your email address/),
+    ).toBeVisible();
+}
+
+/**
+ * Opens an address that holds a token (an emailed link), on this test
+ * instance. Not with page.goto: the HTML report names every page.goto with
+ * its address, and the report is kept (and uploaded by CI). Assigning the
+ * address from inside the page is reported only as "Evaluate".
+ */
+export async function openSecretLink(page: Page, path: string): Promise<void> {
+    // Start from a page no link leads to, so that arriving is a change of
+    // address. Its fonts in first: leaving while they load would abort them.
+    await page.goto('/forgot-password');
+    await settle(page);
+
+    await page.evaluate((target) => {
+        setTimeout(() => window.location.assign(target), 0);
+    }, path);
+    await expect
+        .poll(() => new URL(page.url()).pathname !== '/forgot-password', {
+            message: 'the link should lead somewhere',
+        })
+        .toBe(true);
+    await page.waitForLoadState('load');
+}
+
+/**
+ * Waits until the page is at `path`. Unlike toHaveURL, a failure prints only
+ * true or false, never the address: after opening an emailed link, the
+ * address it is stuck at would hold the link's token.
+ */
+export async function expectPath(page: Page, path: string): Promise<void> {
+    await expect
+        .poll(() => new URL(page.url()).pathname === path, {
+            message: `the page should be at ${path}`,
+        })
+        .toBe(true);
 }
 
 /** Fills in and sends the sign-in form for a person made with createPerson(). */

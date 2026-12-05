@@ -14,6 +14,15 @@ use Symfony\Component\HttpFoundation\Response;
  * until one is in place. Runs last in the studio group (routes/studio.php),
  * so the route-by-role test checks it is on every studio route.
  *
+ * How such a session comes to exist at all (security review finding M-5):
+ * accepting an invitation (App\Actions\People\AcceptInvitation), or signing
+ * in with the password in a browser that has just opened a set-up link for
+ * that account (App\Security\SetUpLinks, checked at sign-in by
+ * App\Actions\Fortify\RedirectIfTwoFactorAuthenticatable). The password
+ * alone does not open one. Sessions that were already held here before that
+ * rule stay valid until they end; nothing else is needed for them, as this
+ * gate still holds them here.
+ *
  * Outside the studio she can still reach what setting up needs: Fortify's
  * /user/two-factor-* and the passkey routes under /user/passkeys, the
  * fresh-authentication prompt, and sign out. None of those show or change

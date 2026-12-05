@@ -13,6 +13,7 @@ use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Passkey;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Support\FakesPasskeyVerification;
+use Tests\Support\OpensSetUpLinks;
 use Tests\Support\TwoFactorCodes;
 use Tests\TestCase;
 
@@ -25,13 +26,14 @@ use Tests\TestCase;
  */
 class TwoFactorRequiredTest extends TestCase
 {
-    use FakesPasskeyVerification, RefreshDatabase, TwoFactorCodes;
+    use FakesPasskeyVerification, OpensSetUpLinks, RefreshDatabase, TwoFactorCodes;
 
     // The gate.
 
     public function test_a_person_without_a_second_factor_is_held_on_the_set_up_screen(): void
     {
         $user = User::factory()->administrator()->withoutTwoFactor()->create();
+        $this->openSetUpLinkFor($user);
 
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect(route('studio.home'));
@@ -106,8 +108,13 @@ class TwoFactorRequiredTest extends TestCase
 
         $this->actingAs($user)->get(route('studio.home'))->assertRedirect(route('studio.secure-account'));
 
-        // Nor does it ask for a code at sign-in: she has nothing to answer with.
+        // Nor does it ask for a code at sign-in: she has nothing to answer
+        // with. It counts as no factor: the set-up link is needed.
         $this->post(route('logout'));
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $this->openSetUpLinkFor($user);
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect(route('studio.home'));
     }

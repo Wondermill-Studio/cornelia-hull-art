@@ -5,6 +5,7 @@ import type { Person } from './auth';
 import {
     answerTwoFactorChallenge,
     createPerson,
+    openSetUpLink,
     submitSignInFor,
 } from './auth';
 import { settle, watchForProblems } from './support';
@@ -69,6 +70,7 @@ test.describe('journeys', () => {
         const problems = watchForProblems(page);
         const person = await createPerson(request, { twoFactor: false });
 
+        await openSetUpLink(page, person.setUpUrl);
         await submitSignInFor(page, person);
         await expect(page).toHaveURL(/\/studio\/secure-your-account$/);
         await expect(
@@ -206,6 +208,7 @@ test.describe('journeys', () => {
         });
         const person = await createPerson(request, { twoFactor: false });
 
+        await openSetUpLink(page, person.setUpUrl);
         await submitSignInFor(page, person);
         await expect(page).toHaveURL(/\/studio\/secure-your-account$/);
         await page
@@ -320,6 +323,7 @@ test.describe('journeys', () => {
             page.getByRole('button', { name: 'Sign in with a passkey' }),
         ).toHaveCount(0);
 
+        await openSetUpLink(page, person.setUpUrl);
         await submitSignInFor(page, person);
         await expect(page).toHaveURL(/\/studio\/secure-your-account$/);
         await expect(
@@ -401,6 +405,7 @@ for (const scheme of ['light', 'dark'] as Scheme[]) {
 
         {
             const setUpPage = await setUp.newPage();
+            await openSetUpLink(setUpPage, fresh.setUpUrl);
             await submitSignInFor(setUpPage, fresh);
             await expect(setUpPage).toHaveURL(/\/studio\/secure-your-account$/);
             await settle(setUpPage);

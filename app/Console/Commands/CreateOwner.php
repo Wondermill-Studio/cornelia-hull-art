@@ -21,6 +21,13 @@ use Illuminate\Support\Str;
  * invitation (plan section 9, "Accounts"). It asks for the password, hidden
  * and twice, and takes no password on the command line, so none ends up in
  * shell history or a process list. It will not run without a terminal.
+ *
+ * The new owner has no second factor yet, so the password alone does not
+ * get her in (App\Security\SetUpLinks). The command ends by printing a
+ * set-up link: opened in a browser, it lets that browser sign in with the
+ * password once and go straight to setting up two-factor. It prints the link
+ * on the terminal only, never a password. If the link expires unused,
+ * studio:set-up-link prints a new one.
  */
 #[Signature('studio:create-owner')]
 #[Description('Create a studio owner, asking for name, email and password')]
@@ -84,6 +91,8 @@ class CreateOwner extends Command
         });
 
         $this->info("Owner {$user->email} created.");
+
+        IssueSetUpLink::printFor($this, $user);
 
         return self::SUCCESS;
     }

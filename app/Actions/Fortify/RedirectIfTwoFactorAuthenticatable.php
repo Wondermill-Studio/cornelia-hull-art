@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Models\User;
 use App\Security\PendingSignIn;
+use App\Security\SetUpLinks;
 use App\Security\SignInLimits;
 use App\Security\TrustedDevices;
 use Illuminate\Contracts\Auth\StatefulGuard;
@@ -41,9 +42,15 @@ use LogicException;
  *      RevokeAccess ends it.
  * 5. No app, but a passkey: the password alone is only one factor, so it
  *    does not sign in. She is told to use her passkey.
- * 6. Neither: a new person, or one whose two-factor an owner has reset.
- *    Signed in, and then held on the set-up screen (EnsureSecondFactor)
- *    until she has one.
+ * 6. Neither: a person who has not set up a second factor yet (after an
+ *    owner's reset, or made by studio:create-owner). The password alone is
+ *    enough only in a browser that has just opened a set-up link for this
+ *    account (SetUpLinks::claim, which uses the link up; security review
+ *    finding M-5). Then she is signed in and held on the set-up screen
+ *    (EnsureSecondFactor) until she has one. Otherwise she is refused with
+ *    SetUpLinks::REFUSED, which tells her what to do and says nothing a
+ *    correct password does not already say. It is not counted as a wrong
+ *    password: the password was right.
  */
 final class RedirectIfTwoFactorAuthenticatable extends FortifyRedirectIfTwoFactorAuthenticatable
 {
@@ -100,6 +107,12 @@ final class RedirectIfTwoFactorAuthenticatable extends FortifyRedirectIfTwoFacto
         if ($user->passkeys()->exists()) {
             throw ValidationException::withMessages([
                 Fortify::username() => [__('This account signs in with a passkey. Choose “Sign in with a passkey” above.')],
+            ]);
+        }
+
+        if (! SetUpLinks::claim($request, $user)) {
+            throw ValidationException::withMessages([
+                Fortify::username() => [__(SetUpLinks::REFUSED)],
             ]);
         }
 

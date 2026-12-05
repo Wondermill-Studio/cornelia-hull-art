@@ -5,9 +5,12 @@ namespace Tests\Feature\Access;
 use App\Enums\ActivityAction;
 use App\Enums\UserRole;
 use App\Models\ActivityLogEntry;
+use App\Models\SetUpLink;
 use App\Models\User;
+use App\Security\LinkToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
 use Symfony\Component\Console\Exception\InvalidOptionException;
@@ -35,21 +38,46 @@ class CreateOwnerCommandTest extends TestCase
         $this->assertSame(UserRole::Owner, $user->studioRole());
         $this->assertFalse($user->isDisabled());
 
-        $entry = ActivityLogEntry::query()->sole();
+        $entry = ActivityLogEntry::query()->where('action', ActivityAction::Created)->sole();
         $this->assertSame(ActivityAction::Created, $entry->action);
         $this->assertNull($entry->user_id);
         $this->assertStringNotContainsString('a-long-password', $entry->summary);
     }
 
-    public function test_the_new_owner_can_sign_in_and_use_the_studio(): void
+    public function test_the_new_owner_can_sign_in_with_the_printed_link_and_use_the_studio(): void
     {
-        $this->artisan('studio:create-owner')
-            ->expectsQuestion('Name', 'Ada Owner')
-            ->expectsQuestion('Email address', 'ada@example.com')
-            ->expectsQuestion('Password', 'a-long-password')
-            ->expectsQuestion('Password again', 'a-long-password')
-            ->assertSuccessful();
+        // The link's token, fixed so the test knows what was printed. Every
+        // other random string stays random.
+        $token = str_repeat('Ab3', 21).'Z';
+        Str::createRandomStringsUsing(fn (int $length): string => $length === LinkToken::LENGTH
+            ? $token
+            : substr(bin2hex(random_bytes($length)), 0, $length));
+        $link = route('set-up.open', ['token' => $token]);
 
+        try {
+            $this->artisan('studio:create-owner')
+                ->expectsQuestion('Name', 'Ada Owner')
+                ->expectsQuestion('Email address', 'ada@example.com')
+                ->expectsQuestion('Password', 'a-long-password')
+                ->expectsQuestion('Password again', 'a-long-password')
+                ->expectsOutput($link)
+                ->doesntExpectOutputToContain('a-long-password')
+                ->assertSuccessful();
+        } finally {
+            Str::createRandomStringsNormally();
+        }
+
+        // Only its hash is stored.
+        $this->assertSame(LinkToken::hash($token), SetUpLink::query()->sole()->token_hash);
+        $this->assertStringNotContainsString($token, ActivityLogEntry::query()->get()->toJson());
+
+        // The password alone does not get her in (security review M-5)...
+        $this->post(route('login.store'), ['email' => 'ada@example.com', 'password' => 'a-long-password'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // ...the printed link opened first does.
+        $this->get($link)->assertRedirect(route('login'));
         $this->post(route('login.store'), ['email' => 'ada@example.com', 'password' => 'a-long-password']);
 
         // Signed in, and held on the set-up screen until she has a second

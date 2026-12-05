@@ -8,6 +8,7 @@ use App\Enums\ActivityAction;
 use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Notifications\TwoFactorWasReset;
+use App\Security\SetUpLinks;
 use App\Security\SignInLimits;
 use App\Support\ActivityRecorder;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * An owner resets someone's two-factor sign-in, for a person who is locked
- * out (plan section 9, "Accounts"). The People screen (work package 11)
+ * out (plan section 9, "Accounts"). "Reset two-factor" on the People screen
  * calls this; it is the only way anyone changes another person's sign-in.
  *
  * Checked by UserPolicy::resetTwoFactor (owner only, never one's own) under
@@ -29,12 +30,14 @@ use Illuminate\Support\Facades\Gate;
  *   It would also block her: an account with a passkey and no app does not
  *   sign in with a password alone;
  * - every session ends and every trusted device is forgotten (RevokeAccess);
- * - it is logged, and she is emailed.
+ * - a new set-up link replaces any earlier one (SetUpLinks);
+ * - it is logged, and she is emailed the link.
  *
- * Her password is unchanged. She signs in with it and is taken straight to
- * set up two-factor again (EnsureSecondFactor). Until she does, the password
- * alone opens that set-up screen and nothing else: the owner should reset
- * only after speaking to her.
+ * Her password is unchanged, but the password alone no longer gets her in:
+ * she opens the emailed link, then signs in with her password, and is taken
+ * straight to set up two-factor again (EnsureSecondFactor). Someone who knows
+ * her password but cannot read her email gets nowhere (security review
+ * finding M-5).
  */
 final class ResetTwoFactor
 {
@@ -45,7 +48,7 @@ final class ResetTwoFactor
      */
     public function __invoke(User $actor, User $target): User
     {
-        $target = PeopleLock::run(function () use ($actor, $target): User {
+        [$target, $link] = PeopleLock::run(function () use ($actor, $target): array {
             $target = PeopleLock::fresh($target);
             $actor = PeopleLock::fresh($actor);
 
@@ -61,14 +64,20 @@ final class ResetTwoFactor
 
             ($this->revokeAccess)($target, RevocationReason::TwoFactorReset, actor: $actor);
 
+            $link = SetUpLinks::issue($target);
+
             ActivityRecorder::record(
                 ActivityAction::TwoFactorReset,
                 $target,
-                sprintf('%s: authenticator app, recovery codes and %s removed', $target->name, $passkeys === 1 ? '1 passkey' : "{$passkeys} passkeys"),
+                sprintf(
+                    '%s: authenticator app, recovery codes and %s removed; a set-up link was emailed',
+                    $target->name,
+                    $passkeys === 1 ? '1 passkey' : "{$passkeys} passkeys",
+                ),
                 $actor,
             );
 
-            return $target;
+            return [$target, $link];
         });
 
         // Codes may be tried again (SignInLimits): the reset is the owner's
@@ -77,7 +86,7 @@ final class ResetTwoFactor
 
         // After the transaction has committed, so no email is sent for a
         // reset that did not happen.
-        $target->notify(new TwoFactorWasReset);
+        $target->notify(new TwoFactorWasReset($link, now()->addHours(SetUpLinks::HOURS)));
 
         return $target;
     }

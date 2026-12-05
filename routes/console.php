@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Invitation;
+use App\Models\SetUpLink;
 use App\Models\TrustedDevice;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -9,6 +11,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Trusted devices whose 90 days are over are of no use: delete their rows
-// (App\Models\TrustedDevice::prunable).
-Schedule::command('model:prune', ['--model' => [TrustedDevice::class]])->daily();
+// Rows that are of no use any more, deleted daily: trusted devices whose 90
+// days are over, set-up links that have expired, and invitations a week after
+// their link expired (each model's prunable()).
+Schedule::command('model:prune', ['--model' => [TrustedDevice::class, SetUpLink::class, Invitation::class]])->daily();

@@ -5,11 +5,13 @@ use App\Http\Middleware\EnsureCanUseStudio;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SignOutDisabledAccounts;
+use App\Http\Middleware\StartSession;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession as LaravelStartSession;
 use Illuminate\Session\TokenMismatchException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -25,6 +27,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'themed' => ApplySiteTheme::class,
             'studio' => EnsureCanUseStudio::class,
+        ]);
+
+        // Keeps tokens in emailed links out of the stored session.
+        $middleware->web(replace: [
+            LaravelStartSession::class => StartSession::class,
         ]);
 
         $middleware->web(append: [

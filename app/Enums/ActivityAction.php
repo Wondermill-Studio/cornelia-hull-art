@@ -17,6 +17,10 @@ enum ActivityAction: string
     case PhotoReplaced = 'photo_replaced';
     case SettingsChanged = 'settings_changed';
     case PersonInvited = 'person_invited';
+    case InvitationResent = 'invitation_resent';
+    case InvitationCancelled = 'invitation_cancelled';
+    case InvitationAccepted = 'invitation_accepted';
+    case SetUpLinkSent = 'set_up_link_sent';
     case PersonDisabled = 'person_disabled';
     case PersonEnabled = 'person_enabled';
     case RoleChanged = 'role_changed';
@@ -47,6 +51,10 @@ enum ActivityAction: string
             self::PhotoReplaced => 'Replaced a photo',
             self::SettingsChanged => 'Changed site settings',
             self::PersonInvited => 'Invited a person',
+            self::InvitationResent => 'Sent an invitation again',
+            self::InvitationCancelled => 'Cancelled an invitation',
+            self::InvitationAccepted => 'Joined the studio',
+            self::SetUpLinkSent => 'Sent a set-up link',
             self::PersonDisabled => 'Disabled a person',
             self::PersonEnabled => 'Re-enabled a person',
             self::RoleChanged => 'Changed a role',

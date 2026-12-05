@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\StudioPermission;
+use App\Http\Controllers\Auth\InvitationController;
+use App\Http\Controllers\Auth\SetUpLinkController;
 use App\Http\Controllers\Settings\EmailController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -8,7 +10,9 @@ use App\Http\Controllers\Settings\TrustedDeviceController;
 use App\Http\Controllers\Studio\ActivityController;
 use App\Http\Controllers\Studio\ArtworkController;
 use App\Http\Controllers\Studio\HomeController;
+use App\Http\Controllers\Studio\InvitationController as StudioInvitationController;
 use App\Http\Controllers\Studio\PageController;
+use App\Http\Controllers\Studio\PeopleController;
 use App\Http\Controllers\Studio\ReferenceController;
 use App\Http\Controllers\Studio\SecureAccountController;
 use App\Http\Controllers\Studio\SessionController;
@@ -164,14 +168,36 @@ Route::prefix('studio')
                 });
             });
 
-        // A placeholder until work package 11 builds People, so the permission
-        // boundary is real and tested now. Every action in People needs a
-        // fresh password or passkey (plan section 9, "Accounts"): within
-        // config('auth.password_timeout').
+        // People: invitations, roles, disabling, the owner's reset of
+        // two-factor (work package 11). Every page and action needs a fresh
+        // password or passkey (plan section 9, "Accounts"): within
+        // config('auth.password_timeout'). Who may do what to whom is decided
+        // by App\Policies\UserPolicy inside the actions.
         Route::prefix('people')
             ->middleware([$needs(StudioPermission::ManagePeople), 'password.confirm'])
             ->group(function () {
-                Route::inertia('/', 'studio/people')->name('studio.people');
+                Route::get('/', [PeopleController::class, 'index'])->name('studio.people');
+
+                Route::post('invitations', [StudioInvitationController::class, 'store'])
+                    ->middleware('throttle:10,1')
+                    ->name('studio.people.invitations.store');
+                Route::post('invitations/{invitation}/resend', [StudioInvitationController::class, 'resend'])
+                    ->whereNumber('invitation')
+                    ->middleware('throttle:10,1')
+                    ->name('studio.people.invitations.resend');
+                Route::delete('invitations/{invitation}', [StudioInvitationController::class, 'cancel'])
+                    ->whereNumber('invitation')
+                    ->name('studio.people.invitations.cancel');
+
+                Route::prefix('{person}')->whereNumber('person')->group(function () {
+                    Route::put('role', [PeopleController::class, 'changeRole'])->name('studio.people.role');
+                    Route::post('disable', [PeopleController::class, 'disable'])->name('studio.people.disable');
+                    Route::post('enable', [PeopleController::class, 'enable'])->name('studio.people.enable');
+                    Route::post('reset-two-factor', [PeopleController::class, 'resetTwoFactor'])->name('studio.people.reset-two-factor');
+                    Route::post('set-up-link', [PeopleController::class, 'sendSetUpLink'])
+                        ->middleware('throttle:10,1')
+                        ->name('studio.people.set-up-link');
+                });
             });
 
         // Who changed what: read-only.
@@ -189,6 +215,22 @@ Route::get('account/email/confirm/{id}/{hash}', [EmailController::class, 'confir
     ->middleware(['auth', SignOutDisabledAccounts::class, 'signed', 'throttle:6,1'])
     ->whereNumber('id')
     ->name('email-change.confirm');
+
+// Emailed links for people who cannot sign in yet (work package 11): an
+// invitation, and the set-up link after an owner's reset. Outside the studio
+// group because whoever opens them has no usable session. Each address with a
+// token redirects at once to one without it. Rate-limited per network address
+// (FortifyServiceProvider::configureRateLimiting).
+Route::middleware('throttle:emailed-links')->group(function () {
+    Route::get('invitation/{token}', [InvitationController::class, 'open'])->name('invitation.open');
+    Route::get('invitation', [InvitationController::class, 'show'])->name('invitation.show');
+    Route::get('set-up/{token}', [SetUpLinkController::class, 'open'])->name('set-up.open');
+    Route::get('set-up', [SetUpLinkController::class, 'show'])->name('set-up.show');
+});
+
+Route::post('invitation', [InvitationController::class, 'accept'])
+    ->middleware('throttle:accept-invitation')
+    ->name('invitation.accept');
 
 Route::get('.well-known/passkey-endpoints', function () {
     return response()->json([

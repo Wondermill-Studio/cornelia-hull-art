@@ -1,0 +1,339 @@
+import { router } from '@inertiajs/react';
+import { KeyRound, Mail, Power, PowerOff, UserCog } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { ConfirmDialog, ItemListRow } from '@/components/studio';
+import { PersonStateLabel } from '@/components/studio/people/person-state';
+import { RoleChoices } from '@/components/studio/people/role-choices';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+    disable,
+    enable,
+    resetTwoFactor,
+    role as changeRole,
+    setUpLink,
+} from '@/routes/studio/people';
+import type { PersonRow, StudioRole } from '@/types';
+
+/** People actions keep their refusals apart from the invitation form. */
+export const PEOPLE_ERROR_BAG = 'people';
+
+type Props = {
+    person: PersonRow;
+    busy: boolean;
+    onBusy: (busy: boolean) => void;
+    /** A refusal from the server, in words, to show above the list. */
+    onRefused: (message: string) => void;
+};
+
+/**
+ * One person: who they are, their role and state, whether two-factor sign-in
+ * is set up, and the actions the server allows the person looking, each
+ * behind a question that says what will happen. What is not allowed is said
+ * in words instead.
+ */
+export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
+    const act = (
+        url: string,
+        method: 'post' | 'put',
+        data: object,
+        done: string,
+    ) =>
+        router.visit(url, {
+            method,
+            data: data as Record<string, string>,
+            errorBag: PEOPLE_ERROR_BAG,
+            preserveScroll: true,
+            onStart: () => onBusy(true),
+            onFinish: () => onBusy(false),
+            onError: (errors) =>
+                onRefused(
+                    Object.values(errors)[0] ??
+                        'That could not be done. Please try again.',
+                ),
+            onSuccess: () => toast.success(done),
+        });
+
+    const reasons = Array.from(
+        new Set(
+            [
+                person.note,
+                person.roleReason,
+                person.disable?.allowed === false
+                    ? person.disable.reason
+                    : null,
+                person.enable?.allowed === false ? person.enable.reason : null,
+            ].filter((reason): reason is string => Boolean(reason)),
+        ),
+    );
+
+    const twoFactorWords = person.twoFactor
+        ? 'Two-factor sign-in is set up'
+        : person.setUpLink === null
+          ? 'Two-factor sign-in is not set up yet'
+          : person.setUpLink.expired
+            ? 'Two-factor sign-in is not set up yet. Their set-up link has expired'
+            : `Two-factor sign-in is not set up yet. Their set-up link works until ${person.setUpLink.expiresAt}`;
+
+    return (
+        <ItemListRow
+            title={
+                <>
+                    {person.name}
+                    {person.isYou && (
+                        <span className="font-normal text-muted-foreground">
+                            {' '}
+                            (you)
+                        </span>
+                    )}
+                </>
+            }
+            meta={<span className="break-all">{person.email}</span>}
+            aside={
+                <PersonStateLabel
+                    state={person.disabled ? 'disabled' : 'active'}
+                />
+            }
+        >
+            <div className="space-y-3" data-test={`person-${person.id}`}>
+                <p className="text-base">
+                    <span className="font-semibold">{person.roleLabel}</span>
+                    <span className="text-muted-foreground">
+                        {' · '}
+                        {twoFactorWords}
+                    </span>
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2 [&_[data-slot=button]]:text-base">
+                    {person.roles.length > 0 && (
+                        <RoleDialog
+                            person={person}
+                            busy={busy}
+                            onChoose={(role, label) =>
+                                act(
+                                    changeRole.url(person.id),
+                                    'put',
+                                    { role },
+                                    `${person.name} is now an ${label.toLowerCase()}.`,
+                                )
+                            }
+                        />
+                    )}
+
+                    {person.disable?.allowed && (
+                        <ConfirmDialog
+                            trigger={
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={busy}
+                                    aria-label={`Disable ${person.name}…`}
+                                >
+                                    <PowerOff aria-hidden="true" />
+                                    Disable…
+                                </Button>
+                            }
+                            title={`Disable ${person.name}’s account?`}
+                            description={`${person.name} is signed out everywhere at once and cannot sign in until the account is turned back on. Nothing they made is removed.`}
+                            confirmLabel="Disable the account"
+                            tone="destructive"
+                            onConfirm={() =>
+                                act(
+                                    disable.url(person.id),
+                                    'post',
+                                    {},
+                                    `${person.name}’s account is disabled.`,
+                                )
+                            }
+                        />
+                    )}
+
+                    {person.enable?.allowed && (
+                        <ConfirmDialog
+                            trigger={
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={busy}
+                                    aria-label={`Turn ${person.name}’s account back on…`}
+                                >
+                                    <Power aria-hidden="true" />
+                                    Turn back on…
+                                </Button>
+                            }
+                            title={`Turn ${person.name}’s account back on?`}
+                            description={`${person.name} can sign in again with their password and second step. Devices they trusted before stay forgotten.`}
+                            confirmLabel="Turn it back on"
+                            onConfirm={() =>
+                                act(
+                                    enable.url(person.id),
+                                    'post',
+                                    {},
+                                    `${person.name}’s account is on again.`,
+                                )
+                            }
+                        />
+                    )}
+
+                    {person.resetTwoFactor?.allowed && (
+                        <ConfirmDialog
+                            trigger={
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={busy}
+                                    aria-label={`Reset ${person.name}’s two-factor sign-in…`}
+                                >
+                                    <KeyRound aria-hidden="true" />
+                                    Reset two-factor…
+                                </Button>
+                            }
+                            title={`Reset ${person.name}’s two-factor sign-in?`}
+                            description={`Their authenticator app, recovery codes and passkeys are removed, and they are signed out everywhere. They are emailed a link to set up a new second step; their password stays the same. Do this only after speaking to ${person.name}.`}
+                            confirmLabel="Reset two-factor sign-in"
+                            tone="destructive"
+                            onConfirm={() =>
+                                act(
+                                    resetTwoFactor.url(person.id),
+                                    'post',
+                                    {},
+                                    `Two-factor sign-in is reset. ${person.name} has been emailed a set-up link.`,
+                                )
+                            }
+                        />
+                    )}
+
+                    {person.sendSetUpLink?.allowed && (
+                        <ConfirmDialog
+                            trigger={
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={busy}
+                                    aria-label={`Send ${person.name} a new set-up link…`}
+                                >
+                                    <Mail aria-hidden="true" />
+                                    Send a new set-up link…
+                                </Button>
+                            }
+                            title={`Send ${person.name} a new set-up link?`}
+                            description={`${person.name} is emailed a new link to finish setting up their sign-in. Any link sent before stops working.`}
+                            confirmLabel="Send the link"
+                            onConfirm={() =>
+                                act(
+                                    setUpLink.url(person.id),
+                                    'post',
+                                    {},
+                                    `A new set-up link was emailed to ${person.name}.`,
+                                )
+                            }
+                        />
+                    )}
+                </div>
+
+                {reasons.length > 0 && (
+                    <ul
+                        className="space-y-1 text-base text-muted-foreground"
+                        data-test="reasons"
+                    >
+                        {reasons.map((reason) => (
+                            <li key={reason}>{reason}</li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+        </ItemListRow>
+    );
+}
+
+/**
+ * "Change role…": the roles the server allows for this person, one chosen,
+ * then confirmed.
+ */
+function RoleDialog({
+    person,
+    busy,
+    onChoose,
+}: {
+    person: PersonRow;
+    busy: boolean;
+    onChoose: (role: StudioRole, label: string) => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const [chosen, setChosen] = useState<StudioRole | null>(null);
+    const label = person.roles.find((role) => role.value === chosen)?.label;
+
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(value) => {
+                setOpen(value);
+                setChosen(null);
+            }}
+        >
+            <DialogTrigger asChild>
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    aria-label={`Change ${person.name}’s role…`}
+                >
+                    <UserCog aria-hidden="true" />
+                    Change role…
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="gap-6 sm:max-w-xl">
+                <DialogHeader className="gap-3 pr-8 text-left">
+                    <DialogTitle className="text-2xl leading-snug">
+                        Change {person.name}’s role
+                    </DialogTitle>
+                    <DialogDescription className="text-base text-muted-foreground">
+                        Now: {person.roleLabel}. The change applies the next
+                        time they open a page.
+                    </DialogDescription>
+                </DialogHeader>
+                <RoleChoices
+                    legend="What may they do?"
+                    name={`role-${person.id}`}
+                    roles={person.roles}
+                    value={chosen}
+                    onChange={setChosen}
+                />
+                <DialogFooter className="gap-3 [&_[data-slot=button]]:text-base">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        onClick={() => setOpen(false)}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        type="button"
+                        size="lg"
+                        disabled={chosen === null || busy}
+                        onClick={() => {
+                            if (chosen !== null && label !== undefined) {
+                                onChoose(chosen, label);
+                                setOpen(false);
+                            }
+                        }}
+                    >
+                        {label
+                            ? `Make them an ${label.toLowerCase()}`
+                            : 'Change role'}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}

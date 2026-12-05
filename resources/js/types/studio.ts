@@ -1,4 +1,5 @@
 import type { StudioStatus } from '@/components/studio/status-label';
+import type { StudioRole } from './auth';
 
 /** One piece as the studio's lists receive it (App\Support\Studio\ArtworkSummary). */
 export type ArtworkSummary = {
@@ -69,4 +70,51 @@ export type ActivityRow = {
     summary: string;
     /** The screen of the item it is about, when that screen exists. */
     url: string | null;
+};
+
+/** Whether the person looking may do something, and if not, why, in words. */
+export type PeopleDecision = {
+    allowed: boolean;
+    reason: string | null;
+};
+
+/** One person on the People screen (App\Http\Controllers\Studio\PeopleController). */
+export type PersonRow = {
+    id: number;
+    name: string;
+    email: string;
+    role: StudioRole | null;
+    roleLabel: string;
+    disabled: boolean;
+    /** Has an authenticator app or a passkey. */
+    twoFactor: boolean;
+    /** Their set-up link, if they have no second factor and one was sent. */
+    setUpLink: { expiresAt: string; expired: boolean } | null;
+    isYou: boolean;
+    /** Why nothing can be done to this person here, if so. */
+    note: string | null;
+    /** The roles they may be given now (never their current one). */
+    roles: { value: StudioRole; label: string }[];
+    /** Why their role cannot be changed, when `roles` is empty. */
+    roleReason: string | null;
+    /** Null when it does not apply (enable for someone enabled, and so on). */
+    disable: PeopleDecision | null;
+    enable: PeopleDecision | null;
+    resetTwoFactor: PeopleDecision | null;
+    sendSetUpLink: PeopleDecision | null;
+};
+
+/** One invitation not yet accepted or cancelled. */
+export type InvitationRow = {
+    id: number;
+    name: string;
+    email: string;
+    roleLabel: string;
+    invitedBy: string | null;
+    sentAt: string;
+    /** When the link stops (or stopped) working, in words. */
+    expiresAt: string;
+    expired: boolean;
+    resend: PeopleDecision;
+    cancel: PeopleDecision;
 };

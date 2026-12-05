@@ -65,7 +65,7 @@ class ActivityRecorderTest extends TestCase
         $values = array_map(fn (ActivityAction $a) => $a->value, ActivityAction::cases());
 
         $this->assertSame($values, array_values(array_unique($values)));
-        $this->assertCount(26, $values);
+        $this->assertCount(30, $values);
         foreach (ActivityAction::cases() as $action) {
             $this->assertNotSame('', $action->label());
             $this->assertLessThanOrEqual(60, strlen($action->value));

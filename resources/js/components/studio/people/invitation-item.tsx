@@ -1,0 +1,133 @@
+import { router } from '@inertiajs/react';
+import { Send, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { ConfirmDialog, ItemListRow } from '@/components/studio';
+import { PEOPLE_ERROR_BAG } from '@/components/studio/people/person-item';
+import { PersonStateLabel } from '@/components/studio/people/person-state';
+import { Button } from '@/components/ui/button';
+import { cancel, resend } from '@/routes/studio/people/invitations';
+import type { InvitationRow } from '@/types';
+
+type Props = {
+    invitation: InvitationRow;
+    busy: boolean;
+    onBusy: (busy: boolean) => void;
+    onRefused: (message: string) => void;
+};
+
+/**
+ * Someone invited who has not joined yet: send the invitation again (a new
+ * link; the old one stops working) or cancel it.
+ */
+export function InvitationItem({ invitation, busy, onBusy, onRefused }: Props) {
+    const options = (done: string) => ({
+        errorBag: PEOPLE_ERROR_BAG,
+        preserveScroll: true,
+        onStart: () => onBusy(true),
+        onFinish: () => onBusy(false),
+        onError: (errors: Record<string, string>) =>
+            onRefused(
+                Object.values(errors)[0] ??
+                    'That could not be done. Please try again.',
+            ),
+        onSuccess: () => toast.success(done),
+    });
+
+    const reasons = Array.from(
+        new Set(
+            [
+                invitation.resend.allowed ? null : invitation.resend.reason,
+                invitation.cancel.allowed ? null : invitation.cancel.reason,
+            ].filter((reason): reason is string => Boolean(reason)),
+        ),
+    );
+
+    return (
+        <ItemListRow
+            title={invitation.name}
+            meta={<span className="break-all">{invitation.email}</span>}
+            aside={
+                <PersonStateLabel
+                    state={invitation.expired ? 'expired' : 'invited'}
+                />
+            }
+        >
+            <div
+                className="space-y-3"
+                data-test={`invitation-${invitation.id}`}
+            >
+                <p className="text-base">
+                    <span className="font-semibold">
+                        {invitation.roleLabel}
+                    </span>
+                    <span className="text-muted-foreground">
+                        {invitation.invitedBy &&
+                            ` · Invited by ${invitation.invitedBy}`}
+                        {invitation.expired
+                            ? ` · The link stopped working on ${invitation.expiresAt}`
+                            : ` · The link works until ${invitation.expiresAt}`}
+                    </span>
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2 [&_[data-slot=button]]:text-base">
+                    {invitation.resend.allowed && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy}
+                            aria-label={`Send the invitation to ${invitation.name} again`}
+                            onClick={() =>
+                                router.post(
+                                    resend.url(invitation.id),
+                                    {},
+                                    options(
+                                        `The invitation was sent again to ${invitation.email}. The earlier link no longer works.`,
+                                    ),
+                                )
+                            }
+                        >
+                            <Send aria-hidden="true" />
+                            Send again
+                        </Button>
+                    )}
+
+                    {invitation.cancel.allowed && (
+                        <ConfirmDialog
+                            trigger={
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={busy}
+                                    aria-label={`Cancel the invitation to ${invitation.name}…`}
+                                >
+                                    <X aria-hidden="true" />
+                                    Cancel invitation…
+                                </Button>
+                            }
+                            title={`Cancel the invitation to ${invitation.name}?`}
+                            description="The link in the email stops working. You can invite them again later."
+                            confirmLabel="Cancel the invitation"
+                            cancelLabel="Keep it"
+                            onConfirm={() =>
+                                router.delete(
+                                    cancel.url(invitation.id),
+                                    options(
+                                        `The invitation to ${invitation.name} is cancelled.`,
+                                    ),
+                                )
+                            }
+                        />
+                    )}
+                </div>
+
+                {reasons.length > 0 && (
+                    <ul className="space-y-1 text-base text-muted-foreground">
+                        {reasons.map((reason) => (
+                            <li key={reason}>{reason}</li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+        </ItemListRow>
+    );
+}

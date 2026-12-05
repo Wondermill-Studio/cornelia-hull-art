@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Models\Page;
 use App\Models\TrustedDevice;
 use App\Models\User;
+use App\Security\SetUpLinks;
 use App\Security\TrustedDevices;
 use App\Support\ActivityRecorder;
 use App\Support\StudioRoles;
@@ -132,6 +133,12 @@ final class BrowserFixturesController
      * `twoFactor` is false (then the studio holds them on the set-up
      * screen). Returns the test-only password's account, its app key and
      * recovery codes: this instance's throw-away values, like the password.
+     *
+     * A person without an app also gets a set-up link (setUpUrl), made by the
+     * real App\Security\SetUpLinks, as an owner's reset would email it: the
+     * password alone does not sign such an account in (security review
+     * finding M-5), so a test opens the link first. It is returned here
+     * instead of emailed, like the app key.
      */
     public function createPerson(Request $request): JsonResponse
     {
@@ -184,6 +191,7 @@ final class BrowserFixturesController
             'email' => $person->email,
             'totpSecret' => $secret,
             'recoveryCodes' => $codes,
+            'setUpUrl' => $secret === null ? SetUpLinks::issue($person) : null,
         ], 201);
     }
 

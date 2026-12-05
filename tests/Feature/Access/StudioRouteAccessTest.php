@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Http\Middleware\EnsureCanUseStudio;
 use App\Http\Middleware\EnsureSecondFactor;
 use App\Http\Middleware\SignOutDisabledAccounts;
+use App\Models\Invitation;
 use App\Models\Page;
 use App\Models\Subject;
 use App\Models\TrustedDevice;
@@ -70,6 +71,13 @@ class StudioRouteAccessTest extends TestCase
         'studio.site-settings.subjects.destroy' => ['subject' => 'subject'],
         'studio.site-settings.subjects.restore' => ['subject' => 'trashed subject'],
         'trusted-devices.destroy' => ['device' => 'trusted device'],
+        'studio.people.invitations.resend' => ['invitation' => 'invitation'],
+        'studio.people.invitations.cancel' => ['invitation' => 'invitation'],
+        'studio.people.role' => ['person' => 'person'],
+        'studio.people.disable' => ['person' => 'person'],
+        'studio.people.enable' => ['person' => 'disabled person'],
+        'studio.people.reset-two-factor' => ['person' => 'person'],
+        'studio.people.set-up-link' => ['person' => 'person without a second factor'],
     ];
 
     /** @var array<string, Model> */
@@ -101,6 +109,8 @@ class StudioRouteAccessTest extends TestCase
         'studio.site-settings.subjects.store' => ['name' => 'Changed by a refused request'],
         'studio.site-settings.subjects.update' => ['name' => 'Changed by a refused request'],
         'studio.site-settings.subjects.move' => ['direction' => 'down'],
+        'studio.people.invitations.store' => ['name' => 'Invited By A Refused Request', 'email' => 'refused-invite@example.com', 'role' => 'editor'],
+        'studio.people.role' => ['role' => 'administrator'],
     ];
 
     private const ROLES = ['owner', 'administrator', 'editor'];
@@ -118,7 +128,10 @@ class StudioRouteAccessTest extends TestCase
             'studio/signed-in-again', 'studio/site-settings/subjects', 'studio/site-settings/subjects/{subject}',
             'studio/site-settings/subjects/{subject}/move', 'studio/site-settings/subjects/{subject}/restore',
             'studio/secure-your-account', 'studio/account/email', 'studio/account/trusted-devices',
-            'studio/account/trusted-devices/{device}'] as $expected) {
+            'studio/account/trusted-devices/{device}', 'studio/people/invitations',
+            'studio/people/invitations/{invitation}', 'studio/people/invitations/{invitation}/resend',
+            'studio/people/{person}/role', 'studio/people/{person}/disable', 'studio/people/{person}/enable',
+            'studio/people/{person}/reset-two-factor', 'studio/people/{person}/set-up-link'] as $expected) {
             $this->assertContains($expected, $uris);
         }
     }
@@ -232,6 +245,38 @@ class StudioRouteAccessTest extends TestCase
         $owner = User::factory()->owner()->create();
 
         $this->actingAs($owner)->get('/studio/people')->assertRedirect(route('password.confirm'));
+    }
+
+    /**
+     * Every People route, page and action alike, asks those allowed in for a
+     * fresh password or passkey (D-088), and changes nothing without one.
+     */
+    public function test_every_people_route_needs_fresh_authentication_and_does_nothing_without_it(): void
+    {
+        $routes = $this->studioRoutes()->filter(fn (RoutingRoute $route) => str_starts_with($route->uri(), 'studio/people'));
+        $this->assertGreaterThanOrEqual(9, $routes->count());
+
+        foreach (['owner', 'administrator'] as $role) {
+            $actor = User::factory()->withRole(UserRole::from($role))->create();
+
+            foreach ($routes as $route) {
+                $this->assertContains('password.confirm', $route->gatherMiddleware(), "/{$route->uri()} does not ask for a fresh password.");
+                $url = $this->urlFor($route);
+
+                foreach (array_diff($route->methods(), ['HEAD']) as $method) {
+                    $before = $this->snapshot();
+                    $this->app['auth']->forgetGuards();
+                    $this->flushSession();
+
+                    $this->actingAs($actor)
+                        ->withSession(['auth.password_confirmed_at' => time() - 901])
+                        ->{strtolower($method)}($url, self::PAYLOADS[$route->getName()] ?? [])
+                        ->assertRedirect(route('password.confirm'));
+
+                    $this->assertSame($before, $this->snapshot(), "{$method} {$url} as {$role} changed something without a fresh password.");
+                }
+            }
+        }
     }
 
     /**
@@ -363,6 +408,10 @@ class StudioRouteAccessTest extends TestCase
             'subject' => Subject::factory()->create(),
             'trashed subject' => Subject::factory()->trashed()->create(),
             'trusted device' => TrustedDevice::factory()->create(),
+            'invitation' => Invitation::factory()->create(),
+            'person' => User::factory()->editor()->create(),
+            'disabled person' => User::factory()->editor()->disabled()->create(),
+            'person without a second factor' => User::factory()->editor()->withoutTwoFactor()->create(),
         };
     }
 
@@ -383,6 +432,9 @@ class StudioRouteAccessTest extends TestCase
             'subjects' => DB::table('subjects')->orderBy('id')->get()->toJson(),
             'settings' => DB::table('settings')->orderBy('key')->get()->toJson(),
             'trusted devices' => DB::table('trusted_devices')->orderBy('id')->get()->toJson(),
+            'invitations' => DB::table('invitations')->orderBy('id')->get()->toJson(),
+            'set-up links' => DB::table('set_up_links')->orderBy('id')->get()->toJson(),
+            'passkeys' => DB::table('passkeys')->orderBy('id')->get()->toJson(),
         ];
     }
 }

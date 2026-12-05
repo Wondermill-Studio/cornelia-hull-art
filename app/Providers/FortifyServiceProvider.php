@@ -187,6 +187,15 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by(SignInLimits::addressKey($request->input(Fortify::username())).'|'.$request->ip());
         });
 
+        // Opening an emailed link (an invitation or a set-up link), and
+        // accepting an invitation, per network address. The tokens cannot be
+        // guessed (LinkToken: about 381 bits), so these only keep anyone from
+        // hammering the routes; sixty a minute is far above what a person
+        // opening her email does, and lets the browser tests, all from one
+        // address, run in parallel.
+        RateLimiter::for('emailed-links', fn (Request $request) => Limit::perMinute(60)->by('emailed-links|'.$request->ip()));
+        RateLimiter::for('accept-invitation', fn (Request $request) => Limit::perMinute(10)->by('accept-invitation|'.$request->ip()));
+
         RateLimiter::for('passkeys', function (Request $request) {
             return Limit::perMinute(10)->by(
                 ($request->input('credential.id') ?: $request->session()->getId()).'|'.$request->ip(),

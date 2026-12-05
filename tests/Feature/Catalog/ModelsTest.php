@@ -29,15 +29,17 @@ class ModelsTest extends TestCase
 
     public function test_the_tables_and_columns_of_the_plan_exist_and_the_banned_ones_do_not(): void
     {
-        foreach (['categories', 'subjects', 'artwork_subject', 'artworks', 'print_options', 'pages', 'settings', 'activity_log', 'trusted_devices'] as $table) {
+        foreach (['categories', 'subjects', 'artwork_subject', 'artworks', 'print_options', 'pages', 'settings', 'activity_log', 'trusted_devices', 'invitations', 'set_up_links'] as $table) {
             $this->assertTrue(Schema::hasTable($table), $table);
         }
         $this->assertTrue(Schema::hasColumns('artworks', ['category_id', 'title', 'slug', 'summary', 'description', 'status', 'availability', 'year', 'medium', 'support', 'dimensions', 'price_cents', 'is_featured', 'sort_order', 'private_note', 'source_ref', 'lock_version', 'published_at', 'created_at', 'updated_at', 'deleted_at']));
         $this->assertTrue(Schema::hasColumns('pages', ['title', 'slug', 'intro', 'body', 'meta_description', 'status', 'is_system', 'lock_version', 'deleted_at']));
         $this->assertTrue(Schema::hasColumns('users', ['disabled_at', 'pending_email', 'pending_email_requested_at']));
         $this->assertTrue(Schema::hasColumns('trusted_devices', ['user_id', 'token_hash', 'label', 'ip_address', 'last_used_at', 'expires_at']));
+        $this->assertTrue(Schema::hasColumns('invitations', ['name', 'email', 'role', 'token_hash', 'invited_by', 'expires_at', 'accepted_at', 'cancelled_at']));
+        $this->assertTrue(Schema::hasColumns('set_up_links', ['user_id', 'token_hash', 'expires_at']));
         $this->assertFalse(Schema::hasColumn('artworks', 'kind'));
-        foreach (['spins', 'orders', 'order_items', 'inquiries', 'artwork_holds', 'commission_themes', 'media', 'invitations'] as $table) {
+        foreach (['spins', 'orders', 'order_items', 'inquiries', 'artwork_holds', 'commission_themes', 'media'] as $table) {
             $this->assertFalse(Schema::hasTable($table), "{$table} belongs to a later package");
         }
     }

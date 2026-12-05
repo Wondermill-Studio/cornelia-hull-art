@@ -1,0 +1,33 @@
+<?php
+
+namespace Tests\Feature\Testing;
+
+use App\Models\Page;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
+
+/**
+ * The browser tests' fixture routes (App\Testing\BrowserFixturesController)
+ * exist only in the isolated browser-testing instance, never here, in
+ * development or in production.
+ */
+class BrowserFixtureRoutesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_the_fixture_routes_do_not_exist_outside_the_browser_testing_instance(): void
+    {
+        $fixtureRoutes = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn (RoutingRoute $route) => str_starts_with($route->uri(), 'e2e'));
+
+        $this->assertCount(0, $fixtureRoutes);
+
+        $page = Page::factory()->create();
+
+        $this->postJson('/e2e/fixtures/pages', ['title' => 'X'])->assertNotFound();
+        $this->getJson("/e2e/fixtures/pages/{$page->id}")->assertNotFound();
+        $this->patchJson("/e2e/fixtures/pages/{$page->id}", ['title' => 'X'])->assertNotFound();
+    }
+}

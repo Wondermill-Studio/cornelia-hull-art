@@ -1,0 +1,320 @@
+import { router, usePage } from '@inertiajs/react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { addHistoryGuard } from '@/lib/saving/history-guard';
+import { recoveryKey } from '@/lib/saving/recovery';
+import type { RecordKey } from '@/lib/saving/recovery';
+import type {
+    ActionResult,
+    RecordSaveQueue as Queue,
+    SaveMode,
+    SaverSnapshot,
+    Values,
+} from '@/lib/saving/save-queue';
+import { RecordSaveQueue } from '@/lib/saving/save-queue';
+import type { RecordState } from '@/lib/saving/transport';
+import { session, signedInAgain } from '@/routes/studio';
+
+/**
+ * The editor's side of the save contract, for any record (plan section 7,
+ * "Autosave and recovery"). One queue per record (save-queue.ts) owns the
+ * values; this hook connects it to the screen, the browser and Inertia.
+ *
+ *     const saver = useRecordSaver<PieceValues>({
+ *         record: { type: 'artwork', id: piece.id },
+ *         noun: 'piece',
+ *         initial: piece,                    // { lock_version, values, status, … }
+ *         saveUrl: save.url(piece.id),
+ *         modeFor: (record) => (record.status === 'draft' ? 'auto' : 'manual'),
+ *     });
+ *
+ *     <Field label="Title" error={saver.errors.title}>
+ *         <Input value={saver.values.title} onChange={(e) => saver.set('title', e.target.value)} />
+ *     </Field>
+ *     <ActionBar status={<SaveState status={saver.status} detail={saver.detail} onRetry={saver.canRetry ? saver.retryNow : undefined} />}>…</ActionBar>
+ *     <RecordSaverDialogs saver={saver} />
+ *
+ * It also: retries when the connection returns or she has signed in again
+ * in another tab; asks before she leaves with changes that are not saved
+ * (Inertia visits, the browser's Back, closing the tab); and offers back
+ * recovery data from an earlier visit.
+ */
+
+export type LeaveRequest = {
+    /** discard: published changes would be lost. unsaved: a draft could not be saved first. */
+    kind: 'discard' | 'unsaved';
+    leave: () => void;
+    stay: () => void;
+};
+
+export type RecordSaverOptions<V extends Values> = {
+    record: RecordKey;
+    noun: string;
+    initial: RecordState<V>;
+    saveUrl: string;
+    modeFor: (record: RecordState<V>) => SaveMode;
+};
+
+export type RecordSaver<V extends Values> = SaverSnapshot<V> & {
+    set: Queue<V>['set'];
+    setValues: Queue<V>['setValues'];
+    save: () => Promise<boolean>;
+    flush: () => Promise<boolean>;
+    discard: () => V;
+    canDiscard: boolean;
+    retryNow: () => void;
+    /** Whether "Try now" is worth offering. */
+    canRetry: boolean;
+    action: (url: string) => Promise<ActionResult>;
+    showLatest: () => V;
+    keepMine: () => void;
+    restoreRecovery: () => void;
+    discardRecovery: () => void;
+    /** Opens signing in again in a new tab; see SessionController. */
+    signInAgain: () => void;
+    signInUrl: string;
+    leave: LeaveRequest | null;
+    noun: string;
+};
+
+/** Signing in again in another tab says so on this channel. */
+export const SESSION_CHANNEL = 'studio-session';
+
+export function useRecordSaver<V extends Values>(
+    options: RecordSaverOptions<V>,
+): RecordSaver<V> {
+    const { auth } = usePage().props;
+    const userId = auth.user.id;
+
+    const [queue] = useState(
+        () =>
+            new RecordSaveQueue<V>({
+                saveUrl: options.saveUrl,
+                sessionUrl: session.url(),
+                initial: options.initial,
+                modeFor: options.modeFor,
+                userId,
+                recoveryKey: recoveryKey(userId, options.record),
+                noun: options.noun,
+            }),
+    );
+
+    const snapshot = useSyncExternalStore(
+        queue.subscribe,
+        queue.getSnapshot,
+        queue.getSnapshot,
+    );
+
+    useEffect(() => {
+        queue.start();
+
+        return () => queue.dispose();
+    }, [queue]);
+
+    useReconnect(queue);
+
+    const leave = useLeaveGuard(queue);
+
+    const signInUrl = signedInAgain.url();
+
+    return {
+        ...snapshot,
+        set: queue.set,
+        setValues: queue.setValues,
+        save: queue.save,
+        flush: queue.flush,
+        discard: queue.discard,
+        canDiscard: snapshot.dirty && !snapshot.busy && queue.canDiscard(),
+        retryNow: queue.retryNow,
+        canRetry:
+            snapshot.problem === 'offline' ||
+            snapshot.problem === 'server' ||
+            snapshot.problem === 'failed',
+        action: queue.action,
+        showLatest: queue.showLatest,
+        keepMine: queue.keepMine,
+        restoreRecovery: queue.restoreRecovery,
+        discardRecovery: queue.discardRecovery,
+        signInAgain: () => {
+            // A tab of its own keeps this one, and what she typed, as it is.
+            // Named, so pressing it twice reuses the same tab.
+            window.open(signInUrl, 'studio-sign-in');
+        },
+        signInUrl,
+        leave,
+        noun: options.noun,
+    };
+}
+
+/**
+ * Tries again at once when the connection comes back, when she has signed
+ * in again in another tab, and when she comes back to this tab.
+ */
+function useReconnect<V extends Values>(queue: Queue<V>): void {
+    useEffect(() => {
+        const retryIfWaiting = () => {
+            const { problem } = queue.getSnapshot();
+
+            if (
+                problem === 'offline' ||
+                problem === 'server' ||
+                problem === 'signed-out' ||
+                problem === 'other-user'
+            ) {
+                queue.retryNow();
+            }
+        };
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') {
+                retryIfWaiting();
+            }
+        };
+
+        window.addEventListener('online', retryIfWaiting);
+        window.addEventListener('focus', retryIfWaiting);
+        document.addEventListener('visibilitychange', onVisible);
+
+        let channel: BroadcastChannel | null = null;
+
+        try {
+            channel = new BroadcastChannel(SESSION_CHANNEL);
+            channel.onmessage = retryIfWaiting;
+        } catch {
+            // Focus and "Try now" still work.
+        }
+
+        return () => {
+            window.removeEventListener('online', retryIfWaiting);
+            window.removeEventListener('focus', retryIfWaiting);
+            document.removeEventListener('visibilitychange', onVisible);
+            channel?.close();
+        };
+    }, [queue]);
+}
+
+/**
+ * Asks before she leaves with changes that are not stored (plan section 7):
+ *
+ * - manual mode (published) with changes: "Discard changes" or stay;
+ * - auto mode (draft): saves first and goes on; if that cannot be done now,
+ *   she is told, and recovery data stays.
+ *
+ * Covers Inertia visits (links, the menu, Sign out), the browser's Back and
+ * Forward between studio screens, and closing or reloading the tab (there
+ * only the browser's own question can be asked).
+ */
+function useLeaveGuard<V extends Values>(queue: Queue<V>): LeaveRequest | null {
+    const [request, setRequest] = useState<LeaveRequest | null>(null);
+
+    useEffect(() => {
+        // Once she has chosen to leave, let the navigation through, until
+        // she changes something again.
+        let letThrough = false;
+        let lastValues = queue.getSnapshot().values;
+        // This screen's history entry, to go back to when Back is stopped.
+        let entryState: unknown = window.history.state;
+        let entryUrl = window.location.href;
+
+        const unsubscribe = queue.subscribe(() => {
+            const { values } = queue.getSnapshot();
+
+            if (values !== lastValues) {
+                lastValues = values;
+                letThrough = false;
+            }
+
+            if (!letThrough) {
+                entryState = window.history.state;
+                entryUrl = window.location.href;
+            }
+        });
+
+        const attempt = (proceed: () => void) => {
+            const go = () => {
+                letThrough = true;
+                setRequest(null);
+                proceed();
+            };
+            const stay = () => setRequest(null);
+
+            if (queue.getMode() === 'manual' && queue.isDirty()) {
+                setRequest({
+                    kind: 'discard',
+                    leave: () => {
+                        queue.discard();
+                        go();
+                    },
+                    stay,
+                });
+
+                return;
+            }
+
+            void queue.flush().then((saved) => {
+                if (saved) {
+                    go();
+                } else {
+                    setRequest({ kind: 'unsaved', leave: go, stay });
+                }
+            });
+        };
+
+        const offBefore = router.on('before', (event) => {
+            const visit = event.detail.visit;
+
+            if (letThrough || visit.prefetch || queue.isSettled()) {
+                return;
+            }
+
+            attempt(() =>
+                router.visit(visit.url, {
+                    method: visit.method,
+                    data: visit.data,
+                    replace: visit.replace,
+                    preserveScroll: visit.preserveScroll,
+                    preserveState: visit.preserveState,
+                    headers: visit.headers,
+                }),
+            );
+
+            return false;
+        });
+
+        // Runs before Inertia's own handler (history-guard.ts), so the page
+        // is not swapped before she answers. The browser has already moved
+        // to the other entry: put this screen's entry back on top.
+        const offHistory = addHistoryGuard(() => {
+            if (letThrough || queue.isSettled()) {
+                return false;
+            }
+
+            window.history.pushState(entryState, '', entryUrl);
+            attempt(() => window.history.back());
+
+            return true;
+        });
+
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+            if (letThrough || queue.isSettled()) {
+                return;
+            }
+
+            if (queue.getMode() === 'auto') {
+                void queue.flush();
+            }
+
+            // The browser asks its own question; recovery data stays.
+            event.preventDefault();
+        };
+
+        window.addEventListener('beforeunload', onBeforeUnload);
+
+        return () => {
+            unsubscribe();
+            offBefore();
+            offHistory();
+            window.removeEventListener('beforeunload', onBeforeUnload);
+        };
+    }, [queue]);
+
+    return request;
+}

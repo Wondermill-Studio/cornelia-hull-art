@@ -64,17 +64,24 @@ test('Artwork lists every piece with its status in words', async ({ page }) => {
     await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
 });
 
-test('Pages lists the site pages with their status', async ({ page }) => {
+test('Pages lists the site pages with their status, each leading to its editor', async ({
+    page,
+}) => {
     await page.goto('/studio/pages');
 
+    // Other tests add pages of their own (autosave.spec.ts); the site's
+    // pages come first.
     const pages = page
         .getByRole('list', { name: 'Pages' })
         .getByRole('listitem');
-    await expect(pages).toHaveCount(3);
     await expect(pages.nth(0)).toContainText('About');
     await expect(pages.nth(0)).toContainText('Draft');
     await expect(pages.nth(1)).toContainText('Contact');
     await expect(
         pages.filter({ hasText: 'Sample workshops page' }),
     ).toContainText('On the site');
+
+    await pages.nth(0).getByRole('link', { name: 'About' }).click();
+    await expect(page).toHaveURL(/\/studio\/pages\/\d+\/edit$/);
+    await expect(page.getByLabel('Title')).toHaveValue('About');
 });

@@ -16,7 +16,9 @@ export type ArtworkSummary = {
 /** One page in the studio's list of pages. */
 export type PageSummary = {
     id: number;
+    /** The title, or "Untitled page" when it has none yet. */
     title: string;
+    hasTitle: boolean;
     status: StudioStatus;
     statusLabel: string;
     changedAgo: string | null;

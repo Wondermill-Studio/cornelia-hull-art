@@ -3,6 +3,8 @@ import { Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { StudioNav } from '@/components/studio/studio-nav';
+import { clearRecoveryForUser } from '@/lib/saving/recovery';
+import { logout } from '@/routes';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,
@@ -32,6 +34,20 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
 
     // Close the phone menu once a link in it has been followed.
     useEffect(() => router.on('navigate', () => setMenuOpen(false)), []);
+
+    // Signing out removes this person's recovery data (unsaved changes kept
+    // in the browser; plan section 7). On 'start', after any editor on the
+    // page has had its say about leaving.
+    const userId = auth.user.id;
+    useEffect(
+        () =>
+            router.on('start', (event) => {
+                if (event.detail.visit.url.pathname === logout().url) {
+                    clearRecoveryForUser(userId);
+                }
+            }),
+        [userId],
+    );
 
     return (
         <div className="flex min-h-svh bg-background text-foreground">

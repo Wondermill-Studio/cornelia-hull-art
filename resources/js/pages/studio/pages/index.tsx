@@ -7,11 +7,12 @@ import {
     PageHeader,
     StatusLabel,
 } from '@/components/studio';
+import { edit } from '@/routes/studio/pages';
 import type { PageSummary } from '@/types';
 
 /**
- * The site's pages of words: About and Contact first, then any others. Work
- * package 9 adds editing (a link on each row) and new pages.
+ * The site's pages of words: About and Contact first, then any others. Each
+ * row leads to the page's editor. Work package 9 adds new pages.
  */
 export default function PagesIndex({ pages }: { pages: PageSummary[] }) {
     return (
@@ -35,6 +36,8 @@ export default function PagesIndex({ pages }: { pages: PageSummary[] }) {
                         <ItemListRow
                             key={page.id}
                             title={page.title}
+                            placeholderTitle={!page.hasTitle}
+                            href={edit.url(page.id)}
                             meta={
                                 page.changedAgo && (
                                     <>

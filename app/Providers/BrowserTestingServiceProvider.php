@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Testing\BrowserFixturesController;
 use App\Testing\BrowserTestingInstance;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -39,5 +40,9 @@ class BrowserTestingServiceProvider extends ServiceProvider
         // at a path that never exists so this instance always serves the
         // compiled assets in public/build.
         Vite::useHotFile(storage_path('framework/e2e-never-hot'));
+
+        // Records for tests to work on, made and read by the tests
+        // themselves. Only ever registered here, after the checks above.
+        BrowserFixturesController::routes();
     }
 }

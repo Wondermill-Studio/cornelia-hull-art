@@ -1,0 +1,186 @@
+import { CircleAlert, LogIn } from 'lucide-react';
+import { DecisionDialog } from '@/components/studio/decision-dialog';
+import { showUndoMessage } from '@/components/studio/undo-message';
+import { Button } from '@/components/ui/button';
+import type { RecordSaver } from '@/hooks/use-record-saver';
+import type { Values } from '@/lib/saving/save-queue';
+
+/** "3:42 pm", or "2 December at 3:42 pm" for another day. */
+export function whenChanged(time: number, now: Date = new Date()): string {
+    const date = new Date(time);
+    const clock = new Intl.DateTimeFormat('en-GB', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+    }).format(date);
+
+    if (date.toDateString() === now.toDateString()) {
+        return clock;
+    }
+
+    const day = new Intl.DateTimeFormat('en-GB', {
+        day: 'numeric',
+        month: 'long',
+    }).format(date);
+
+    return `${day} at ${clock}`;
+}
+
+/**
+ * The questions the save queue may need her to answer, for any editor built
+ * on useRecordSaver(): recovery data from an earlier visit, a conflict with
+ * changes made somewhere else, and leaving with changes not stored. Put it
+ * once on the screen.
+ */
+export function RecordSaverDialogs<V extends Values>({
+    saver,
+}: {
+    saver: RecordSaver<V>;
+}) {
+    const { noun } = saver;
+    const offer = saver.recoveryOffer;
+    const leave = saver.leave;
+
+    return (
+        <>
+            <DecisionDialog
+                open={offer !== null}
+                title={
+                    offer
+                        ? `You have changes from ${whenChanged(offer.changedAt)} that weren't saved.`
+                        : ''
+                }
+                description={
+                    offer?.serverIsNewer
+                        ? `This ${noun} has been saved since then, here or somewhere else. Restoring these changes would replace that newer version.`
+                        : 'They were kept in this browser. Restore them to carry on where you left off.'
+                }
+                choices={[
+                    {
+                        label: 'Discard',
+                        onChoose: saver.discardRecovery,
+                        tone: offer?.serverIsNewer ? 'primary' : 'quiet',
+                        recommended: offer?.serverIsNewer,
+                    },
+                    {
+                        label: 'Restore them',
+                        onChoose: saver.restoreRecovery,
+                        tone: offer?.serverIsNewer ? 'quiet' : 'primary',
+                        recommended: !offer?.serverIsNewer,
+                    },
+                ]}
+            />
+
+            <DecisionDialog
+                open={saver.conflict !== null}
+                title={`This ${noun} was changed somewhere else.`}
+                description={`It was saved in another tab or by someone else after you started. Show me the latest puts that version here in place of yours. Keep my version saves yours over it.`}
+                choices={[
+                    {
+                        label: 'Keep my version',
+                        onChoose: saver.keepMine,
+                    },
+                    {
+                        label: 'Show me the latest',
+                        tone: 'primary',
+                        recommended: true,
+                        onChoose: () => {
+                            const mine = saver.showLatest();
+
+                            showUndoMessage({
+                                message: `You are looking at the latest version of this ${noun}.`,
+                                undoLabel: 'Bring mine back',
+                                onUndo: () => saver.setValues(mine),
+                            });
+                        },
+                    },
+                ]}
+            />
+
+            <DecisionDialog
+                open={leave !== null}
+                title={
+                    leave?.kind === 'discard'
+                        ? 'Leave without saving your changes?'
+                        : "Your latest changes aren't saved yet."
+                }
+                description={
+                    leave?.kind === 'discard'
+                        ? `The ${noun} on the site stays exactly as it was.`
+                        : `They are kept in this browser, and you will be offered them when you open this ${noun} again.`
+                }
+                choices={[
+                    {
+                        label:
+                            leave?.kind === 'discard'
+                                ? 'Discard changes'
+                                : 'Leave anyway',
+                        onChoose: () => leave?.leave(),
+                        tone:
+                            leave?.kind === 'discard' ? 'destructive' : 'quiet',
+                    },
+                    {
+                        label: 'Stay on this page',
+                        onChoose: () => leave?.stay(),
+                        tone: 'primary',
+                        recommended: true,
+                    },
+                ]}
+            />
+        </>
+    );
+}
+
+/**
+ * Says plainly why nothing can be saved for now, when she has to do
+ * something about it: signed out, or someone else signed in. Typing goes on
+ * meanwhile, and everything is kept in this tab and in recovery data.
+ */
+export function SaveProblemNotice<V extends Values>({
+    saver,
+}: {
+    saver: RecordSaver<V>;
+}) {
+    if (saver.problem !== 'signed-out' && saver.problem !== 'other-user') {
+        return null;
+    }
+
+    return (
+        <div
+            role="alert"
+            data-slot="save-problem"
+            className="mb-8 flex flex-wrap items-start gap-4 rounded-xl border-2 border-destructive bg-card p-5 text-card-foreground"
+        >
+            <CircleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-6 shrink-0 text-destructive-foreground"
+            />
+            <div className="min-w-0 flex-1 space-y-2">
+                <p className="text-lg font-semibold">
+                    {saver.problem === 'signed-out'
+                        ? 'You were signed out, so your changes are not saved yet.'
+                        : 'Someone else is now signed in on this computer, so your changes are not saved yet.'}
+                </p>
+                <p className="text-base">
+                    {saver.problem === 'signed-out'
+                        ? 'What you typed is safe in this window. Sign in again in the tab that opens; when you come back here, your changes are saved.'
+                        : 'What you typed is safe in this window. Sign in again as yourself, then come back here.'}
+                </p>
+                <div className="flex flex-wrap gap-3 pt-1 [&_[data-slot=button]]:text-base">
+                    <Button type="button" size="lg" onClick={saver.signInAgain}>
+                        <LogIn aria-hidden="true" />
+                        Sign in again
+                    </Button>
+                    <Button
+                        type="button"
+                        size="lg"
+                        variant="outline"
+                        onClick={saver.retryNow}
+                    >
+                        Try now
+                    </Button>
+                </div>
+            </div>
+        </div>
+    );
+}

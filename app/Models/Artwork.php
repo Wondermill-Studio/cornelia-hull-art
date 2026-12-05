@@ -8,6 +8,7 @@ use App\Enums\ListingStatus;
 use App\Models\Concerns\HasLockVersion;
 use App\Models\Concerns\HasStableSlug;
 use App\Models\Concerns\TrashesNeverDeletes;
+use App\Models\Contracts\LockVersioned;
 use Carbon\CarbonInterface;
 use Database\Factories\ArtworkFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -52,6 +53,7 @@ use LogicException;
  * @property string|null $private_note
  * @property string|null $source_ref
  * @property int $lock_version
+ * @property string|null $last_save_id The last save that changed it (App\Saving\RecordSaver).
  * @property Carbon|null $published_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -65,7 +67,7 @@ use LogicException;
     'support', 'dimensions', 'price_cents', 'is_featured', 'sort_order', 'private_note',
 ])]
 #[Hidden(['private_note'])]
-class Artwork extends Model
+class Artwork extends Model implements LockVersioned
 {
     /** @use HasFactory<ArtworkFactory> */
     use HasFactory, HasLockVersion, HasStableSlug, TrashesNeverDeletes;

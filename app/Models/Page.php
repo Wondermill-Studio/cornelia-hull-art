@@ -7,6 +7,7 @@ use App\Enums\PageStatus;
 use App\Models\Concerns\HasLockVersion;
 use App\Models\Concerns\HasStableSlug;
 use App\Models\Concerns\TrashesNeverDeletes;
+use App\Models\Contracts\LockVersioned;
 use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,12 +31,13 @@ use LogicException;
  * @property PageStatus $status
  * @property bool $is_system
  * @property int $lock_version
+ * @property string|null $last_save_id The last save that changed it (App\Saving\RecordSaver).
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  */
 #[Fillable(['title', 'intro', 'body', 'meta_description'])]
-class Page extends Model
+class Page extends Model implements LockVersioned
 {
     /** @use HasFactory<PageFactory> */
     use HasFactory, HasLockVersion, HasStableSlug, TrashesNeverDeletes;

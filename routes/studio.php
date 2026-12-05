@@ -7,6 +7,7 @@ use App\Http\Controllers\Studio\ArtworkController;
 use App\Http\Controllers\Studio\HomeController;
 use App\Http\Controllers\Studio\PageController;
 use App\Http\Controllers\Studio\ReferenceController;
+use App\Http\Controllers\Studio\SessionController;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Routing\RedirectController;
@@ -36,6 +37,27 @@ Route::prefix('studio')
         Route::get('pages', [PageController::class, 'index'])
             ->middleware($needs(StudioPermission::ManagePages))
             ->name('studio.pages.index');
+
+        // The editor of one page. save, publish and unpublish answer its save
+        // queue in JSON (App\Saving\RecordSaver), not as Inertia visits.
+        Route::prefix('pages/{page}')
+            ->middleware($needs(StudioPermission::ManagePages))
+            ->whereNumber('page')
+            ->group(function () {
+                Route::get('edit', [PageController::class, 'edit'])->name('studio.pages.edit');
+                Route::put('/', [PageController::class, 'save'])->name('studio.pages.save');
+                Route::post('publish', [PageController::class, 'publish'])->name('studio.pages.publish');
+                Route::post('unpublish', [PageController::class, 'unpublish'])->name('studio.pages.unpublish');
+            });
+
+        // For an editor whose save was refused because she was signed out:
+        // who is signed in now (JSON), and where "Sign in again" leads.
+        Route::get('session', [SessionController::class, 'check'])
+            ->middleware($needs(StudioPermission::UseStudio))
+            ->name('studio.session');
+        Route::get('signed-in-again', [SessionController::class, 'signedInAgain'])
+            ->middleware($needs(StudioPermission::UseStudio))
+            ->name('studio.signed-in-again');
 
         // Every shared studio part in every state, for review and the
         // browser tests. Not served in production, like /styleguide.

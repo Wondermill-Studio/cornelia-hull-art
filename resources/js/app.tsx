@@ -6,8 +6,12 @@ import AuthLayout from '@/layouts/auth-layout';
 import AccountLayout from '@/layouts/studio/account-layout';
 import StudioLayout from '@/layouts/studio-layout';
 import ThemedLayout from '@/layouts/themed-layout';
+import { installHistoryGuard } from '@/lib/saving/history-guard';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+
+// Before Inertia starts, so an editor can stop Back with unsaved changes.
+installHistoryGuard();
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),

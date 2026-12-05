@@ -6,7 +6,9 @@ use App\Enums\StudioPermission;
 use App\Enums\UserRole;
 use App\Http\Middleware\EnsureCanUseStudio;
 use App\Http\Middleware\SignOutDisabledAccounts;
+use App\Models\Page;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -47,12 +49,21 @@ class StudioRouteAccessTest extends TestCase
     ];
 
     /**
-     * Route parameters, by route name. A studio route with a parameter not
-     * listed here fails the test.
+     * Route parameters, by route name: for each parameter, the kind of
+     * record that fills it (made by record()). A studio route with a
+     * parameter not listed here fails the test.
      *
-     * @var array<string, array<string, mixed>>
+     * @var array<string, array<string, string>>
      */
-    private const PARAMETERS = [];
+    private const PARAMETERS = [
+        'studio.pages.edit' => ['page' => 'page'],
+        'studio.pages.save' => ['page' => 'page'],
+        'studio.pages.publish' => ['page' => 'page'],
+        'studio.pages.unpublish' => ['page' => 'page'],
+    ];
+
+    /** @var array<string, Model> */
+    private array $records = [];
 
     /**
      * For routes that change something: a body that would succeed for a
@@ -68,6 +79,13 @@ class StudioRouteAccessTest extends TestCase
             'password' => 'a-new-password-1',
             'password_confirmation' => 'a-new-password-1',
         ],
+        'studio.pages.save' => [
+            'save_id' => '5f0c2b0e-8d1c-4a59-9a77-1f0a2f9c3b11',
+            'lock_version' => 0,
+            'values' => ['title' => 'Changed by a refused request', 'intro' => 'Changed'],
+        ],
+        'studio.pages.publish' => ['lock_version' => 0],
+        'studio.pages.unpublish' => ['lock_version' => 0],
     ];
 
     private const ROLES = ['owner', 'administrator', 'editor'];
@@ -79,7 +97,9 @@ class StudioRouteAccessTest extends TestCase
         foreach (['studio', 'studio/artwork', 'studio/pages', 'studio/reference', 'studio/account',
             'studio/account/profile', 'studio/account/password', 'studio/account/two-factor',
             'studio/account/passkeys', 'studio/account/appearance', 'studio/site-settings',
-            'studio/people', 'studio/activity'] as $expected) {
+            'studio/people', 'studio/activity', 'studio/pages/{page}/edit', 'studio/pages/{page}',
+            'studio/pages/{page}/publish', 'studio/pages/{page}/unpublish', 'studio/session',
+            'studio/signed-in-again'] as $expected) {
             $this->assertContains($expected, $uris);
         }
     }
@@ -294,11 +314,21 @@ class StudioRouteAccessTest extends TestCase
     {
         $uri = '/'.$route->uri();
 
-        foreach (self::PARAMETERS[$route->getName()] ?? [] as $name => $value) {
-            $uri = str_replace(['{'.$name.'}', '{'.$name.'?}'], (string) $value, $uri);
+        foreach (self::PARAMETERS[$route->getName()] ?? [] as $name => $kind) {
+            $uri = str_replace(['{'.$name.'}', '{'.$name.'?}'], (string) $this->record($kind)->getKey(), $uri);
         }
 
         return $uri;
+    }
+
+    /**
+     * One record of each kind per test, made when a route first needs it.
+     */
+    private function record(string $kind): Model
+    {
+        return $this->records[$kind] ??= match ($kind) {
+            'page' => Page::factory()->create(),
+        };
     }
 
     /**
@@ -314,6 +344,7 @@ class StudioRouteAccessTest extends TestCase
                 ->map(fn (object $user) => collect((array) $user)->except('remember_token'))->toJson(),
             'roles' => DB::table('model_has_roles')->orderBy('model_id')->orderBy('role_id')->get()->toJson(),
             'activity' => (string) DB::table('activity_log')->count(),
+            'pages' => DB::table('pages')->orderBy('id')->get()->toJson(),
         ];
     }
 }

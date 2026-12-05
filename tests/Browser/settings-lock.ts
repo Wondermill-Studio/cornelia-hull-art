@@ -1,7 +1,14 @@
-import { mkdirSync, rmSync, statSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import {
+    mkdirSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from 'node:fs';
 import { dirname } from 'node:path';
 import type { APIResponse } from '@playwright/test';
-import { test as base } from '@playwright/test';
+import { test as base } from './auth';
 
 /**
  * Site settings and the gallery's subjects are global: one set for the whole
@@ -13,7 +20,10 @@ import { test as base } from '@playwright/test';
  *
  * The lock is a folder made with mkdir, which only one process can do at a
  * time; every worker of a run is on the same machine. A lock older than
- * STALE_AFTER is taken to be left by a crashed test and is broken.
+ * STALE_AFTER is taken to be left by a crashed test and is broken. It is
+ * longer than any test that takes the lock may run (their time limits are
+ * 120 seconds at most), and a test releases only a lock it still holds, so
+ * a lock broken in error cannot be released under its next holder.
  */
 const lock = `storage/app/browser/runs/${process.env.E2E_RUN_ID ?? 'local'}/settings.lock`;
 const STALE_AFTER = 150_000;
@@ -21,15 +31,18 @@ const GIVE_UP_AFTER = 300_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function acquire(): Promise<void> {
+/** Takes the lock and returns the token that shows this test holds it. */
+async function acquire(): Promise<string> {
     mkdirSync(dirname(lock), { recursive: true });
     const started = Date.now();
+    const token = randomUUID();
 
     for (;;) {
         try {
             mkdirSync(lock);
+            writeFileSync(`${lock}/holder`, token);
 
-            return;
+            return token;
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
                 throw error;
@@ -54,8 +67,18 @@ async function acquire(): Promise<void> {
     }
 }
 
-function release(): void {
-    rmSync(lock, { recursive: true, force: true });
+function release(token: string): void {
+    let holder: string | undefined;
+
+    try {
+        holder = readFileSync(`${lock}/holder`, 'utf8');
+    } catch {
+        // Gone already, or broken as stale and not yet written by another.
+    }
+
+    if (holder === token) {
+        rmSync(lock, { recursive: true, force: true });
+    }
 }
 
 /**
@@ -78,7 +101,7 @@ export const test = base.extend<{
                 return;
             }
 
-            await acquire();
+            const token = await acquire();
 
             let reset: APIResponse | undefined;
 
@@ -88,7 +111,7 @@ export const test = base.extend<{
                 try {
                     reset = await request.delete('/e2e/fixtures/settings');
                 } finally {
-                    release();
+                    release(token);
                 }
             }
 

@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import type {
+    APIRequestContext,
+    Browser,
+    BrowserContext,
+    BrowserContextOptions,
+    Page,
+} from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { settle } from './support';
 import { totp, untilNextStep } from './totp';
 
@@ -13,23 +19,34 @@ import { totp, untilNextStep } from './totp';
  * isolated browser-testing instance (and nowhere else). The password there is
  * a throw-away, test-only value.
  *
- * Two ways in:
+ * Two ways in, and only two:
  *
- * - signInAs(page, role) signs in through the real sign-in form. Use it when
- *   signing in is what the test is about, or when the test signs out.
- * - test.use({ storageState: signedInAs(role) }) starts the test already
- *   signed in, with a session made once per run by global-setup.ts through
- *   the same form. Use it for everything else: the sign-in form allows five
- *   attempts a minute per address, so tests cannot each sign in afresh.
- *   Never sign out in such a test: the session is shared.
+ * - Start signed in as a fixture account: `test.use({ storageState:
+ *   signedInAs(role) })` with the `test` exported here (or
+ *   newSignedInContext() for a second browser). global-setup.ts signs in
+ *   once per account per run through the real form and saves the session;
+ *   each test then gets a copy of that session of its own (copySession), so
+ *   no two tests share a server session. Tests run in parallel and Laravel
+ *   writes a session whole at the end of each request: in one shared session
+ *   a validation error flashed for one test was read or overwritten by
+ *   another test's request (site-settings.spec.ts saw "saved" for a refused
+ *   save). Use the `test` from '@playwright/test' with a saved session and
+ *   that protection is gone.
  *
- * Two-factor sign-in is required (D-065): every fixture account has an
- * authenticator-app key (totpSecret) and signInAs() answers the code with
- * tests/Browser/totp.ts. The server accepts each code once (replay
- * protection), so when two tests sign in as the same person within the same
- * 30 seconds, the second waits for the next code. A test that signs in
- * several times, or trusts a device, makes a person of its own with
- * createPerson() instead.
+ * - Sign in through the form, as a person of the test's own: createPerson(),
+ *   then submitSignInFor() and answerTwoFactorChallenge(). Every test that
+ *   signs in, is refused, signs out, or signs in again does this. Never the
+ *   fixture accounts: the server allows five sign-ins a minute per address
+ *   and IP (all tests share one IP) and five codes a minute per account, and
+ *   accepts each code once whoever sends it, so parallel or repeated tests
+ *   signing in as one account refuse each other's codes ("Too many
+ *   two-factor attempts", wrong-code entries in the activity log).
+ *
+ * signInAs() is for global-setup.ts only.
+ *
+ * Two-factor sign-in is required (D-065): every account has an
+ * authenticator-app key (totpSecret) and the tests answer the code with
+ * tests/Browser/totp.ts.
  */
 
 export type Role = 'owner' | 'administrator' | 'editor';
@@ -70,6 +87,75 @@ export function signedInAs(role: Role): string {
     const run = process.env.E2E_RUN_ID ?? 'local';
 
     return `storage/app/browser/runs/${run}/auth/${role}.json`;
+}
+
+/** Whether a storage state is one of the sessions global-setup.ts saved. */
+function isSavedSession(state: unknown): boolean {
+    return (
+        typeof state === 'string' &&
+        roles.some((role) => state === signedInAs(role))
+    );
+}
+
+/**
+ * Swaps the saved session this browser started with for a copy of its own
+ * (App\\Testing\\BrowserFixturesController::copySession). The saved session
+ * itself is left as it was, for the other tests.
+ */
+export async function ownSession(context: BrowserContext): Promise<void> {
+    const session = (cookies: Awaited<ReturnType<BrowserContext['cookies']>>) =>
+        cookies.find((cookie) => cookie.name === 'cornelia_e2e_session')?.value;
+    const before = await context.cookies();
+    const xsrf = before.find((cookie) => cookie.name === 'XSRF-TOKEN');
+
+    if (xsrf === undefined || session(before) === undefined) {
+        throw new Error('The saved session has no session or CSRF cookie.');
+    }
+
+    const response = await context.request.post('/e2e/fixtures/session/copy', {
+        headers: {
+            'X-XSRF-TOKEN': decodeURIComponent(xsrf.value),
+            Accept: 'application/json',
+        },
+        maxRedirects: 0,
+    });
+
+    if (response.status() !== 204) {
+        throw new Error(`Could not copy the session: ${response.status()}`);
+    }
+
+    if (session(await context.cookies()) === session(before)) {
+        throw new Error('The browser kept the saved session.');
+    }
+}
+
+/**
+ * `test` for every spec: a test started from a saved session
+ * (`storageState: signedInAs(role)`) gets a session of its own.
+ */
+export const test = base.extend({
+    context: async ({ context, storageState }, use) => {
+        if (isSavedSession(storageState)) {
+            await ownSession(context);
+        }
+
+        await use(context);
+    },
+});
+
+/** A second browser signed in as a fixture account, in a session of its own. */
+export async function newSignedInContext(
+    browser: Browser,
+    role: Role,
+    options: BrowserContextOptions = {},
+): Promise<BrowserContext> {
+    const context = await browser.newContext({
+        ...options,
+        storageState: signedInAs(role),
+    });
+    await ownSession(context);
+
+    return context;
 }
 
 /**
@@ -143,7 +229,7 @@ export async function answerTwoFactorChallenge(
         }
 
         try {
-            test.info().setTimeout(test.info().timeout + 40_000);
+            base.info().setTimeout(base.info().timeout + 40_000);
         } catch {
             // Outside a test (global set-up): no test time limit applies.
         }
@@ -181,7 +267,12 @@ export type Person = {
 
 export async function createPerson(
     request: APIRequestContext,
-    options: { role?: Role; twoFactor?: boolean; name?: string } = {},
+    options: {
+        role?: Role;
+        twoFactor?: boolean;
+        name?: string;
+        disabled?: boolean;
+    } = {},
 ): Promise<Person> {
     const response = await request.post('/e2e/fixtures/people', {
         data: options,

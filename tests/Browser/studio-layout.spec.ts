@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { signedInAs } from './auth';
+import { expect } from '@playwright/test';
+import { signedInAs, test } from './auth';
 import { settle, watchForProblems } from './support';
 
 /**

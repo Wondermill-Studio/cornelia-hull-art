@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
@@ -33,8 +34,9 @@ use Laravel\Fortify\RecoveryCode;
  *
  * The routes exist only when the application is that instance
  * (BrowserTestingServiceProvider, after BrowserTestingInstance has checked
- * that its databases and storage are its own). They carry no session, so
- * they sign no one in and change nothing about anyone's account.
+ * that its databases and storage are its own). All but one carry no
+ * session, so they sign no one in and change nothing about anyone's
+ * account; copySession() works only on a session already signed in.
  */
 final class BrowserFixturesController
 {
@@ -48,7 +50,37 @@ final class BrowserFixturesController
             Route::post('activity', [self::class, 'addActivity']);
             Route::post('people', [self::class, 'createPerson']);
             Route::get('people/{id}/trusted-devices', [self::class, 'trustedDevices'])->whereNumber('id');
+            // The one fixture route with a session (and so with its CSRF
+            // check): it works on the caller's own session.
+            Route::post('session/copy', [self::class, 'copySession'])->middleware('web');
         });
+    }
+
+    /**
+     * Gives the browser that asks a copy of its own signed-in session under a
+     * new id, and leaves the original as it was.
+     *
+     * global-setup.ts signs in once per fixture account through the real
+     * form, and every test starts from that saved session. Tests run in
+     * parallel, and Laravel writes a session whole at the end of each
+     * request, so two tests in one session lose each other's flashed data:
+     * a validation error flashed for one test was read, or overwritten, by
+     * another test's request, and the page took the save as a success
+     * (site-settings.spec.ts). With a copy each, no test shares a session.
+     *
+     * Signs no one in: without a signed-in session it refuses, so it only
+     * copies a sign-in the caller already has, and needs the session's own
+     * CSRF token like any other form.
+     */
+    public function copySession(Request $request): Response
+    {
+        abort_unless(Auth::guard('web')->check(), 403);
+
+        // A new id for the same data, without destroying the original; it
+        // is saved under the new id when this request ends.
+        $request->session()->migrate(false);
+
+        return response()->noContent();
     }
 
     /** What a page put on the site through a fixture says, unless told otherwise. */
@@ -131,7 +163,7 @@ final class BrowserFixturesController
      * it neither shares the fixture accounts' limit of five sign-ins a
      * minute nor reuses their codes. With an authenticator app unless
      * `twoFactor` is false (then the studio holds them on the set-up
-     * screen). Returns the test-only password's account, its app key and
+     * screen), and disabled if `disabled` is true (to be refused). Returns the test-only password's account, its app key and
      * recovery codes: this instance's throw-away values, like the password.
      *
      * A person without an app also gets a set-up link (setUpUrl), made by the
@@ -145,6 +177,7 @@ final class BrowserFixturesController
         $request->validate([
             'role' => ['sometimes', Rule::enum(UserRole::class)],
             'twoFactor' => ['sometimes', 'boolean'],
+            'disabled' => ['sometimes', 'boolean'],
             'trustedDevices' => ['sometimes', 'array', 'max:20'],
             'trustedDevices.*' => ['string', 'max:100'],
         ]);
@@ -169,6 +202,7 @@ final class BrowserFixturesController
             'two_factor_secret' => $secret === null ? null : Fortify::currentEncrypter()->encrypt($secret),
             'two_factor_recovery_codes' => $secret === null ? null : Fortify::currentEncrypter()->encrypt((string) json_encode($codes)),
             'two_factor_confirmed_at' => $secret === null ? null : now(),
+            'disabled_at' => $request->boolean('disabled') ? now() : null,
         ])->save();
         $person->syncRoles([$request->enum('role', UserRole::class, UserRole::Editor)->value]);
 

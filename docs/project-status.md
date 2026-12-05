@@ -127,6 +127,18 @@ except for the owner's observations of the host.
   throw-away test tokens and fixture passwords only.
 - The plain-words wording of the emails and security screens has not been
   reviewed by the owner.
+- **Browser suite reliability (5 December).** Three failures were traced
+  to causes and reproduced on purpose before being fixed: parallel tests
+  sharing one server session (lost validation errors); a font request
+  cancelled by the test's own navigation (ordinary browser behaviour);
+  parallel sign-ins as one fixture account (each code works once). A
+  fourth, an offline autosave test, was the test giving up after five
+  seconds while the queue's second save was still on its way; no text was
+  lost. The GitHub browser job passed on the draft pull request (#10).
+- **Not established:** why the test instance's server stalled for about
+  four seconds once; two earlier autosave failures on the signed-out
+  paths, whose run folders were pruned before they could be examined.
+  Neither has recurred.
 - Session expiry was simulated by clearing the cookie, not by waiting out
   a real session. Firefox and Safari are untested.
 - On a phone the page editor's toolbar is four rows (231px). Options are

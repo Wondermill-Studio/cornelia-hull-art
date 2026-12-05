@@ -5,16 +5,16 @@ import type {
     Page,
     Request,
 } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Person } from './auth';
 import {
-    account,
     answerTwoFactorChallenge,
     createPerson,
+    newSignedInContext,
     password,
     signedInAs,
-    signInAs,
     submitSignInFor,
+    test,
 } from './auth';
 import {
     changePageElsewhere,
@@ -39,9 +39,9 @@ import {
  * holds, not only what the screen says.
  *
  * Viewport makes no difference to saving, so these run on the desktop
- * project only. They start signed in (auth.ts) and never sign out of the
- * shared session; the two that need a sign-in of their own use the real
- * form once each (five a minute per address).
+ * project only. They start signed in as the editor (auth.ts: a copy of the
+ * saved session each); every test that signs out or signs in again does so
+ * as a person of its own (signedInPerson).
  */
 test.use({ storageState: signedInAs('editor') });
 
@@ -214,6 +214,14 @@ test.describe('a draft saves itself', () => {
             title: uniqueTitle(testInfo, 'Offline'),
         });
 
+        // Every save sent, in order.
+        const sent: { saveId: string; intro: unknown }[] = [];
+        page.on('request', (sentRequest) => {
+            if (isSave(created.id, sentRequest.method(), sentRequest.url())) {
+                sent.push(sentBody(sentRequest));
+            }
+        });
+
         await openEditor(page, created.id);
         await context.setOffline(true);
         await titleField(page).fill('Typed while offline');
@@ -233,15 +241,37 @@ test.describe('a draft saves itself', () => {
             created.title,
         );
 
+        // Back online, the queue first sends again, exactly as it was (same
+        // save_id), the save it never heard back about, and only then her
+        // newer words: two requests, one after the other (save-queue.ts).
+        // So wait for the answer to the one that carries everything rather
+        // than for a fixed time: a slow answer to the first once made a
+        // five-second wait give up with the introduction still on its way.
+        const everything = page.waitForResponse(
+            (response) =>
+                isSave(
+                    created.id,
+                    response.request().method(),
+                    response.url(),
+                ) &&
+                sentBody(response.request()).intro ===
+                    'and more, still offline',
+        );
         await context.setOffline(false);
 
-        await expect
-            .poll(async () => {
-                const stored = await storedPage(request, created.id);
-
-                return [stored.title, stored.intro];
-            })
-            .toEqual(['Typed while offline', 'and more, still offline']);
+        expect((await everything).status()).toBe(200);
+        const stored = await storedPage(request, created.id);
+        expect([stored.title, stored.intro]).toEqual([
+            'Typed while offline',
+            'and more, still offline',
+        ]);
+        // Every save before that one was the first, unanswered one, unchanged.
+        const last = sent.length - 1;
+        expect(sent[last].intro).toBe('and more, still offline');
+        expect(sent.slice(0, last).map((save) => save.saveId)).toEqual(
+            Array(last).fill(sent[0].saveId),
+        );
+        expect(sent[0].intro).toBe('');
         await expect(saveState(page)).toHaveAttribute('data-status', 'saved');
     });
 
@@ -586,9 +616,7 @@ test.describe('recovery data', () => {
         );
 
         // The same browser storage, another person signed in.
-        const other = await browser.newContext({
-            storageState: signedInAs('administrator'),
-        });
+        const other = await newSignedInContext(browser, 'administrator');
         const otherPage = await other.newPage();
         await otherPage.goto('/studio');
         await otherPage.evaluate((entries) => {
@@ -610,16 +638,12 @@ test.describe('recovery data', () => {
         browser,
         request,
     }, testInfo) => {
-        // A session of its own: signing out must not end the shared one.
-        const context = await browser.newContext({
-            storageState: { cookies: [], origins: [] },
-        });
-        const page = await context.newPage();
+        // A person of its own, signed in through the form (auth.ts).
+        const { context, page } = await signedInPerson(browser, request);
         const created = await createPage(request, {
             title: uniqueTitle(testInfo, 'Sign out'),
         });
 
-        await signInAs(page, 'owner');
         await openEditor(page, created.id);
         await page.route(saveUrlPattern(created.id), (route) =>
             route.abort('internetdisconnected'),
@@ -843,34 +867,30 @@ test.describe('leaving a draft', () => {
 
 test.describe('the session expires', () => {
     test('she signs in again in a new tab and the waiting save goes through, nothing lost', async ({
-        page,
-        context,
+        browser,
         request,
     }, testInfo) => {
+        const { context, page, person } = await signedInPerson(
+            browser,
+            request,
+        );
         const created = await createPage(request, {
             title: uniqueTitle(testInfo, 'Expired'),
         });
 
         await openEditor(page, created.id);
-        // The session ends (in this browser only; the shared session lives on).
-        await context.clearCookies({ name: 'cornelia_e2e_session' });
-
-        await titleField(page).fill('Typed after the session ended');
-        const notice = page.getByRole('alert').filter({
-            hasText: 'You were signed out',
+        // The session ends (in this browser only).
+        const notice = await endSessionAndType(context, page, {
+            title: 'Typed after the session ended',
+            intro: 'Still typing while signed out',
         });
-        await expect(notice).toBeVisible();
-        await expect(saveState(page)).toHaveAttribute('data-status', 'unsaved');
-        await introField(page).fill('Still typing while signed out');
 
         const opened = context.waitForEvent('page');
         await notice.getByRole('button', { name: 'Sign in again' }).click();
         const signIn = await opened;
-        await signIn.getByLabel('Email address').fill(account('editor').email);
-        await signIn.getByLabel('Password', { exact: true }).fill(password);
         const closed = signIn.waitForEvent('close');
-        await signIn.getByRole('button', { name: 'Log in' }).click();
-        await answerTwoFactorChallenge(signIn, account('editor').totpSecret);
+        await signInThere(signIn, person);
+        await answerTwoFactorChallenge(signIn, person.totpSecret ?? '');
         await closed;
 
         await expect(notice).toBeHidden();
@@ -881,6 +901,7 @@ test.describe('the session expires', () => {
         const stored = await storedPage(request, created.id);
         expect(stored.title).toBe('Typed after the session ended');
         expect(stored.intro).toBe('Still typing while signed out');
+        await context.close();
     });
     test('when the browser blocks the new tab, a link opens the sign-in page and the save goes through', async ({
         browser,
@@ -1149,4 +1170,14 @@ async function signInThere(tab: Page, person: Person): Promise<void> {
     await tab.getByLabel('Email address').fill(person.email);
     await tab.getByLabel('Password', { exact: true }).fill(password);
     await tab.getByRole('button', { name: 'Log in' }).click();
+}
+
+/** The save_id and introduction a save request carried. */
+function sentBody(sent: Request): { saveId: string; intro: unknown } {
+    const body = sent.postDataJSON() as {
+        save_id: string;
+        values: { intro?: unknown };
+    };
+
+    return { saveId: body.save_id, intro: body.values.intro };
 }

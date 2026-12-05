@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import type { Browser, Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Person } from './auth';
 import {
     answerTwoFactorChallenge,
@@ -9,6 +9,7 @@ import {
     openSecretLink,
     password,
     submitSignInFor,
+    test,
 } from './auth';
 import { latestEmailTo, linkIn } from './mailpit';
 import { settle, watchForProblems } from './support';
@@ -161,7 +162,10 @@ test.describe('journeys', () => {
             expect(text.includes(`${site}/invitation/`)).toBe(true);
 
             const hers = await freshPage(browser);
-            const herProblems = watchForProblems(hers);
+            // People is refused to her on purpose, below.
+            const herProblems = watchForProblems(hers, {
+                expected: [{ status: 403, path: '/studio/people' }],
+            });
             await openSecretLink(hers, link);
             // The token leaves the address bar at once.
             await expectPath(hers, '/invitation');
@@ -222,12 +226,7 @@ test.describe('journeys', () => {
             await expect(row).toContainText('Two-factor sign-in is set up');
 
             expect(problems).toEqual([]);
-            expect(
-                herProblems.filter(
-                    // The 403 of People, asked for on purpose.
-                    (problem) => !/403/.test(problem),
-                ),
-            ).toEqual([]);
+            expect(herProblems).toEqual([]);
             await hers.context().close();
             await again.context().close();
         },

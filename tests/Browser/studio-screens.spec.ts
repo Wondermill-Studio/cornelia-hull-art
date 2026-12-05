@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { signedInAs } from './auth';
+import { expect } from '@playwright/test';
+import { signedInAs, test } from './auth';
 
 /**
  * What Home, Artwork and Pages show, from the browser-test fixtures
@@ -24,10 +24,15 @@ test('Home lists the drafts and offers only actions that lead somewhere', async 
         .getByRole('listitem');
     await expect(drafts).toHaveCount(3);
     await expect(drafts.nth(0)).toContainText('Sample blue stone');
-    // Seeded 20 minutes before the run began; a long run reads a few more.
-    await expect(drafts.nth(0)).toContainText(
-        /Changed (20|21|22|23|24) minutes ago/,
+    // Seeded 20 minutes before the run began, so it reads 20 or more by now,
+    // however long the run has taken (under an hour, after which it would
+    // be counted in hours).
+    const changed = /Changed (\d+) minutes ago/.exec(
+        (await drafts.nth(0).textContent()) ?? '',
     );
+    expect(changed, 'how long ago it was changed').not.toBeNull();
+    expect(Number(changed?.[1])).toBeGreaterThanOrEqual(20);
+    expect(Number(changed?.[1])).toBeLessThan(60);
     await expect(drafts.nth(1)).toContainText('Untitled piece');
     await expect(drafts.nth(2)).toContainText('Sample two herons');
 

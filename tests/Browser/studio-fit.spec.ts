@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
-import { signedInAs } from './auth';
+import { expect } from '@playwright/test';
+import { signedInAs, test } from './auth';
 import { test as locked } from './settings-lock';
 import { settle, watchForProblems } from './support';
 

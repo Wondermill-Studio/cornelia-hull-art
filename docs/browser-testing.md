@@ -32,7 +32,7 @@ All three commands take the same path (`containers/e2e/run.sh`):
 5. **Test.** Playwright runs in its container with output in a folder of
    its own (below).
 
-A whole run takes about a minute and a half. The instance stays up
+A whole run takes about three minutes. The instance stays up
 afterwards, at `http://localhost:8100`, so its state can be inspected after
 a failure; `make up` and `make down` remove it.
 
@@ -156,6 +156,38 @@ Guidelines:
 
 `screenshots.spec.ts` is not a behaviour test and is excluded from
 `make e2e`; it only runs through `make screenshots`.
+
+### Keeping parallel tests apart
+
+The suite runs in parallel, and everything on the instance is shared. Each
+rule below exists because breaking it caused a real failure.
+
+- **Sessions.** Global set-up signs in each fixture account once, through
+  the real form. Take `test` from `tests/Browser/auth.ts` with
+  `storageState: signedInAs(role)`, or use `newSignedInContext()`: each
+  test then gets its own copy of the signed-in session, from
+  `POST /e2e/fixtures/session/copy`, which exists only on the instance and
+  only copies a session that is already signed in. Never use plain
+  `@playwright/test` with a saved session: two tests on one session lose
+  each other's validation errors.
+- **Signing in.** A test that signs in, is refused, signs out or signs in
+  again makes a person of its own with `createPerson()`. Never use a
+  fixture account for that: sign-in is limited per address and per person,
+  and each code is accepted once.
+- **Console and network problems.** `watchForProblems(page, { expected })`
+  in `tests/Browser/support.ts` is the only filter. It leaves out the
+  responses a test lists as expected, and a font cancelled because its page
+  was being left. Specs do not add filters of their own.
+- **Site settings and subjects.** A test that changes them takes the lock
+  in `tests/Browser/settings-lock.ts` and the settings are put back
+  afterwards.
+- **Waiting.** When the application has to finish a sequence of requests,
+  wait for the specific request and its answer, not for a fixed time. The
+  save queue re-sends an unanswered save unchanged before it sends newer
+  changes.
+- **Repeats.** Emailed links are limited to 60 a minute per network
+  address; a run uses about 10 a minute per repeat, which bounds
+  `--repeat-each`.
 
 ## Continuous integration
 

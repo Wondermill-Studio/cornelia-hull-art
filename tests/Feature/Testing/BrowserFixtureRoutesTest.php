@@ -4,6 +4,7 @@ namespace Tests\Feature\Testing;
 
 use App\Models\ActivityLogEntry;
 use App\Models\Page;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
@@ -33,5 +34,13 @@ class BrowserFixtureRoutesTest extends TestCase
         $this->deleteJson('/e2e/fixtures/settings')->assertNotFound();
         $this->postJson('/e2e/fixtures/activity', ['count' => 3])->assertNotFound();
         $this->assertSame(0, ActivityLogEntry::query()->count());
+        $this->postJson('/e2e/fixtures/people')->assertNotFound();
+    }
+
+    public function test_no_session_can_be_copied_outside_the_browser_testing_instance(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->postJson('/e2e/fixtures/session/copy')
+            ->assertNotFound();
     }
 }

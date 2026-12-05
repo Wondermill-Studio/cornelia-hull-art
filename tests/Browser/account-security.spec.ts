@@ -1,12 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import type { BrowserContext, Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Person } from './auth';
 import {
     answerTwoFactorChallenge,
     createPerson,
     openSetUpLink,
     submitSignInFor,
+    test,
 } from './auth';
 import { settle, watchForProblems } from './support';
 import { totp } from './totp';
@@ -67,7 +68,15 @@ test.describe('journeys', () => {
         page,
         request,
     }) => {
-        const problems = watchForProblems(page);
+        // The wrong code below is refused on purpose.
+        const problems = watchForProblems(page, {
+            expected: [
+                {
+                    status: 422,
+                    path: '/user/confirmed-two-factor-authentication',
+                },
+            ],
+        });
         const person = await createPerson(request, { twoFactor: false });
 
         await openSetUpLink(page, person.setUpUrl);
@@ -121,13 +130,7 @@ test.describe('journeys', () => {
         ).toBeVisible();
         await page.goto('/studio/secure-your-account');
         await expect(page).toHaveURL(/\/studio$/);
-        // The wrong code was meant to be refused.
-        expect(
-            problems.filter(
-                (problem) =>
-                    !/422|confirmed-two-factor-authentication/.test(problem),
-            ),
-        ).toEqual([]);
+        expect(problems).toEqual([]);
     });
 
     test(
@@ -442,10 +445,6 @@ for (const scheme of ['light', 'dark'] as Scheme[]) {
             fullPage: true,
         });
 
-        // A font still loading when the test moves to the next screen is
-        // cancelled by the browser: that is the test leaving, not a fault.
-        expect(
-            problems.filter((problem) => !problem.includes('net::ERR_ABORTED')),
-        ).toEqual([]);
+        expect(problems).toEqual([]);
     });
 }

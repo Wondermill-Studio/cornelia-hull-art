@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
-import { account, signedInAs } from './auth';
+import { expect } from '@playwright/test';
+import { account, signedInAs, test } from './auth';
 import { test as locked } from './settings-lock';
 import { settle, watchForProblems } from './support';
 

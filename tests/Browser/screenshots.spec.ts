@@ -1,5 +1,4 @@
-import { test } from '@playwright/test';
-import { signedInAs } from './auth';
+import { signedInAs, test } from './auth';
 import { settle, themed, themes } from './support';
 
 /**

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Role } from './auth';
-import { account, signedInAs } from './auth';
+import { account, signedInAs, test } from './auth';
 
 /**
  * The studio menu: what each role sees, what an editor is refused, and the

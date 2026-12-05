@@ -10,32 +10,74 @@ started or blocked, something is verified, or a defect is found.
 
 ## Summary
 
-|                    |                                                                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | 2, Design system: accepted by the owner on 5 December 2026; pull request open with CI green, awaiting his authorisation to merge |
-| Working branch     | `phase-2-design-system`                                                                                                          |
-| `main`             | Phase 1, MariaDB everywhere, and one round of dependency upgrades; CI green                                                      |
-| Open pull requests | The Phase 2 pull request into `main`                                                                                             |
-| Next gate          | The owner authorises the merge. Separately, he approves the [Phase 3 plan](plans/phase-3-studio-and-catalog.md)                  |
-| Blocked on         | The owner's authorisation to merge; his decisions on the Phase 3 plan                                                            |
+|                    |                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | 3, Studio and catalog: plan approved as amended on 5 December 2026 (`D-060`); in progress                             |
+| Working branch     | `phase-3-studio-and-catalog`                                                                                          |
+| `main`             | Phases 1 and 2; CI green                                                                                              |
+| Open pull requests | None                                                                                                                  |
+| Next gate          | Phase 3 acceptance, which needs Cornelia's remote usability exercise (`D-079`)                                        |
+| Blocked on         | The photo pipeline and staging wait on the owner's [hosting checks](hosting-verification.md). Nothing else is blocked |
 
-Do not merge or start Phase 3 until the owner says so.
+Do not merge Phase 3 or start Phase 4 until the owner says so.
 
 ## Phase progress
 
-| Phase                 | State                                               |
-| --------------------- | --------------------------------------------------- |
-| 1. Foundation         | Done and merged                                     |
-| 2. Design system      | Accepted by the owner (`D-059`); pull request open  |
-| 3. Studio and catalog | Not started. A plan is proposed and awaits approval |
-| 4. Public site        | Not started                                         |
-| 5. Shop               | Not started                                         |
-| 6. Launch             | Not started                                         |
-| After launch          | Not started                                         |
+| Phase                 | State                                                 |
+| --------------------- | ----------------------------------------------------- |
+| 1. Foundation         | Done and merged                                       |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`) |
+| 3. Studio and catalog | In progress; see below                                |
+| 4. Public site        | Not started                                           |
+| 5. Shop               | Not started                                           |
+| 6. Launch             | Not started                                           |
+| After launch          | Not started                                           |
+
+## Phase 3 progress
+
+Work packages are defined in the
+[plan](plans/phase-3-studio-and-catalog.md#12-work-packages). Checkpoint 1
+(catalog assessment, hosting verification, refined plan) is complete
+except for the owner's observations of the host.
+
+| #   | Package                             | State                                                                                |
+| --- | ----------------------------------- | ------------------------------------------------------------------------------------ |
+| —   | Plan amended and decisions recorded | Done: `D-060` to `D-085`                                                             |
+| —   | Catalog assessment                  | Done, read-only: [catalog-assessment.md](catalog-assessment.md)                      |
+| 0   | Verify the host                     | Checklist written from public documentation; **nothing observed on the account yet** |
+| 1   | Data model                          | Not started                                                                          |
+| 2   | Access                              | Not started                                                                          |
+| 3   | Studio shell                        | Not started                                                                          |
+| 4   | Isolated browser tests, CI gate     | Not started                                                                          |
+| 5   | Save mechanism                      | Not started                                                                          |
+| 6   | Photo pipeline                      | Not started; waits on package 0                                                      |
+| 7   | Artwork                             | Not started                                                                          |
+| 8   | Prints                              | Not started                                                                          |
+| 9   | Pages                               | Not started                                                                          |
+| 10  | Site settings                       | Not started                                                                          |
+| 11  | People                              | Not started                                                                          |
+| 12  | Account security                    | Not started                                                                          |
+| 13  | Activity screen                     | Not started                                                                          |
+| 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan           |
+| 15  | Guide and usability exercise        | Not started                                                                          |
+
+### Verified in Phase 3 so far
+
+- **The archive was read, not changed.** Its ledgers were parsed and image
+  headers scanned in place; nothing was written there or copied into the
+  project.
+- **The data model fits the catalog.** Counts, fill rates, formats and
+  sizes in the assessment are observed values. The category mapping is an
+  inference (`D-085`).
+- **Not verified:** anything about the host. The "Documented" column of
+  the hosting checklist is Hostinger's public documentation, read on 5
+  December, not this account.
 
 ## What exists
 
 ### On `main`
+
+Everything below, from Phases 1 and 2.
 
 - Laravel 13 + Inertia React starter kit: sign-in, TOTP, passkeys, settings
   pages, shadcn components.
@@ -46,7 +88,7 @@ Do not merge or start Phase 3 until the owner says so.
 - Dependencies for later phases installed but not wired: media library,
   permissions, Stripe, HTML sanitizer, Tiptap.
 
-### Added on `phase-2-design-system`
+### Added in Phase 2
 
 - **Theme system:** three themes as CSS-variable files, per-theme fonts and
   scenery, a registry, and a `themed` route middleware. `?theme=slug`
@@ -64,8 +106,7 @@ Do not merge or start Phase 3 until the owner says so.
 - **Browser testing:** Playwright in a dedicated container. See
   [browser-testing.md](browser-testing.md).
 - **Local address** `http://corneliahull.localhost:8000`.
-- **Quieter Dependabot** configuration. `main` still has the old weekly
-  configuration until this branch merges.
+- **Quieter Dependabot** configuration (`D-026`).
 - **Project documentation:** brief, this status document, decision
   register, agent instructions.
 
@@ -92,7 +133,7 @@ mistake before the correct one was known. It is the owner's to delete.
 
 ## Verification
 
-Results for Phase 2 as of the last update. "Verified" means observed in
+Results for Phase 2 at its acceptance. "Verified" means observed in
 headless Chromium or produced by an automated run, not inferred.
 
 ### Automated
@@ -310,7 +351,7 @@ Accepted by the owner as they are (`D-059`).
 - Running `make e2e` twice at once makes the runs delete each other's trace
   files.
 - Branch protection for `main` is described in `CONTRIBUTING.md` but not
-  configured on GitHub.
+  configured on GitHub; not to be changed without the owner (`D-078`).
 - On a phone the default editor toolbar is four to five rows tall.
 
 ## Assumptions introduced in Phase 2
@@ -322,51 +363,42 @@ the documented differences from the boards, when he accepted the phase
 
 ## Hosting capabilities
 
-Nothing about the owner's actual Hostinger plan has been verified yet.
-Verify before the photo pipeline is finalised in Phase 3.
+Tracked in [hosting-verification.md](hosting-verification.md): what the
+site needs, what Hostinger documents, and what has been observed on the
+owner's account. **Nothing has been observed yet.**
 
-| Capability                           | State                                | Needed for                              |
-| ------------------------------------ | ------------------------------------ | --------------------------------------- |
-| PHP 8.4 available                    | Assumed                              | Everything                              |
-| MariaDB version                      | Unknown; dev and CI use `mariadb:11` | Matching dev to production              |
-| `imagick` or `gd` with WebP support  | Assumed                              | Image sizes                             |
-| Upload size and memory limits        | Unknown                              | Large photographs                       |
-| SSH access                           | Assumed                              | Deployment                              |
-| Cron, and how often                  | Assumed every minute                 | Queue and scheduler                     |
-| Document root can point at `public/` | Assumed                              | Deployment layout                       |
-| Outbound HTTPS and inbound webhooks  | Assumed                              | Stripe                                  |
-| Sending mail (SMTP details)          | Unknown                              | Order and inquiry emails                |
-| Disk space and inode limits          | Unknown                              | Source photographs and three sizes each |
-| Off-host backup destination          | Undecided                            | Backups                                 |
+One assumption in the brief is already contradicted by the documentation:
+on shared hosting the document root of a main domain is fixed and cannot
+be pointed at `public/`. The deploy layout must be settled on the account
+before staging is planned.
 
 ## Pending owner decisions
 
-1. **Merging the Phase 2 pull request.**
-2. _(Resolved: the owner accepted the remaining differences from the boards.)_
-3. **The Phase 3 plan**,
-   [plans/phase-3-studio-and-catalog.md](plans/phase-3-studio-and-catalog.md),
-   and the fourteen questions in its section 13.
-4. **Repository visibility.** It is public. Is that intended?
-5. **Doppler workplace.** Is the workplace the CLI is logged into the right
-   home for this project?
-6. **Branch protection** for `main`: turn it on?
-7. **Dependabot:** push the quieter configuration to `main` now rather than
-   with the Phase 2 merge?
-8. **Hostinger facts:** the table above, MariaDB version first.
-9. **Launch date:** is there a target?
-10. **Backups:** where should off-host backups go?
-11. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
-    flat US shipping (`D-011`) and our own payment interface rather than an
-    open-source one (`D-004`).
+1. **Hosting checks.** Run the steps in
+   [hosting-verification.md](hosting-verification.md#2-how-to-check) and
+   pass back the output. Gates the photo pipeline and staging.
+2. **Staging plan.** To be written once the host is known, then approved
+   by the owner before anything external is created (`D-071`). Includes
+   whether `staging.corneliahull.com` is the address.
+3. **Repository visibility.** Undecided; treated as public (`D-078`).
+4. **Doppler workplace.** Is the workplace the CLI is logged into the right
+   home for this project? Not to be changed without approval (`D-078`).
+5. **Branch protection** for `main`: described in `CONTRIBUTING.md` but
+   not configured. Not to be changed without approval (`D-078`).
+6. **Category mapping for the import** (`D-085`): confirm before Phase 6.
+7. **Launch date:** is there a target?
+8. **Backups:** where should off-host backups go? Needed for Phase 6, and
+   informally for staging (`D-077`).
+9. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
+   flat US shipping (`D-011`) and our own payment interface rather than an
+   open-source one (`D-004`).
 
 ## Next steps
 
-1. _(Done: GitHub CI passes on the Phase 2 pull request.)_
-2. The owner authorises the merge.
-3. _(Done: the pull request is open.)_
-4. The owner reviews the Phase 3 plan and answers its questions. Phase 3
-   starts only when he approves the plan, on a new branch.
-5. First in Phase 3: verify the Hostinger capabilities above.
+1. The owner runs the hosting checks.
+2. Work packages 1 to 5, in order: data model, access, studio shell,
+   isolated browser tests with the CI gate, the save mechanism.
+3. The photo pipeline once the host is known.
 
 Requirements the owner has set for later phases are listed in the
 [brief](project-brief.md#requirements-set-during-review).

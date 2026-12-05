@@ -135,3 +135,94 @@ jobs:
         run: npm run build
       - name: Report bundle sizes
         run: du -ah public/build | sort -rh | head -25
+
+  browser:
+    name: Browser gate
+    # The local Playwright image is Ubuntu 24.04 ("noble"); use the same.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The CI counterpart of the local browser-testing instance
+    # (docs/browser-testing.md): the committed, secret-free .env.e2e
+    # (selected by APP_ENV=e2e), a throw-away cornelia_e2e_test database and
+    # mail catcher with the same names, ports and account, compiled assets.
+    # Runs only the tests tagged @gate, on Chromium, with one retry.
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_DATABASE: cornelia_e2e_test
+          MARIADB_USER: cornelia_e2e
+          MARIADB_PASSWORD: e2e-only
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+      mailpit:
+        image: axllent/mailpit:v1.34.1
+        ports:
+          - 1026:1025
+          - 8026:8025
+    env:
+      APP_ENV: e2e
+      VITE_APP_NAME: Cornelia Hull
+      PHP_CLI_SERVER_WORKERS: '4'
+      E2E_MAILPIT_URL: http://127.0.0.1:8026
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: gd, imagick, exif, zip, intl, bcmath, pdo_mysql
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Playwright version matches the local image
+        run: |
+          version=$(node -p "require('./package.json').devDependencies['@playwright/test']")
+          grep -q "mcr.microsoft.com/playwright:v$version-noble" compose.yaml
+          grep -q "mcr.microsoft.com/playwright:v$version-noble" Makefile
+      # Before anything boots the app (composer runs package:discover): the
+      # instance refuses to start without its storage marker. The key is
+      # throw-away, written to a file the app reads, never to the log.
+      - name: Prepare the browser-testing instance
+        run: |
+          touch storage/.e2e-storage
+          (umask 077 && php -r 'echo "base64:", base64_encode(random_bytes(32)), PHP_EOL;' > storage/e2e-app.key)
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Install JS dependencies
+        run: npm ci
+      - name: Build assets
+        run: npm run build
+      - name: Reset the instance (migrate:fresh and seed; refuses non-_test databases)
+        run: php artisan e2e:reset --no-interaction
+      - name: Start the instance
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e"
+          (cd public && nohup php -S 127.0.0.1:8100 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php > "$RUNNER_TEMP/e2e/app.log" 2>&1 &)
+          nohup php artisan queue:work --tries=3 --timeout=900 > "$RUNNER_TEMP/e2e/queue.log" 2>&1 &
+          nohup php artisan schedule:work > "$RUNNER_TEMP/e2e/scheduler.log" 2>&1 &
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:8100/up
+      # The version installed is the one pinned in package.json.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser gate
+        run: npx playwright test --grep @gate
+      - name: Instance logs
+        if: failure()
+        run: tail -n 100 "$RUNNER_TEMP"/e2e/*.log
+      - name: Keep traces and report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-gate-${{ github.run_attempt }}
+          path: storage/app/browser/runs/
+          retention-days: 7
+          if-no-files-found: ignore

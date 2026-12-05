@@ -38,6 +38,19 @@ stack is built to work without it (see "Networking").
 `app`, `vite`, `queue` and `scheduler` share one image, built by `make image`
 from `containers/app/`. Rebuild it after changing anything in that folder.
 
+Behind the Compose profile `browser`, and so never started by `make up`, are
+the browser tests' own services. `make e2e`, `make e2e-gate` and
+`make screenshots` start them; `make up` and `make down` remove them. See
+[browser-testing.md](browser-testing.md).
+
+| Service         | Role                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------ |
+| `e2e-app`       | The browser-testing instance, port 8100; same image, isolated data and configuration |
+| `e2e-queue`     | Its queue worker                                                                     |
+| `e2e-scheduler` | Its scheduler                                                                        |
+| `e2e-mail`      | Its own Mailpit, reachable inside the stack only                                     |
+| `browser`       | Playwright and Chromium; runs the tests against `e2e-app`                            |
+
 ### Start-up
 
 `containers/app/entrypoint.sh` prepares the project in the `app` service only:
@@ -59,20 +72,24 @@ and the Vite dev server both use this name; plain `localhost:8000` still
 answers but generated links point at the name.
 
 Ports bind to `127.0.0.1` only. Override them with `APP_PORT`, `VITE_PORT`,
-`MAILPIT_UI_PORT` or `DB_FORWARD_PORT` if one is taken.
+`MAILPIT_UI_PORT`, `DB_FORWARD_PORT` or `E2E_PORT` (the browser-testing
+instance, `http://localhost:8100`) if one is taken.
 
 ### Data
 
-| Data                  | Where                                                |
-| --------------------- | ---------------------------------------------------- |
-| Database              | Podman volume `cornelia-hull-art-db-data`            |
-| Uploads, logs, caches | `storage/` in the project                            |
-| Dependencies          | `vendor/` and `node_modules/` in the project         |
-| Tool caches           | `/tmp/home` inside each container; discarded with it |
+| Data                                   | Where                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| Database                               | Podman volume `cornelia-hull-art-db-data`                                |
+| Uploads, logs, caches                  | `storage/` in the project                                                |
+| Browser-testing instance: storage, key | Podman volume `cornelia-hull-art-e2e-storage`, mounted as its `storage/` |
+| Browser test output                    | `storage/app/browser/` in the project                                    |
+| Dependencies                           | `vendor/` and `node_modules/` in the project                             |
+| Tool caches                            | `/tmp/home` inside each container; discarded with it                     |
 
-`make down` keeps the database volume. To start from an empty database:
+`make down` keeps both volumes. To start from an empty database:
 `make fresh`, or remove the volume with
-`podman volume rm cornelia-hull-art-db-data` while the stack is down.
+`podman volume rm cornelia-hull-art-db-data` while the stack is down. The
+browser-testing volume needs no care: every browser test run empties it.
 
 ### File ownership
 
@@ -91,14 +108,17 @@ the container and on the production server, and it is not committed.
 MariaDB everywhere, to match Hostinger: the dev stack, the tests and CI all
 use the `mariadb:11` image. SQLite is not used.
 
-| Database        | Used by                                                |
-| --------------- | ------------------------------------------------------ |
-| `cornelia`      | The dev site                                           |
-| `cornelia_test` | Tests; created by `make test`, wiped on every test run |
+| Database            | Used by                                                                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cornelia`          | The dev site                                                                                                                                    |
+| `cornelia_test`     | PHP tests; created by `make test`, wiped on every test run                                                                                      |
+| `cornelia_e2e_test` | The browser-testing instance; created by `make e2e`, wiped and reseeded on every run. Its account, `cornelia_e2e`, can reach this database only |
 
 `phpunit.xml` forces the test database and `tests/TestCase.php` refuses to
 run against any database whose name does not end in `_test`, so tests cannot
-touch dev data.
+touch dev data. The browser-testing instance applies the same rule in code
+at every start and before every reset (see
+[browser-testing.md](browser-testing.md#safety-checks)).
 
 ## Checks
 

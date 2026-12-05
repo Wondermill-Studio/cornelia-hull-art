@@ -1,11 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Browser tests. Run with `make e2e`, which starts the Playwright container
- * beside the dev stack (see docs/browser-testing.md). Everything generated
- * goes under storage/app/browser/, which git ignores.
+ * Browser tests. Run with `make e2e`, which resets the isolated
+ * browser-testing instance and runs these in the Playwright container (see
+ * docs/browser-testing.md). Never point them at the development site: tests
+ * change data.
+ *
+ * Each run writes to its own folder under storage/app/browser/runs/, which
+ * git ignores, so two runs never delete each other's traces. The id is set
+ * here once, in the main process; the worker processes inherit it.
  */
-const output = 'storage/app/browser';
+process.env.E2E_RUN_ID ??= new Date().toISOString().replace(/[:.]/g, '-');
+const output = `storage/app/browser/runs/${process.env.E2E_RUN_ID}`;
 
 export default defineConfig({
     testDir: 'tests/Browser',
@@ -19,9 +25,8 @@ export default defineConfig({
         ['html', { outputFolder: `${output}/report`, open: 'never' }],
     ],
     use: {
-        baseURL:
-            process.env.PLAYWRIGHT_BASE_URL ??
-            'http://corneliahull.localhost:8000',
+        // The browser-testing instance (APP_URL in .env.e2e).
+        baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:8100',
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },

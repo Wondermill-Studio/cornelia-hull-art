@@ -28,10 +28,10 @@ doctor: ## Check the host tools the dev stack needs (changes nothing)
 image: ## Build the dev image (rerun after changing containers/app)
 	podman build -t $(IMAGE) containers/app
 
-up: doctor ## Start the dev stack (app :8000, vite :5173, mailpit :8025)
+up: doctor ## Start the dev stack (corneliahull.localhost: app :8000, vite :5173, mailpit :8025)
 	@podman image exists $(IMAGE) || $(MAKE) image
 	$(DC) up -d
-	@echo "App http://localhost:8000  ·  Mail http://localhost:8025"
+	@echo "App http://corneliahull.localhost:8000  ·  Mail http://corneliahull.localhost:8025"
 
 down: ## Stop the dev stack (the database volume is kept)
 	$(DC) down

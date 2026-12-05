@@ -28,7 +28,7 @@ x-app: &app # Built by `make image` from containers/app/Containerfile.
         APP_ENV: ${APP_ENV:-local}
         APP_KEY:
         APP_DEBUG: ${APP_DEBUG:-true}
-        APP_URL: ${APP_URL:-http://localhost:8000}
+        APP_URL: ${APP_URL:-http://corneliahull.localhost:8000}
         LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
         DB_CONNECTION: ${DB_CONNECTION:-mariadb}
         DB_HOST: ${DB_HOST:-127.0.0.1}
@@ -101,7 +101,7 @@ services:
             <<: *app-env
             VITE_CONTAINER: '1'
             VITE_PORT: ${VITE_PORT:-5173}
-            VITE_HMR_HOST: ${VITE_HMR_HOST:-localhost}
+            VITE_HMR_HOST: ${VITE_HMR_HOST:-corneliahull.localhost}
         command: npm run dev
         depends_on:
             app:

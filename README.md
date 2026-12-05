@@ -19,12 +19,12 @@ doppler setup          # once per checkout; reads doppler.yaml
 make up                # builds the dev image on first run, then starts the stack
 ```
 
-| What       | Where                 |
-| ---------- | --------------------- |
-| Site       | http://localhost:8000 |
-| Mail inbox | http://localhost:8025 |
-| Vite (HMR) | http://localhost:5173 |
-| MariaDB    | 127.0.0.1:3306        |
+| What       | Where                              |
+| ---------- | ---------------------------------- |
+| Site       | http://corneliahull.localhost:8000 |
+| Mail inbox | http://corneliahull.localhost:8025 |
+| Vite (HMR) | http://corneliahull.localhost:5173 |
+| MariaDB    | 127.0.0.1:3306                     |
 
 `make help` lists every target. `make ci` runs what CI runs.
 

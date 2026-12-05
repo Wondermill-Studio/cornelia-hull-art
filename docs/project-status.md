@@ -47,19 +47,46 @@ except for the owner's observations of the host.
 | 0   | Verify the host                     | Checklist written from public documentation; **nothing observed on the account yet**                                          |
 | 1   | Data model                          | Done, reviewed. `media`, invitations and trusted devices come with their own packages                                         |
 | 2   | Access                              | Done, reviewed. Two-factor is not yet required; that is package 12                                                            |
-| 3   | Studio shell                        | In progress                                                                                                                   |
+| 3   | Studio shell                        | Done, reviewed; screens looked at by the steward at laptop, tablet and phone widths                                           |
 | 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main` |
-| 5   | Save mechanism                      | Not started                                                                                                                   |
+| 5   | Save mechanism                      | Done, reviewed. Proven on a page's title and intro before any large form uses it                                              |
 | 6   | Photo pipeline                      | Not started; waits on package 0                                                                                               |
 | 7   | Artwork                             | Not started                                                                                                                   |
 | 8   | Prints                              | Not started                                                                                                                   |
-| 9   | Pages                               | Not started                                                                                                                   |
-| 10  | Site settings                       | Not started                                                                                                                   |
+| 9   | Pages                               | Text half done, reviewed. Pictures in pages wait for package 6                                                                |
+| 10  | Site settings                       | In progress                                                                                                                   |
 | 11  | People                              | Not started                                                                                                                   |
 | 12  | Account security                    | Not started                                                                                                                   |
-| 13  | Activity screen                     | Not started                                                                                                                   |
+| 13  | Activity screen                     | In progress                                                                                                                   |
 | 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                    |
 | 15  | Guide and usability exercise        | Not started                                                                                                                   |
+
+### Defects found in earlier work during Phase 3
+
+1. **The rich text sanitizer cut long text without a word.** The library
+   truncates input over 20,000 bytes by default, so the end of a long text
+   was lost on save and the length rule never saw it. Cleaning no longer
+   shortens anything, and size is refused by validation first. Found in
+   package 9; this was a Phase 2 defect.
+2. **Pages took their permanent address when created**, so a page added
+   untitled would have been `page` for ever. A page now gets its address
+   when first put on the site, as a piece does.
+3. **The starter kit let a person delete their own account**, including
+   the last owner. Removed (`D-086`).
+
+### Known limits of Phase 3 work so far
+
+- Two first publications of the same title at the very same moment can
+  collide on the unique address and fail; the save is retried. Not fixed.
+- The editor and the sanitizer write a few characters differently (`<br>`
+  and `<br />`, for example), so typing a letter and deleting it on a
+  published page marks it unsaved although nothing visible changed.
+- Signing in again after a session expires opens the sign-in form in a
+  new tab (`D-091`); a blocked pop-up is not handled.
+- Session expiry was simulated by clearing the cookie, not by waiting out
+  a real session. Firefox and Safari are untested.
+- On a phone the page editor's toolbar is four rows (231px). Options are
+  listed under pending decisions; nothing was changed.
 
 ### Verified in Phase 3 so far
 
@@ -83,6 +110,24 @@ except for the owner's observations of the host.
   skipped by design), showed that a second simultaneous run is refused,
   that the instance refuses a database not ending in `_test`, and that the
   development database and storage were unchanged by a run.
+- **Studio shell** (package 3). The steward viewed Home, Artwork, My
+  account and the parts reference at laptop, tablet and phone widths in
+  light and dark. The browser gate now covers owner sign-in and the
+  editor's boundary.
+- **Save mechanism** (package 5). Each row of the plan's autosave table
+  has a named browser or PHP test: out-of-order answers, two tabs,
+  publishing with a save pending, offline, signed out, validation, reload
+  recovery, stale recovery data, another user's data, seven-day expiry.
+  Discarding an edit of a published page leaves the stored row identical
+  in every column, checked against the database.
+- **Pages** (package 9). The persistence round trip runs in the browser
+  gate: every kind of formatting written in the editor, the stored row
+  read back from the database, the editor and the preview compared after
+  a reload, and an unchanged re-save leaving the bytes and the version
+  alone. Hostile and over-long content sent straight to the server is
+  cleaned or refused. `make test`: 346 passed at the last run by the
+  steward; the full browser suite passed twice for the building agent
+  (200 passed, 133 skipped by design).
 - **Not verified:** two requests at truly the same moment against the
   people lock (the lock's presence and the re-check are tested, not two
   live connections). A real passkey sign-in (the cryptographic check is
@@ -409,6 +454,12 @@ Decisions the steward made that the owner may wish to overrule are
 7. **Launch date:** is there a target?
 8. **Backups:** where should off-host backups go? Needed for Phase 6, and
    informally for staging (`D-077`).
+   8a. **Signing in again in a new tab** (`D-091`): acceptable, or should it
+   happen inside the editor's own tab as the plan first said? Best judged
+   in the usability exercise.
+   8b. **The editor toolbar on a phone:** keep words and four rows; hide the
+   less-used buttons behind "More" on phones; or keep the toolbar in view
+   while writing. To be judged with Cornelia.
 9. **A pull request for CI.** GitHub CI runs only on pull requests and on
    `main`, so the new browser job cannot be proven until one exists. Open
    a draft pull request for the phase now, or wait?

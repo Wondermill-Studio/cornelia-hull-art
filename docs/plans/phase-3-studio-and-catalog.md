@@ -191,6 +191,8 @@ Details:
   then a piece has none: most existing titles are unconfirmed proposals,
   and a draft's title is expected to change. Studio addresses use the
   record's number. Editing a slug by hand is not offered.
+  Pages follow the same rule (`D-092`); About and Contact keep their
+  fixed addresses.
 - **Deleting is always recoverable** (**Owner**, `D-064`). Listings,
   pages, subjects and photographs are soft-deleted. Foreign keys from
   `print_options` and `artwork_subject` to `artworks` use _restrict_, so

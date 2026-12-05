@@ -202,3 +202,22 @@ form" shows what the hidden `name` inputs submit (the disabled editor sends
 nothing); "Restore the sample text" and "Clear" change the default editor's
 `value` from outside. It is exported for the styleguide page and has no
 route of its own. Browser tests: `tests/Browser/rich-text-*.spec.ts`.
+
+## Storage rules (Phase 3)
+
+- **Cleaning never shortens text.** The sanitizer library truncates input
+  over 20,000 bytes unless told otherwise; `RichText::clean()` turns that
+  off. Size is a validation matter, decided before cleaning.
+- **Two limits, both on the server.** `RichTextMaxLength` counts the
+  characters a reader sees, after cleaning. A plain `max` on the raw markup
+  comes first, so an enormous submission is refused without being parsed.
+  The editor's counter is a convenience and takes its number from the same
+  constant (for pages, `PageForm::BODY_MAX`).
+- **One place cleans.** Rich text columns use the `CleanRichText` cast, so
+  no controller can store uncleaned markup.
+- **Pictures can be switched off per column.** `RichText::clean($html,
+  pictures: false)` drops `img`. Page bodies are text only until the photo
+  pipeline exists; the switch is `Page::PICTURES_IN_BODY`.
+- **The round trip is tested end to end** in `tests/Browser/pages.spec.ts`:
+  editor, server, database, reload, read-only renderer, and an unchanged
+  re-save that leaves the stored bytes alone.

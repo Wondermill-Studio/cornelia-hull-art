@@ -6,6 +6,7 @@ use App\Enums\ActivityAction;
 use App\Enums\PageStatus;
 use App\Models\Page;
 use App\Models\User;
+use App\Saving\PageForm;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,17 @@ class PageSaveTest extends TestCase
     }
 
     /**
+     * The whole state as the editor sends it: what is stored, with $changes.
+     *
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    private function values(Page $page, array $changes): array
+    {
+        return [...(new PageForm)->values(Page::withTrashed()->findOrFail($page->id)), ...$changes];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function row(Page $page): array
@@ -60,7 +72,7 @@ class PageSaveTest extends TestCase
 
     public function test_the_editor_receives_the_stored_state_and_its_version(): void
     {
-        $page = Page::factory()->create(['title' => 'About me', 'intro' => null]);
+        $page = Page::factory()->create(['title' => 'About me', 'intro' => null, 'body' => '<p>Hello</p>', 'meta_description' => null]);
 
         $this->actingAs($this->editor)
             ->get("/studio/pages/{$page->id}/edit")
@@ -69,26 +81,32 @@ class PageSaveTest extends TestCase
                 ->component('studio/pages/edit')
                 ->where('page.id', $page->id)
                 ->where('page.lock_version', 0)
-                ->where('page.values', ['title' => 'About me', 'intro' => ''])
+                ->where('page.values', ['title' => 'About me', 'intro' => '', 'body' => '<p>Hello</p>', 'meta_description' => ''])
                 ->where('page.status', 'draft')
                 ->where('page.status_label', 'Draft')
-                ->where('limits.title', 120));
+                ->where('page.slug', null)
+                ->where('page.isSystem', false)
+                ->where('limits.title', 120)
+                ->where('limits.body', PageForm::BODY_MAX)
+                ->where('limits.metaDescription', PageForm::META_DESCRIPTION_MAX)
+                ->where('pictures', false));
     }
 
     public function test_a_save_stores_the_whole_state_and_answers_with_the_cleaned_values_and_new_version(): void
     {
-        $page = Page::factory()->create(['title' => 'Old', 'intro' => 'Old intro']);
+        $page = Page::factory()->create(['title' => 'Old', 'intro' => 'Old intro', 'body' => null, 'meta_description' => null]);
         $saveId = (string) Str::uuid();
 
-        $this->saveAs($this->editor, $page, ['title' => '  New title  ', 'intro' => ''], saveId: $saveId)
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => '  New title  ', 'intro' => '']), saveId: $saveId)
             ->assertOk()
             ->assertExactJson([
                 'outcome' => 'saved',
                 'record' => [
                     'lock_version' => 1,
-                    'values' => ['title' => 'New title', 'intro' => ''],
+                    'values' => ['title' => 'New title', 'intro' => '', 'body' => '', 'meta_description' => ''],
                     'status' => 'draft',
                     'status_label' => 'Draft',
+                    'slug' => null,
                 ],
             ]);
 
@@ -104,13 +122,13 @@ class PageSaveTest extends TestCase
         $page = Page::factory()->create(['title' => 'Start']);
         $saveId = (string) Str::uuid();
 
-        $this->saveAs($this->editor, $page, ['title' => 'Once', 'intro' => ''], 0, $saveId)->assertOk();
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => 'Once', 'intro' => '']), 0, $saveId)->assertOk();
         $after = $this->row($page);
         $this->travel(5)->minutes();
 
         // The same save again, as a queue sends it when the first answer
         // was lost: same id, same version.
-        $this->saveAs($this->editor, $page, ['title' => 'Once', 'intro' => ''], 0, $saveId)
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => 'Once', 'intro' => '']), 0, $saveId)
             ->assertOk()
             ->assertJsonPath('outcome', 'saved')
             ->assertJsonPath('replayed', true)
@@ -125,28 +143,29 @@ class PageSaveTest extends TestCase
         $page = Page::factory()->create(['title' => 'Start']);
         $saveId = (string) Str::uuid();
 
-        $this->saveAs($this->editor, $page, ['title' => 'Once', 'intro' => ''], 0, $saveId)->assertOk();
-        $this->saveAs($this->editor, $page, ['title' => 'Once', 'intro' => ''], 0, Str::upper($saveId))
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => 'Once', 'intro' => '']), 0, $saveId)->assertOk();
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => 'Once', 'intro' => '']), 0, Str::upper($saveId))
             ->assertOk()
             ->assertJsonPath('replayed', true);
     }
 
     public function test_a_save_based_on_an_old_version_writes_nothing_and_answers_with_the_current_state(): void
     {
-        $page = Page::factory()->create(['title' => 'Start', 'intro' => 'Intro']);
-        $this->saveAs($this->editor, $page, ['title' => 'From the other tab', 'intro' => 'Intro'], 0)->assertOk();
+        $page = Page::factory()->create(['title' => 'Start', 'intro' => 'Intro', 'body' => null, 'meta_description' => null]);
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => 'From the other tab', 'intro' => 'Intro']), 0)->assertOk();
         $before = $this->row($page);
 
-        $this->saveAs($this->editor, $page, ['title' => 'From this tab', 'intro' => 'Mine'], 0)
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => 'From this tab', 'intro' => 'Mine']), 0)
             ->assertStatus(409)
             ->assertExactJson([
                 'outcome' => 'conflict',
                 'message' => 'This was changed somewhere else.',
                 'record' => [
                     'lock_version' => 1,
-                    'values' => ['title' => 'From the other tab', 'intro' => 'Intro'],
+                    'values' => ['title' => 'From the other tab', 'intro' => 'Intro', 'body' => '', 'meta_description' => ''],
                     'status' => 'draft',
                     'status_label' => 'Draft',
+                    'slug' => null,
                 ],
             ]);
 
@@ -158,31 +177,32 @@ class PageSaveTest extends TestCase
         $page = Page::factory()->create(['title' => 'Start']);
         $first = (string) Str::uuid();
 
-        $this->saveAs($this->editor, $page, ['title' => 'First', 'intro' => ''], 0, $first)->assertOk();
-        $this->saveAs($this->editor, $page, ['title' => 'Second', 'intro' => ''], 1)->assertOk();
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => 'First', 'intro' => '']), 0, $first)->assertOk();
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => 'Second', 'intro' => '']), 1)->assertOk();
 
-        $this->saveAs($this->editor, $page, ['title' => 'First', 'intro' => ''], 0, $first)->assertStatus(409);
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => 'First', 'intro' => '']), 0, $first)->assertStatus(409);
         $this->assertSame('Second', $page->fresh()?->title);
     }
 
     public function test_a_draft_saves_its_valid_fields_and_says_which_were_not_saved(): void
     {
-        $page = Page::factory()->create(['title' => 'Kept title', 'intro' => 'Old intro']);
+        $page = Page::factory()->create(['title' => 'Kept title', 'intro' => 'Old intro', 'body' => null, 'meta_description' => null]);
         $tooLong = str_repeat('a', 121);
 
-        $this->saveAs($this->editor, $page, ['title' => $tooLong, 'intro' => 'New intro'])
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => $tooLong, 'intro' => 'New intro']))
             ->assertStatus(422)
             ->assertExactJson([
                 'outcome' => 'invalid',
                 'message' => 'Some of this was saved. Check the highlighted fields.',
                 'errors' => ['title' => ['Keep the title to 120 characters or fewer.']],
-                'saved_fields' => ['intro'],
+                'saved_fields' => ['intro', 'body', 'meta_description'],
                 'unsaved_fields' => ['title'],
                 'record' => [
                     'lock_version' => 1,
-                    'values' => ['title' => 'Kept title', 'intro' => 'New intro'],
+                    'values' => ['title' => 'Kept title', 'intro' => 'New intro', 'body' => '', 'meta_description' => ''],
                     'status' => 'draft',
                     'status_label' => 'Draft',
+                    'slug' => null,
                 ],
             ]);
 
@@ -194,7 +214,7 @@ class PageSaveTest extends TestCase
     {
         $page = Page::factory()->create(['title' => 'Something']);
 
-        $this->saveAs($this->editor, $page, ['title' => '', 'intro' => 'Only an intro'])
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => '', 'intro' => 'Only an intro']))
             ->assertOk()
             ->assertJsonPath('record.values.title', '');
 
@@ -207,12 +227,12 @@ class PageSaveTest extends TestCase
         $page->refresh();
         $before = $this->row($page);
 
-        $this->saveAs($this->editor, $page, ['title' => '', 'intro' => 'A valid new intro'])
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => '', 'intro' => 'A valid new intro']))
             ->assertStatus(422)
             ->assertJsonPath('outcome', 'invalid')
             ->assertJsonPath('errors.title.0', 'Give the page a title.')
             ->assertJsonPath('saved_fields', [])
-            ->assertJsonPath('unsaved_fields', ['title', 'intro'])
+            ->assertJsonPath('unsaved_fields', ['title', 'intro', 'body', 'meta_description'])
             ->assertJsonPath('record.values.intro', 'Old');
 
         $this->assertSame($before, $this->row($page));
@@ -224,10 +244,10 @@ class PageSaveTest extends TestCase
         $saveId = (string) Str::uuid();
         $values = ['title' => str_repeat('b', 200), 'intro' => 'New'];
 
-        $first = $this->saveAs($this->editor, $page, $values, 0, $saveId)->assertStatus(422);
+        $first = $this->saveAs($this->editor, $page, $this->values($page, $values), 0, $saveId)->assertStatus(422);
         $after = $this->row($page);
 
-        $this->saveAs($this->editor, $page, $values, 0, $saveId)
+        $this->saveAs($this->editor, $page, $this->values($page, $values), 0, $saveId)
             ->assertStatus(422)
             ->assertJsonPath('replayed', true)
             ->assertJsonPath('saved_fields', $first->json('saved_fields'))
@@ -241,7 +261,7 @@ class PageSaveTest extends TestCase
         $page = Page::factory()->create(['title' => 'Same', 'intro' => 'Same intro']);
         $before = $this->row($page);
 
-        $this->saveAs($this->editor, $page, ['title' => 'Same', 'intro' => 'Same intro'])
+        $this->saveAs($this->editor, $page, $this->values($page, ['title' => 'Same', 'intro' => 'Same intro']))
             ->assertOk()
             ->assertJsonPath('record.lock_version', 0);
 
@@ -281,7 +301,7 @@ class PageSaveTest extends TestCase
         $this->actingAs($this->editor)->putJson("/studio/pages/{$page->id}", [
             'save_id' => (string) Str::uuid(),
             'lock_version' => 0,
-            'values' => ['title' => 'Draft', 'intro' => '', 'status' => 'published', 'slug' => 'stolen', 'is_system' => true],
+            'values' => [...$this->values($page, ['title' => 'Draft']), 'status' => 'published', 'slug' => 'stolen', 'is_system' => true],
             'status' => 'published',
         ])->assertOk();
 
@@ -348,14 +368,14 @@ class PageSaveTest extends TestCase
         $page = Page::factory()->trashed()->create();
 
         $this->actingAs($this->editor)->get("/studio/pages/{$page->id}/edit")->assertNotFound();
-        $this->saveAs(null, $page, ['title' => 'X', 'intro' => ''])->assertNotFound();
+        $this->saveAs(null, $page, $this->values($page, ['title' => 'X', 'intro' => '']))->assertNotFound();
     }
 
     public function test_signed_out_a_save_is_refused_as_json_401_never_a_redirect(): void
     {
         $page = Page::factory()->create(['title' => 'Kept']);
 
-        $this->saveAs(null, $page, ['title' => 'X', 'intro' => ''])
+        $this->saveAs(null, $page, $this->values($page, ['title' => 'X', 'intro' => '']))
             ->assertStatus(401)
             ->assertJsonStructure(['message']);
 
@@ -402,7 +422,7 @@ class PageSaveTest extends TestCase
         $this->putJson("/studio/pages/{$page->id}", [
             'save_id' => (string) Str::uuid(),
             'lock_version' => 0,
-            'values' => ['title' => 'Saved', 'intro' => ''],
+            'values' => $this->values($page, ['title' => 'Saved']),
         ], ['Sec-Fetch-Site' => 'same-origin'])->assertOk();
     }
 
@@ -417,18 +437,18 @@ class PageSaveTest extends TestCase
         $before = $this->row($page);
         $noRole = User::factory()->create();
 
-        $this->saveAs($noRole, $page, ['title' => 'X', 'intro' => ''])->assertForbidden();
+        $this->saveAs($noRole, $page, $this->values($page, ['title' => 'X', 'intro' => '']))->assertForbidden();
         $this->postJson("/studio/pages/{$page->id}/publish", ['lock_version' => 0])->assertForbidden();
         $this->postJson("/studio/pages/{$page->id}/unpublish", ['lock_version' => 0])->assertForbidden();
 
         $disabled = User::factory()->editor()->disabled()->create();
-        $this->saveAs($disabled, $page, ['title' => 'X', 'intro' => ''])->assertStatus(401);
+        $this->saveAs($disabled, $page, $this->values($page, ['title' => 'X', 'intro' => '']))->assertStatus(401);
 
         $this->assertSame($before, $this->row($page));
 
         foreach ([User::factory()->owner()->create(), User::factory()->administrator()->create(), $this->editor] as $allowed) {
             $page->refresh();
-            $this->saveAs($allowed, $page, ['title' => "By {$allowed->id}", 'intro' => ''])->assertOk();
+            $this->saveAs($allowed, $page, $this->values($page, ['title' => "By {$allowed->id}", 'intro' => '']))->assertOk();
         }
     }
 

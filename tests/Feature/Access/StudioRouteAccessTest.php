@@ -60,6 +60,8 @@ class StudioRouteAccessTest extends TestCase
         'studio.pages.save' => ['page' => 'page'],
         'studio.pages.publish' => ['page' => 'page'],
         'studio.pages.unpublish' => ['page' => 'page'],
+        'studio.pages.move-to-trash' => ['page' => 'page'],
+        'studio.pages.restore' => ['page' => 'trashed page'],
     ];
 
     /** @var array<string, Model> */
@@ -82,7 +84,7 @@ class StudioRouteAccessTest extends TestCase
         'studio.pages.save' => [
             'save_id' => '5f0c2b0e-8d1c-4a59-9a77-1f0a2f9c3b11',
             'lock_version' => 0,
-            'values' => ['title' => 'Changed by a refused request', 'intro' => 'Changed'],
+            'values' => ['title' => 'Changed by a refused request', 'intro' => 'Changed', 'body' => '<p>Changed</p>', 'meta_description' => 'Changed'],
         ],
         'studio.pages.publish' => ['lock_version' => 0],
         'studio.pages.unpublish' => ['lock_version' => 0],
@@ -98,7 +100,8 @@ class StudioRouteAccessTest extends TestCase
             'studio/account/profile', 'studio/account/password', 'studio/account/two-factor',
             'studio/account/passkeys', 'studio/account/appearance', 'studio/site-settings',
             'studio/people', 'studio/activity', 'studio/pages/{page}/edit', 'studio/pages/{page}',
-            'studio/pages/{page}/publish', 'studio/pages/{page}/unpublish', 'studio/session',
+            'studio/pages/{page}/publish', 'studio/pages/{page}/unpublish', 'studio/pages/{page}/restore',
+            'studio/pages/trash', 'studio/pages/about', 'studio/session',
             'studio/signed-in-again'] as $expected) {
             $this->assertContains($expected, $uris);
         }
@@ -328,6 +331,7 @@ class StudioRouteAccessTest extends TestCase
     {
         return $this->records[$kind] ??= match ($kind) {
             'page' => Page::factory()->create(),
+            'trashed page' => Page::factory()->trashed()->create(),
         };
     }
 

@@ -8,6 +8,7 @@ import {
     PageHeader,
 } from '@/components/studio';
 import { index as artworkIndex } from '@/routes/studio/artwork';
+import { about as editAbout } from '@/routes/studio/pages';
 import type { ArtworkSummary, StudioPermissions } from '@/types';
 
 type Props = {
@@ -41,7 +42,7 @@ const actions: HomeAction[] = [
         description: 'Change the words about you and your work.',
         icon: PenLine,
         permission: 'managePages',
-        href: null, // Work package 9: the About page's edit address.
+        href: editAbout().url,
     },
     {
         label: 'Find a piece',

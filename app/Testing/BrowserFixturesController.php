@@ -30,17 +30,26 @@ final class BrowserFixturesController
         });
     }
 
+    /** What a page put on the site through a fixture says, unless told otherwise. */
+    public const PUBLISHED_BODY = '<p>Words on the page.</p>';
+
     /**
-     * A page with the given title and introduction, on the site if asked.
+     * A page with the given title, introduction and main text, on the site
+     * if asked. A page on the site gets a main text if none is given, as it
+     * could not have been put there without one.
      */
     public function createPage(Request $request): JsonResponse
     {
+        $publish = $request->input('status') === PageStatus::Published->value;
+
         $page = Page::query()->create([
             'title' => $request->string('title', 'Browser test page')->toString(),
             'intro' => $request->input('intro'),
+            'body' => $request->input('body', $publish ? self::PUBLISHED_BODY : null),
+            'meta_description' => $request->input('meta_description'),
         ]);
 
-        if ($request->input('status') === PageStatus::Published->value) {
+        if ($publish) {
             $page->publish();
         }
 
@@ -61,7 +70,7 @@ final class BrowserFixturesController
     public function changePage(Request $request, int $id): JsonResponse
     {
         $page = Page::query()->findOrFail($id);
-        $page->fill($request->only(['title', 'intro']))->save();
+        $page->fill($request->only(['title', 'intro', 'body', 'meta_description']))->save();
 
         return $this->row($id);
     }

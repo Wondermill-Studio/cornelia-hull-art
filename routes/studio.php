@@ -34,11 +34,17 @@ Route::prefix('studio')
             ->middleware($needs(StudioPermission::ManageArtwork))
             ->name('studio.artwork.index');
 
-        Route::get('pages', [PageController::class, 'index'])
+        Route::prefix('pages')
             ->middleware($needs(StudioPermission::ManagePages))
-            ->name('studio.pages.index');
+            ->group(function () {
+                Route::get('/', [PageController::class, 'index'])->name('studio.pages.index');
+                Route::post('/', [PageController::class, 'store'])->name('studio.pages.store');
+                Route::get('trash', [PageController::class, 'trash'])->name('studio.pages.trash');
+                // Home's "Edit my About page".
+                Route::get('about', [PageController::class, 'about'])->name('studio.pages.about');
+            });
 
-        // The editor of one page. save, publish and unpublish answer its save
+        // One page. save, publish and unpublish answer the editor's save
         // queue in JSON (App\Saving\RecordSaver), not as Inertia visits.
         Route::prefix('pages/{page}')
             ->middleware($needs(StudioPermission::ManagePages))
@@ -48,6 +54,8 @@ Route::prefix('studio')
                 Route::put('/', [PageController::class, 'save'])->name('studio.pages.save');
                 Route::post('publish', [PageController::class, 'publish'])->name('studio.pages.publish');
                 Route::post('unpublish', [PageController::class, 'unpublish'])->name('studio.pages.unpublish');
+                Route::delete('/', [PageController::class, 'moveToTrash'])->name('studio.pages.move-to-trash');
+                Route::post('restore', [PageController::class, 'restore'])->withTrashed()->name('studio.pages.restore');
             });
 
         // For an editor whose save was refused because she was signed out:

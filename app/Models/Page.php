@@ -17,14 +17,17 @@ use Illuminate\Support\Carbon;
 use LogicException;
 
 /**
- * A page of words and pictures. It has its address from the moment it is
- * created, and the address never changes. The system pages (About, Contact)
- * have fixed addresses and cannot be trashed. Public code reads pages only
- * through scopePublished().
+ * A page of words (and, from work package 6, pictures). A new page gets its
+ * address (`slug`) when it is first put on the site, made from its title
+ * then, and the address never changes afterwards, even when the page is taken
+ * off the site and put back. Until then it has none, so an untitled draft
+ * never takes an address it will not keep. The system pages (About, Contact)
+ * are made with fixed addresses and cannot be trashed. Public code reads
+ * pages only through scopePublished().
  *
  * @property int $id
  * @property string $title
- * @property string $slug
+ * @property string|null $slug NULL until first published; never changes once made.
  * @property string|null $intro
  * @property string|null $body Rich text, cleaned on write.
  * @property string|null $meta_description
@@ -43,6 +46,16 @@ class Page extends Model implements LockVersioned
     use HasFactory, HasLockVersion, HasStableSlug, TrashesNeverDeletes;
 
     /**
+     * WORK PACKAGE 6 TURNS PICTURES IN PAGES ON HERE, and only here.
+     *
+     * While false, the body's sanitizer drops pictures (the cast below) and
+     * the page editor has no Picture button (PageController::edit passes it
+     * on). To turn pictures on: set this to true and give the editor an
+     * upload handler (onImageUpload in resources/js/pages/studio/pages/edit.tsx).
+     */
+    public const PICTURES_IN_BODY = false;
+
+    /**
      * @var array<string, mixed>
      */
     protected $attributes = [
@@ -57,7 +70,7 @@ class Page extends Model implements LockVersioned
     protected function casts(): array
     {
         return [
-            'body' => CleanRichText::class,
+            'body' => CleanRichText::using(pictures: self::PICTURES_IN_BODY),
             'status' => PageStatus::class,
             'is_system' => 'boolean',
             'lock_version' => 'integer',
@@ -84,10 +97,19 @@ class Page extends Model implements LockVersioned
             ->whereNull($this->qualifyColumn('deleted_at'));
     }
 
+    /**
+     * Puts the page on the site. The first time, it also gets its address,
+     * made from the title now and unique. Checking that the page is complete
+     * enough to publish is the caller's job (App\Saving\PageForm).
+     */
     public function publish(?int $ifVersion = null): static
     {
         if ($this->trashed()) {
             throw new LogicException('A page in the trash cannot be published. Restore it first.');
+        }
+
+        if ($this->slug === null) {
+            $this->slug = static::uniqueSlugFor($this->title);
         }
 
         $this->status = PageStatus::Published;
@@ -100,6 +122,14 @@ class Page extends Model implements LockVersioned
         $this->status = PageStatus::Draft;
 
         return $this->persist($ifVersion);
+    }
+
+    /**
+     * New pages get their address on first publication, not when made.
+     */
+    protected function generatesSlugOnCreate(): bool
+    {
+        return false;
     }
 
     private function persist(?int $ifVersion): static

@@ -21,6 +21,18 @@ export type PageSummary = {
     hasTitle: boolean;
     status: StudioStatus;
     statusLabel: string;
+    /** About and Contact: part of the site, never trashed. */
+    isSystem: boolean;
     changedAgo: string | null;
     changedAt: string | null;
+};
+
+/** One page in the Trash. */
+export type TrashedPageSummary = Omit<
+    PageSummary,
+    'changedAgo' | 'changedAt'
+> & {
+    /** "3 days ago" */
+    trashedAgo: string | null;
+    trashedAt: string | null;
 };

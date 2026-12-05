@@ -28,14 +28,14 @@ test('Home lists the drafts and offers only actions that lead somewhere', async 
     await expect(drafts.nth(1)).toContainText('Untitled piece');
     await expect(drafts.nth(2)).toContainText('Sample two herons');
 
-    // Add a piece and Edit my About page arrive with their screens
-    // (work packages 7 and 9); until then they are not shown at all.
+    // Add a piece arrives with its screen (work package 7); until then it
+    // is not shown at all. Edit my About page is tested in pages.spec.ts.
     await expect(page.getByRole('link', { name: /Add a piece/ })).toHaveCount(
         0,
     );
     await expect(
         page.getByRole('link', { name: /Edit my About page/ }),
-    ).toHaveCount(0);
+    ).toBeVisible();
 
     await page.getByRole('link', { name: /Find a piece/ }).click();
     await expect(page).toHaveURL(/\/studio\/artwork$/);

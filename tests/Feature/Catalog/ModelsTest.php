@@ -69,19 +69,39 @@ class ModelsTest extends TestCase
         $this->assertTrue($options->every(fn (PrintOption $o) => $o->is_active));
     }
 
-    public function test_pages_have_their_address_from_creation_and_it_never_changes(): void
+    public function test_pages_get_their_address_on_first_publication_and_it_never_changes(): void
     {
-        $page = Page::create(['title' => 'Our Story']);
-        $this->assertSame('our-story', $page->slug);
-        $this->assertSame('our-story-2', Page::create(['title' => 'Our Story'])->slug);
+        // Made without an address: an untitled draft would otherwise keep
+        // "page" for ever (work package 9).
+        $page = Page::create(['title' => '']);
+        $this->assertNull($page->fresh()->slug);
 
+        $page->title = 'Our Story';
+        $page->save();
+        $this->assertNull($page->fresh()->slug, 'saving a draft makes no address');
+
+        $page->publish();
+        $this->assertSame('our-story', $page->fresh()->slug);
+        $this->assertSame('our-story-2', Page::create(['title' => 'Our Story'])->publish()->slug);
+
+        // Taken off the site, renamed and put back: the same address.
+        $page->unpublish();
         $page->title = 'Something Else';
         $page->save();
+        $page->publish();
         $this->assertSame('our-story', $page->fresh()->slug);
 
         $page->slug = 'new-address';
         $this->expectException(\LogicException::class);
         $page->save();
+    }
+
+    public function test_system_pages_keep_the_address_they_are_made_with(): void
+    {
+        $about = Page::factory()->system('about')->create(['title' => 'About Cornelia']);
+        $about->publish();
+
+        $this->assertSame('about', $about->fresh()->slug);
     }
 
     public function test_page_status_and_system_flag_cannot_be_mass_assigned(): void
@@ -90,7 +110,7 @@ class ModelsTest extends TestCase
 
         $this->assertSame('draft', $page->status->value);
         $this->assertFalse($page->is_system);
-        $this->assertSame('sneaky', $page->slug);
+        $this->assertNull($page->slug, 'no address until first published, and never one sent in');
     }
 
     public function test_subject_and_category_addresses_are_made_from_the_name(): void

@@ -12,6 +12,7 @@ const screens = [
     { path: '/studio', heading: /^Hello, / },
     { path: '/studio/artwork', heading: 'Artwork' },
     { path: '/studio/pages', heading: 'Pages' },
+    { path: '/studio/pages/trash', heading: 'Trash' },
     { path: '/studio/account/profile', heading: 'My account' },
     { path: '/studio/reference', heading: 'Studio parts' },
 ];

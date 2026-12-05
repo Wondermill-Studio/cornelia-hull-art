@@ -14,6 +14,9 @@ export type StoredPage = {
     id: number;
     title: string;
     intro: string | null;
+    body: string | null;
+    meta_description: string | null;
+    slug: string | null;
     status: string;
     lock_version: number;
     last_save_id: string | null;
@@ -27,7 +30,14 @@ export function uniqueTitle(testInfo: TestInfo, label: string): string {
 
 export async function createPage(
     request: APIRequestContext,
-    data: { title: string; intro?: string; status?: 'draft' | 'published' },
+    data: {
+        title: string;
+        intro?: string;
+        /** Rich text. A page made on the site gets a sentence if none is given. */
+        body?: string;
+        meta_description?: string;
+        status?: 'draft' | 'published';
+    },
 ): Promise<StoredPage> {
     const response = await request.post('/e2e/fixtures/pages', { data });
     expect(response.status()).toBe(201);
@@ -50,7 +60,7 @@ export async function storedPage(
 export async function changePageElsewhere(
     request: APIRequestContext,
     id: number,
-    data: { title?: string; intro?: string },
+    data: { title?: string; intro?: string; body?: string },
 ): Promise<StoredPage> {
     const response = await request.patch(`/e2e/fixtures/pages/${id}`, {
         data,

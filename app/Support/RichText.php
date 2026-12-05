@@ -13,28 +13,57 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
  * HTML is safe to render with dangerouslySetInnerHTML (see RichTextContent).
  * The allow-list matches exactly what the editor can produce; everything else
  * (scripts, styles, iframes, event handlers, unknown attributes) is removed.
+ *
+ * It never shortens text. (The sanitizer's own default cuts input longer than
+ * 20,000 bytes without a word, which lost the end of long text and hid it
+ * from RichTextMaxLength.) Limit the size of what is sent with validation,
+ * before it gets here: RichTextMaxLength for what a reader sees, and a cap on
+ * the raw markup (see App\Saving\PageForm).
  */
 final class RichText
 {
-    private static ?HtmlSanitizerInterface $sanitizer = null;
+    /** @var array<string, HtmlSanitizerInterface> */
+    private static array $sanitizers = [];
 
-    public static function clean(?string $html): string
+    /**
+     * @param  bool  $pictures  Whether `img` is kept. Off for text that has
+     *                          no pictures yet (page bodies until the photo
+     *                          pipeline; see Page::PICTURES_IN_BODY).
+     */
+    public static function clean(?string $html, bool $pictures = true): string
     {
         if ($html === null || trim($html) === '') {
             return '';
         }
 
-        return self::sanitizer()->sanitize($html);
+        return self::sanitizer($pictures)->sanitize($html);
     }
 
-    private static function sanitizer(): HtmlSanitizerInterface
+    private static function sanitizer(bool $pictures): HtmlSanitizerInterface
     {
-        return self::$sanitizer ??= new HtmlSanitizer(self::config());
+        $key = $pictures ? 'pictures' : 'text';
+
+        return self::$sanitizers[$key] ??= new HtmlSanitizer(self::config($pictures));
     }
 
-    private static function config(): HtmlSanitizerConfig
+    private static function config(bool $pictures): HtmlSanitizerConfig
+    {
+        $config = self::textConfig();
+
+        return $pictures
+            ? $config
+                ->allowElement('img', ['src', 'alt', 'width', 'height'])
+                // Images: https or relative only (so no data: URLs and no mixed content).
+                ->allowMediaSchemes(['https'])
+                ->allowRelativeMedias()
+            : $config;
+    }
+
+    private static function textConfig(): HtmlSanitizerConfig
     {
         return (new HtmlSanitizerConfig)
+            // Never cut: see the class comment.
+            ->withMaxInputLength(-1)
             // Unwrapped (text kept) rather than dropped with their content.
             ->blockElement('div')
             ->blockElement('span')
@@ -49,13 +78,9 @@ final class RichText
             ->allowElement('li')
             ->allowElement('blockquote')
             ->allowElement('a', ['href', 'target', 'rel'])
-            ->allowElement('img', ['src', 'alt', 'width', 'height'])
             // Links: http, https and mailto, plus relative URLs for internal pages.
             ->allowLinkSchemes(['http', 'https', 'mailto'])
             ->allowRelativeLinks()
-            // Images: https or relative only (so no data: URLs and no mixed content).
-            ->allowMediaSchemes(['https'])
-            ->allowRelativeMedias()
             ->forceAttribute('a', 'rel', 'noopener noreferrer')
             ->withAttributeSanitizer(new RichTextAttributeSanitizer);
     }

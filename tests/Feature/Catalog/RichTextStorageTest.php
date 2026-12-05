@@ -59,9 +59,25 @@ class RichTextStorageTest extends TestCase
 
         $stored = (string) DB::table('pages')->where('id', $page->id)->value('body');
 
-        $this->assertSame(RichText::clean($html), $stored);
+        $this->assertSame(RichText::clean($html, pictures: Page::PICTURES_IN_BODY), $stored);
         $this->assertStringNotContainsString('<script', $stored);
         $this->assertStringNotContainsString('javascript:', $stored);
+        $this->assertStringNotContainsString('onerror', $stored);
+        $this->assertStringNotContainsString('data:', $stored);
+    }
+
+    public function test_a_page_body_keeps_no_pictures_until_pictures_in_pages_are_turned_on(): void
+    {
+        $this->assertFalse(Page::PICTURES_IN_BODY, 'Work package 6 turns this on, and changes this test.');
+
+        $html = '<p>Before</p><p><img src="/storage/pictures/a.webp" alt="A stone" width="10" height="20"></p><p>After</p>';
+        $page = Page::create(['title' => 'x', 'body' => $html]);
+
+        $this->assertSame('<p>Before</p><p></p><p>After</p>', DB::table('pages')->where('id', $page->id)->value('body'));
+
+        // Elsewhere pictures are kept, as before.
+        $artwork = Artwork::create(['title' => 'x', 'description' => $html]);
+        $this->assertStringContainsString('<img src="/storage/pictures/a.webp"', (string) $artwork->fresh()?->description);
     }
 
     public function test_every_way_of_writing_goes_through_the_cast(): void
@@ -140,6 +156,15 @@ class RichTextStorageTest extends TestCase
         $this->assertTrue(Validator::make(['body' => '<p>'.str_repeat('&lt;', 21).'</p>'], $rule)->fails(), 'entities count once each');
         $this->assertTrue(Validator::make(['body' => ['<p>a</p>']], $rule)->fails(), 'not text');
         $this->assertTrue(Validator::make(['body' => null], $rule)->passes(), 'empty is the required rule\'s business');
+    }
+
+    public function test_the_length_rule_sees_all_of_a_long_text(): void
+    {
+        $rule = ['body' => [new RichTextMaxLength(25_000)]];
+
+        $this->assertTrue(Validator::make(['body' => '<p>'.str_repeat('a', 25_000).'</p>'], $rule)->passes());
+        $this->assertTrue(Validator::make(['body' => '<p>'.str_repeat('a', 25_001).'</p>'], $rule)->fails(), 'beyond the sanitizer\'s old 20,000-byte cut');
+        $this->assertSame(30_000, RichTextMaxLength::plainTextLength('<p>'.str_repeat('b', 30_000).'</p>'));
     }
 
     public function test_plain_text_length_helper(): void

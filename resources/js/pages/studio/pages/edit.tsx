@@ -1,7 +1,11 @@
-import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft, ChevronDown, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { RICH_TEXT_PRESETS } from '@/components/rich-text/features';
+import { LazyRichTextEditor } from '@/components/rich-text/lazy-rich-text-editor';
+import { RichTextContent } from '@/components/rich-text/rich-text-content';
+import type { RichTextFeature } from '@/components/rich-text/types';
 import {
     ActionBar,
     Field,
@@ -16,22 +20,70 @@ import {
     SaveProblemNotice,
 } from '@/components/studio/record-saver-dialogs';
 import { Button } from '@/components/ui/button';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { useRecordSaver } from '@/hooks/use-record-saver';
 import type { ActionResult } from '@/lib/saving/save-queue';
 import type { RecordState } from '@/lib/saving/transport';
 import { cn } from '@/lib/utils';
-import { index, publish, save, unpublish } from '@/routes/studio/pages';
+import {
+    index,
+    moveToTrash,
+    publish,
+    restore,
+    save,
+    unpublish,
+} from '@/routes/studio/pages';
 
 type PageValues = {
     title: string;
     intro: string;
+    /** Rich text (HTML). */
+    body: string;
+    meta_description: string;
 };
 
 type Props = {
     page: RecordState<PageValues> & { id: number; isSystem: boolean };
-    limits: { title: number; intro: number };
+    /** The server's limits (App\Saving\PageForm), the one source for each. */
+    limits: {
+        title: number;
+        intro: number;
+        body: number;
+        metaDescription: number;
+    };
+    /** Page::PICTURES_IN_BODY: whether the main text may hold pictures. */
+    pictures: boolean;
 };
+
+/** Where each field's message leads. */
+const FIELD_IDS: Record<keyof PageValues, string> = {
+    title: 'page-title',
+    intro: 'page-intro',
+    body: 'page-body',
+    meta_description: 'page-meta-description',
+};
+
+/**
+ * The main text's formatting. Until the photo pipeline (work package 6)
+ * stores pictures, the Picture control is left out altogether: the server
+ * drops pictures from a page's main text (Page::PICTURES_IN_BODY), so the
+ * editor must not offer or keep them. Package 6 turns `pictures` on there
+ * and adds `onImageUpload` to the editor below.
+ */
+const TEXT_ONLY: readonly RichTextFeature[] = RICH_TEXT_PRESETS.default.filter(
+    (feature) => feature !== 'image',
+);
+
+const TEXTAREA_CLASS = cn(
+    'w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none placeholder:text-muted-foreground',
+    'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring',
+    'aria-invalid:border-destructive',
+);
 
 function refusal(result: ActionResult, fallback: string): string {
     if (result.ok) {
@@ -55,15 +107,16 @@ function refusal(result: ActionResult, fallback: string): string {
 }
 
 /**
- * Editing one page's title and introduction (work package 5, where the save
- * mechanism is proven; work package 9 adds the body and pictures here).
+ * Editing one page: title, introduction, main text and, under More details,
+ * the description for search engines (work packages 5 and 9).
  *
  * A draft saves itself as she types. A page on the site keeps her changes in
  * the editor until she presses Save changes, and Discard changes leaves it
  * exactly as it was. Putting it on the site and taking it off are buttons of
- * their own, never a side effect of saving.
+ * their own, never a side effect of saving. "How it will look" shows what is
+ * saved, through the same renderer the site uses.
  */
-export default function EditPage({ page, limits }: Props) {
+export default function EditPage({ page, limits, pictures }: Props) {
     const saver = useRecordSaver<PageValues>({
         record: { type: 'page', id: page.id },
         noun: 'page',
@@ -73,10 +126,43 @@ export default function EditPage({ page, limits }: Props) {
     });
     const [message, setMessage] = useState<string | null>(null);
     const [working, setWorking] = useState(false);
+    const [moreOpen, setMoreOpen] = useState(false);
+    const alertRef = useRef<HTMLDivElement>(null);
 
     const { values, record, errors } = saver;
+    const stored = record.values;
     const status = record.status as StudioStatus;
     const onSite = status === 'published';
+    const slug = typeof record.slug === 'string' ? record.slug : null;
+    const title = stored.title || 'Untitled page';
+    // A message about the description opens More details by itself.
+    const showMore = moreOpen || Boolean(errors.meta_description);
+
+    // A refusal is said where she can see it, with a way to each field.
+    useEffect(() => {
+        if (message) {
+            // Centred, so the bar at the bottom of the window never covers it.
+            alertRef.current?.focus({ preventScroll: true });
+            alertRef.current?.scrollIntoView({ block: 'center' });
+        }
+    }, [message]);
+
+    const focusField = (field: keyof PageValues) => {
+        if (field === 'meta_description') {
+            setMoreOpen(true);
+        }
+
+        // After More details has opened.
+        window.requestAnimationFrame(() => {
+            const element = document.getElementById(FIELD_IDS[field]);
+            element?.focus({ preventScroll: true });
+            element?.scrollIntoView({ block: 'center' });
+        });
+    };
+
+    const fieldErrors = (Object.keys(FIELD_IDS) as Array<keyof PageValues>)
+        .filter((field) => errors[field])
+        .map((field) => [field, errors[field]] as const);
 
     const run = async (url: string, fallback: string) => {
         setWorking(true);
@@ -116,6 +202,33 @@ export default function EditPage({ page, limits }: Props) {
         });
     };
 
+    const trash = async () => {
+        const label = values.title.trim() || 'Untitled page';
+        setMessage(null);
+
+        // A draft saves what she typed first, so nothing is held back.
+        if (!(await saver.flush())) {
+            setMessage(
+                'Your latest changes are not saved yet, so the page was not moved to the trash.',
+            );
+
+            return;
+        }
+
+        router.delete(moveToTrash.url(page.id), {
+            onSuccess: () =>
+                showUndoMessage({
+                    message: `“${label}” was moved to the trash.`,
+                    onUndo: () =>
+                        router.post(
+                            restore.url(page.id),
+                            {},
+                            { preserveScroll: true },
+                        ),
+                }),
+        });
+    };
+
     const submit = (event: FormEvent) => {
         event.preventDefault();
 
@@ -129,7 +242,7 @@ export default function EditPage({ page, limits }: Props) {
 
     return (
         <>
-            <Head title={record.values.title || 'Untitled page'} />
+            <Head title={title} />
 
             <Link
                 href={index()}
@@ -140,7 +253,7 @@ export default function EditPage({ page, limits }: Props) {
             </Link>
 
             <PageHeader
-                title={record.values.title || 'Untitled page'}
+                title={title}
                 description={
                     onSite
                         ? 'This page is on the site. Your changes stay here until you press Save changes.'
@@ -176,6 +289,7 @@ export default function EditPage({ page, limits }: Props) {
             <form onSubmit={submit} noValidate className="max-w-prose">
                 <div className="space-y-8">
                     <Field
+                        id={FIELD_IDS.title}
                         label="Title"
                         hint="As it appears at the top of the page and in the menu."
                         error={errors.title}
@@ -193,6 +307,7 @@ export default function EditPage({ page, limits }: Props) {
                     </Field>
 
                     <Field
+                        id={FIELD_IDS.intro}
                         label="Introduction"
                         hint={`A sentence or two at the top of the page, up to ${limits.intro} characters.`}
                         error={errors.intro}
@@ -205,22 +320,98 @@ export default function EditPage({ page, limits }: Props) {
                             onChange={(event) =>
                                 saver.set('intro', event.target.value)
                             }
-                            className={cn(
-                                'w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none placeholder:text-muted-foreground',
-                                'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring',
-                                'aria-invalid:border-destructive',
-                            )}
+                            className={TEXTAREA_CLASS}
                         />
                     </Field>
+
+                    <MainTextField
+                        value={values.body}
+                        onChange={(html) => saver.set('body', html)}
+                        error={errors.body}
+                        maxLength={limits.body}
+                        pictures={pictures}
+                    />
+
+                    <Collapsible open={showMore} onOpenChange={setMoreOpen}>
+                        <CollapsibleTrigger asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                className="-ml-3 gap-2 text-base"
+                            >
+                                <ChevronDown
+                                    aria-hidden="true"
+                                    className={cn(
+                                        'size-5 transition-transform',
+                                        showMore && 'rotate-180',
+                                    )}
+                                />
+                                More details
+                            </Button>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent className="mt-4 space-y-6">
+                            <Field
+                                id={FIELD_IDS.meta_description}
+                                label="Description for search engines"
+                                hint={`One short sentence that search engines may show under the page's name, up to ${limits.metaDescription} characters. You can leave it empty.`}
+                                error={errors.meta_description}
+                                optional
+                            >
+                                <textarea
+                                    name="meta_description"
+                                    rows={2}
+                                    value={values.meta_description}
+                                    onChange={(event) =>
+                                        saver.set(
+                                            'meta_description',
+                                            event.target.value,
+                                        )
+                                    }
+                                    className={TEXTAREA_CLASS}
+                                />
+                            </Field>
+
+                            <p
+                                data-slot="page-address"
+                                className="text-base text-muted-foreground"
+                            >
+                                {slug
+                                    ? `Its address on the site ends in /${slug}. The address never changes, so links to the page keep working.`
+                                    : 'The page gets its address on the site from its title, the first time you put it on the site. After that the address never changes, so links to the page keep working.'}
+                            </p>
+                        </CollapsibleContent>
+                    </Collapsible>
                 </div>
 
                 {message && (
-                    <p
+                    <div
+                        ref={alertRef}
                         role="alert"
-                        className="mt-8 text-base font-medium text-destructive-foreground"
+                        tabIndex={-1}
+                        className="mt-8 space-y-3 rounded-sm border-l-4 border-destructive pl-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                     >
-                        {message}
-                    </p>
+                        <p className="text-base font-medium text-destructive-foreground">
+                            {message}
+                        </p>
+                        {fieldErrors.length > 0 && (
+                            <ul className="list-disc space-y-1 pl-6 text-base">
+                                {fieldErrors.map(([field, text]) => (
+                                    <li key={field}>
+                                        <a
+                                            href={`#${FIELD_IDS[field]}`}
+                                            onClick={(event) => {
+                                                event.preventDefault();
+                                                focusField(field);
+                                            }}
+                                            className="rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                                        >
+                                            {text}
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
                 )}
 
                 <ActionBar
@@ -266,7 +457,175 @@ export default function EditPage({ page, limits }: Props) {
                 </ActionBar>
             </form>
 
+            <Preview
+                title={title}
+                intro={stored.intro}
+                body={stored.body}
+                note={
+                    onSite
+                        ? saver.dirty
+                            ? 'This is what is on the site now. Your changes show here once you save them.'
+                            : 'This is what is on the site now.'
+                        : 'This is the page as it is saved. It is not on the site yet.'
+                }
+            />
+
+            <section
+                aria-labelledby="page-remove"
+                className="mt-16 max-w-prose border-t border-border pt-8"
+            >
+                {page.isSystem ? (
+                    <>
+                        <h2 id="page-remove" className="text-xl font-semibold">
+                            This page stays
+                        </h2>
+                        <p className="mt-2 text-base text-muted-foreground">
+                            {title} is one of your site's own pages, so it can't
+                            be moved to the trash. You can change its words at
+                            any time.
+                        </p>
+                    </>
+                ) : (
+                    <>
+                        <h2 id="page-remove" className="text-xl font-semibold">
+                            Don't need this page?
+                        </h2>
+                        <p
+                            id="page-remove-hint"
+                            className="mt-2 text-base text-muted-foreground"
+                        >
+                            {onSite && saver.dirty
+                                ? 'Save or discard your changes first.'
+                                : 'Move it to the trash, and it is no longer on the site. You can get it back from the Trash at any time, just as it was.'}
+                        </p>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="lg"
+                            className="mt-4 text-base"
+                            aria-describedby="page-remove-hint"
+                            disabled={onSite && saver.dirty}
+                            onClick={() => void trash()}
+                        >
+                            <Trash2 aria-hidden="true" />
+                            Move to trash
+                        </Button>
+                    </>
+                )}
+            </section>
+
             <RecordSaverDialogs saver={saver} />
         </>
+    );
+}
+
+/**
+ * The main text, labelled like a Field. Field cannot wrap the editor: its
+ * writing area is not a form control, so a <label for> does not reach it.
+ */
+function MainTextField({
+    value,
+    onChange,
+    error,
+    maxLength,
+    pictures,
+}: {
+    value: string;
+    onChange: (html: string) => void;
+    error?: string;
+    maxLength: number;
+    pictures: boolean;
+}) {
+    const id = FIELD_IDS.body;
+
+    return (
+        <div
+            data-slot="studio-field"
+            data-invalid={error ? true : undefined}
+            className={cn(
+                'grid gap-2',
+                error && 'border-l-4 border-destructive pl-4',
+            )}
+        >
+            <p
+                id={`${id}-label`}
+                className="text-base leading-snug font-semibold"
+            >
+                Main text
+            </p>
+            <p id={`${id}-hint`} className="text-base text-muted-foreground">
+                The rest of the page. Use the buttons above the text for
+                headings, bold, lists, quotes and links.
+            </p>
+            {error && (
+                <p
+                    id={`${id}-error`}
+                    className="text-base font-medium text-destructive-foreground"
+                >
+                    {error}
+                </p>
+            )}
+            <LazyRichTextEditor
+                id={id}
+                value={value}
+                onChange={onChange}
+                features={pictures ? 'default' : TEXT_ONLY}
+                maxLength={maxLength}
+                minHeight="20rem"
+                aria-labelledby={`${id}-label`}
+                aria-describedby={
+                    error ? `${id}-error ${id}-hint` : `${id}-hint`
+                }
+                invalid={Boolean(error)}
+            />
+        </div>
+    );
+}
+
+/**
+ * "How it will look": the saved page through RichTextContent, the read-only
+ * renderer the public site uses. Only stored text, which the server has
+ * cleaned, is ever shown here.
+ */
+function Preview({
+    title,
+    intro,
+    body,
+    note,
+}: {
+    title: string;
+    intro: string;
+    body: string;
+    note: string;
+}) {
+    return (
+        <section aria-labelledby="page-preview" className="mt-16 max-w-prose">
+            <h2 id="page-preview" className="text-2xl font-semibold">
+                How it will look
+            </h2>
+            <p className="mt-2 text-base text-muted-foreground">
+                {note} The site shows it in its own colours and lettering.
+            </p>
+            <article
+                data-slot="page-preview"
+                className="mt-4 rounded-xl border border-border bg-card p-6 text-card-foreground sm:p-8"
+            >
+                <h3 className="text-3xl font-semibold text-balance">{title}</h3>
+                {intro && (
+                    <p className="mt-4 text-lg whitespace-pre-line">{intro}</p>
+                )}
+                {body ? (
+                    <RichTextContent
+                        html={body}
+                        className="mt-6"
+                        data-slot="page-preview-body"
+                    />
+                ) : (
+                    <p className="mt-6 text-base text-muted-foreground italic">
+                        No main text yet.
+                    </p>
+                )}
+            </article>
+        </section>
     );
 }

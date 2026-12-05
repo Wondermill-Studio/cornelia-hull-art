@@ -15,7 +15,10 @@ use Illuminate\Contracts\Validation\ValidationRule;
  */
 final class RichTextMaxLength implements ValidationRule
 {
-    public function __construct(private readonly int $max) {}
+    /**
+     * @param  string|null  $message  In her words; `:max` becomes the limit, written with thousands separators.
+     */
+    public function __construct(private readonly int $max, private readonly ?string $message = null) {}
 
     public static function plainTextLength(?string $html): int
     {
@@ -37,7 +40,9 @@ final class RichTextMaxLength implements ValidationRule
         }
 
         if (self::plainTextLength($value) > $this->max) {
-            $fail("The :attribute must not be longer than {$this->max} characters.");
+            $fail($this->message !== null
+                ? str_replace(':max', number_format($this->max), $this->message)
+                : "The :attribute must not be longer than {$this->max} characters.");
         }
     }
 }

@@ -271,6 +271,7 @@ test.describe('a draft saves itself', () => {
     }, testInfo) => {
         const created = await createPage(request, {
             title: uniqueTitle(testInfo, 'Publish'),
+            body: '<p>Saturday classes.</p>',
         });
         const events: string[] = [];
 
@@ -317,6 +318,7 @@ test.describe('a draft saves itself', () => {
     }, testInfo) => {
         const created = await createPage(request, {
             title: uniqueTitle(testInfo, 'No title'),
+            body: '<p>Words, so only the title is missing.</p>',
         });
 
         await openEditor(page, created.id);
@@ -327,7 +329,10 @@ test.describe('a draft saves itself', () => {
 
         await page.getByRole('button', { name: 'Put on the site' }).click();
 
-        await expect(page.getByText('Give the page a title.')).toBeVisible();
+        // Beside the field (and also listed with the refusal, as a link).
+        await expect(titleField(page)).toHaveAccessibleDescription(
+            /Give the page a title\./,
+        );
         await expect(
             page.getByText("The page can't go on the site yet."),
         ).toBeVisible();

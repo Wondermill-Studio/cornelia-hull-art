@@ -50,7 +50,9 @@ function CharacterCounter({
                     : 'text-muted-foreground',
             )}
         >
-            {count} of {max} characters{atLimit ? ' (limit reached)' : ''}
+            {/* "1,234 of 20,000": large limits read more easily grouped. */}
+            {count.toLocaleString('en-GB')} of {max.toLocaleString('en-GB')}{' '}
+            characters{atLimit ? ' (limit reached)' : ''}
         </div>
     );
 }

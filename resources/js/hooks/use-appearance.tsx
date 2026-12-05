@@ -42,7 +42,12 @@ const isDarkMode = (appearance: Appearance): boolean => {
 };
 
 const applyTheme = (appearance: Appearance): void => {
-    if (typeof document === 'undefined') {
+    // Themed (public) pages take light or dark from the site theme instead;
+    // the server renders data-theme on <html> for them.
+    if (
+        typeof document === 'undefined' ||
+        document.documentElement.hasAttribute('data-theme')
+    ) {
         return;
     }
 

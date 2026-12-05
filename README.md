@@ -33,6 +33,7 @@ make up                # builds the dev image on first run, then starts the stac
 - [Development environment](docs/development.md)
 - [Secrets and Doppler](docs/secrets.md)
 - [Architecture](docs/architecture.md)
+- [Theming](docs/theming.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)
 

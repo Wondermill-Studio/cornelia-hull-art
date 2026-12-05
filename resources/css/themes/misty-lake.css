@@ -1,0 +1,48 @@
+/*
+ * Misty lake at first light: soft sage mist over still water.
+ * Design board: ScenicJ4 ("Proposed - Refined v2"). Token reference:
+ * docs/theming.md.
+ */
+[data-theme='misty-lake'] {
+    color-scheme: light;
+
+    --background: #e4eae8;
+    --foreground: #1d2b2a;
+    --card: #f4f6f4;
+    --card-foreground: #1d2b2a;
+    --popover: #f4f6f4;
+    --popover-foreground: #1d2b2a;
+    --primary: #1f302d;
+    --primary-foreground: #eef1ee;
+    --secondary: rgb(255 255 255 / 0.7);
+    --secondary-foreground: #1d2b2a;
+    --muted: #d7dedb;
+    --muted-foreground: #4f615e;
+    --accent: rgb(238 241 238 / 0.75);
+    --accent-foreground: #1d2b2a;
+    --destructive: #a63a32;
+    --destructive-foreground: #a63a32;
+    --border: #c8d3d0;
+    --input: #748682;
+    --ring: #2f5d5a;
+    --radius: 0rem;
+
+    --link: #2f5d5a;
+    --eyebrow: #865f34;
+    --glass: rgb(247 249 248 / 0.58);
+    --glass-border: rgb(255 255 255 / 0.65);
+    --glass-blur: 14px;
+    --tile: rgb(255 255 255 / 0.8);
+    --header: transparent;
+    --header-blur: 0px;
+    --scenery: #b6c3bf;
+    --scenery-deep: #a3b3af;
+    --panel-radius: 1.5rem;
+    --tile-radius: 0.875rem;
+
+    --heading-font: var(--font-lora, 'Lora'), Georgia, serif;
+    --body-font:
+        var(--font-mulish, 'Mulish'), ui-sans-serif, system-ui, sans-serif;
+    --heading-weight: 400;
+    --display-size: clamp(2.75rem, 1rem + 5.5vw, 5.125rem);
+}

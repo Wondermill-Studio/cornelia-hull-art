@@ -1,0 +1,124 @@
+/*
+ * Typography for rich text, shared by the editor (RichTextEditor) and the
+ * read-only renderer (RichTextContent) through the `.rich-text` class, so what
+ * is written always looks like what is published.
+ *
+ * Uses design tokens only (CSS variables from app.css): no colours or fonts
+ * are defined here, so every theme restyles it automatically.
+ */
+
+.rich-text {
+    color: var(--foreground);
+    font-size: 1rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.rich-text > :first-child {
+    margin-top: 0;
+}
+
+.rich-text > :last-child {
+    margin-bottom: 0;
+}
+
+.rich-text p {
+    margin: 0 0 1em;
+}
+
+.rich-text h2,
+.rich-text h3 {
+    color: var(--foreground);
+    font-weight: 600;
+    line-height: 1.25;
+    margin: 1.5em 0 0.5em;
+}
+
+.rich-text h2 {
+    font-size: 1.5rem;
+}
+
+.rich-text h3 {
+    font-size: 1.25rem;
+}
+
+.rich-text strong {
+    font-weight: 700;
+}
+
+.rich-text em {
+    font-style: italic;
+}
+
+.rich-text ul,
+.rich-text ol {
+    margin: 0 0 1em;
+    padding-left: 1.75rem;
+}
+
+.rich-text ul {
+    list-style: disc;
+}
+
+.rich-text ol {
+    list-style: decimal;
+}
+
+.rich-text li {
+    margin: 0.25em 0;
+}
+
+.rich-text li > p {
+    margin: 0;
+}
+
+.rich-text blockquote {
+    border-left: 3px solid var(--primary);
+    font-style: italic;
+    margin: 1.25em 0;
+    padding-left: 1rem;
+}
+
+.rich-text blockquote > p:last-child {
+    margin-bottom: 0;
+}
+
+.rich-text a {
+    color: var(--primary);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.rich-text img {
+    border-radius: calc(var(--radius) - 2px);
+    display: block;
+    height: auto;
+    margin: 1.25em 0;
+    max-width: 100%;
+}
+
+/* Editor only */
+
+.rich-text-surface {
+    min-height: var(--rich-text-min-height, 12rem);
+    outline: none;
+    padding: 1rem;
+}
+
+.rich-text-surface p.is-editor-empty:first-child::before {
+    color: var(--muted-foreground);
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+}
+
+.rich-text-surface img.ProseMirror-selectednode {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.rich-text-surface[contenteditable='false'] {
+    cursor: not-allowed;
+}

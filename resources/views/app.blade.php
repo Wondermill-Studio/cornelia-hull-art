@@ -1,48 +1,73 @@
+@php
+    /*
+     * $siteTheme is shared by the `themed` route middleware (public pages).
+     * Themed pages take colours, fonts and light/dark from the theme; studio
+     * pages keep the neutral palette and the visitor's appearance setting.
+     */
+    $siteTheme ??= null;
+@endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') == 'dark'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"
+    @if ($siteTheme)
+        data-theme="{{ $siteTheme->slug }}" data-scheme="{{ $siteTheme->scheme }}"
+    @else
+        @class(['dark' => ($appearance ?? 'system') == 'dark'])
+    @endif
+>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        {{-- Inline script to detect system dark mode preference and apply it immediately --}}
-        <script>
-            (function() {
-                const appearance = '{{ $appearance ?? "system" }}';
+        @if ($siteTheme)
+            <meta name="color-scheme" content="{{ $siteTheme->scheme }}">
 
-                if (appearance === 'system') {
-                    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-                    if (prefersDark) {
-                        document.documentElement.classList.add('dark');
-                    }
+            {{-- Paint the theme's background before the stylesheets load --}}
+            <style>
+                html {
+                    background-color: {{ $siteTheme->background }};
                 }
-            })();
-        </script>
+            </style>
+        @else
+            {{-- Inline script to detect system dark mode preference and apply it immediately --}}
+            <script>
+                (function() {
+                    const appearance = '{{ $appearance ?? "system" }}';
 
-        {{-- Inline style to set the HTML background color based on our theme in app.css --}}
-        <style>
-            html {
-                background-color: oklch(1 0 0);
-            }
+                    if (appearance === 'system') {
+                        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-            html.dark {
-                background-color: oklch(0.145 0 0);
-            }
-        </style>
+                        if (prefersDark) {
+                            document.documentElement.classList.add('dark');
+                        }
+                    }
+                })();
+            </script>
+
+            {{-- Inline style to set the HTML background color based on our theme in app.css --}}
+            <style>
+                html {
+                    background-color: oklch(1 0 0);
+                }
+
+                html.dark {
+                    background-color: oklch(0.145 0 0);
+                }
+            </style>
+        @endif
 
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-        @fonts
+        @fonts($siteTheme ? $siteTheme->fontAliases() : ['instrument-sans'])
 
         @viteReactRefresh
-        @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        @vite(array_filter(['resources/css/app.css', $siteTheme?->stylesheet(), 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"]))
         <x-inertia::head>
             <title>{{ config('app.name', 'Laravel') }}</title>
         </x-inertia::head>
     </head>
-    <body class="font-sans antialiased">
+    <body @class(['antialiased', 'font-body' => $siteTheme, 'font-sans' => ! $siteTheme])>
         <x-inertia::app />
     </body>
 </html>

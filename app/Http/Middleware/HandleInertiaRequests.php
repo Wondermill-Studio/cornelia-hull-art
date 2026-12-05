@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Themes;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -19,11 +20,18 @@ class HandleInertiaRequests extends Middleware
     /**
      * Determines the current asset version.
      *
+     * The themed site and the studio load different stylesheets, fonts and
+     * colour schemes in the root view, so the version names which one a page
+     * belongs to. A client-side visit across that line (or to another theme)
+     * then becomes a full page load and the root view is rendered afresh.
+     *
      * @see https://inertiajs.com/asset-versioning
      */
     public function version(Request $request): ?string
     {
-        return parent::version($request);
+        $surface = ApplySiteTheme::themeOf($request)->slug ?? 'studio';
+
+        return parent::version($request).'|'.$surface;
     }
 
     /**
@@ -41,6 +49,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'theme' => fn (): array => (ApplySiteTheme::themeOf($request) ?? app(Themes::class)->forRequest($request))->toInertia(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

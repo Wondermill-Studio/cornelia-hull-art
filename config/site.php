@@ -1,0 +1,92 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Themes
+    |--------------------------------------------------------------------------
+    |
+    | Each theme is a set of CSS variables in resources/css/themes/{slug}.css
+    | plus scenery in public/themes/{slug}/. Adding a theme means adding both
+    | and one entry here; nothing else in the app refers to a theme by name.
+    | See docs/theming.md.
+    |
+    | `scheme` tells the browser (and Tailwind's dark: variant) whether the
+    | palette is light or dark. `background` paints the page before the CSS
+    | loads. `fonts` lists the Bunny font families and the weights per style
+    | the theme uses; Vite downloads and self-hosts them at build time.
+    |
+    */
+
+    'default_theme' => 'misty-lake',
+
+    'themes' => [
+        'misty-lake' => [
+            'name' => 'Misty lake at first light',
+            'scheme' => 'light',
+            'background' => '#e4eae8',
+            'description' => 'Soft sage mist over still water. Lora and Mulish.',
+            'fonts' => [
+                'Lora' => ['normal' => [400], 'italic' => [400]],
+                'Mulish' => ['normal' => [400, 600]],
+            ],
+        ],
+        'alpine-dusk' => [
+            'name' => 'Alpine dusk',
+            'scheme' => 'dark',
+            'background' => '#171d30',
+            'description' => 'Deep indigo evening with warm gold light. Cormorant Garamond and Source Sans.',
+            'fonts' => [
+                'Cormorant Garamond' => ['normal' => [500, 600], 'italic' => [500]],
+                'Source Sans 3' => ['normal' => [400, 600]],
+            ],
+        ],
+        'winter-birches' => [
+            'name' => 'Winter birches',
+            'scheme' => 'light',
+            'background' => '#f4f6f8',
+            'description' => 'Bright snow, pale birch and a cranberry accent. Spectral and Work Sans.',
+            'fonts' => [
+                'Spectral' => ['normal' => [400], 'italic' => [300]],
+                'Work Sans' => ['normal' => [400, 500, 600]],
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Editable content defaults
+    |--------------------------------------------------------------------------
+    |
+    | Owner-editable values (Studio → Site settings). Stored values in the
+    | `settings` table override these.
+    |
+    */
+
+    'defaults' => [
+        'theme' => 'misty-lake',
+        'site_name' => 'Cornelia Hull',
+        'tagline' => 'Painted stones · objects · paintings',
+        'headline' => 'Stillness, painted on stone',
+        'about_quote' => null,
+        'about_blurb' => null,
+        'contact_email' => null,
+        'shipping_flat_cents' => 0,
+        'shop_enabled' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Two-factor "remember this device"
+    |--------------------------------------------------------------------------
+    |
+    | After a successful authenticator code, a device can be trusted so the
+    | code is not asked for again until this many days pass. The password is
+    | still required whenever the session ends.
+    |
+    */
+
+    'trusted_device_days' => (int) env('TRUSTED_DEVICE_DAYS', 90),
+
+];

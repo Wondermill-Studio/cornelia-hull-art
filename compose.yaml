@@ -82,7 +82,9 @@ services:
         environment:
             <<: *app-env
             DEV_ROLE: primary
-        command: php artisan serve --host=0.0.0.0 --port=8000
+        # --no-reload: without it, artisan serve takes every variable that appears
+        # in .env from that file and drops the real (Doppler) value.
+        command: php artisan serve --host=0.0.0.0 --port=8000 --no-reload
         healthcheck:
             test: ['CMD', 'test', '-f', '/tmp/home/.dev-ready']
             interval: 3s

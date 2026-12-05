@@ -1,0 +1,48 @@
+/*
+ * Winter birches: bright snow, pale birch and a cranberry accent.
+ * Design board: AltL3 ("Proposed - Refined v2"). Token reference:
+ * docs/theming.md.
+ */
+[data-theme='winter-birches'] {
+    color-scheme: light;
+
+    --background: #f4f6f8;
+    --foreground: #1e2530;
+    --card: #ffffff;
+    --card-foreground: #1e2530;
+    --popover: #ffffff;
+    --popover-foreground: #1e2530;
+    --primary: #1e2530;
+    --primary-foreground: #f4f6f8;
+    --secondary: rgb(255 255 255 / 0.7);
+    --secondary-foreground: #1e2530;
+    --muted: #e3e8ee;
+    --muted-foreground: #5b6472;
+    --accent: rgb(238 241 238 / 0.75);
+    --accent-foreground: #1e2530;
+    --destructive: #a83232;
+    --destructive-foreground: #a83232;
+    --border: #dce2e9;
+    --input: #848e9d;
+    --ring: #8c3a3f;
+    --radius: 0rem;
+
+    --link: #8c3a3f;
+    --eyebrow: #8c3a3f;
+    --glass: rgb(255 255 255 / 0.55);
+    --glass-border: rgb(255 255 255 / 0.65);
+    --glass-blur: 14px;
+    --tile: rgb(255 255 255 / 0.8);
+    --header: rgb(244 246 248 / 0.72);
+    --header-blur: 10px;
+    --scenery: #d3dbe3;
+    --scenery-deep: #c8d2dc;
+    --panel-radius: 1.5rem;
+    --tile-radius: 0.875rem;
+
+    --heading-font: var(--font-spectral, 'Spectral'), Georgia, serif;
+    --body-font:
+        var(--font-work-sans, 'Work Sans'), ui-sans-serif, system-ui, sans-serif;
+    --heading-weight: 400;
+    --display-size: clamp(2.5rem, 1rem + 4.5vw, 4.375rem);
+}

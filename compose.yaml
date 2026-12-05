@@ -28,7 +28,7 @@ x-app: &app # Built by `make image` from containers/app/Containerfile.
         APP_ENV: ${APP_ENV:-local}
         APP_KEY:
         APP_DEBUG: ${APP_DEBUG:-true}
-        APP_URL: ${APP_URL:-http://localhost:8000}
+        APP_URL: ${APP_URL:-http://corneliahull.localhost:8000}
         LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
         DB_CONNECTION: ${DB_CONNECTION:-mariadb}
         DB_HOST: ${DB_HOST:-127.0.0.1}
@@ -82,7 +82,9 @@ services:
         environment:
             <<: *app-env
             DEV_ROLE: primary
-        command: php artisan serve --host=0.0.0.0 --port=8000
+        # --no-reload: without it, artisan serve takes every variable that appears
+        # in .env from that file and drops the real (Doppler) value.
+        command: php artisan serve --host=0.0.0.0 --port=8000 --no-reload
         healthcheck:
             test: ['CMD', 'test', '-f', '/tmp/home/.dev-ready']
             interval: 3s
@@ -99,7 +101,7 @@ services:
             <<: *app-env
             VITE_CONTAINER: '1'
             VITE_PORT: ${VITE_PORT:-5173}
-            VITE_HMR_HOST: ${VITE_HMR_HOST:-localhost}
+            VITE_HMR_HOST: ${VITE_HMR_HOST:-corneliahull.localhost}
         command: npm run dev
         depends_on:
             app:
@@ -127,6 +129,27 @@ services:
         depends_on:
             db:
                 condition: service_started
+
+    # Headless browser for end-to-end tests and screenshots. Not started by
+    # `make up`; run on demand with `make e2e` or `make screenshots`. The
+    # official Playwright image carries the browsers, so nothing is added to
+    # the app image or the host. Its version must match @playwright/test in
+    # package.json.
+    browser:
+        profiles: [browser]
+        image: mcr.microsoft.com/playwright:v1.65.2-noble
+        pull_policy: never
+        network_mode: service:db
+        working_dir: /app
+        volumes:
+            - .:/app
+        environment:
+            PLAYWRIGHT_BASE_URL: ${APP_URL:-http://corneliahull.localhost:8000}
+            HOME: /tmp/home
+        command: npx playwright test
+        depends_on:
+            app:
+                condition: service_healthy
 
 volumes:
     db-data:

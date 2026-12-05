@@ -52,6 +52,12 @@ All services share the `db` container's network namespace, like a Podman pod.
 They reach each other on `127.0.0.1` (`DB_HOST`, `MAIL_HOST`), and every
 published port is declared on `db`. No project network is created.
 
+The site's address is `http://corneliahull.localhost:8000`. Names ending in
+`.localhost` resolve to the local machine on their own, in WSL and in
+Windows browsers alike, so no hosts-file entry is needed. `APP_URL` (Doppler)
+and the Vite dev server both use this name; plain `localhost:8000` still
+answers but generated links point at the name.
+
 Ports bind to `127.0.0.1` only. Override them with `APP_PORT`, `VITE_PORT`,
 `MAILPIT_UI_PORT` or `DB_FORWARD_PORT` if one is taken.
 

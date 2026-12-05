@@ -7,6 +7,36 @@ other content pages. They live in `resources/js/components/rich-text/`.
 import { RichTextContent, RichTextEditor } from '@/components/rich-text';
 ```
 
+## Loading only what a page needs
+
+The editor (Tiptap) is about 440 kB (140 kB gzipped); `RichTextContent` is
+tiny. Keep the editor out of pages that do not edit:
+
+- **Public pages** import the renderer by its own path, so the editor can
+  never end up in their bundle:
+  `import { RichTextContent } from '@/components/rich-text/rich-text-content';`
+- **Studio forms** use `LazyRichTextEditor`, which takes the same props and
+  downloads the editor only when the form is shown:
+
+```tsx
+import { LazyRichTextEditor } from '@/components/rich-text/lazy-rich-text-editor';
+
+<LazyRichTextEditor value={data.description} onChange={...} name="description" />;
+```
+
+Until the code arrives it shows a box of about the editor's size, with the
+hidden `name` input already in place, so a form sent early loses nothing.
+Import it by its path, not from the `@/components/rich-text` index, which
+also exports the editor statically. The production build puts the editor in
+its own `rich-text-editor-*.js` chunk; `RichTextDemo` uses this component.
+
+Why not a bare `React.lazy` with `<Suspense>`: pages are server-rendered with
+`renderToString`, which cannot wait for lazy code. React then reports
+"Switched to client rendering because the server rendering aborted" as an
+error in the browser console on some loads. `LazyRichTextEditor` renders
+the placeholder on the server and while hydrating, and only then starts the
+lazy load.
+
 ## The golden rule: sanitize on save
 
 The editor produces HTML, and `RichTextContent` inserts HTML into the page
@@ -41,7 +71,10 @@ browser only. Validate on the server too, on the text without tags
 ## RichTextEditor
 
 Controlled by `value` (HTML string) and `onChange(html)`. An empty document is
-reported as `''`, never `<p></p>`.
+reported as `''`, never `<p></p>`, and empty lines at the very end are not
+reported (Tiptap keeps one after a final heading, list, quote or picture so
+the cursor can get past it). Changing `value` from outside (a reset, another
+record) replaces the content without calling `onChange`.
 
 ```tsx
 const { data, setData } = useForm({ description: artwork.description });
@@ -75,7 +108,8 @@ const { data, setData } = useForm({ description: artwork.description });
 
 `features` is `'default'`, `'minimal'` or a list of any of: `headings` (h2 and
 h3, shown as Heading and Subheading), `bold`, `italic`, `bulletList`,
-`orderedList`, `blockquote`, `link`, `image`, `undoRedo`.
+`orderedList`, `blockquote`, `link`, `image`, `undoRedo` (the Undo and Redo
+buttons; Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z work in every editor).
 
 - `'default'`: all of them. The Picture button still needs `onImageUpload`.
 - `'minimal'`: `bold`, `italic`, `link`. For short fields such as captions.
@@ -84,6 +118,18 @@ h3, shown as Heading and Subheading), `bold`, `italic`, `bulletList`,
 <RichTextEditor features="minimal" minHeight={96} value={v} onChange={set} />
 <RichTextEditor features={['bold', 'italic', 'bulletList']} value={v} onChange={set} />
 ```
+
+Only the buttons for features that are on are shown. A button is greyed out
+when it cannot apply where the cursor is (a heading or quote inside a list,
+a list inside a heading, Undo with nothing to undo); a pressed button
+(`aria-pressed`) shows the formatting under the cursor.
+
+Keyboard: Tab reaches the toolbar once (on the last button used) and then
+the writing area; arrow keys, Home and End move along the toolbar. Bold
+(Ctrl/Cmd+B), italic (Ctrl/Cmd+I), link (Ctrl/Cmd+K), undo (Ctrl/Cmd+Z) and
+redo (Ctrl/Cmd+Shift+Z) have shortcuts, shown in the button tooltips. Inside
+a list, Tab and Shift+Tab indent and outdent the item. Escape closes a
+dialog, and focus returns to the text.
 
 `features` is read when the editor is created, and changing it re-creates the
 editor. A feature that is off also strips that markup from loaded content, so
@@ -97,6 +143,9 @@ The Link button (or Ctrl/Cmd+K) opens a dialog. Only `http`, `https` and
 `mailto` are accepted; `example.com` becomes `https://example.com` and
 `me@example.com` becomes `mailto:me@example.com`. "Open in a new tab" sets
 `target="_blank"`.
+Typing a web address does not turn it into a link by itself (Tiptap's
+autolink is off: with it on, text typed right after a link joined the
+link); pasting a web address does.
 
 ### Image upload contract
 
@@ -111,7 +160,12 @@ onImageUpload: (file: File) => Promise<{ url: string; alt?: string }>;
   removed by the sanitizer.
 - `alt` is only a fallback if the person left the description empty.
 - Reject with an `Error` to show its message in the dialog.
-- Pictures are never embedded as base64.
+- Pictures are never embedded as base64. Pasted or loaded pictures are kept
+  only with an `https` or site-relative address, the same rule as `clean()`,
+  so nothing that shows in the editor disappears on save. Pasting or
+  dropping a picture file does nothing: pictures come in through the dialog.
+- Only the dialog inserts other addresses (the demo's `blob:` previews); a
+  real handler must return a URL that `clean()` keeps.
 
 ## RichTextContent
 
@@ -121,11 +175,23 @@ onImageUpload: (file: File) => Promise<{ url: string; alt?: string }>;
 
 Renders nothing for empty input. Uses the same `.rich-text` class as the
 editor (`rich-text.css`), so text looks identical when written and when
-published. The styles use design tokens only. `html` must be sanitized on the
+published: body text at `text-body`, Heading at `text-h3`, Subheading at
+`text-h4` in the theme's heading font, links in `--link`. The styles use
+design tokens only and sit in the `components` layer, so utilities passed as
+`className` (a colour, a size, `max-w-prose`) win. Extra props (`id`,
+`aria-*`, `data-*`) go to the wrapping `div`. An empty line
+(`<p></p>`) is as tall as in the editor. `html` must be sanitized on the
 server (see above).
+
+Tiptap's own injected stylesheet is turned off (`injectCSS: false`): it is
+unlayered and would override the theme. `rich-text.css` carries the parts
+the editor needs.
 
 ## Demo
 
 `RichTextDemo` shows the default, minimal, character-limited and disabled
-editors plus a live `RichTextContent` preview. It is exported for the
-styleguide page and has no route of its own.
+editors inside one form, plus a live `RichTextContent` preview. "Send the
+form" shows what the hidden `name` inputs submit (the disabled editor sends
+nothing); "Restore the sample text" and "Clear" change the default editor's
+`value` from outside. It is exported for the styleguide page and has no
+route of its own. Browser tests: `tests/Browser/rich-text-*.spec.ts`.

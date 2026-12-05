@@ -4,7 +4,7 @@ import { Extension } from '@tiptap/react';
 import type { Extensions } from '@tiptap/react';
 import { CharacterCount } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
-import { isAllowedLinkHref } from './link-utils';
+import { isAllowedImageSrc, isAllowedLinkHref } from './link-utils';
 import type { RichTextFeature } from './types';
 
 type BuildOptions = {
@@ -39,11 +39,18 @@ export function buildExtensions({
             listItem: hasList ? {} : false,
             listKeymap: hasList ? {} : false,
             blockquote: has('blockquote') ? {} : false,
-            undoRedo: has('undoRedo') ? {} : false,
+            // Always on, so Ctrl/Cmd+Z works in every editor; the feature
+            // only adds the Undo and Redo buttons.
+            undoRedo: {},
             link: has('link')
                 ? {
                       // Links are edited through the dialog, never followed.
                       openOnClick: false,
+                      // No links made while typing. Tiptap ties this to
+                      // `inclusive`, so with it on, text typed after a link
+                      // (even one just made in the dialog) joined the link.
+                      // Pasting a web address still makes a link.
+                      autolink: false,
                       HTMLAttributes: {
                           target: null,
                           rel: 'noopener noreferrer',
@@ -62,8 +69,26 @@ export function buildExtensions({
 
     if (has('image')) {
         // Included even without an upload handler so existing pictures are
-        // kept when content is loaded. Base64 pictures are never accepted.
-        extensions.push(Image.configure({ allowBase64: false }));
+        // kept when content is loaded. Only addresses the server keeps are
+        // accepted from pasted or loaded HTML (never base64). The upload
+        // dialog inserts its picture directly, so the demo's blob: URLs work.
+        extensions.push(
+            Image.extend({
+                parseHTML() {
+                    return [
+                        {
+                            tag: 'img[src]',
+                            getAttrs: (element) =>
+                                isAllowedImageSrc(
+                                    element.getAttribute('src') ?? '',
+                                )
+                                    ? null
+                                    : false,
+                        },
+                    ];
+                },
+            }).configure({ allowBase64: false }),
+        );
     }
 
     if (placeholder) {

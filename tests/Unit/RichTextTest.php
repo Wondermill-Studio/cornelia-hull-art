@@ -38,6 +38,46 @@ class RichTextTest extends TestCase
         ];
     }
 
+    /**
+     * Captured from the editor in a browser with every feature used: headings,
+     * bold inside italic, a hard line break, an empty line, a link opening in
+     * a new tab, an email link, a nested list, a numbered list, a quote and a
+     * stored picture. Only the encoding may change, never the elements.
+     */
+    public function test_everything_the_editor_produces_survives(): void
+    {
+        $editor = '<h2>Title</h2><h3>Sub</h3><p>Plain <strong>bold<em> both</em></strong><em> italic</em> &amp; &lt;tag&gt; "quotes" café<br>after break</p><p></p>'
+            .'<p>After an empty line <a target="_blank" rel="noopener noreferrer" href="https://example.com/a?b=1&amp;c=2">web</a> and <a rel="noopener noreferrer" href="mailto:me@example.com">mail</a></p>'
+            .'<ul><li><p>One</p><ul><li><p>Nested</p></li></ul></li><li><p>Two</p></li></ul><ol><li><p>First</p></li><li><p>Second</p></li></ol>'
+            .'<blockquote><p>Quoted</p></blockquote><p>Last paragraph</p><img src="/storage/pictures/a.jpg" alt="A boat">';
+
+        $expected = '<h2>Title</h2><h3>Sub</h3><p>Plain <strong>bold<em> both</em></strong><em> italic</em> &amp; &lt;tag&gt; &#34;quotes&#34; café<br />after break</p><p></p>'
+            .'<p>After an empty line <a target="_blank" rel="noopener noreferrer" href="https://example.com/a?b&#61;1&amp;c&#61;2">web</a> and <a rel="noopener noreferrer" href="mailto:me&#64;example.com">mail</a></p>'
+            .'<ul><li><p>One</p><ul><li><p>Nested</p></li></ul></li><li><p>Two</p></li></ul><ol><li><p>First</p></li><li><p>Second</p></li></ol>'
+            .'<blockquote><p>Quoted</p></blockquote><p>Last paragraph</p><img src="/storage/pictures/a.jpg" alt="A boat" />';
+
+        $this->assertSame($expected, RichText::clean($editor));
+        $this->assertSame($expected, RichText::clean($expected));
+    }
+
+    public function test_decorative_picture_keeps_its_empty_alt(): void
+    {
+        // A bare `alt` is the same as alt="" in HTML: the picture stays
+        // marked as decoration.
+        $this->assertSame(
+            '<img src="/storage/a.jpg" alt />',
+            RichText::clean('<img src="/storage/a.jpg" alt="">'),
+        );
+    }
+
+    public function test_attributes_the_editor_does_not_offer_are_dropped(): void
+    {
+        $this->assertSame(
+            '<img src="https://example.com/a.jpg" alt="x" />',
+            RichText::clean('<img src="https://example.com/a.jpg" alt="x" title="t" class="ProseMirror-selectednode">'),
+        );
+    }
+
     public function test_links_keep_href_and_get_a_forced_rel(): void
     {
         $this->assertSame(
@@ -99,6 +139,7 @@ class RichTextTest extends TestCase
             'data image' => ['<img src="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=">', 'data:'],
             'javascript image' => ['<img src="javascript:alert(1)">', 'javascript'],
             'http image' => ['<img src="http://example.com/a.jpg">', 'http://'],
+            'blob image (a browser-only upload preview)' => ['<img src="blob:https://example.com/0f3c" alt="x">', 'blob:'],
             'scheme-relative image' => ['<img src="//evil.example/a.jpg" alt="x">', 'evil.example'],
             'non-numeric image size' => ['<img src="/a.jpg" width="100%" height="javascript:1">', 'height'],
             'scheme-relative link' => ['<a href="//evil.example/x">x</a>', 'evil.example'],

@@ -8,7 +8,9 @@ import {
     CardSample,
     FormControls,
 } from '@/components/styleguide/controls';
-import { RichTextDemo } from '@/components/rich-text';
+// Not from '@/components/rich-text': the index also exports the editor
+// itself, and the demo loads that lazily.
+import { RichTextDemo } from '@/components/rich-text/rich-text-demo';
 import {
     ArtworkCardDemo,
     CategoryCardsDemo,

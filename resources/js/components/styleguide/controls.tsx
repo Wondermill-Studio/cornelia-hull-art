@@ -25,7 +25,13 @@ const sizes = ['sm', 'default', 'lg'] as const;
 export function Buttons() {
     return (
         <div className="flex flex-col gap-6">
-            <div className="overflow-x-auto">
+            {/* Scrolls sideways on phones; focusable so keyboards can too. */}
+            <div
+                role="region"
+                aria-label="Button variants and sizes"
+                tabIndex={0}
+                className="overflow-x-auto"
+            >
                 <table className="text-small">
                     <thead>
                         <tr className="text-left text-muted-foreground">

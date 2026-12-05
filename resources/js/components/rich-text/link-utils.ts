@@ -65,3 +65,24 @@ export function isAllowedLinkHref(href: string): boolean {
         normalizeLinkUrl(value) === value
     );
 }
+
+/**
+ * Whether a picture address may stay in the content. Same rule as
+ * `App\Support\RichText`: https, or a path on this site. Pictures from
+ * plain http addresses or embedded as data (base64) are dropped when pasted
+ * or loaded, rather than appearing in the editor and vanishing on save.
+ */
+export function isAllowedImageSrc(src: string): boolean {
+    const value = src.trim();
+
+    if (/^https:\/\//i.test(value)) {
+        return true;
+    }
+
+    // Relative, but not scheme-relative ("//host") and without a scheme.
+    return (
+        value !== '' &&
+        !/^[\s/\\]{2}/.test(value) &&
+        !/^[a-z][a-z0-9+.-]*:/i.test(value)
+    );
+}

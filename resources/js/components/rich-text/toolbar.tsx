@@ -13,18 +13,16 @@ import {
     Redo2,
     Undo2,
 } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { Toggle } from '@/components/ui/toggle';
 import {
     Tooltip,
     TooltipContent,
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 import type { RichTextFeature } from './types';
 
 type ToolbarProps = {
@@ -39,9 +37,13 @@ type ToolbarProps = {
     onImage: () => void;
 };
 
-const BUTTON_CLASS = 'h-11 min-w-11 gap-2 px-3 text-base';
-const ACTIVE_CLASS =
-    'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary/90 data-[state=on]:hover:text-primary-foreground';
+/**
+ * 44px targets. The "on" state of a toggle is a filled button. The focus ring
+ * is at full strength: the default half-strength ring is under 3:1 against
+ * the toolbar in every theme.
+ */
+const BUTTON_CLASS =
+    'h-11 min-w-11 gap-2 px-3 text-base focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground';
 
 function shortcut(keys: string): string {
     const isMac =
@@ -49,98 +51,67 @@ function shortcut(keys: string): string {
         /Mac|iPhone|iPad/.test(navigator.userAgent);
 
     return isMac
-        ? keys
-              .replace('Mod', '\u2318')
-              .replace('Shift', '\u21E7')
-              .replace(/\+/g, '')
+        ? keys.replace('Mod', '⌘').replace('Shift', '⇧').replace(/\+/g, '')
         : keys.replace('Mod', 'Ctrl');
 }
 
-function Hint({
-    label,
-    keys,
-    children,
-}: {
+type Item = {
+    key: string;
     label: string;
+    /** Keyboard shortcut shown in the tooltip, e.g. `Mod+B`. */
     keys?: string;
-    children: ReactNode;
+    icon: ReactNode;
+    /** Set for on/off formatting (a toggle button); leave out for actions. */
+    pressed?: boolean;
+    /** False when the command cannot apply where the cursor is. */
+    enabled: boolean;
+    run: () => void;
+};
+
+/**
+ * One toolbar button. With `pressed` it is a toggle button (`aria-pressed`).
+ * A plain button rather than Radix Toggle: Toggle's `data-state` is
+ * overwritten by the tooltip trigger's own `data-state`, which hid the "on"
+ * state.
+ */
+function ToolbarButton({
+    item,
+    disabled,
+    showLabel,
+    tabbable,
+    onFocus,
+}: {
+    item: Item;
+    disabled: boolean;
+    showLabel: boolean;
+    tabbable: boolean;
+    onFocus: () => void;
 }) {
     return (
         <Tooltip>
-            <TooltipTrigger asChild>{children}</TooltipTrigger>
-            <TooltipContent>
-                {label}
-                {keys ? ` (${shortcut(keys)})` : ''}
+            <TooltipTrigger asChild>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label={item.label}
+                    aria-pressed={item.pressed}
+                    disabled={disabled}
+                    tabIndex={tabbable ? 0 : -1}
+                    onFocus={onFocus}
+                    onClick={item.run}
+                    // Keep the text selection while clicking a toolbar button.
+                    onMouseDown={(event) => event.preventDefault()}
+                    className={BUTTON_CLASS}
+                >
+                    {item.icon}
+                    {showLabel && <span>{item.label}</span>}
+                </Button>
+            </TooltipTrigger>
+            <TooltipContent className="text-sm">
+                {item.label}
+                {item.keys ? ` (${shortcut(item.keys)})` : ''}
             </TooltipContent>
         </Tooltip>
-    );
-}
-
-type ToggleButtonProps = {
-    label: string;
-    keys?: string;
-    icon: ReactNode;
-    pressed: boolean;
-    disabled: boolean;
-    showLabel: boolean;
-    onPress: () => void;
-};
-
-function ToggleButton({
-    label,
-    keys,
-    icon,
-    pressed,
-    disabled,
-    showLabel,
-    onPress,
-}: ToggleButtonProps) {
-    return (
-        <Hint label={label} keys={keys}>
-            <Toggle
-                size="lg"
-                aria-label={label}
-                pressed={pressed}
-                disabled={disabled}
-                onPressedChange={onPress}
-                // Keep the text selection while clicking a toolbar button.
-                onMouseDown={(event) => event.preventDefault()}
-                className={cn(BUTTON_CLASS, ACTIVE_CLASS)}
-            >
-                {icon}
-                {showLabel && <span>{label}</span>}
-            </Toggle>
-        </Hint>
-    );
-}
-
-type ActionButtonProps = Omit<ToggleButtonProps, 'pressed' | 'onPress'> & {
-    onClick: () => void;
-};
-
-function ActionButton({
-    label,
-    keys,
-    icon,
-    disabled,
-    showLabel,
-    onClick,
-}: ActionButtonProps) {
-    return (
-        <Hint label={label} keys={keys}>
-            <Button
-                type="button"
-                variant="ghost"
-                aria-label={label}
-                disabled={disabled}
-                onClick={onClick}
-                onMouseDown={(event) => event.preventDefault()}
-                className={BUTTON_CLASS}
-            >
-                {icon}
-                {showLabel && <span>{label}</span>}
-            </Button>
-        </Hint>
     );
 }
 
@@ -177,6 +148,14 @@ function handleArrowKeys(event: KeyboardEvent<HTMLDivElement>) {
     buttons[next].focus();
 }
 
+/**
+ * The formatting toolbar. Only the features that are on get a button (their
+ * commands do not exist otherwise). A button is disabled when its command
+ * cannot apply where the cursor is, for example a heading inside a list.
+ *
+ * Keyboard: one Tab stop for the whole toolbar; arrow keys, Home and End move
+ * between buttons (the WAI-ARIA toolbar pattern).
+ */
 export function Toolbar({
     editor,
     features,
@@ -187,151 +166,159 @@ export function Toolbar({
     onLink,
     onImage,
 }: ToolbarProps) {
+    const has = (feature: RichTextFeature) => features.has(feature);
+
+    // `can()` and `isActive()` are only asked about commands that exist.
     const state = useEditorState({
         editor,
-        selector: ({ editor: current }) => ({
-            h2: current.isActive('heading', { level: 2 }),
-            h3: current.isActive('heading', { level: 3 }),
-            bold: current.isActive('bold'),
-            italic: current.isActive('italic'),
-            bulletList: current.isActive('bulletList'),
-            orderedList: current.isActive('orderedList'),
-            blockquote: current.isActive('blockquote'),
-            link: current.isActive('link'),
-            // The undo/redo commands only exist when that feature is on.
-            canUndo: features.has('undoRedo') && current.can().undo(),
-            canRedo: features.has('undoRedo') && current.can().redo(),
-        }),
+        selector: ({ editor: current }) => {
+            const can = () => current.can();
+
+            return {
+                h2:
+                    has('headings') &&
+                    current.isActive('heading', { level: 2 }),
+                h3:
+                    has('headings') &&
+                    current.isActive('heading', { level: 3 }),
+                canH2: has('headings') && can().toggleHeading({ level: 2 }),
+                canH3: has('headings') && can().toggleHeading({ level: 3 }),
+                bold: has('bold') && current.isActive('bold'),
+                canBold: has('bold') && can().toggleBold(),
+                italic: has('italic') && current.isActive('italic'),
+                canItalic: has('italic') && can().toggleItalic(),
+                bulletList: has('bulletList') && current.isActive('bulletList'),
+                canBulletList: has('bulletList') && can().toggleBulletList(),
+                orderedList:
+                    has('orderedList') && current.isActive('orderedList'),
+                canOrderedList: has('orderedList') && can().toggleOrderedList(),
+                blockquote: has('blockquote') && current.isActive('blockquote'),
+                canBlockquote: has('blockquote') && can().toggleBlockquote(),
+                link: has('link') && current.isActive('link'),
+                canUndo: has('undoRedo') && can().undo(),
+                canRedo: has('undoRedo') && can().redo(),
+            };
+        },
     });
 
-    const has = (feature: RichTextFeature) => features.has(feature);
-    const common = { disabled, showLabel: showLabels };
     const chain = () => editor.chain().focus();
 
-    const groups: ReactNode[][] = [
+    const groups: Item[][] = [
         has('headings')
             ? [
-                  <ToggleButton
-                      key="h2"
-                      {...common}
-                      label="Heading"
-                      icon={<Heading2 />}
-                      pressed={state.h2}
-                      onPress={() => chain().toggleHeading({ level: 2 }).run()}
-                  />,
-                  <ToggleButton
-                      key="h3"
-                      {...common}
-                      label="Subheading"
-                      icon={<Heading3 />}
-                      pressed={state.h3}
-                      onPress={() => chain().toggleHeading({ level: 3 }).run()}
-                  />,
+                  {
+                      key: 'h2',
+                      label: 'Heading',
+                      icon: <Heading2 />,
+                      pressed: state.h2,
+                      enabled: state.canH2,
+                      run: () => chain().toggleHeading({ level: 2 }).run(),
+                  },
+                  {
+                      key: 'h3',
+                      label: 'Subheading',
+                      icon: <Heading3 />,
+                      pressed: state.h3,
+                      enabled: state.canH3,
+                      run: () => chain().toggleHeading({ level: 3 }).run(),
+                  },
               ]
             : [],
         [
-            has('bold') && (
-                <ToggleButton
-                    key="bold"
-                    {...common}
-                    label="Bold"
-                    keys="Mod+B"
-                    icon={<Bold />}
-                    pressed={state.bold}
-                    onPress={() => chain().toggleBold().run()}
-                />
-            ),
-            has('italic') && (
-                <ToggleButton
-                    key="italic"
-                    {...common}
-                    label="Italic"
-                    keys="Mod+I"
-                    icon={<Italic />}
-                    pressed={state.italic}
-                    onPress={() => chain().toggleItalic().run()}
-                />
-            ),
-        ],
+            has('bold') && {
+                key: 'bold',
+                label: 'Bold',
+                keys: 'Mod+B',
+                icon: <Bold />,
+                pressed: state.bold,
+                enabled: state.canBold,
+                run: () => chain().toggleBold().run(),
+            },
+            has('italic') && {
+                key: 'italic',
+                label: 'Italic',
+                keys: 'Mod+I',
+                icon: <Italic />,
+                pressed: state.italic,
+                enabled: state.canItalic,
+                run: () => chain().toggleItalic().run(),
+            },
+        ].filter((item) => item !== false),
         [
-            has('bulletList') && (
-                <ToggleButton
-                    key="bullets"
-                    {...common}
-                    label="Bullets"
-                    icon={<List />}
-                    pressed={state.bulletList}
-                    onPress={() => chain().toggleBulletList().run()}
-                />
-            ),
-            has('orderedList') && (
-                <ToggleButton
-                    key="numbers"
-                    {...common}
-                    label="Numbers"
-                    icon={<ListOrdered />}
-                    pressed={state.orderedList}
-                    onPress={() => chain().toggleOrderedList().run()}
-                />
-            ),
-            has('blockquote') && (
-                <ToggleButton
-                    key="quote"
-                    {...common}
-                    label="Quote"
-                    icon={<Quote />}
-                    pressed={state.blockquote}
-                    onPress={() => chain().toggleBlockquote().run()}
-                />
-            ),
-        ],
+            has('bulletList') && {
+                key: 'bullets',
+                label: 'Bullets',
+                icon: <List />,
+                pressed: state.bulletList,
+                enabled: state.canBulletList,
+                run: () => chain().toggleBulletList().run(),
+            },
+            has('orderedList') && {
+                key: 'numbers',
+                label: 'Numbers',
+                icon: <ListOrdered />,
+                pressed: state.orderedList,
+                enabled: state.canOrderedList,
+                run: () => chain().toggleOrderedList().run(),
+            },
+            has('blockquote') && {
+                key: 'quote',
+                label: 'Quote',
+                icon: <Quote />,
+                pressed: state.blockquote,
+                enabled: state.canBlockquote,
+                run: () => chain().toggleBlockquote().run(),
+            },
+        ].filter((item) => item !== false),
         [
-            has('link') && (
-                <ToggleButton
-                    key="link"
-                    {...common}
-                    label="Link"
-                    keys="Mod+K"
-                    icon={<LinkIcon />}
-                    pressed={state.link}
-                    onPress={onLink}
-                />
-            ),
-            canInsertImage && (
-                <ActionButton
-                    key="image"
-                    {...common}
-                    label="Picture"
-                    icon={<ImageIcon />}
-                    onClick={onImage}
-                />
-            ),
-        ],
+            has('link') && {
+                key: 'link',
+                label: 'Link',
+                keys: 'Mod+K',
+                icon: <LinkIcon />,
+                pressed: state.link,
+                enabled: true,
+                run: onLink,
+            },
+            canInsertImage && {
+                key: 'image',
+                label: 'Picture',
+                icon: <ImageIcon />,
+                enabled: true,
+                run: onImage,
+            },
+        ].filter((item) => item !== false),
         has('undoRedo')
             ? [
-                  <ActionButton
-                      key="undo"
-                      {...common}
-                      disabled={disabled || !state.canUndo}
-                      label="Undo"
-                      keys="Mod+Z"
-                      icon={<Undo2 />}
-                      onClick={() => chain().undo().run()}
-                  />,
-                  <ActionButton
-                      key="redo"
-                      {...common}
-                      disabled={disabled || !state.canRedo}
-                      label="Redo"
-                      keys="Mod+Shift+Z"
-                      icon={<Redo2 />}
-                      onClick={() => chain().redo().run()}
-                  />,
+                  {
+                      key: 'undo',
+                      label: 'Undo',
+                      keys: 'Mod+Z',
+                      icon: <Undo2 />,
+                      enabled: state.canUndo,
+                      run: () => chain().undo().run(),
+                  },
+                  {
+                      key: 'redo',
+                      label: 'Redo',
+                      keys: 'Mod+Shift+Z',
+                      icon: <Redo2 />,
+                      enabled: state.canRedo,
+                      run: () => chain().redo().run(),
+                  },
               ]
             : [],
-    ]
-        .map((group) => group.filter(Boolean))
-        .filter((group) => group.length > 0);
+    ].filter((group) => group.length > 0);
+
+    // Roving tab stop: the last focused button, or the first enabled one.
+    const [focusKey, setFocusKey] = useState<string | null>(null);
+    const enabledKeys = disabled
+        ? []
+        : groups.flat().flatMap((item) => (item.enabled ? [item.key] : []));
+    const tabStop =
+        focusKey !== null && enabledKeys.includes(focusKey)
+            ? focusKey
+            : enabledKeys[0];
 
     return (
         <TooltipProvider delayDuration={400}>
@@ -344,14 +331,27 @@ export function Toolbar({
                 className="flex flex-wrap items-center gap-1 border-b border-border bg-muted p-2"
             >
                 {groups.map((group, index) => (
-                    <Fragment key={index}>
+                    <Fragment key={group[0].key}>
                         {index > 0 && (
                             <Separator
                                 orientation="vertical"
-                                className="mx-1 h-7"
+                                // The Separator's own `h-full` would stretch
+                                // the toolbar and overlap the text below. On
+                                // phones the buttons wrap; dividers only
+                                // take room there.
+                                className="mx-1 data-[orientation=vertical]:h-7 max-sm:hidden"
                             />
                         )}
-                        {group}
+                        {group.map((item) => (
+                            <ToolbarButton
+                                key={item.key}
+                                item={item}
+                                disabled={disabled || !item.enabled}
+                                showLabel={showLabels}
+                                tabbable={item.key === tabStop}
+                                onFocus={() => setFocusKey(item.key)}
+                            />
+                        ))}
                     </Fragment>
                 ))}
             </div>

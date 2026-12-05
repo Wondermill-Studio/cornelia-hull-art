@@ -1,19 +1,13 @@
 import type { Editor } from '@tiptap/react';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import {
+    DialogCheckbox,
+    DialogTextField,
+    EditorDialog,
+    EditorDialogForm,
+    focusFirst,
+} from './editor-dialog';
 import type { RichTextImageUpload } from './types';
 
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -32,20 +26,13 @@ export function ImageDialog({
     onOpenChange,
 }: ImageDialogProps) {
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent
-                onCloseAutoFocus={(event) => {
-                    event.preventDefault();
-                    editor.commands.focus();
-                }}
-            >
-                <ImageForm
-                    editor={editor}
-                    onImageUpload={onImageUpload}
-                    onClose={() => onOpenChange(false)}
-                />
-            </DialogContent>
-        </Dialog>
+        <EditorDialog editor={editor} open={open} onOpenChange={onOpenChange}>
+            <ImageForm
+                editor={editor}
+                onImageUpload={onImageUpload}
+                onClose={() => onOpenChange(false)}
+            />
+        </EditorDialog>
     );
 }
 
@@ -78,15 +65,11 @@ function ImageForm({
         };
     }, []);
 
-    async function submit(event: FormEvent<HTMLFormElement>) {
-        // Do not submit a form that contains the editor (React events bubble
-        // through the dialog portal).
-        event.preventDefault();
-        event.stopPropagation();
-
+    async function submit() {
+        const missingFile = file === null;
         const missingAlt = !decorative && alt.trim() === '';
 
-        if (file === null) {
+        if (missingFile) {
             setFileError(fileError ?? 'Choose a picture from your computer.');
         }
 
@@ -96,6 +79,11 @@ function ImageForm({
         setUploadError(null);
 
         if (file === null || missingAlt) {
+            focusFirst([
+                missingFile && `${id}-file`,
+                missingAlt && `${id}-alt`,
+            ]);
+
             return;
         }
 
@@ -126,128 +114,78 @@ function ImageForm({
                 );
             }
         } finally {
-            setUploading(false);
+            if (!cancelled.current) {
+                setUploading(false);
+            }
         }
     }
 
     return (
-        <form onSubmit={submit} className="grid gap-4" noValidate>
-            <DialogHeader>
-                <DialogTitle>Add a picture</DialogTitle>
-                <DialogDescription>
-                    Choose a picture and describe it for people who cannot see
-                    it.
-                </DialogDescription>
-            </DialogHeader>
+        <EditorDialogForm
+            title="Add a picture"
+            description="Choose a picture and describe it for people who cannot see it."
+            submitLabel={
+                uploading ? (
+                    <>
+                        <Spinner aria-hidden="true" />
+                        Uploading...
+                    </>
+                ) : (
+                    'Add picture'
+                )
+            }
+            busy={uploading}
+            onSubmit={() => void submit()}
+            onCancel={onClose}
+        >
+            <DialogTextField
+                id={`${id}-file`}
+                label="Picture"
+                error={fileError}
+                type="file"
+                accept={ACCEPTED_TYPES.join(',')}
+                className="h-auto py-2"
+                disabled={uploading}
+                onChange={(event) => {
+                    const chosen = event.target.files?.[0] ?? null;
+                    const valid =
+                        chosen !== null && ACCEPTED_TYPES.includes(chosen.type);
 
-            <div className="grid gap-2">
-                <Label htmlFor={`${id}-file`} className="text-base">
-                    Picture
-                </Label>
-                <Input
-                    id={`${id}-file`}
-                    type="file"
-                    accept={ACCEPTED_TYPES.join(',')}
-                    className="h-auto py-2 text-base"
-                    disabled={uploading}
-                    aria-invalid={fileError !== null}
-                    aria-describedby={
-                        fileError ? `${id}-file-error` : undefined
-                    }
-                    onChange={(event) => {
-                        const chosen = event.target.files?.[0] ?? null;
+                    setFile(valid ? chosen : null);
+                    setFileError(
+                        chosen && !valid
+                            ? 'That file is not a JPEG, PNG, WebP or GIF picture.'
+                            : null,
+                    );
+                }}
+            />
 
-                        const valid =
-                            chosen !== null &&
-                            ACCEPTED_TYPES.includes(chosen.type);
+            <DialogTextField
+                id={`${id}-alt`}
+                label="Describe the picture"
+                error={altError}
+                value={alt}
+                onChange={(event) => setAlt(event.target.value)}
+                placeholder="For example: a blue boat on a still lake"
+                disabled={decorative || uploading}
+            />
 
-                        setFile(valid ? chosen : null);
-                        setFileError(
-                            chosen && !valid
-                                ? 'That file is not a JPEG, PNG, WebP or GIF picture.'
-                                : null,
-                        );
-                    }}
-                />
-                {fileError && (
-                    <p
-                        id={`${id}-file-error`}
-                        role="alert"
-                        className="text-sm text-destructive"
-                    >
-                        {fileError}
-                    </p>
-                )}
-            </div>
-
-            <div className="grid gap-2">
-                <Label htmlFor={`${id}-alt`} className="text-base">
-                    Describe the picture
-                </Label>
-                <Input
-                    id={`${id}-alt`}
-                    className="h-11 text-base"
-                    value={alt}
-                    onChange={(event) => setAlt(event.target.value)}
-                    placeholder="For example: a blue boat on a still lake"
-                    disabled={decorative || uploading}
-                    aria-invalid={altError !== null}
-                    aria-describedby={altError ? `${id}-alt-error` : undefined}
-                    autoComplete="off"
-                />
-                {altError && (
-                    <p
-                        id={`${id}-alt-error`}
-                        role="alert"
-                        className="text-sm text-destructive"
-                    >
-                        {altError}
-                    </p>
-                )}
-            </div>
-
-            <div className="flex items-center gap-3">
-                <Checkbox
-                    id={`${id}-decorative`}
-                    className="size-6"
-                    checked={decorative}
-                    disabled={uploading}
-                    onCheckedChange={(checked) => {
-                        setDecorative(checked === true);
-                        setAltError(null);
-                    }}
-                />
-                <Label htmlFor={`${id}-decorative`} className="text-base">
-                    This picture is only decoration
-                </Label>
-            </div>
+            <DialogCheckbox
+                id={`${id}-decorative`}
+                label="This picture is only decoration"
+                checked={decorative}
+                disabled={uploading}
+                onCheckedChange={(checked) => {
+                    setDecorative(checked);
+                    setAltError(null);
+                }}
+            />
 
             {uploadError && (
-                <p role="alert" className="text-sm text-destructive">
+                <p role="alert" className="text-sm text-destructive-foreground">
                     {uploadError}
                 </p>
             )}
-
-            <DialogFooter className="gap-2">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="lg"
-                    className="h-11"
-                    onClick={onClose}
-                >
-                    Cancel
-                </Button>
-                <Button
-                    type="submit"
-                    size="lg"
-                    className="h-11"
-                    disabled={uploading}
-                >
-                    {uploading && <Spinner aria-label="Uploading" />}
-                    {uploading ? 'Uploading...' : 'Add picture'}
-                </Button>
-            </DialogFooter>
-        </form>
+        </EditorDialogForm>
     );
 }

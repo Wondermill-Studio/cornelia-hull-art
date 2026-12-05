@@ -11,9 +11,16 @@ import { Toolbar } from './toolbar';
 import type { RichTextEditorProps } from './types';
 import './rich-text.css';
 
-/** An empty document is reported as '' rather than '<p></p>'. */
+/**
+ * The editor's HTML without empty lines at the end. An empty document is ''
+ * rather than '<p></p>', and the empty line Tiptap keeps after a final
+ * heading, list, quote or picture (so the cursor can get past it) is not
+ * saved, even when select-all turned it into an empty heading.
+ */
 function readHtml(editor: Editor): string {
-    return editor.isEmpty ? '' : editor.getHTML();
+    return editor.isEmpty
+        ? ''
+        : editor.getHTML().replace(/(?:<(p|h2|h3)><\/\1>)+$/, '');
 }
 
 function CharacterCounter({
@@ -39,7 +46,7 @@ function CharacterCounter({
             className={cn(
                 'border-t border-border px-3 py-2 text-right text-sm',
                 atLimit
-                    ? 'font-medium text-destructive'
+                    ? 'font-medium text-destructive-foreground'
                     : 'text-muted-foreground',
             )}
         >
@@ -121,6 +128,9 @@ export function RichTextEditor({
         {
             // Never render on the server: the editor needs the DOM.
             immediatelyRender: false,
+            // Its unlayered stylesheet would beat the theme; rich-text.css
+            // has the parts the editor needs.
+            injectCSS: false,
             extensions: buildExtensions({
                 features: featureSet,
                 placeholder,
@@ -184,7 +194,7 @@ export function RichTextEditor({
                 } as CSSProperties
             }
             className={cn(
-                'flex w-full flex-col overflow-hidden rounded-md border border-input bg-background shadow-xs transition-[color,box-shadow]',
+                'flex w-full flex-col overflow-hidden rounded-md border border-input bg-background text-foreground shadow-xs transition-[color,box-shadow]',
                 'focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50',
                 'data-[invalid]:border-destructive data-[invalid]:ring-destructive/20 data-[invalid]:focus-within:ring-destructive/30',
                 'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-60',

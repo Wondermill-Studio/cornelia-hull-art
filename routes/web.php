@@ -11,8 +11,4 @@ Route::middleware('themed')->group(function () {
     Route::get('styleguide/home', [StyleguideController::class, 'home'])->name('styleguide.home');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
-});
-
-require __DIR__.'/settings.php';
+require __DIR__.'/studio.php';

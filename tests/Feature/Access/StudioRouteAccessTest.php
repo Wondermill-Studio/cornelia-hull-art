@@ -1,0 +1,318 @@
+<?php
+
+namespace Tests\Feature\Access;
+
+use App\Enums\StudioPermission;
+use App\Enums\UserRole;
+use App\Http\Middleware\EnsureCanUseStudio;
+use App\Http\Middleware\SignOutDisabledAccounts;
+use App\Models\User;
+use Illuminate\Foundation\Http\Kernel;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+use Spatie\Permission\Middleware\PermissionMiddleware;
+use Tests\TestCase;
+
+/**
+ * The acceptance evidence for "every studio route names the permission it
+ * needs" (plan section 9). It reads the routes from the router, so a route
+ * added later is walked too, and it fails for any route under /studio that
+ * names no permission or that it does not know how to call.
+ *
+ * Adding a studio route: give it ->middleware(PermissionMiddleware::using(StudioPermission::...)).
+ * If its address has parameters, add how to fill them to PARAMETERS; if it
+ * changes something, add a payload that would succeed to PAYLOADS.
+ */
+class StudioRouteAccessTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * The single expectations table: for each permission, which roles hold
+     * it. Written out here, not read from App\Enums\UserRole, so that a
+     * change to the roles has to be made in both places on purpose (plan
+     * section 9, "Roles").
+     */
+    private const ALLOWED = [
+        'use-studio' => ['owner', 'administrator', 'editor'],
+        'manage-artwork' => ['owner', 'administrator', 'editor'],
+        'manage-pages' => ['owner', 'administrator', 'editor'],
+        'manage-site-settings' => ['owner', 'administrator'],
+        'manage-people' => ['owner', 'administrator'],
+        'view-activity' => ['owner', 'administrator'],
+    ];
+
+    /**
+     * Route parameters, by route name. A studio route with a parameter not
+     * listed here fails the test.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    private const PARAMETERS = [];
+
+    /**
+     * For routes that change something: a body that would succeed for a
+     * person allowed to use the route, so a refusal proves the middleware
+     * stopped it, not the validation.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    private const PAYLOADS = [
+        'profile.update' => ['name' => 'Changed Name', 'email' => 'changed@example.com'],
+        'user-password.update' => [
+            'current_password' => 'password',
+            'password' => 'a-new-password-1',
+            'password_confirmation' => 'a-new-password-1',
+        ],
+    ];
+
+    private const ROLES = ['owner', 'administrator', 'editor'];
+
+    public function test_the_router_has_the_studio_routes_this_test_expects_to_find(): void
+    {
+        $uris = $this->studioRoutes()->map(fn (RoutingRoute $route) => $route->uri())->all();
+
+        foreach (['studio', 'studio/account', 'studio/account/profile', 'studio/account/security',
+            'studio/account/password', 'studio/account/appearance', 'studio/site-settings',
+            'studio/people', 'studio/activity'] as $expected) {
+            $this->assertContains($expected, $uris);
+        }
+    }
+
+    public function test_every_studio_route_is_in_the_studio_group_and_names_exactly_one_permission(): void
+    {
+        $this->assertSame(EnsureCanUseStudio::class, app(Kernel::class)->getMiddlewareAliases()['studio'] ?? null);
+
+        foreach ($this->studioRoutes() as $route) {
+            $middleware = $route->gatherMiddleware();
+            $label = implode('|', $route->methods()).' /'.$route->uri();
+
+            foreach (['auth', SignOutDisabledAccounts::class, 'verified', 'studio'] as $required) {
+                $this->assertContains($required, $middleware, "{$label} is missing the studio group's [{$required}] middleware.");
+            }
+
+            $permissions = $this->permissionsNamedBy($route);
+
+            $this->assertCount(
+                1,
+                $permissions,
+                "{$label} must name exactly one permission with PermissionMiddleware::using(StudioPermission::...); it names ".
+                ($permissions === [] ? 'none' : implode(', ', $permissions)).'.',
+            );
+            $this->assertNotNull(StudioPermission::tryFrom($permissions[0]), "{$label} names an unknown permission [{$permissions[0]}].");
+            $this->assertArrayHasKey($permissions[0], self::ALLOWED, "Add [{$permissions[0]}] to the expectations table.");
+
+            foreach ($route->parameterNames() as $parameter) {
+                $this->assertArrayHasKey(
+                    $parameter,
+                    self::PARAMETERS[$route->getName()] ?? [],
+                    "{$label} has the parameter [{$parameter}]; add how to fill it to StudioRouteAccessTest::PARAMETERS.",
+                );
+            }
+        }
+    }
+
+    public function test_the_expectations_table_matches_the_roles_the_application_defines(): void
+    {
+        foreach (StudioPermission::cases() as $permission) {
+            $this->assertArrayHasKey($permission->value, self::ALLOWED);
+        }
+
+        foreach (self::ROLES as $role) {
+            $user = User::factory()->withRole(UserRole::from($role))->create();
+
+            foreach (self::ALLOWED as $permission => $roles) {
+                $this->assertSame(
+                    in_array($role, $roles, true),
+                    $user->holds(StudioPermission::from($permission)),
+                    "{$role} / {$permission}",
+                );
+            }
+        }
+    }
+
+    public function test_every_studio_page_answers_each_role_as_the_table_says(): void
+    {
+        $actors = $this->actors();
+        $checked = 0;
+
+        foreach ($this->studioRoutes() as $route) {
+            if (! in_array('GET', $route->methods(), true)) {
+                continue;
+            }
+
+            $permission = $this->permissionsNamedBy($route)[0];
+            $url = $this->urlFor($route);
+
+            foreach ($actors as $name => $user) {
+                $response = $this->requestAs($user, 'get', $url);
+                $this->assertOutcome($name, $permission, $response, "GET {$url} as {$name}");
+                $checked++;
+            }
+        }
+
+        $this->assertGreaterThan(0, $checked);
+    }
+
+    public function test_studio_routes_that_change_something_refuse_everyone_not_allowed_without_doing_anything(): void
+    {
+        $actors = $this->actors();
+        $checked = 0;
+
+        foreach ($this->studioRoutes() as $route) {
+            $permission = $this->permissionsNamedBy($route)[0];
+            $url = $this->urlFor($route);
+
+            foreach (array_diff($route->methods(), ['GET', 'HEAD']) as $method) {
+                foreach ($actors as $name => $user) {
+                    if ($this->allowed($name, $permission)) {
+                        continue;
+                    }
+
+                    $before = $this->snapshot();
+
+                    $response = $this->requestAs($user, strtolower($method), $url, self::PAYLOADS[$route->getName()] ?? []);
+
+                    $this->assertOutcome($name, $permission, $response, "{$method} {$url} as {$name}");
+                    $this->assertSame($before, $this->snapshot(), "{$method} {$url} as {$name} changed the database.");
+                    $checked++;
+                }
+            }
+        }
+
+        $this->assertGreaterThan(0, $checked);
+    }
+
+    public function test_people_still_asks_for_a_fresh_password_from_those_allowed_in(): void
+    {
+        $owner = User::factory()->owner()->create();
+
+        $this->actingAs($owner)->get('/studio/people')->assertRedirect(route('password.confirm'));
+    }
+
+    /**
+     * @return array<string, User|null>
+     */
+    private function actors(): array
+    {
+        $actors = [];
+
+        foreach (self::ROLES as $role) {
+            $actors[$role] = User::factory()->withRole(UserRole::from($role))->create();
+            $actors["disabled {$role}"] = User::factory()->disabled()->withRole(UserRole::from($role))->create();
+        }
+
+        $actors['no role'] = User::factory()->create();
+        $actors['signed out'] = null;
+
+        return $actors;
+    }
+
+    private function allowed(string $actor, string $permission): bool
+    {
+        return in_array($actor, self::ALLOWED[$permission], true);
+    }
+
+    private function assertOutcome(string $actor, string $permission, TestResponse $response, string $label): void
+    {
+        if ($actor === 'signed out' || str_starts_with($actor, 'disabled ')) {
+            $response->assertRedirect(route('login'));
+            $this->assertGuest();
+
+            return;
+        }
+
+        if (! $this->allowed($actor, $permission)) {
+            $this->assertSame(403, $response->getStatusCode(), "{$label}: expected forbidden, got {$response->getStatusCode()}.");
+
+            return;
+        }
+
+        $status = $response->getStatusCode();
+        $this->assertTrue($status < 400, "{$label}: expected to be let in, got {$status}.");
+
+        if ($response->isRedirect()) {
+            $target = (string) $response->headers->get('Location');
+            $this->assertNotSame(route('login'), $target, "{$label}: sent to sign in.");
+            $this->assertNotSame(route('password.confirm'), $target, "{$label}: asked to confirm the password.");
+            $this->assertNotSame(route('verification.notice'), $target, "{$label}: sent to verify the email.");
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function requestAs(?User $user, string $method, string $url, array $data = []): TestResponse
+    {
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+
+        if ($user !== null) {
+            $this->actingAs($user);
+        }
+
+        // A freshly confirmed password, so pages behind password.confirm
+        // answer with the permission check rather than the confirm screen.
+        return $this->withSession(['auth.password_confirmed_at' => time()])
+            ->{$method}($url, $data);
+    }
+
+    /**
+     * @return Collection<int, RoutingRoute>
+     */
+    private function studioRoutes(): Collection
+    {
+        return collect(Route::getRoutes()->getRoutes())
+            ->filter(fn (RoutingRoute $route) => $route->uri() === 'studio' || str_starts_with($route->uri(), 'studio/'))
+            ->values();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function permissionsNamedBy(RoutingRoute $route): array
+    {
+        $prefix = PermissionMiddleware::class.':';
+        $permissions = [];
+
+        foreach ($route->gatherMiddleware() as $middleware) {
+            if (is_string($middleware) && str_starts_with($middleware, $prefix)) {
+                $arguments = explode(',', substr($middleware, strlen($prefix)));
+                array_push($permissions, ...explode('|', $arguments[0]));
+            }
+        }
+
+        return array_values(array_unique($permissions));
+    }
+
+    private function urlFor(RoutingRoute $route): string
+    {
+        $uri = '/'.$route->uri();
+
+        foreach (self::PARAMETERS[$route->getName()] ?? [] as $name => $value) {
+            $uri = str_replace(['{'.$name.'}', '{'.$name.'?}'], (string) $value, $uri);
+        }
+
+        return $uri;
+    }
+
+    /**
+     * What a refused request must leave untouched.
+     *
+     * @return array<string, string>
+     */
+    private function snapshot(): array
+    {
+        return [
+            // Not remember_token: signing a disabled person out replaces it.
+            'users' => DB::table('users')->orderBy('id')->get()
+                ->map(fn (object $user) => collect((array) $user)->except('remember_token'))->toJson(),
+            'roles' => DB::table('model_has_roles')->orderBy('model_id')->orderBy('role_id')->get()->toJson(),
+            'activity' => (string) DB::table('activity_log')->count(),
+        ];
+    }
+}

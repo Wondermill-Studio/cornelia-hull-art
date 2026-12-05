@@ -18,6 +18,7 @@ enum ActivityAction: string
     case SettingsChanged = 'settings_changed';
     case PersonInvited = 'person_invited';
     case PersonDisabled = 'person_disabled';
+    case PersonEnabled = 'person_enabled';
     case RoleChanged = 'role_changed';
     case TwoFactorReset = 'two_factor_reset';
     case DeviceTrusted = 'device_trusted';
@@ -36,6 +37,7 @@ enum ActivityAction: string
             self::SettingsChanged => 'Changed site settings',
             self::PersonInvited => 'Invited a person',
             self::PersonDisabled => 'Disabled a person',
+            self::PersonEnabled => 'Re-enabled a person',
             self::RoleChanged => 'Changed a role',
             self::TwoFactorReset => 'Reset two-factor sign-in',
             self::DeviceTrusted => 'Trusted a device',

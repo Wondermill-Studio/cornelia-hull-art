@@ -2,7 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Enums\UserRole;
 use App\Models\User;
+use App\Support\StudioRoles;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -66,5 +68,31 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'disabled_at' => now(),
         ]);
+    }
+
+    /**
+     * Give the person a studio role (creating the roles if they are missing).
+     */
+    public function withRole(UserRole $role): static
+    {
+        return $this->afterCreating(function (User $user) use ($role) {
+            StudioRoles::ensure();
+            $user->syncRoles([$role->value]);
+        });
+    }
+
+    public function owner(): static
+    {
+        return $this->withRole(UserRole::Owner);
+    }
+
+    public function administrator(): static
+    {
+        return $this->withRole(UserRole::Administrator);
+    }
+
+    public function editor(): static
+    {
+        return $this->withRole(UserRole::Editor);
     }
 }

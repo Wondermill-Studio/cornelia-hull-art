@@ -4,6 +4,7 @@ namespace Tests\Feature\Settings;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -12,18 +13,17 @@ class ProfileUpdateTest extends TestCase
 
     public function test_profile_page_is_displayed()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->editor()->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->get(route('profile.edit'));
-
-        $response->assertOk();
+        $this->actingAs($user)
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('settings/profile'));
     }
 
     public function test_profile_information_can_be_updated()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->editor()->create();
 
         $response = $this
             ->actingAs($user)
@@ -45,7 +45,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_email_is_stored_in_lowercase_so_the_user_can_still_log_in()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->editor()->create();
 
         $this
             ->actingAs($user)
@@ -71,7 +71,7 @@ class ProfileUpdateTest extends TestCase
     {
         User::factory()->create(['email' => 'taken@example.com']);
 
-        $user = User::factory()->create();
+        $user = User::factory()->editor()->create();
 
         $response = $this
             ->actingAs($user)
@@ -88,7 +88,7 @@ class ProfileUpdateTest extends TestCase
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->editor()->create();
 
         $response = $this
             ->actingAs($user)
@@ -104,39 +104,18 @@ class ProfileUpdateTest extends TestCase
         $this->assertNotNull($user->refresh()->email_verified_at);
     }
 
-    public function test_user_can_delete_their_account()
+    public function test_an_account_cannot_be_deleted_through_the_studio()
     {
-        $user = User::factory()->create();
+        // Nothing is deleted for good through the studio (D-064), and the
+        // last owner cannot be removed (D-063): the starter kit's "delete
+        // account" is gone.
+        $user = User::factory()->owner()->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->delete(route('profile.destroy'), [
-                'password' => 'password',
-            ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('home'));
-
-        $this->assertGuest();
-        $this->assertNull($user->fresh());
-    }
-
-    public function test_correct_password_must_be_provided_to_delete_account()
-    {
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->from(route('profile.edit'))
-            ->delete(route('profile.destroy'), [
-                'password' => 'wrong-password',
-            ]);
-
-        $response
-            ->assertSessionHasErrors('password')
-            ->assertRedirect(route('profile.edit'));
+        $this->actingAs($user)
+            ->delete('/studio/account/profile', ['password' => 'password'])
+            ->assertMethodNotAllowed();
 
         $this->assertNotNull($user->fresh());
+        $this->assertAuthenticatedAs($user);
     }
 }

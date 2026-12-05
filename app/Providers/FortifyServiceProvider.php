@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
-use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Models\User;
+use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -13,6 +15,8 @@ use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\Passkeys;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -32,6 +36,7 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();
+        $this->refuseDisabledAccounts();
     }
 
     /**
@@ -40,7 +45,6 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureActions(): void
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
-        Fortify::createUsersUsing(CreateNewUser::class);
     }
 
     /**
@@ -65,10 +69,6 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
             'status' => $request->session()->get('status'),
-        ]));
-
-        Fortify::registerView(fn () => Inertia::render('auth/register', [
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
@@ -96,5 +96,52 @@ class FortifyServiceProvider extends ServiceProvider
                 ($request->input('credential.id') ?: $request->session()->getId()).'|'.$request->ip(),
             );
         });
+    }
+
+    /**
+     * A disabled person cannot sign in, by password or by passkey.
+     *
+     * Password: Fortify's login pipeline (RedirectIfTwoFactorAuthenticatable
+     * and AttemptToAuthenticate) asks this callback for the user. It checks
+     * the password exactly as Fortify would, then refuses a disabled account
+     * with the same "credentials do not match" error, counted by the same
+     * rate limiter, so the answer reveals nothing about the account.
+     *
+     * Passkey: Laravel\Passkeys\Http\Controllers\PasskeyLoginController
+     * (the route Fortify registers) asks Passkeys::allowsLogin() after the
+     * passkey is verified and before it signs anyone in.
+     *
+     * Any session that survives is ended by SignOutDisabledAccounts.
+     */
+    private function refuseDisabledAccounts(): void
+    {
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $provider = Auth::createUserProvider(config('auth.guards.web.provider'));
+
+            if (! $provider instanceof EloquentUserProvider) {
+                return null;
+            }
+
+            $credentials = ['password' => (string) $request->input('password')];
+            $user = $provider->retrieveByCredentials([Fortify::username() => $request->input(Fortify::username())]);
+
+            if (! $user instanceof User || ! $provider->validateCredentials($user, $credentials)) {
+                return null;
+            }
+
+            if ($user->isDisabled()) {
+                return null;
+            }
+
+            if (config('hashing.rehash_on_login', true)) {
+                $provider->rehashPasswordIfRequired($user, $credentials);
+            }
+
+            return $user;
+        });
+
+        Passkeys::authorizeLoginUsing(
+            fn (Request $request, PasskeyUser $user): bool => $user instanceof User && ! $user->isDisabled(),
+        );
     }
 }

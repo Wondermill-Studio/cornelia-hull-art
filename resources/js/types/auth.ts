@@ -10,8 +10,25 @@ export type User = {
     [key: string]: unknown;
 };
 
+export type StudioRole = 'owner' | 'administrator' | 'editor';
+
+/**
+ * What the signed-in person may do (App\Enums\StudioPermission). The menu
+ * reflects these; the server enforces them.
+ */
+export type StudioPermissions = {
+    useStudio: boolean;
+    manageArtwork: boolean;
+    managePages: boolean;
+    manageSiteSettings: boolean;
+    managePeople: boolean;
+    viewActivity: boolean;
+};
+
 export type Auth = {
     user: User;
+    role: StudioRole | null;
+    permissions: StudioPermissions;
 };
 
 export type Passkey = {

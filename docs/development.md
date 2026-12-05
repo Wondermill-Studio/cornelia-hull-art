@@ -120,6 +120,19 @@ touch dev data. The browser-testing instance applies the same rule in code
 at every start and before every reset (see
 [browser-testing.md](browser-testing.md#safety-checks)).
 
+## Accounts
+
+No account is ever seeded. Roles and permissions are created by
+`php artisan db:seed` (safe to repeat). The first owner is created by hand:
+
+```sh
+make shell
+php artisan studio:create-owner
+```
+
+It asks for a name, an email and a password, and refuses to run without a
+terminal. Everyone else is invited from the studio.
+
 ## Checks
 
 `make test`, `make lint`, `make types` and `make ci` run inside the `app`

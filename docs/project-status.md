@@ -40,26 +40,26 @@ Work packages are defined in the
 (catalog assessment, hosting verification, refined plan) is complete
 except for the owner's observations of the host.
 
-| #   | Package                             | State                                                                                |
-| --- | ----------------------------------- | ------------------------------------------------------------------------------------ |
-| —   | Plan amended and decisions recorded | Done: `D-060` to `D-085`                                                             |
-| —   | Catalog assessment                  | Done, read-only: [catalog-assessment.md](catalog-assessment.md)                      |
-| 0   | Verify the host                     | Checklist written from public documentation; **nothing observed on the account yet** |
-| 1   | Data model                          | Not started                                                                          |
-| 2   | Access                              | Not started                                                                          |
-| 3   | Studio shell                        | Not started                                                                          |
-| 4   | Isolated browser tests, CI gate     | Not started                                                                          |
-| 5   | Save mechanism                      | Not started                                                                          |
-| 6   | Photo pipeline                      | Not started; waits on package 0                                                      |
-| 7   | Artwork                             | Not started                                                                          |
-| 8   | Prints                              | Not started                                                                          |
-| 9   | Pages                               | Not started                                                                          |
-| 10  | Site settings                       | Not started                                                                          |
-| 11  | People                              | Not started                                                                          |
-| 12  | Account security                    | Not started                                                                          |
-| 13  | Activity screen                     | Not started                                                                          |
-| 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan           |
-| 15  | Guide and usability exercise        | Not started                                                                          |
+| #   | Package                             | State                                                                                                                         |
+| --- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| —   | Plan amended and decisions recorded | Done: `D-060` to `D-085`                                                                                                      |
+| —   | Catalog assessment                  | Done, read-only: [catalog-assessment.md](catalog-assessment.md)                                                               |
+| 0   | Verify the host                     | Checklist written from public documentation; **nothing observed on the account yet**                                          |
+| 1   | Data model                          | Done, reviewed. `media`, invitations and trusted devices come with their own packages                                         |
+| 2   | Access                              | Done, reviewed. Two-factor is not yet required; that is package 12                                                            |
+| 3   | Studio shell                        | In progress                                                                                                                   |
+| 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main` |
+| 5   | Save mechanism                      | Not started                                                                                                                   |
+| 6   | Photo pipeline                      | Not started; waits on package 0                                                                                               |
+| 7   | Artwork                             | Not started                                                                                                                   |
+| 8   | Prints                              | Not started                                                                                                                   |
+| 9   | Pages                               | Not started                                                                                                                   |
+| 10  | Site settings                       | Not started                                                                                                                   |
+| 11  | People                              | Not started                                                                                                                   |
+| 12  | Account security                    | Not started                                                                                                                   |
+| 13  | Activity screen                     | Not started                                                                                                                   |
+| 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                    |
+| 15  | Guide and usability exercise        | Not started                                                                                                                   |
 
 ### Verified in Phase 3 so far
 
@@ -69,6 +69,25 @@ except for the owner's observations of the host.
 - **The data model fits the catalog.** Counts, fill rates, formats and
   sizes in the assessment are observed values. The category mapping is an
   inference (`D-085`).
+- **Data model** (package 1). `make test` passes: 270 PHP tests on
+  MariaDB at the last run, covering first-publication slugs, the
+  `published` scope, the default order including unset positions last,
+  the version check inside the UPDATE, rich text cleaning and the length
+  rule, the ban on permanent deletion, and idempotent seeding.
+- **Access** (package 2). 68 tests, including one per ownership rule and a
+  test that walks every `/studio` route as each role, as a disabled person
+  and signed out, and fails if a route names no permission. The steward
+  re-ran the suite and read the policy, the actions and the middleware.
+- **Isolated browser tests** (package 4). The steward ran `make e2e-gate`:
+  19 passed. The building agent ran the full suite twice (141 passed, 45
+  skipped by design), showed that a second simultaneous run is refused,
+  that the instance refuses a database not ending in `_test`, and that the
+  development database and storage were unchanged by a run.
+- **Not verified:** two requests at truly the same moment against the
+  people lock (the lock's presence and the re-check are tested, not two
+  live connections). A real passkey sign-in (the cryptographic check is
+  faked in tests). The CI browser job on GitHub. `make up` and `make down`
+  with the new services (dry run only).
 - **Not verified:** anything about the host. The "Documented" column of
   the hosting checklist is Hostinger's public documentation, read on 5
   December, not this account.
@@ -112,9 +131,9 @@ Everything below, from Phases 1 and 2.
 
 ### Still the starter kit's
 
-`/` is the kit's welcome page. `/dashboard`, settings and sign-in pages are
-the kit's. Public registration is still enabled and must be turned off in
-Phase 3 (`D-006`).
+`/` is the kit's welcome page and the sign-in pages are the kit's. The
+signed-in area now lives under `/studio`. Public registration is off
+(`D-006`).
 
 ### Local-only material
 
@@ -334,7 +353,7 @@ Accepted by the owner as they are (`D-059`).
 
 ### Technical limitations
 
-- Browser tests are not in CI.
+- The CI browser gate exists but has not yet run on GitHub.
 - Scenery SVGs are 0.5–0.9 MB each; conversion is planned for Phase 6.
 - The editor chunk is 436 kB (139 kB gzipped), loaded only where an editor
   appears.
@@ -348,8 +367,6 @@ Accepted by the owner as they are (`D-059`).
 - `config/site.php` names the default theme twice; unify when settings
   arrive in Phase 3.
 - The page-load progress bar colour in `app.tsx` is a colour literal.
-- Running `make e2e` twice at once makes the runs delete each other's trace
-  files.
 - Branch protection for `main` is described in `CONTRIBUTING.md` but not
   configured on GitHub; not to be changed without the owner (`D-078`).
 - On a phone the default editor toolbar is four to five rows tall.
@@ -374,6 +391,9 @@ before staging is planned.
 
 ## Pending owner decisions
 
+Decisions the steward made that the owner may wish to overrule are
+`D-086` to `D-090` in the register.
+
 1. **Hosting checks.** Run the steps in
    [hosting-verification.md](hosting-verification.md#2-how-to-check) and
    pass back the output. Gates the photo pipeline and staging.
@@ -389,9 +409,12 @@ before staging is planned.
 7. **Launch date:** is there a target?
 8. **Backups:** where should off-host backups go? Needed for Phase 6, and
    informally for staging (`D-077`).
-9. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
-   flat US shipping (`D-011`) and our own payment interface rather than an
-   open-source one (`D-004`).
+9. **A pull request for CI.** GitHub CI runs only on pull requests and on
+   `main`, so the new browser job cannot be proven until one exists. Open
+   a draft pull request for the phase now, or wait?
+10. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
+    flat US shipping (`D-011`) and our own payment interface rather than an
+    open-source one (`D-004`).
 
 ## Next steps
 

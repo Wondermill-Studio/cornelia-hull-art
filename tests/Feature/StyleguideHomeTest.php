@@ -43,7 +43,7 @@ class StyleguideHomeTest extends TestCase
             ->where('theme.assetBase', asset('themes/alpine-dusk'))
         );
         $response->assertSee('data-theme="alpine-dusk" data-scheme="dark"', false);
-        $response->assertSee('resources/css/themes/alpine-dusk.css', false);
+        $this->assertMatchesRegularExpression($this->themeStylesheetPattern('alpine-dusk'), (string) $response->getContent());
     }
 
     public function test_home_sample_uses_the_themed_middleware()

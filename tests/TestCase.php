@@ -29,4 +29,14 @@ abstract class TestCase extends BaseTestCase
             $this->markTestSkipped($message ?? "Fortify feature [{$feature}] is not enabled.");
         }
     }
+
+    /**
+     * Matches a theme's stylesheet link in rendered HTML, whether Vite's dev
+     * server is serving the source file or the page uses the compiled build
+     * (as in CI), where the file name carries a hash.
+     */
+    protected function themeStylesheetPattern(string $slug = '[a-z0-9-]+'): string
+    {
+        return '#<link[^>]+href="[^"]*(?:resources/css/themes/'.$slug.'\.css|/build/assets/'.$slug.'-[\w-]+\.css)"#';
+    }
 }

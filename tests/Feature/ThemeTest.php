@@ -96,7 +96,7 @@ class ThemeTest extends TestCase
         $response = $this->get(route('styleguide', ['theme' => 'alpine-dusk']));
 
         $response->assertSee('data-theme="alpine-dusk" data-scheme="dark"', false);
-        $response->assertSee('resources/css/themes/alpine-dusk.css', false);
+        $this->assertMatchesRegularExpression($this->themeStylesheetPattern('alpine-dusk'), (string) $response->getContent());
     }
 
     public function test_studio_pages_keep_the_neutral_palette()
@@ -104,7 +104,9 @@ class ThemeTest extends TestCase
         $response = $this->get(route('login'));
 
         $response->assertDontSee('data-theme=', false);
-        $response->assertDontSee('resources/css/themes/', false);
+        foreach (array_keys((array) config('site.themes')) as $slug) {
+            $this->assertDoesNotMatchRegularExpression($this->themeStylesheetPattern($slug), (string) $response->getContent());
+        }
     }
 
     public function test_crossing_between_studio_and_site_forces_a_full_page_load()

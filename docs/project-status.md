@@ -55,8 +55,8 @@ except for the owner's observations of the host.
 | 8   | Prints                              | Not started                                                                                                                   |
 | 9   | Pages                               | Text half done, reviewed. Pictures in pages wait for package 6                                                                |
 | 10  | Site settings                       | Done, reviewed                                                                                                                |
-| 11  | People                              | Not started                                                                                                                   |
-| 12  | Account security                    | In progress                                                                                                                   |
+| 11  | People                              | In progress                                                                                                                   |
+| 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101). The set-up link after an owner's reset moves to package 11    |
 | 13  | Activity screen                     | Done, reviewed. Artwork entries link to their screen once package 7 exists                                                    |
 | 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                    |
 | 15  | Guide and usability exercise        | Not started                                                                                                                   |
@@ -88,6 +88,24 @@ except for the owner's observations of the host.
 - After a restart of the machine the compose provider could not inspect a
   stale test-instance container; removing the four disposable `e2e-*`
   containers by hand cleared it. Noted in case it recurs.
+- **Account security (package 12) and its review.** A separate reviewer,
+  not given the author's assessment, found one High and five Medium
+  issues and proved six with failing tests; all but the set-up link
+  (package 11) are fixed, and those tests now pass. The reviewer broke 27
+  protections in turn: 24 were caught by tests, and the three that were
+  not are now pinned separately. Steward re-ran: 502 PHP tests, lint,
+  types and the browser gate. The author ran the full browser suite,
+  including a passkey journey on Chromium's virtual authenticator.
+- **Not verified in account security:** a real fingerprint or Windows
+  Hello passkey; Safari and Firefox; scanning the QR code with a real
+  phone; real mail delivery; the production session lifetime; whether a
+  proxy sits in front of the host (it changes what "per address" means
+  for the sign-in limits; no trusted proxies are configured).
+- Anyone who knows a person's email address can keep password sign-in
+  paused for her by sending 20 wrong passwords an hour. Her passkey and
+  her trusted devices still work, and she is emailed.
+- The address-taken message on the email-change form tells a signed-in
+  studio user that an address is registered. Accepted.
 - Session expiry was simulated by clearing the cookie, not by waiting out
   a real session. Firefox and Safari are untested.
 - On a phone the page editor's toolbar is four rows (231px). Options are

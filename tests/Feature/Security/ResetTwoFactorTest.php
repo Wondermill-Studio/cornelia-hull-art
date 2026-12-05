@@ -82,9 +82,10 @@ class ResetTwoFactorTest extends TestCase
         $owner = User::factory()->owner()->create();
         $otherOwner = User::factory()->owner()->create();
         $admin = User::factory()->administrator()->create();
+        $otherAdmin = User::factory()->administrator()->create();
         $editor = User::factory()->editor()->create();
 
-        foreach ([[$admin, $editor], [$admin, $owner], [$editor, $admin], [$owner, $owner]] as [$actor, $target]) {
+        foreach ([[$admin, $editor], [$admin, $owner], [$admin, $otherAdmin], [$editor, $admin], [$owner, $owner]] as [$actor, $target]) {
             $before = $target->fresh()?->two_factor_secret;
 
             try {

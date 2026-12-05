@@ -146,6 +146,18 @@ jobs:
     # (selected by APP_ENV=e2e), a throw-away cornelia_e2e_test database and
     # mail catcher with the same names, ports and account, compiled assets.
     # Runs only the tests tagged @gate, on Chromium, with one retry.
+    #
+    # The repository is public, and so are this job's log and anything it
+    # uploads. Rule (owner's decision): nothing from a browser test run is
+    # uploaded. Traces, screenshots, videos, the HTML report and the run
+    # folder can hold sign-in links, cookies, stored sign-in state and
+    # codes; they stay on the runner and are thrown away with it. A failure
+    # is read from this log: the list reporter prints each failing test's
+    # error, and the github reporter marks it on the pull request. Any
+    # future upload of an artifact, from this job or another, must first
+    # show how it keeps such information out, and be agreed with the owner.
+    # Locally, every run keeps its full diagnostics in
+    # storage/app/browser/runs/<id>/ (docs/browser-testing.md).
     services:
       mariadb:
         image: mariadb:11
@@ -213,16 +225,17 @@ jobs:
       # The version installed is the one pinned in package.json.
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      # Failures are printed to this log (list) and marked on the pull
+      # request (github); nothing is uploaded (see the rule above).
       - name: Browser gate
-        run: npx playwright test --grep @gate
+        run: npx playwright test --grep @gate --reporter=list,github
+      # The web server logs every address it is asked for, and emailed
+      # links carry their token in the address (and signed links in the
+      # query): long path segments and query strings are hidden here.
       - name: Instance logs
         if: failure()
-        run: tail -n 100 "$RUNNER_TEMP"/e2e/*.log
-      - name: Keep traces and report
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: browser-gate-${{ github.run_attempt }}
-          path: storage/app/browser/runs/
-          retention-days: 7
-          if-no-files-found: ignore
+        run: |
+          for log in "$RUNNER_TEMP"/e2e/*.log; do
+            echo "==> $log <=="
+            tail -n 100 "$log" | sed -E 's#/[A-Za-z0-9_-]{32,}#/[hidden]#g; s#\?[^ ]*#?[hidden]#g'
+          done

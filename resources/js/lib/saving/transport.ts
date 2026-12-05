@@ -35,6 +35,11 @@ export type Reply<V> =
     | { kind: 'conflict'; record: RecordState<V> }
     /** Not signed in: ask her to sign in again, then send the same thing. */
     | { kind: 'signed-out' }
+    /**
+     * Someone else is signed in now (the server compared USER_HEADER):
+     * nothing was read or written. Wait until she signs in as herself.
+     */
+    | { kind: 'other-user' }
     /** Signed in but the form token is stale: refresh it and send again. */
     | { kind: 'token-expired' }
     | { kind: 'forbidden' }
@@ -52,7 +57,15 @@ export type Transport = <V>(
     method: Method,
     url: string,
     body?: unknown,
+    /** The id of the person the request is for (App\Saving\RecordSaver). */
+    userId?: number,
 ) => Promise<Reply<V>>;
+
+/**
+ * Names the person a save is for. The server refuses it, unread, if
+ * someone else is signed in by the time it arrives.
+ */
+export const USER_HEADER = 'X-Studio-User';
 
 /** How long one request may take before it counts as dropped. */
 export const REQUEST_TIMEOUT_MS = 30_000;
@@ -73,6 +86,7 @@ export const sendJson: Transport = async <V>(
     method: Method,
     url: string,
     body?: unknown,
+    userId?: number,
 ): Promise<Reply<V>> => {
     const controller = new AbortController();
     const timer = window.setTimeout(
@@ -91,6 +105,10 @@ export const sendJson: Transport = async <V>(
 
     if (body !== undefined) {
         headers['Content-Type'] = 'application/json';
+    }
+
+    if (userId !== undefined) {
+        headers[USER_HEADER] = String(userId);
     }
 
     let response: Response;
@@ -126,6 +144,10 @@ export const sendJson: Transport = async <V>(
     }
 
     const record = (data.record ?? null) as RecordState<V> | null;
+
+    if (data.outcome === 'other_user') {
+        return { kind: 'other-user' };
+    }
 
     switch (true) {
         case response.ok && record !== null:

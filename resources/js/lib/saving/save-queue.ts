@@ -624,6 +624,7 @@ export class RecordSaveQueue<V extends Values> {
             request.method,
             request.url,
             body,
+            this.options.userId,
         );
 
         if (reply.kind === 'token-expired' && this.running) {
@@ -641,6 +642,7 @@ export class RecordSaveQueue<V extends Values> {
                     request.method,
                     request.url,
                     body,
+                    this.options.userId,
                 );
             } else if (session.kind === 'signed-in') {
                 reply = { kind: 'other-user' };

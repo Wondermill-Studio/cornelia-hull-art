@@ -10,9 +10,18 @@ use Illuminate\Auth\Access\Response;
 
 /**
  * Who may do what to a person: the ownership protection of decision D-063
- * (plan section 9). The People permission lets someone into People at all;
- * everything touching an owner or ownership is decided here, from the
- * actor's role and the target's role, never by a permission.
+ * (plan section 9) and the owner's decision that administrator account
+ * management is owner-only. The People permission lets someone into People
+ * at all; what they may do there is decided here, from the actor's role and
+ * the target's role, never by a permission:
+ *
+ * - an owner manages anyone, except that the last enabled owner can never
+ *   be demoted or disabled;
+ * - anyone else with the People permission (an administrator) manages
+ *   editors only: invites them, sends again or cancels their invitations,
+ *   disables and re-enables them. Never an administrator or an owner, never
+ *   an invitation to be one, never a role (the only role she could give an
+ *   editor is editor), never a two-factor reset or a set-up link.
  *
  * The domain actions in App\Actions\People call these abilities inside a
  * transaction that holds the people lock, with freshly read models, so two
@@ -21,9 +30,9 @@ use Illuminate\Auth\Access\Response;
 class UserPolicy
 {
     /**
-     * Give someone a role. Only an owner grants or removes the owner role;
-     * nobody raises anyone (themselves included) above their own level; the
-     * last enabled owner cannot be demoted, even by themselves.
+     * Give someone a role. Only an owner changes anyone's role: an
+     * administrator manages editors only, and could make one nothing but an
+     * editor. The last enabled owner cannot be demoted, even by themselves.
      */
     public function changeRole(User $actor, User $target, UserRole $role): Response
     {
@@ -31,21 +40,12 @@ class UserPolicy
             return Response::deny('You cannot manage people.');
         }
 
-        $current = $target->studioRole();
-
-        if ($current === UserRole::Owner && ! $actor->isOwner()) {
-            return Response::deny('Only an owner can change an owner.');
+        if (! $actor->isOwner()) {
+            return $this->ownerOnlyTarget($actor, $target)
+                ?? Response::deny('Only an owner can change someone’s role.');
         }
 
-        if ($role === UserRole::Owner && ! $actor->isOwner()) {
-            return Response::deny('Only an owner can make someone an owner.');
-        }
-
-        if ($role->rank() > $this->rankOf($actor)) {
-            return Response::deny('You cannot give anyone a role above your own.');
-        }
-
-        if ($current === UserRole::Owner && $role !== UserRole::Owner && $this->isLastEnabledOwner($target)) {
+        if ($target->isOwner() && $role !== UserRole::Owner && $this->isLastEnabledOwner($target)) {
             return Response::deny('The last owner cannot be demoted.');
         }
 
@@ -54,7 +54,7 @@ class UserPolicy
 
     /**
      * Disable someone. Nobody disables themselves; only an owner disables an
-     * owner; the last enabled owner cannot be disabled.
+     * owner or an administrator; the last enabled owner cannot be disabled.
      */
     public function disable(User $actor, User $target): Response
     {
@@ -66,8 +66,8 @@ class UserPolicy
             return Response::deny('You cannot disable yourself.');
         }
 
-        if ($target->isOwner() && ! $actor->isOwner()) {
-            return Response::deny('Only an owner can change an owner.');
+        if ($refusal = $this->ownerOnlyTarget($actor, $target)) {
+            return $refusal;
         }
 
         if ($target->isOwner() && $this->isLastEnabledOwner($target)) {
@@ -78,7 +78,8 @@ class UserPolicy
     }
 
     /**
-     * Re-enable a disabled person. Only an owner re-enables an owner.
+     * Re-enable a disabled person. Only an owner re-enables an owner or an
+     * administrator.
      */
     public function enable(User $actor, User $target): Response
     {
@@ -86,19 +87,16 @@ class UserPolicy
             return Response::deny('You cannot manage people.');
         }
 
-        if ($target->isOwner() && ! $actor->isOwner()) {
-            return Response::deny('Only an owner can change an owner.');
-        }
-
-        return Response::allow();
+        return $this->ownerOnlyTarget($actor, $target) ?? Response::allow();
     }
 
     /**
      * Act on this person on the People screen at all. Nobody acts on
      * themselves there: their own account is changed under My account, and
      * their own role or disabled state not at all from People (another
-     * person with the right does it). Checked before every People action,
-     * together with the action's own ability below.
+     * person with the right does it). Only an owner acts on an owner or an
+     * administrator. Checked before every People action, together with the
+     * action's own ability above or below, which checks the same again.
      */
     public function managePerson(User $actor, User $target): Response
     {
@@ -110,15 +108,17 @@ class UserPolicy
             return Response::deny('This is you. You can change your own account under My account.');
         }
 
-        return Response::allow();
+        return $this->ownerOnlyTarget($actor, $target) ?? Response::allow();
     }
 
     /**
-     * Invite someone with this role. Only an owner invites an owner, and
-     * nobody invites above their own level. Checked when the invitation is
-     * sent (App\Actions\People\InvitePerson) or sent again, and again when it
-     * is accepted, against whoever sent it last as they are then
-     * (App\Actions\People\AcceptInvitation).
+     * Invite someone with this role. Only an owner invites an owner or an
+     * administrator; an administrator invites editors only. Checked when the
+     * invitation is sent (App\Actions\People\InvitePerson) or sent again,
+     * and again when it is accepted, against whoever sent it last as they
+     * are then (App\Actions\People\AcceptInvitation): an invitation to be
+     * an administrator sent by someone who is now only an administrator
+     * cannot be accepted.
      */
     public function invite(User $actor, UserRole $role): Response
     {
@@ -126,48 +126,31 @@ class UserPolicy
             return Response::deny('You cannot manage people.');
         }
 
-        if ($role === UserRole::Owner && ! $actor->isOwner()) {
-            return Response::deny('Only an owner can invite an owner.');
-        }
-
-        if ($role->rank() > $this->rankOf($actor)) {
-            return Response::deny('You cannot invite anyone above your own role.');
+        if ($role !== UserRole::Editor && ! $actor->isOwner()) {
+            return Response::deny(sprintf('Only an owner can invite an %s.', strtolower($role->label())));
         }
 
         return Response::allow();
     }
 
     /**
-     * Send an invitation again, with a new link: the same as inviting with
-     * its role, so an administrator cannot send again an owner's invitation
-     * to be an owner. Whoever sends it again becomes its inviter.
+     * Send an invitation again, with a new link. Only an owner touches an
+     * invitation to be an owner or an administrator. Whoever sends it again
+     * becomes its inviter.
      */
     public function resendInvitation(User $actor, Invitation $invitation): Response
     {
-        $invite = $this->invite($actor, $invitation->role);
-
-        if ($invite->denied() && $invitation->role === UserRole::Owner) {
-            return Response::deny('Only an owner can change an invitation to be an owner.');
-        }
-
-        return $invite;
+        return $this->manageInvitation($actor, $invitation);
     }
 
     /**
-     * Cancel an invitation. An invitation to be an owner touches ownership:
-     * only an owner cancels it.
+     * Cancel an invitation (or close an expired one when inviting the same
+     * address again). Only an owner touches an invitation to be an owner or
+     * an administrator.
      */
     public function cancelInvitation(User $actor, Invitation $invitation): Response
     {
-        if (! $this->managesPeople($actor)) {
-            return Response::deny('You cannot manage people.');
-        }
-
-        if ($invitation->role === UserRole::Owner && ! $actor->isOwner()) {
-            return Response::deny('Only an owner can change an invitation to be an owner.');
-        }
-
-        return Response::allow();
+        return $this->manageInvitation($actor, $invitation);
     }
 
     /**
@@ -229,9 +212,36 @@ class UserPolicy
         return $actor->holds(StudioPermission::ManagePeople);
     }
 
-    private function rankOf(User $actor): int
+    /**
+     * Why someone who is not an owner may not act on this person, or null
+     * if they may: anyone but an owner manages editors only. Someone with no
+     * role at all is left to an owner too, so nothing is allowed by default.
+     */
+    private function ownerOnlyTarget(User $actor, User $target): ?Response
     {
-        return $actor->studioRole()?->rank() ?? 0;
+        if ($actor->isOwner()) {
+            return null;
+        }
+
+        return match ($target->studioRole()) {
+            UserRole::Editor => null,
+            UserRole::Owner => Response::deny('Only an owner can change an owner.'),
+            UserRole::Administrator => Response::deny('Only an owner can change an administrator.'),
+            null => Response::deny('Only an owner can change someone who has no role.'),
+        };
+    }
+
+    private function manageInvitation(User $actor, Invitation $invitation): Response
+    {
+        if (! $this->managesPeople($actor)) {
+            return Response::deny('You cannot manage people.');
+        }
+
+        if ($invitation->role !== UserRole::Editor && ! $actor->isOwner()) {
+            return Response::deny(sprintf('Only an owner can change an invitation to be an %s.', strtolower($invitation->role->label())));
+        }
+
+        return Response::allow();
     }
 
     /**

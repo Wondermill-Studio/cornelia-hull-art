@@ -178,8 +178,10 @@ local instance wherever it can: the same `.env.e2e` (through
 `APP_ENV=e2e`), a MariaDB service with the same database, account and
 password, a Mailpit service on the same ports, the same storage marker and
 key file, the same build, `e2e:reset` and server command, and the
-Chromium of the pinned `@playwright/test`. On failure it prints the
-instance's logs and keeps the run folder as an artifact for seven days.
+Chromium of the pinned `@playwright/test`. On failure it prints each failing test's
+error and the instance's logs, with tokens in addresses hidden. Nothing is
+uploaded as an artifact: traces and reports can hold sign-in links,
+cookies and codes, and the repository is public (`D-107`).
 
 Differences from local runs: storage is the CI checkout's own `storage/`
 (the job is thrown away afterwards), the services run as plain processes,

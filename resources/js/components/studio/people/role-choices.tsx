@@ -5,9 +5,9 @@ import type { StudioRole } from '@/types';
 
 /** What each role may do, in her words (plan section 9, "Roles"). */
 export const roleDescriptions: Record<StudioRole, string> = {
-    owner: 'Everything, including looking after other owners.',
+    owner: 'Everything, including looking after owners and administrators.',
     administrator:
-        'Everything except what touches an owner: artwork, pages, site settings, people and activity.',
+        'Artwork, pages, site settings and activity, and looking after editors.',
     editor: 'Artwork and pages only.',
 };
 

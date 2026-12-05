@@ -458,8 +458,9 @@ class SetUpLinksTest extends TestCase
         $withFactor = User::factory()->editor()->create();
         $disabled = User::factory()->editor()->withoutTwoFactor()->disabled()->create();
         $ownerWithout = User::factory()->owner()->withoutTwoFactor()->create();
+        $adminWithout = User::factory()->administrator()->withoutTwoFactor()->create();
 
-        foreach ([[$admin, $editor], [$admin, $ownerWithout], [$editor, $editor], [$owner, $withFactor], [$owner, $disabled], [$owner, $owner]] as [$actor, $target]) {
+        foreach ([[$admin, $editor], [$admin, $ownerWithout], [$admin, $adminWithout], [$editor, $editor], [$owner, $withFactor], [$owner, $disabled], [$owner, $owner]] as [$actor, $target]) {
             try {
                 app(SendSetUpLink::class)($actor, $target);
                 $this->fail("{$actor->name} sent {$target->name} a set-up link.");

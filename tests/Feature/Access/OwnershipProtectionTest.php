@@ -25,14 +25,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 use Tests\TestCase;
 
 /**
- * Ownership protection (decision D-063, plan section 9): one test per rule.
- * Rules are checked through the domain actions the People screen will call
- * where an action exists, and through the policy ability where the flow
- * itself comes in a later package (invitations, two-factor reset).
+ * Ownership protection (decision D-063, plan section 9) and the owner's
+ * decision that administrator account management is owner-only: one test
+ * per rule. Rules are checked through the domain actions the People screen
+ * calls, and through the policy ability where that says it more plainly.
  */
 class OwnershipProtectionTest extends TestCase
 {
@@ -84,17 +85,20 @@ class OwnershipProtectionTest extends TestCase
         $this->assertSame(UserRole::Owner, $owner->fresh()?->studioRole());
     }
 
-    // An administrator cannot invite an owner.
+    // An administrator invites editors only; an owner invites anyone.
 
-    public function test_an_administrator_cannot_invite_an_owner_but_an_owner_can(): void
+    public function test_an_administrator_invites_only_editors_but_an_owner_invites_anyone(): void
     {
         $owner = User::factory()->owner()->create();
         $admin = User::factory()->administrator()->create();
 
         $this->assertFalse(Gate::forUser($admin)->allows('invite', [User::class, UserRole::Owner]));
-        $this->assertTrue(Gate::forUser($admin)->allows('invite', [User::class, UserRole::Administrator]));
+        $this->assertFalse(Gate::forUser($admin)->allows('invite', [User::class, UserRole::Administrator]));
         $this->assertTrue(Gate::forUser($admin)->allows('invite', [User::class, UserRole::Editor]));
-        $this->assertTrue(Gate::forUser($owner)->allows('invite', [User::class, UserRole::Owner]));
+
+        foreach (UserRole::cases() as $role) {
+            $this->assertTrue(Gate::forUser($owner)->allows('invite', [User::class, $role]));
+        }
     }
 
     public function test_an_invitation_is_refused_when_the_inviter_has_since_lost_the_right(): void
@@ -196,29 +200,219 @@ class OwnershipProtectionTest extends TestCase
         $this->assertFalse(Gate::forUser($owner)->allows('resetTwoFactor', $owner), 'Your own is managed under My account.');
     }
 
-    // An administrator cannot raise anyone, themselves included, above
-    // administrator.
+    // An administrator changes nobody's role, her own included.
 
-    public function test_an_administrator_cannot_raise_themselves_to_owner(): void
+    public function test_an_administrator_cannot_raise_themselves(): void
     {
         User::factory()->owner()->create();
         $admin = User::factory()->administrator()->create();
 
-        $this->assertRefused(fn () => app(ChangeRole::class)($admin, $admin, UserRole::Owner));
+        foreach (UserRole::cases() as $role) {
+            $this->assertRefused(fn () => app(ChangeRole::class)($admin, $admin, $role));
+        }
 
         $this->assertSame(UserRole::Administrator, $admin->fresh()?->studioRole());
     }
 
-    public function test_an_administrator_can_raise_an_editor_to_administrator_but_no_further(): void
+    public function test_an_administrator_cannot_change_an_editors_role_to_anything(): void
+    {
+        User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $editor = User::factory()->editor()->create();
+        $noRole = User::factory()->create();
+
+        foreach (UserRole::cases() as $role) {
+            $this->assertRefused(fn () => app(ChangeRole::class)($admin, $editor, $role));
+            $this->assertRefused(fn () => app(ChangeRole::class)($admin, $noRole, $role));
+        }
+
+        $this->assertSame(UserRole::Editor, $editor->fresh()?->studioRole());
+        $this->assertNull($noRole->fresh()?->studioRole());
+        $this->assertSame(
+            'Only an owner can change someone’s role.',
+            Gate::forUser($admin)->inspect('changeRole', [$editor, UserRole::Editor])->message(),
+        );
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+    }
+
+    // Administrator account management is owner-only (owner's decision,
+    // replacing part of D-063): one test per thing an administrator might
+    // try on another administrator, or on an invitation to be one.
+
+    public function test_an_administrator_cannot_invite_an_administrator(): void
+    {
+        Notification::fake();
+        User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+
+        $this->assertRefused(fn () => app(InvitePerson::class)($admin, 'Al', 'al@example.com', UserRole::Administrator));
+
+        $this->assertSame(0, Invitation::query()->count());
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_an_administrator_cannot_promote_an_editor_to_administrator(): void
     {
         User::factory()->owner()->create();
         $admin = User::factory()->administrator()->create();
         $editor = User::factory()->editor()->create();
 
-        $this->assertRefused(fn () => app(ChangeRole::class)($admin, $editor, UserRole::Owner));
+        $this->assertRefused(fn () => app(ChangeRole::class)($admin, $editor, UserRole::Administrator));
 
-        app(ChangeRole::class)($admin, $editor, UserRole::Administrator);
+        $this->assertSame(UserRole::Editor, $editor->fresh()?->studioRole());
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+    }
+
+    public function test_an_administrator_cannot_change_another_administrators_role(): void
+    {
+        User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $other = User::factory()->administrator()->create();
+
+        foreach (UserRole::cases() as $role) {
+            $this->assertRefused(fn () => app(ChangeRole::class)($admin, $other, $role));
+        }
+
+        $this->assertSame(UserRole::Administrator, $other->fresh()?->studioRole());
+        $this->assertSame(
+            'Only an owner can change an administrator.',
+            Gate::forUser($admin)->inspect('changeRole', [$other, UserRole::Editor])->message(),
+        );
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+    }
+
+    public function test_an_administrator_cannot_disable_another_administrator(): void
+    {
+        User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $other = User::factory()->administrator()->create();
+
+        $this->assertRefused(fn () => app(DisablePerson::class)($admin, $other));
+
+        $this->assertFalse($other->fresh()?->isDisabled());
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+    }
+
+    public function test_an_administrator_cannot_re_enable_another_administrator(): void
+    {
+        User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $other = User::factory()->administrator()->disabled()->create();
+
+        $this->assertRefused(fn () => app(EnablePerson::class)($admin, $other));
+
+        $this->assertTrue($other->fresh()?->isDisabled());
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+    }
+
+    public function test_an_administrator_cannot_send_again_an_invitation_to_be_an_administrator(): void
+    {
+        Notification::fake();
+        $owner = User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $invitation = Invitation::factory()->role(UserRole::Administrator)->create(['invited_by' => $owner->id]);
+        $before = $invitation->fresh()?->only(['token_hash', 'invited_by', 'expires_at']);
+
+        $this->assertRefused(fn () => app(ResendInvitation::class)($admin, $invitation));
+
+        $this->assertEquals($before, $invitation->fresh()?->only(['token_hash', 'invited_by', 'expires_at']));
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_an_administrator_cannot_cancel_an_invitation_to_be_an_administrator(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $invitation = Invitation::factory()->role(UserRole::Administrator)->create(['invited_by' => $owner->id]);
+
+        $this->assertRefused(fn () => app(CancelInvitation::class)($admin, $invitation));
+
+        $this->assertNull($invitation->fresh()?->cancelled_at);
+        $this->assertNotNull($invitation->fresh()?->token_hash);
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+    }
+
+    public function test_an_administrator_cannot_replace_an_expired_invitation_to_be_an_administrator(): void
+    {
+        Notification::fake();
+        $owner = User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $earlier = Invitation::factory()->role(UserRole::Administrator)->expired()
+            ->create(['invited_by' => $owner->id, 'email' => 'al@example.com']);
+
+        // Inviting the same address as an editor would close the expired
+        // invitation to be an administrator: that is cancelling it.
+        try {
+            app(InvitePerson::class)($admin, 'Al', 'al@example.com', UserRole::Editor);
+            $this->fail('The administrator replaced an invitation to be an administrator.');
+        } catch (ValidationException $refused) {
+            $this->assertSame(
+                'This address has an earlier invitation that has expired, and you cannot replace it. Only an owner can change an invitation to be an administrator.',
+                $refused->errors()['email'][0],
+            );
+        }
+
+        $this->assertNull($earlier->fresh()?->cancelled_at);
+        $this->assertSame(1, Invitation::query()->count());
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_an_administrator_cannot_reset_another_administrators_two_factor(): void
+    {
+        Notification::fake();
+        User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $other = User::factory()->administrator()->create();
+
+        $this->assertRefused(fn () => app(ResetTwoFactor::class)($admin, $other));
+
+        $this->assertTrue($other->fresh()?->hasSecondFactor());
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_an_administrator_cannot_send_another_administrator_a_set_up_link(): void
+    {
+        Notification::fake();
+        User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $other = User::factory()->administrator()->withoutTwoFactor()->create();
+
+        $this->assertRefused(fn () => app(SendSetUpLink::class)($admin, $other));
+
+        $this->assertSame(0, DB::table('set_up_links')->count());
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_an_owner_still_manages_administrators_fully(): void
+    {
+        Notification::fake();
+        $owner = User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $editor = User::factory()->editor()->create();
+        $withoutFactor = User::factory()->administrator()->withoutTwoFactor()->create();
+
+        app(InvitePerson::class)($owner, 'Al', 'al@example.com', UserRole::Administrator);
+        $invitation = Invitation::query()->sole();
+        app(ResendInvitation::class)($owner, $invitation);
+        app(CancelInvitation::class)($owner, $invitation);
+        app(ChangeRole::class)($owner, $editor, UserRole::Administrator);
+        app(DisablePerson::class)($owner, $admin);
+        app(EnablePerson::class)($owner, $admin);
+        app(ChangeRole::class)($owner, $admin, UserRole::Editor);
+        app(ResetTwoFactor::class)($owner, $editor);
+        app(SendSetUpLink::class)($owner, $withoutFactor);
+
         $this->assertSame(UserRole::Administrator, $editor->fresh()?->studioRole());
+        $this->assertSame(UserRole::Editor, $admin->fresh()?->studioRole());
+        $this->assertFalse($admin->fresh()?->isDisabled());
+        $this->assertNotNull($invitation->fresh()?->cancelled_at);
+        $this->assertFalse($editor->fresh()?->hasSecondFactor());
+        $this->assertSame(2, DB::table('set_up_links')->count());
     }
 
     // The last owner cannot be removed, disabled or demoted, by anyone,
@@ -432,28 +626,35 @@ class OwnershipProtectionTest extends TestCase
 
     // What an administrator may do, and that each change is logged.
 
-    public function test_an_administrator_manages_editors_and_administrators_and_each_change_is_logged(): void
+    public function test_an_administrator_manages_editors_and_each_change_is_logged(): void
     {
+        Notification::fake();
         User::factory()->owner()->create();
         $admin = User::factory()->administrator()->create();
-        $other = User::factory()->administrator()->create();
+        $editor = User::factory()->editor()->create();
 
-        app(ChangeRole::class)($admin, $other, UserRole::Editor);
-        app(DisablePerson::class)($admin, $other);
-        app(EnablePerson::class)($admin, $other);
+        app(DisablePerson::class)($admin, $editor);
+        app(EnablePerson::class)($admin, $editor);
 
-        $other->refresh();
-        $this->assertSame(UserRole::Editor, $other->studioRole());
-        $this->assertFalse($other->isDisabled());
+        $editor->refresh();
+        $this->assertSame(UserRole::Editor, $editor->studioRole());
+        $this->assertFalse($editor->isDisabled());
 
         $log = ActivityLogEntry::query()->orderBy('id')->get();
-        $this->assertSame(
-            [ActivityAction::RoleChanged, ActivityAction::PersonDisabled, ActivityAction::PersonEnabled],
-            $log->pluck('action')->all(),
-        );
+        $this->assertSame([ActivityAction::PersonDisabled, ActivityAction::PersonEnabled], $log->pluck('action')->all());
         $this->assertTrue($log->every(fn (ActivityLogEntry $entry) => $entry->user_id === $admin->id
-            && $entry->subject_type === 'User' && $entry->subject_id === $other->id));
-        $this->assertStringContainsString('Administrator to Editor', $log[0]->summary);
+            && $entry->subject_type === 'User' && $entry->subject_id === $editor->id));
+
+        // And invitations to be an editor: send, send again, cancel.
+        $invitation = app(InvitePerson::class)($admin, 'Ed', 'ed@example.com', UserRole::Editor);
+        app(ResendInvitation::class)($admin, $invitation);
+        app(CancelInvitation::class)($admin, $invitation);
+
+        $this->assertNotNull($invitation->fresh()?->cancelled_at);
+        $this->assertSame(
+            [ActivityAction::PersonInvited, ActivityAction::InvitationResent, ActivityAction::InvitationCancelled],
+            ActivityLogEntry::query()->where('subject_type', 'Invitation')->orderBy('id')->pluck('action')->all(),
+        );
     }
 
     public function test_a_refused_change_writes_nothing(): void

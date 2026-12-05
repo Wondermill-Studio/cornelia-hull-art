@@ -64,7 +64,8 @@ final class Invitations
      * address not taken by an account meanwhile, and whoever sent it still
      * enabled and still allowed to invite someone with its role (plan
      * section 9: checked again when it is accepted). If the inviter has been
-     * disabled or demoted since, the invitation is dead.
+     * disabled or demoted since, or is not an owner and the invitation is to
+     * be an administrator or an owner (UserPolicy::invite), it is dead.
      */
     public static function canBeAccepted(Invitation $invitation, ?User $inviter = null): bool
     {

@@ -1,4 +1,4 @@
-import { CircleAlert, LogIn } from 'lucide-react';
+import { CircleAlert, ExternalLink, LogIn } from 'lucide-react';
 import { DecisionDialog } from '@/components/studio/decision-dialog';
 import { showUndoMessage } from '@/components/studio/undo-message';
 import { Button } from '@/components/ui/button';
@@ -135,6 +135,10 @@ export function RecordSaverDialogs<V extends Values>({
  * Says plainly why nothing can be saved for now, when she has to do
  * something about it: signed out, or someone else signed in. Typing goes on
  * meanwhile, and everything is kept in this tab and in recovery data.
+ *
+ * "Sign in again" opens the sign-in page in a new tab. If the browser
+ * blocks that tab, the notice says so and offers an ordinary link to the
+ * same page, which opens when she clicks it.
  */
 export function SaveProblemNotice<V extends Values>({
     saver,
@@ -162,24 +166,64 @@ export function SaveProblemNotice<V extends Values>({
                         : 'Someone else is now signed in on this computer, so your changes are not saved yet.'}
                 </p>
                 <p className="text-base">
-                    {saver.problem === 'signed-out'
-                        ? 'What you typed is safe in this window. Sign in again in the tab that opens; when you come back here, your changes are saved.'
-                        : 'What you typed is safe in this window. Sign in again as yourself, then come back here.'}
+                    {saver.signInBlocked
+                        ? 'What you typed is safe in this window.'
+                        : saver.problem === 'signed-out'
+                          ? 'What you typed is safe in this window. Sign in again in the tab that opens; when you come back here, your changes are saved.'
+                          : 'What you typed is safe in this window. Sign in again as yourself, then come back here.'}
                 </p>
-                <div className="flex flex-wrap gap-3 pt-1 [&_[data-slot=button]]:text-base">
-                    <Button type="button" size="lg" onClick={saver.signInAgain}>
-                        <LogIn aria-hidden="true" />
-                        Sign in again
-                    </Button>
-                    <Button
-                        type="button"
-                        size="lg"
-                        variant="outline"
-                        onClick={saver.retryNow}
-                    >
-                        Try now
-                    </Button>
-                </div>
+                {saver.signInBlocked ? (
+                    <div className="space-y-3 pt-1" data-slot="sign-in-blocked">
+                        <p className="text-base">
+                            Your browser did not open the sign-in page. It may
+                            be set to stop new tabs from opening by themselves.
+                            Use this link instead:
+                        </p>
+                        <div className="flex flex-wrap gap-3 [&_[data-slot=button]]:text-base">
+                            <Button asChild size="lg">
+                                <a
+                                    href={saver.signInUrl}
+                                    target="_blank"
+                                    rel="noopener"
+                                >
+                                    <ExternalLink aria-hidden="true" />
+                                    Open the sign-in page
+                                </a>
+                            </Button>
+                            <Button
+                                type="button"
+                                size="lg"
+                                variant="outline"
+                                onClick={saver.retryNow}
+                            >
+                                Try now
+                            </Button>
+                        </div>
+                        <p className="text-base">
+                            Sign in there, then come back to this tab. Your
+                            changes are saved when you come back.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="flex flex-wrap gap-3 pt-1 [&_[data-slot=button]]:text-base">
+                        <Button
+                            type="button"
+                            size="lg"
+                            onClick={saver.signInAgain}
+                        >
+                            <LogIn aria-hidden="true" />
+                            Sign in again
+                        </Button>
+                        <Button
+                            type="button"
+                            size="lg"
+                            variant="outline"
+                            onClick={saver.retryNow}
+                        >
+                            Try now
+                        </Button>
+                    </div>
+                )}
             </div>
         </div>
     );

@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Invites someone by name, email and role (plan section 9, "Accounts").
  * Checked by UserPolicy::invite under the people lock, so an administrator
- * cannot invite an owner, nor anyone above their own role.
+ * invites editors only; only an owner invites an administrator or an owner.
  *
  * Refused when the address already has an account, or already has an
  * invitation whose link still works (one at a time per address; the list
@@ -62,7 +62,8 @@ final class InvitePerson
             // Expired ones are closed, so the list shows only the new one.
             // Closing is cancelling, so it needs the same right
             // (UserPolicy::cancelInvitation: an administrator cannot close
-            // an invitation to be an owner) and is logged as such.
+            // an invitation to be an owner or an administrator) and is
+            // logged as such.
             foreach ($pending as $earlier) {
                 $decision = Gate::forUser($actor)->inspect('cancelInvitation', [User::class, $earlier]);
 

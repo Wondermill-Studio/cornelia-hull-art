@@ -86,7 +86,9 @@ class StudioRouteAccessTest extends TestCase
     /**
      * For routes that change something: a body that would succeed for a
      * person allowed to use the route, so a refusal proves the middleware
-     * stopped it, not the validation.
+     * stopped it, not the validation. (Changing a role is the owner's alone:
+     * an administrator passes the middleware and is then refused by
+     * UserPolicy, which OwnershipProtectionTest and PeopleScreenTest prove.)
      *
      * @var array<string, array<string, mixed>>
      */

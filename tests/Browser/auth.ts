@@ -218,7 +218,7 @@ export async function openSetUpLink(
 /**
  * Opens an address that holds a token (an emailed link), on this test
  * instance. Not with page.goto: the HTML report names every page.goto with
- * its address, and the report is kept (and uploaded by CI). Assigning the
+ * its address, and the report is kept in the run folder. Assigning the
  * address from inside the page is reported only as "Evaluate".
  */
 export async function openSecretLink(page: Page, path: string): Promise<void> {

@@ -18,6 +18,10 @@ use Inertia\Response;
  * - signedInAgain(): where "Sign in again" leads. It opens in a new tab;
  *   signed out, the studio sends that tab to the sign-in form first and
  *   back here afterwards. The page tells the editor's tab and closes itself.
+ *   `for` names who the editor is waiting for: if someone else signed in
+ *   instead, the page says so and stays open, offering to sign them out so
+ *   that the right person can sign in. The editor saves nothing meanwhile
+ *   (App\Saving\RecordSaver refuses a save for someone else).
  */
 class SessionController extends Controller
 {
@@ -28,8 +32,14 @@ class SessionController extends Controller
         ]);
     }
 
-    public function signedInAgain(): Response
+    public function signedInAgain(Request $request): Response
     {
-        return Inertia::render('auth/signed-in-again');
+        $for = filter_var($request->query('for'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $user = $request->user();
+
+        return Inertia::render('auth/signed-in-again', [
+            'someoneElse' => $for !== false && $user !== null && (int) $user->getAuthIdentifier() !== $for,
+            'expectedUserId' => $for === false ? null : $for,
+        ]);
     }
 }

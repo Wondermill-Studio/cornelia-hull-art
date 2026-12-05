@@ -71,6 +71,12 @@ export type RecordSaver<V extends Values> = SaverSnapshot<V> & {
     discardRecovery: () => void;
     /** Opens signing in again in a new tab; see SessionController. */
     signInAgain: () => void;
+    /**
+     * The browser did not open that tab (a pop-up blocker): offer an
+     * ordinary link to it instead, which a click always opens.
+     */
+    signInBlocked: boolean;
+    /** Where signing in again leads, for this person (`for`). */
     signInUrl: string;
     leave: LeaveRequest | null;
     noun: string;
@@ -114,7 +120,17 @@ export function useRecordSaver<V extends Values>(
 
     const leave = useLeaveGuard(queue);
 
-    const signInUrl = signedInAgain.url();
+    // Names who is expected back, so the tab can tell when someone else
+    // signed in there instead (pages/auth/signed-in-again.tsx).
+    const signInUrl = signedInAgain.url({ query: { for: userId } });
+    const [signInBlocked, setSignInBlocked] = useState(false);
+    const waitingForSignIn =
+        snapshot.problem === 'signed-out' || snapshot.problem === 'other-user';
+
+    // Once nothing waits for signing in, the link is not needed any more.
+    if (signInBlocked && !waitingForSignIn) {
+        setSignInBlocked(false);
+    }
 
     return {
         ...snapshot,
@@ -136,9 +152,20 @@ export function useRecordSaver<V extends Values>(
         discardRecovery: queue.discardRecovery,
         signInAgain: () => {
             // A tab of its own keeps this one, and what she typed, as it is.
-            // Named, so pressing it twice reuses the same tab.
-            window.open(signInUrl, 'studio-sign-in');
+            // Named, so pressing it twice reuses the same tab. A pop-up
+            // blocker answers with no window, or one already closed; then
+            // the notice offers a plain link, which a click always opens.
+            let opened: Window | null = null;
+
+            try {
+                opened = window.open(signInUrl, 'studio-sign-in');
+            } catch {
+                opened = null;
+            }
+
+            setSignInBlocked(opened === null || opened.closed);
         },
+        signInBlocked,
         signInUrl,
         leave,
         noun: options.noun,

@@ -82,36 +82,62 @@ class PeopleScreenTest extends TestCase
         unset($admin, $disabled);
     }
 
-    public function test_an_administrator_sees_no_way_to_make_or_touch_an_owner(): void
+    public function test_an_administrator_sees_no_way_to_touch_an_owner_or_an_administrator(): void
     {
         $owner = User::factory()->owner()->create(['name' => 'A Owner']);
         $admin = User::factory()->administrator()->create(['name' => 'B Admin']);
         User::factory()->editor()->withoutTwoFactor()->create(['name' => 'C Editor']);
-        Invitation::factory()->role(UserRole::Owner)->create(['name' => 'D Future Owner', 'invited_by' => $owner->id]);
+        User::factory()->administrator()->withoutTwoFactor()->create(['name' => 'D Other Admin']);
+        User::factory()->administrator()->disabled()->create(['name' => 'E Disabled Admin']);
+        User::factory()->editor()->disabled()->create(['name' => 'F Disabled Editor']);
+        Invitation::factory()->role(UserRole::Owner)->create(['name' => 'G Future Owner', 'invited_by' => $owner->id, 'sent_at' => now()->subMinutes(3)]);
+        Invitation::factory()->role(UserRole::Administrator)->create(['name' => 'H Future Admin', 'invited_by' => $owner->id, 'sent_at' => now()->subMinutes(2)]);
+        Invitation::factory()->role(UserRole::Editor)->create(['name' => 'I Future Editor', 'invited_by' => $owner->id, 'sent_at' => now()->subMinute()]);
+
+        $nothing = fn (Assert $page, int $row, string $why) => $page
+            ->where("people.{$row}.note", $why)
+            ->where("people.{$row}.roles", [])
+            ->where("people.{$row}.disable", null)
+            ->where("people.{$row}.enable", null)
+            ->where("people.{$row}.resetTwoFactor", null)
+            ->where("people.{$row}.sendSetUpLink", null);
 
         $this->screenAs($admin)->assertInertia(fn (Assert $page) => $page
             // The owner: nothing, and why.
-            ->where('people.0.roles', [])
-            ->where('people.0.roleReason', 'Only an owner can change an owner.')
-            ->where('people.0.disable', ['allowed' => false, 'reason' => 'Only an owner can change an owner.'])
-            ->where('people.0.resetTwoFactor.allowed', false)
-            ->where('people.0.sendSetUpLink.allowed', false)
+            ->where('people.0.name', 'A Owner')
+            ->tap(fn (Assert $page) => $nothing($page, 0, 'Only an owner can change an owner.'))
             // Herself: nothing.
             ->where('people.1.isYou', true)
             ->where('people.1.roles', [])
-            // An editor: may become an administrator, never an owner.
-            ->where('people.2.roles', [['value' => 'administrator', 'label' => 'Administrator']])
-            ->where('people.2.disable.allowed', true)
+            // An editor: disable, but no role to give her (an administrator
+            // could only make her an editor), no reset, no set-up link.
+            ->where('people.2.name', 'C Editor')
+            ->where('people.2.note', null)
+            ->where('people.2.roles', [])
+            ->where('people.2.roleReason', 'Only an owner can change someone’s role.')
+            ->where('people.2.disable', ['allowed' => true, 'reason' => null])
             ->where('people.2.resetTwoFactor', ['allowed' => false, 'reason' => 'Only an owner can reset two-factor sign-in.'])
             ->where('people.2.sendSetUpLink', ['allowed' => false, 'reason' => 'Only an owner can send a set-up link.'])
-            // The owner's invitation of an owner: hands off.
-            ->where('invitations.0.resend.allowed', false)
-            ->where('invitations.0.cancel', ['allowed' => false, 'reason' => 'Only an owner can change an invitation to be an owner.'])
-            // No owner in the invite form.
-            ->where('inviteRoles', [
-                ['value' => 'administrator', 'label' => 'Administrator'],
-                ['value' => 'editor', 'label' => 'Editor'],
-            ])
+            // Other administrators, enabled or not: nothing, and why.
+            ->where('people.3.name', 'D Other Admin')
+            ->tap(fn (Assert $page) => $nothing($page, 3, 'Only an owner can change an administrator.'))
+            ->where('people.4.name', 'E Disabled Admin')
+            ->tap(fn (Assert $page) => $nothing($page, 4, 'Only an owner can change an administrator.'))
+            // A disabled editor: may be turned back on.
+            ->where('people.5.name', 'F Disabled Editor')
+            ->where('people.5.enable', ['allowed' => true, 'reason' => null])
+            // Invitations to be an owner or an administrator: hands off.
+            ->where('invitations.0.name', 'I Future Editor')
+            ->where('invitations.0.resend.allowed', true)
+            ->where('invitations.0.cancel.allowed', true)
+            ->where('invitations.1.name', 'H Future Admin')
+            ->where('invitations.1.resend', ['allowed' => false, 'reason' => 'Only an owner can change an invitation to be an administrator.'])
+            ->where('invitations.1.cancel', ['allowed' => false, 'reason' => 'Only an owner can change an invitation to be an administrator.'])
+            ->where('invitations.2.name', 'G Future Owner')
+            ->where('invitations.2.resend.allowed', false)
+            ->where('invitations.2.cancel', ['allowed' => false, 'reason' => 'Only an owner can change an invitation to be an owner.'])
+            // Only editors in the invite form.
+            ->where('inviteRoles', [['value' => 'editor', 'label' => 'Editor']])
             ->where('youAreOwner', false));
     }
 
@@ -144,14 +170,16 @@ class PeopleScreenTest extends TestCase
         $this->assertSame(1, ActivityLogEntry::query()->where('action', ActivityAction::RoleChanged)->where('user_id', $owner->id)->count());
     }
 
-    public function test_an_administrator_cannot_promote_anyone_to_owner_or_change_an_owner(): void
+    public function test_an_administrator_cannot_promote_anyone_or_change_an_owner(): void
     {
         $owner = User::factory()->owner()->create();
         $admin = User::factory()->administrator()->create();
         $editor = User::factory()->editor()->create();
 
         $this->actAs($admin, 'put', route('studio.people.role', $editor), ['role' => 'owner'])
-            ->assertSessionHasErrors(['person' => 'Only an owner can make someone an owner.']);
+            ->assertSessionHasErrors(['person' => 'Only an owner can change someone’s role.']);
+        $this->actAs($admin, 'put', route('studio.people.role', $editor), ['role' => 'administrator'])
+            ->assertSessionHasErrors(['person' => 'Only an owner can change someone’s role.']);
         $this->actAs($admin, 'put', route('studio.people.role', $owner), ['role' => 'editor'])
             ->assertSessionHasErrors(['person' => 'Only an owner can change an owner.']);
         $this->actAs($admin, 'post', route('studio.people.disable', $owner))
@@ -166,6 +194,47 @@ class PeopleScreenTest extends TestCase
         $this->assertFalse($owner->fresh()?->isDisabled());
         $this->assertTrue($owner->fresh()?->hasSecondFactor());
         $this->assertTrue($editor->fresh()?->hasSecondFactor());
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+        Notification::assertNothingSent();
+    }
+
+    /**
+     * Every People route an administrator might aim at another
+     * administrator: each refused in words, nothing changed, nothing logged,
+     * nothing sent.
+     */
+    public function test_an_administrator_cannot_act_on_another_administrator_through_any_route(): void
+    {
+        User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $other = User::factory()->administrator()->withoutTwoFactor()->create();
+        $disabled = User::factory()->administrator()->disabled()->create();
+        $withFactor = User::factory()->administrator()->create();
+
+        $attempts = [
+            ['put', route('studio.people.role', $other), ['role' => 'editor']],
+            ['put', route('studio.people.role', $other), ['role' => 'administrator']],
+            ['post', route('studio.people.disable', $other), []],
+            ['post', route('studio.people.enable', $disabled), []],
+            ['post', route('studio.people.reset-two-factor', $withFactor), []],
+            ['post', route('studio.people.set-up-link', $other), []],
+        ];
+
+        $before = [
+            DB::table('users')->orderBy('id')->get()->toJson(),
+            DB::table('model_has_roles')->orderBy('model_id')->get()->toJson(),
+        ];
+
+        foreach ($attempts as [$method, $url, $data]) {
+            $this->actAs($admin, $method, $url, $data)
+                ->assertSessionHasErrors(['person' => 'Only an owner can change an administrator.']);
+        }
+
+        $this->assertSame($before, [
+            DB::table('users')->orderBy('id')->get()->toJson(),
+            DB::table('model_has_roles')->orderBy('model_id')->get()->toJson(),
+        ]);
+        $this->assertSame(0, DB::table('set_up_links')->count());
         $this->assertSame(0, ActivityLogEntry::query()->count());
         Notification::assertNothingSent();
     }

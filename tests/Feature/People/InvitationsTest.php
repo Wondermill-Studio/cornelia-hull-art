@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\People;
 
+use App\Actions\People\AcceptInvitation;
 use App\Actions\People\CancelInvitation;
 use App\Actions\People\ChangeRole;
 use App\Actions\People\DisablePerson;
+use App\Actions\People\InvitationCannotBeUsed;
+use App\Actions\People\Invitations;
 use App\Actions\People\InvitePerson;
 use App\Actions\People\ResendInvitation;
 use App\Enums\ActivityAction;
@@ -97,33 +100,36 @@ class InvitationsTest extends TestCase
         });
     }
 
-    public function test_an_administrator_can_invite_editors_and_administrators_but_not_an_owner(): void
+    public function test_an_administrator_can_invite_editors_but_not_an_administrator_or_an_owner(): void
     {
         User::factory()->owner()->create();
         $admin = User::factory()->administrator()->create();
 
         app(InvitePerson::class)($admin, 'Ed', 'ed@example.com', UserRole::Editor);
-        app(InvitePerson::class)($admin, 'Al', 'al@example.com', UserRole::Administrator);
 
-        $this->expectException(AuthorizationException::class);
-
-        try {
-            app(InvitePerson::class)($admin, 'Os', 'os@example.com', UserRole::Owner);
-        } finally {
-            $this->assertSame(0, Invitation::query()->where('email', 'os@example.com')->count());
-            Notification::assertSentOnDemandTimes(InvitationToStudio::class, 2);
+        foreach (['al@example.com' => UserRole::Administrator, 'os@example.com' => UserRole::Owner] as $email => $role) {
+            try {
+                app(InvitePerson::class)($admin, 'Someone', $email, $role);
+                $this->fail("An administrator invited an {$role->value}.");
+            } catch (AuthorizationException) {
+                $this->assertSame(0, Invitation::query()->where('email', $email)->count());
+            }
         }
+
+        Notification::assertSentOnDemandTimes(InvitationToStudio::class, 1);
     }
 
-    public function test_the_invite_form_answers_an_administrators_owner_invitation_in_words(): void
+    public function test_the_invite_form_answers_an_administrators_owner_or_administrator_invitation_in_words(): void
     {
         User::factory()->owner()->create();
         $admin = User::factory()->administrator()->create();
 
-        $this->actingAs($admin)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->post(route('studio.people.invitations.store'), ['name' => 'Os', 'email' => 'os@example.com', 'role' => 'owner'])
-            ->assertSessionHasErrors(['role' => 'Only an owner can invite an owner.']);
+        foreach (['owner' => 'Only an owner can invite an owner.', 'administrator' => 'Only an owner can invite an administrator.'] as $role => $words) {
+            $this->actingAs($admin)
+                ->withSession(['auth.password_confirmed_at' => time()])
+                ->post(route('studio.people.invitations.store'), ['name' => 'Os', 'email' => 'os@example.com', 'role' => $role])
+                ->assertSessionHasErrors(['role' => $words]);
+        }
 
         $this->assertSame(0, Invitation::query()->count());
         Notification::assertNothingSent();
@@ -475,26 +481,85 @@ class InvitationsTest extends TestCase
         $this->assertSame(0, User::query()->where('email', 'ed@example.com')->count());
     }
 
-    public function test_an_administrator_cannot_send_again_or_cancel_an_invitation_to_be_an_owner(): void
+    public function test_an_inviter_who_is_only_an_administrator_cannot_bring_in_an_administrator(): void
+    {
+        // Seeded directly: no administrator can send one any more, but one
+        // sent before the rule changed (or by an owner since demoted to
+        // administrator) may still be waiting. It must be dead.
+        $owner = User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $token = LinkToken::generate();
+        $invitation = Invitation::factory()->role(UserRole::Administrator)->withToken($token)
+            ->create(['email' => 'al@example.com', 'invited_by' => $admin->id]);
+
+        $this->assertFalse(Invitations::canBeAccepted($invitation));
+        $this->assertNull(Invitations::acceptable(LinkToken::hash($token)));
+
+        try {
+            app(AcceptInvitation::class)(LinkToken::hash($token), self::PASSWORD);
+            $this->fail('An invitation to be an administrator from an administrator was accepted.');
+        } catch (InvitationCannotBeUsed) {
+            // expected
+        }
+
+        $this->accept(route('invitation.open', ['token' => $token]))->assertRedirect(route('invitation.show'));
+        $this->assertGuest();
+        $this->assertSame(0, User::query()->where('email', 'al@example.com')->count());
+        $this->assertNull($invitation->fresh()?->accepted_at);
+
+        // The same invitation from an owner works.
+        $invitation->forceFill(['invited_by' => $owner->id])->save();
+        $this->assertTrue(Invitations::canBeAccepted($invitation->fresh()));
+    }
+
+    public function test_an_administrators_invitation_to_be_an_editor_can_be_accepted(): void
+    {
+        User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $link = $this->invite('ed@example.com', UserRole::Editor, $admin);
+
+        $this->accept($link)->assertRedirect(route('studio.secure-account'));
+        $this->assertSame(UserRole::Editor, User::query()->where('email', 'ed@example.com')->sole()->studioRole());
+    }
+
+    public function test_an_administrator_cannot_send_again_or_cancel_an_invitation_to_be_an_owner_or_an_administrator(): void
     {
         $owner = User::factory()->owner()->create();
         $admin = User::factory()->administrator()->create();
         $this->invite('new-owner@example.com', UserRole::Owner, $owner);
-        $invitation = Invitation::query()->sole();
-        $hash = $invitation->token_hash;
+        $this->invite('new-admin@example.com', UserRole::Administrator, $owner);
 
-        foreach ([ResendInvitation::class, CancelInvitation::class] as $action) {
-            try {
-                app($action)($admin, $invitation);
-                $this->fail("An administrator could use {$action} on an owner's invitation.");
-            } catch (AuthorizationException) {
-                // expected
+        foreach (Invitation::query()->get() as $invitation) {
+            $hash = $invitation->token_hash;
+
+            foreach ([ResendInvitation::class, CancelInvitation::class] as $action) {
+                try {
+                    app($action)($admin, $invitation);
+                    $this->fail("An administrator could use {$action} on an invitation to be an {$invitation->role->value}.");
+                } catch (AuthorizationException) {
+                    // expected
+                }
             }
+
+            $this->assertSame($hash, $invitation->fresh()?->token_hash);
+            $this->assertNull($invitation->fresh()?->cancelled_at);
+            $this->assertSame($owner->id, $invitation->fresh()?->invited_by);
         }
 
-        $this->assertSame($hash, $invitation->fresh()?->token_hash);
-        $this->assertNull($invitation->fresh()?->cancelled_at);
-        $this->assertSame($owner->id, $invitation->fresh()?->invited_by);
+        // Through the screen's routes, in words.
+        $adminInvitation = Invitation::query()->where('email', 'new-admin@example.com')->sole();
+
+        $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('studio.people.invitations.resend', $adminInvitation))
+            ->assertSessionHasErrors(['invitation' => 'Only an owner can change an invitation to be an administrator.']);
+        $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->delete(route('studio.people.invitations.cancel', $adminInvitation))
+            ->assertSessionHasErrors(['invitation' => 'Only an owner can change an invitation to be an administrator.']);
+
+        $this->assertNull($adminInvitation->fresh()?->cancelled_at);
+        $this->assertSame(0, ActivityLogEntry::query()->whereIn('action', [ActivityAction::InvitationResent, ActivityAction::InvitationCancelled])->count());
     }
 
     // A pending invitation is not an account.
@@ -657,6 +722,36 @@ class InvitationsTest extends TestCase
         $this->assertNull($ownersInvitation->fresh()?->cancelled_at, 'The administrator closed an invitation to be an owner.');
         $this->assertSame(1, Invitation::query()->count());
         $this->assertSame(0, ActivityLogEntry::query()->where('action', ActivityAction::InvitationCancelled)->count());
+    }
+
+    public function test_an_administrator_cannot_close_an_expired_invitation_to_be_an_administrator_by_inviting_the_address(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $ownersInvitation = app(InvitePerson::class)($owner, 'Second Admin', 'second@example.com', UserRole::Administrator);
+        $ownersInvitation->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('studio.people.invitations.store'), ['name' => 'Second Admin', 'email' => 'second@example.com', 'role' => 'editor'])
+            ->assertSessionHasErrors(['email' => 'This address has an earlier invitation that has expired, and you cannot replace it. Only an owner can change an invitation to be an administrator.']);
+
+        $this->assertNull($ownersInvitation->fresh()?->cancelled_at, 'The administrator closed an invitation to be an administrator.');
+        $this->assertSame(1, Invitation::query()->count());
+        $this->assertSame(0, ActivityLogEntry::query()->where('action', ActivityAction::InvitationCancelled)->count());
+    }
+
+    public function test_an_administrator_replaces_an_expired_invitation_to_be_an_editor(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $earlier = app(InvitePerson::class)($owner, 'Ed', 'ed@example.com', UserRole::Editor);
+        $earlier->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        app(InvitePerson::class)($admin, 'Ed', 'ed@example.com', UserRole::Editor);
+
+        $this->assertNotNull($earlier->fresh()?->cancelled_at);
+        $this->assertSame(1, Invitation::query()->pending()->count());
     }
 
     // The address taken in the very instant of accepting.

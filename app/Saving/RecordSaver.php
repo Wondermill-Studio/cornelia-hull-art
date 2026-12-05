@@ -36,6 +36,15 @@ use Illuminate\Validation\Validator as ValidatorInstance;
  * | 401    | signed_out| Not signed in (also when the session, and with it the form token, has expired). Nothing written   |
  * | 419    |           | Signed in, but the form token is stale: fetch a fresh one and send the same save again            |
  * | 403    |           | Not allowed. Nothing written                                                                     |
+ * | 403    | other_user| Someone other than the person named in `X-Studio-User` is signed in now. Nothing read or written |
+ *
+ * The editor's save queue names the person it saves for in the
+ * `X-Studio-User` header: whoever opened the editor. If someone else is
+ * signed in to the browser by the time it is sent (she signed in again in
+ * another tab, as someone else), the save is refused before anything is
+ * read, so her words are never stored under another person's name; the
+ * editor keeps them, in the tab and in her own recovery data, and asks her
+ * to sign in as herself. Without the header nothing is checked.
  *
  * A save whose `save_id` is the record's `last_save_id` was applied before
  * (its answer was lost): it is not applied again and is answered as it was
@@ -47,6 +56,9 @@ use Illuminate\Validation\Validator as ValidatorInstance;
  */
 final class RecordSaver
 {
+    /** Whom the editor's save is for: the id of the person who opened it. */
+    public const USER_HEADER = 'X-Studio-User';
+
     /**
      * @template TRecord of Model&LockVersioned
      *
@@ -55,6 +67,10 @@ final class RecordSaver
      */
     public function save(Request $request, Model $record, RecordForm $form): JsonResponse
     {
+        if ($someoneElse = $this->forSomeoneElse($request)) {
+            return $someoneElse;
+        }
+
         $envelope = Validator::make($request->all(), [
             'save_id' => ['required', 'string', 'uuid'],
             'lock_version' => ['required', 'integer', 'min:0'],
@@ -142,6 +158,10 @@ final class RecordSaver
         ?ActivityAction $action = null,
         string $refusal = 'This cannot be done yet.',
     ): JsonResponse {
+        if ($someoneElse = $this->forSomeoneElse($request)) {
+            return $someoneElse;
+        }
+
         $envelope = Validator::make($request->all(), [
             'lock_version' => ['required', 'integer', 'min:0'],
         ]);
@@ -338,6 +358,24 @@ final class RecordSaver
             ...$extra,
             'record' => $this->state($record, $form),
         ], $status);
+    }
+
+    /**
+     * The refusal of a save or change meant for someone other than the
+     * person signed in now (`X-Studio-User`), or null to go on.
+     */
+    private function forSomeoneElse(Request $request): ?JsonResponse
+    {
+        $for = $request->header(self::USER_HEADER);
+
+        if ($for === null || $for === (string) $request->user()?->getAuthIdentifier()) {
+            return null;
+        }
+
+        return new JsonResponse([
+            'outcome' => 'other_user',
+            'message' => 'Someone else is signed in now.',
+        ], 403);
     }
 
     private function label(Model $record): string

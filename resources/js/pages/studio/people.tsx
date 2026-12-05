@@ -76,9 +76,15 @@ export default function People({
                     </h2>
 
                     {!youAreOwner && (
-                        <p className="max-w-prose text-base text-muted-foreground">
-                            Only an owner can change an owner, reset someone’s
-                            two-factor sign-in or send a set-up link.
+                        <p
+                            className="max-w-prose text-base text-muted-foreground"
+                            data-test="owner-only-note"
+                        >
+                            You can invite editors, and disable an editor’s
+                            account or turn it back on. Only an owner can look
+                            after owners and administrators, change anyone’s
+                            role, reset someone’s two-factor sign-in or send a
+                            set-up link.
                         </p>
                     )}
 

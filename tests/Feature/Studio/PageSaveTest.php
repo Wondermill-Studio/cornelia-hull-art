@@ -7,6 +7,7 @@ use App\Enums\PageStatus;
 use App\Models\Page;
 use App\Models\User;
 use App\Saving\PageForm;
+use App\Saving\RecordSaver;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -429,6 +430,76 @@ class PageSaveTest extends TestCase
     public function test_the_session_check_answers_401_when_signed_out(): void
     {
         $this->getJson('/studio/session')->assertStatus(401);
+    }
+
+    /**
+     * She was signed out, and someone else signed in in the new tab. A save
+     * her editor sends now carries the other person's session; it names her
+     * (X-Studio-User), so it is refused before anything is read.
+     */
+    public function test_a_save_or_change_for_someone_other_than_who_is_signed_in_is_refused_unread(): void
+    {
+        $page = Page::factory()->create(['title' => 'Kept']);
+        $someoneElse = User::factory()->editor()->create();
+        $theirs = [RecordSaver::USER_HEADER => (string) $this->editor->id];
+
+        $this->actingAs($someoneElse)
+            ->putJson("/studio/pages/{$page->id}", [
+                'save_id' => (string) Str::uuid(),
+                'lock_version' => 0,
+                'values' => $this->values($page, ['title' => 'Written as someone else']),
+            ], $theirs)
+            ->assertStatus(403)
+            ->assertExactJson(['outcome' => 'other_user', 'message' => 'Someone else is signed in now.']);
+
+        $this->postJson("/studio/pages/{$page->id}/publish", ['lock_version' => 0], $theirs)
+            ->assertStatus(403)
+            ->assertJsonPath('outcome', 'other_user');
+
+        $this->assertSame('Kept', $page->fresh()?->title);
+        $this->assertSame(PageStatus::Draft, $page->fresh()?->status);
+        $this->assertSame(0, $page->fresh()?->lock_version);
+        $this->assertSame(0, DB::table('activity_log')->count());
+
+        // Named rightly, it saves.
+        $this->actingAs($this->editor)
+            ->putJson("/studio/pages/{$page->id}", [
+                'save_id' => (string) Str::uuid(),
+                'lock_version' => 0,
+                'values' => $this->values($page, ['title' => 'Hers']),
+            ], $theirs)
+            ->assertOk();
+        $this->assertSame('Hers', $page->fresh()?->title);
+    }
+
+    public function test_the_sign_in_tab_says_when_someone_else_signed_in_instead(): void
+    {
+        $someoneElse = User::factory()->editor()->create();
+
+        $this->actingAs($someoneElse)
+            ->get('/studio/signed-in-again?for='.$this->editor->id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('auth/signed-in-again')
+                ->where('someoneElse', true)
+                ->where('expectedUserId', $this->editor->id));
+
+        $this->actingAs($this->editor)
+            ->get('/studio/signed-in-again?for='.$this->editor->id)
+            ->assertInertia(fn (Assert $page) => $page->where('someoneElse', false));
+
+        foreach (['', '?for=', '?for=abc', '?for=0', '?for[]=1'] as $query) {
+            $this->get('/studio/signed-in-again'.$query)
+                ->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->where('someoneElse', false)->where('expectedUserId', null));
+        }
+    }
+
+    public function test_signed_out_the_sign_in_tab_goes_to_the_sign_in_form_and_comes_back_for_her(): void
+    {
+        $this->get('/studio/signed-in-again?for='.$this->editor->id)->assertRedirect(route('login'));
+
+        $this->assertSame(url('/studio/signed-in-again?for='.$this->editor->id), session('url.intended'));
     }
 
     public function test_only_people_who_manage_pages_can_save_and_nothing_changes_otherwise(): void

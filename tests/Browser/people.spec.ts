@@ -149,8 +149,10 @@ test.describe('journeys', () => {
             const text = await latestEmailTo(email, /invited/, {
                 after: sent,
             });
-            expect(text).toContain('Inviting Owner');
-            expect(text).toMatch(/editor/i);
+            // Checked as true or false: a failure printing the email would
+            // print its link.
+            expect(text.includes('Inviting Owner')).toBe(true);
+            expect(/editor/i.test(text)).toBe(true);
             const link = linkIn(text, '/invitation/');
             // The link starts with the site's own address (APP_URL, pinned
             // by App\Support\SiteAddress), whatever host the request used.
@@ -232,7 +234,7 @@ test.describe('journeys', () => {
     );
 
     test(
-        'an administrator is offered no way to make or change an owner',
+        'an administrator is offered nothing for owners and administrators, and no role to give',
         { tag: '@gate' },
         async ({ page, request }) => {
             const problems = watchForProblems(page);
@@ -240,9 +242,14 @@ test.describe('journeys', () => {
                 role: 'owner',
                 name: 'An Owner Elsewhere',
             });
+            const otherAdmin = await createPerson(request, {
+                role: 'administrator',
+                name: 'Another Administrator',
+                twoFactor: false,
+            });
             const editor = await createPerson(request, {
                 role: 'editor',
-                name: 'An Editor To Promote',
+                name: 'An Editor To Look After',
             });
             const admin = await createPerson(request, {
                 role: 'administrator',
@@ -250,19 +257,19 @@ test.describe('journeys', () => {
 
             await openPeopleAs(page, admin);
 
-            // Inviting: no owner among the choices.
+            // Inviting: editors only.
             const invite = page.getByRole('group', {
                 name: 'What may they do?',
             });
-            await expect(invite.getByRole('radio')).toHaveCount(2);
+            await expect(invite.getByRole('radio')).toHaveCount(1);
             await expect(
-                invite.getByRole('radio', { name: /^Owner/ }),
-            ).toHaveCount(0);
+                invite.getByRole('radio', { name: /^Editor/ }),
+            ).toBeChecked();
             await expect(
-                page.getByText(
-                    'Only an owner can change an owner, reset someone’s two-factor sign-in or send a set-up link.',
-                ),
-            ).toBeVisible();
+                page.locator('[data-test="owner-only-note"]'),
+            ).toHaveText(
+                'You can invite editors, and disable an editor’s account or turn it back on. Only an owner can look after owners and administrators, change anyone’s role, reset someone’s two-factor sign-in or send a set-up link.',
+            );
 
             // An owner: nothing to press, and why.
             const ownerRow = rowOf(page, owner);
@@ -271,20 +278,26 @@ test.describe('journeys', () => {
                 'Only an owner can change an owner.',
             );
 
-            // An editor: may become an administrator, never an owner.
+            // Another administrator: nothing to press, and why.
+            const adminRow = rowOf(page, otherAdmin);
+            await expect(adminRow.getByRole('button')).toHaveCount(0);
+            await expect(adminRow).toContainText(
+                'Only an owner can change an administrator.',
+            );
+
+            // An editor: disable only. No role dialog with nothing in it,
+            // no reset; why the role cannot change is said instead.
             const editorRow = rowOf(page, editor);
+            await expect(editorRow.getByRole('button')).toHaveCount(1);
             await expect(
-                editorRow.getByRole('button', { name: /^Reset/ }),
-            ).toHaveCount(0);
-            await editorRow
-                .getByRole('button', { name: /Change .* role/ })
-                .click();
-            const dialog = page.getByRole('dialog');
-            await expect(dialog.getByRole('radio')).toHaveCount(1);
-            await expect(
-                dialog.getByRole('radio', { name: /^Administrator/ }),
+                editorRow.getByRole('button', { name: /^Disable/ }),
             ).toBeVisible();
-            await dialog.getByRole('button', { name: 'Cancel' }).click();
+            await expect(
+                editorRow.getByRole('button', { name: /Change .* role/ }),
+            ).toHaveCount(0);
+            await expect(editorRow).toContainText(
+                'Only an owner can change someone’s role.',
+            );
 
             // Herself: nothing here.
             await expect(rowOf(page, admin).getByRole('button')).toHaveCount(0);

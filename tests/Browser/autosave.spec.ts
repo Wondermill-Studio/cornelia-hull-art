@@ -1,11 +1,20 @@
-import type { Request } from '@playwright/test';
+import type {
+    APIRequestContext,
+    Browser,
+    BrowserContext,
+    Page,
+    Request,
+} from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import type { Person } from './auth';
 import {
     account,
     answerTwoFactorChallenge,
+    createPerson,
     password,
     signedInAs,
     signInAs,
+    submitSignInFor,
 } from './auth';
 import {
     changePageElsewhere,
@@ -873,4 +882,271 @@ test.describe('the session expires', () => {
         expect(stored.title).toBe('Typed after the session ended');
         expect(stored.intro).toBe('Still typing while signed out');
     });
+    test('when the browser blocks the new tab, a link opens the sign-in page and the save goes through', async ({
+        browser,
+        request,
+    }, testInfo) => {
+        const { context, page, person } = await signedInPerson(
+            browser,
+            request,
+        );
+        // The browser's pop-up blocker: window.open gives no window.
+        await page.addInitScript(() => {
+            window.open = () => null;
+        });
+        const created = await createPage(request, {
+            title: uniqueTitle(testInfo, 'Blocked'),
+        });
+
+        await openEditor(page, created.id);
+        const notice = await endSessionAndType(context, page, {
+            title: 'Typed while the new tab was blocked',
+            intro: 'Still here after signing in by the link',
+        });
+
+        await notice.getByRole('button', { name: 'Sign in again' }).click();
+        const link = notice.getByRole('link', {
+            name: 'Open the sign-in page',
+        });
+        await expect(link).toBeVisible();
+        await expect(notice).toContainText(
+            'Your browser did not open the sign-in page.',
+        );
+        await expect(notice).toContainText(
+            'Sign in there, then come back to this tab.',
+        );
+        await expect(link).toHaveAttribute('target', '_blank');
+        await expect(link).toHaveAttribute('rel', 'noopener');
+
+        const opened = context.waitForEvent('page');
+        await link.click();
+        const signIn = await opened;
+        await expect(signIn).toHaveURL(/\/login$/);
+        await signInThere(signIn, person);
+        await answerTwoFactorChallenge(signIn, person.totpSecret ?? '');
+
+        await expect(notice).toBeHidden();
+        await expect(saveState(page)).toHaveAttribute('data-status', 'saved');
+        await expect(titleField(page)).toHaveValue(
+            'Typed while the new tab was blocked',
+        );
+        await expect(introField(page)).toHaveValue(
+            'Still here after signing in by the link',
+        );
+        const stored = await storedPage(request, created.id);
+        expect(stored.title).toBe('Typed while the new tab was blocked');
+        expect(stored.intro).toBe('Still here after signing in by the link');
+        await context.close();
+    });
+
+    test('closing the new tab without signing in keeps everything waiting, and she can try again (trusted device: password only)', async ({
+        browser,
+        request,
+    }, testInfo) => {
+        // She trusted this browser, so signing in again asks only for her
+        // password (D-098).
+        const { context, page, person } = await signedInPerson(
+            browser,
+            request,
+            { trust: true },
+        );
+        const created = await createPage(request, {
+            title: uniqueTitle(testInfo, 'Closed tab'),
+        });
+
+        await openEditor(page, created.id);
+        const notice = await endSessionAndType(context, page, {
+            title: 'Typed before closing the tab',
+            intro: 'Not lost when the tab was closed',
+        });
+
+        let opened = context.waitForEvent('page');
+        await notice.getByRole('button', { name: 'Sign in again' }).click();
+        const first = await opened;
+        await expect(first).toHaveURL(/\/login$/);
+        await first.close();
+
+        // Back in her tab: still waiting, nothing sent, nothing lost.
+        await page.bringToFront();
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await expect(notice).toBeVisible();
+        await expect(
+            notice.getByRole('button', { name: 'Sign in again' }),
+        ).toBeVisible();
+        await expect(saveState(page)).toHaveAttribute('data-status', 'unsaved');
+        await expect(titleField(page)).toHaveValue(
+            'Typed before closing the tab',
+        );
+        await expect(introField(page)).toHaveValue(
+            'Not lost when the tab was closed',
+        );
+        expect((await storedPage(request, created.id)).title).toBe(
+            created.title,
+        );
+        expect(await recoveryKeys(page)).toEqual([
+            `studio-recovery:v1:${person.id}:page:${created.id}`,
+        ]);
+
+        // Again, this time signing in: her password, and no code.
+        opened = context.waitForEvent('page');
+        await notice.getByRole('button', { name: 'Sign in again' }).click();
+        const second = await opened;
+        const visited: string[] = [];
+        second.on('framenavigated', (frame) => {
+            if (frame === second.mainFrame()) {
+                visited.push(new URL(frame.url()).pathname);
+            }
+        });
+        const closed = second.waitForEvent('close');
+        await signInThere(second, person);
+        await closed;
+
+        expect(visited).not.toContain('/two-factor-challenge');
+        await expect(notice).toBeHidden();
+        await expect(saveState(page)).toHaveAttribute('data-status', 'saved');
+        const stored = await storedPage(request, created.id);
+        expect(stored.title).toBe('Typed before closing the tab');
+        expect(stored.intro).toBe('Not lost when the tab was closed');
+        await expect.poll(() => recoveryKeys(page)).toEqual([]);
+        await context.close();
+    });
+
+    test('someone else signing in in the new tab saves nothing under their name; she signs in as herself and it saves', async ({
+        browser,
+        request,
+    }, testInfo) => {
+        const { context, page, person } = await signedInPerson(
+            browser,
+            request,
+        );
+        const other = await createPerson(request, {
+            role: 'editor',
+            name: 'Somebody Else Entirely',
+        });
+        const created = await createPage(request, {
+            title: uniqueTitle(testInfo, 'Other person'),
+        });
+
+        await openEditor(page, created.id);
+        const notice = await endSessionAndType(context, page, {
+            title: 'Hers, not theirs',
+            intro: 'Typed by the person who opened the editor',
+        });
+
+        // Every save answered from now on, by status.
+        const answered: number[] = [];
+        page.on('response', (response) => {
+            if (
+                isSave(created.id, response.request().method(), response.url())
+            ) {
+                answered.push(response.status());
+            }
+        });
+
+        const opened = context.waitForEvent('page');
+        await notice.getByRole('button', { name: 'Sign in again' }).click();
+        const signIn = await opened;
+        await signInThere(signIn, other);
+        await answerTwoFactorChallenge(signIn, other.totpSecret ?? '');
+
+        // The new tab stays, and says who is signed in there.
+        await expect(signIn).toHaveURL(/\/studio\/signed-in-again/);
+        await expect(
+            signIn.getByText(/This browser is now signed in as/),
+        ).toContainText('Somebody Else Entirely');
+
+        // Her tab: someone else is signed in, nothing is saved.
+        const otherNotice = page.getByRole('alert').filter({
+            hasText: 'Someone else is now signed in',
+        });
+        await page.bringToFront();
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await expect(otherNotice).toBeVisible();
+        await introField(page).fill('Still typing while someone else is in');
+        await sleep(1_500);
+        expect(answered.filter((status) => status < 300)).toEqual([]);
+        await expect(saveState(page)).toHaveAttribute('data-status', 'failed');
+        await expect(saveState(page)).toContainText(
+            'Someone else is signed in.',
+        );
+        const untouched = await storedPage(request, created.id);
+        expect(untouched.title).toBe(created.title);
+        expect(untouched.lock_version).toBe(created.lock_version);
+        // Kept for her, under her own name only.
+        expect(await recoveryKeys(page)).toEqual([
+            `studio-recovery:v1:${person.id}:page:${created.id}`,
+        ]);
+
+        // In the other tab: sign that person out, and sign in as herself.
+        await signIn.bringToFront();
+        await signIn
+            .getByRole('button', { name: 'Sign out, then sign in again' })
+            .click();
+        await expect(signIn).toHaveURL(/\/login$/);
+        await signInThere(signIn, person);
+        await answerTwoFactorChallenge(signIn, person.totpSecret ?? '');
+
+        await expect(otherNotice).toBeHidden();
+        await expect(saveState(page)).toHaveAttribute('data-status', 'saved');
+        await expect(titleField(page)).toHaveValue('Hers, not theirs');
+        const stored = await storedPage(request, created.id);
+        expect(stored.title).toBe('Hers, not theirs');
+        expect(stored.intro).toBe('Still typing while someone else is in');
+        await context.close();
+    });
 });
+
+/**
+ * A person of the test's own, signed in through the real form in a browser
+ * of their own: signing in again must not touch the shared sessions, and
+ * the sign-in form allows five tries a minute per address.
+ */
+async function signedInPerson(
+    browser: Browser,
+    request: APIRequestContext,
+    { trust = false }: { trust?: boolean } = {},
+): Promise<{ context: BrowserContext; page: Page; person: Person }> {
+    const person = await createPerson(request, {
+        role: 'editor',
+        name: 'Signing In Again',
+    });
+    const context = await browser.newContext({
+        storageState: { cookies: [], origins: [] },
+    });
+    const page = await context.newPage();
+
+    await submitSignInFor(page, person);
+    await answerTwoFactorChallenge(page, person.totpSecret ?? '', { trust });
+    await expect(page).toHaveURL(/\/studio$/);
+
+    return { context, page, person };
+}
+
+/**
+ * Ends the session in this browser, types into both fields, and returns the
+ * notice that asks her to sign in again.
+ */
+async function endSessionAndType(
+    context: BrowserContext,
+    page: Page,
+    words: { title: string; intro: string },
+) {
+    await context.clearCookies({ name: 'cornelia_e2e_session' });
+    await titleField(page).fill(words.title);
+    const notice = page.getByRole('alert').filter({
+        hasText: 'You were signed out',
+    });
+    await expect(notice).toBeVisible();
+    await expect(saveState(page)).toHaveAttribute('data-status', 'unsaved');
+    await introField(page).fill(words.intro);
+
+    return notice;
+}
+
+/** Fills in and sends the sign-in form already open in this tab. */
+async function signInThere(tab: Page, person: Person): Promise<void> {
+    await expect(tab).toHaveURL(/\/login$/);
+    await tab.getByLabel('Email address').fill(person.email);
+    await tab.getByLabel('Password', { exact: true }).fill(password);
+    await tab.getByRole('button', { name: 'Log in' }).click();
+}

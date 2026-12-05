@@ -18,7 +18,7 @@ a page name and props, and navigation behaves like a single-page app.
 | Pages                 | `resources/js/pages/`         | One file per Inertia page                   |
 | Components            | `resources/js/components/`    | shadcn/ui in `components/ui/`               |
 | Styles                | `resources/css/app.css`       | Tailwind v4; design tokens as CSS variables |
-| Tests                 | `tests/`                      | PHPUnit, in-memory SQLite                   |
+| Tests                 | `tests/`                      | PHPUnit on MariaDB (`cornelia_test`)        |
 
 ## Conventions
 

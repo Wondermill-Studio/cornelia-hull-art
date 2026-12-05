@@ -15,7 +15,6 @@ this list must be agreed before it is installed.
 | `podman.socket` user service | The `docker-compose` provider talks to Podman through it | `systemctl --user enable --now podman.socket` |
 | Doppler CLI                  | Injects secrets                                          | `doppler login`, then `doppler setup` here    |
 | `make`                       | Task runner                                              |                                               |
-| PHP 8.4, Composer, Node 24   | Optional: run tests and linters without containers       | `make ci`; or use `make ci-container`         |
 | lefthook                     | Optional: git hooks                                      | `make hooks`                                  |
 
 `make doctor` checks the required ones and changes nothing.
@@ -81,10 +80,24 @@ stack with rootful Podman or Docker: those files would become root-owned.
 `php artisan storage:link --relative`. It resolves the same on the host, in
 the container and on the production server, and it is not committed.
 
-## Running without containers
+## Database
 
-`composer setup` then `composer dev` runs the app with SQLite from `.env`.
-Tests always use in-memory SQLite (`phpunit.xml`).
+MariaDB everywhere, to match Hostinger: the dev stack, the tests and CI all
+use the `mariadb:11` image. SQLite is not used.
+
+| Database        | Used by                                                |
+| --------------- | ------------------------------------------------------ |
+| `cornelia`      | The dev site                                           |
+| `cornelia_test` | Tests; created by `make test`, wiped on every test run |
+
+`phpunit.xml` forces the test database and `tests/TestCase.php` refuses to
+run against any database whose name does not end in `_test`, so tests cannot
+touch dev data.
+
+## Checks
+
+`make test`, `make lint`, `make types` and `make ci` run inside the `app`
+container, so the stack must be up. No host PHP or Node is needed.
 
 ## Troubleshooting
 
@@ -95,6 +108,3 @@ Tests always use in-memory SQLite (`phpunit.xml`).
   Desktop credentials.
 - **A service keeps exiting**: `make logs`. `app` stops on purpose when
   dependency install or migration fails.
-- **PHPStan fails with "Unable to load dynamic library ... phpstan_turbo"**:
-  the host PHP is a static build that cannot load extensions. Use
-  `make ci-container`, which runs the checks in the dev image.

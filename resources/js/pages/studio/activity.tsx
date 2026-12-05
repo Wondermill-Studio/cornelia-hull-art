@@ -1,28 +1,21 @@
 import { Head } from '@inertiajs/react';
-import Heading from '@/components/heading';
-import { activity } from '@/routes/studio';
+import { History } from 'lucide-react';
+import { EmptyState, PageHeader } from '@/components/studio';
 
-// A placeholder until this screen is built; the route and its permission
-// are real.
+// A placeholder until work package 13 builds this screen; the route and its
+// permission are real.
 export default function Activity() {
     return (
         <>
             <Head title="Activity" />
-            <div className="p-4">
-                <Heading
-                    title="Activity"
-                    description="Not built yet. A record of who changed what in the studio will be shown here."
-                />
-            </div>
+
+            <PageHeader title="Activity" />
+
+            <EmptyState
+                icon={History}
+                title="Not ready yet"
+                description="A record of who changed what in the studio will be shown here."
+            />
         </>
     );
 }
-
-Activity.layout = {
-    breadcrumbs: [
-        {
-            title: 'Activity',
-            href: activity(),
-        },
-    ],
-};

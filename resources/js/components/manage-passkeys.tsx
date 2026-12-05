@@ -9,6 +9,8 @@ import type { Passkey } from '@/types/auth';
 export type Props = {
     canManagePasskeys?: boolean;
     passkeys?: Passkey[];
+    /** False when the page already has a heading for it. */
+    showHeading?: boolean;
 };
 
 const EmptyState = () => {
@@ -45,11 +47,13 @@ export default function ManagePasskeys(props: Props) {
 
     return (
         <div className="space-y-6">
-            <Heading
-                variant="small"
-                title="Passkeys"
-                description="Manage your passkeys for passwordless sign-in"
-            />
+            {(props.showHeading ?? true) && (
+                <Heading
+                    variant="small"
+                    title="Passkeys"
+                    description="Manage your passkeys for passwordless sign-in"
+                />
+            )}
 
             <div className="overflow-hidden rounded-lg border border-border">
                 {passkeys.length > 0 ? (

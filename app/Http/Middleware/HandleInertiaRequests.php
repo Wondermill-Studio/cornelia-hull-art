@@ -50,7 +50,6 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => $this->auth($request),
             'theme' => fn (): array => (ApplySiteTheme::themeOf($request) ?? app(Themes::class)->forRequest($request))->toInertia(),
-            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
 
@@ -59,7 +58,7 @@ class HandleInertiaRequests extends Middleware
      * reflect. The server enforces every permission itself; these only decide
      * what is shown.
      *
-     * @return array{user: User|null, role: string|null, permissions: array<string, bool>}
+     * @return array{user: User|null, role: string|null, roleLabel: string|null, permissions: array<string, bool>}
      */
     private function auth(Request $request): array
     {
@@ -72,9 +71,12 @@ class HandleInertiaRequests extends Middleware
             $permissions[$permission->key()] = $user?->holds($permission) ?? false;
         }
 
+        $role = $user?->isDisabled() ? null : $user?->studioRole();
+
         return [
             'user' => $user,
-            'role' => $user?->isDisabled() ? null : $user?->studioRole()?->value,
+            'role' => $role?->value,
+            'roleLabel' => $role?->label(),
             'permissions' => $permissions,
         ];
     }

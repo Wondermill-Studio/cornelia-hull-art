@@ -18,7 +18,7 @@ class ProfileUpdateTest extends TestCase
         $this->actingAs($user)
             ->get(route('profile.edit'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('settings/profile'));
+            ->assertInertia(fn (Assert $page) => $page->component('studio/account/profile'));
     }
 
     public function test_profile_information_can_be_updated()

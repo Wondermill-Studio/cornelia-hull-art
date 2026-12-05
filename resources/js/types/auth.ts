@@ -28,6 +28,8 @@ export type StudioPermissions = {
 export type Auth = {
     user: User;
     role: StudioRole | null;
+    /** The role in words: "Administrator". */
+    roleLabel: string | null;
     permissions: StudioPermissions;
 };
 

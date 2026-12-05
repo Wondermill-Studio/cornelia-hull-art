@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Testing\BrowserTestingInstance;
+use Database\Seeders\BrowserTestingSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -21,13 +22,14 @@ use RuntimeException;
 class ResetBrowserTestingInstance extends Command
 {
     /**
-     * Seeders run after the database is rebuilt. Later work packages add
-     * their browser-test fixtures here, such as a seeded user per role.
+     * Seeders run after the database is rebuilt, in this order. Browser-test
+     * fixtures go in BrowserTestingSeeder, which runs only in this instance.
      *
      * @var list<class-string>
      */
     private const SEEDERS = [
         DatabaseSeeder::class,
+        BrowserTestingSeeder::class,
     ];
 
     /** Generated files under storage/framework that a run must not inherit. */

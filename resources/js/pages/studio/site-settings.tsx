@@ -1,28 +1,21 @@
 import { Head } from '@inertiajs/react';
-import Heading from '@/components/heading';
-import { siteSettings } from '@/routes/studio';
+import { SlidersHorizontal } from 'lucide-react';
+import { EmptyState, PageHeader } from '@/components/studio';
 
-// A placeholder until this screen is built; the route and its permission
-// are real.
+// A placeholder until work package 10 builds this screen; the route and its
+// permission are real.
 export default function SiteSettings() {
     return (
         <>
             <Head title="Site settings" />
-            <div className="p-4">
-                <Heading
-                    title="Site settings"
-                    description="Not built yet. The theme, the words on the home page and the contact email will be set here."
-                />
-            </div>
+
+            <PageHeader title="Site settings" />
+
+            <EmptyState
+                icon={SlidersHorizontal}
+                title="Not ready yet"
+                description="The theme, the words on the home page and the contact email will be set here."
+            />
         </>
     );
 }
-
-SiteSettings.layout = {
-    breadcrumbs: [
-        {
-            title: 'Site settings',
-            href: siteSettings(),
-        },
-    ],
-};

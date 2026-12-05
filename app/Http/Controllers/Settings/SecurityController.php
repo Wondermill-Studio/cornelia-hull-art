@@ -6,20 +6,54 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Fortify\Features;
 
+/**
+ * The sign-in parts of My account, one screen each: Password, Two-factor
+ * sign-in and Passkeys. The flows themselves are the starter kit's and
+ * Fortify's, unchanged.
+ */
 class SecurityController extends Controller
 {
     /**
-     * Show the user's security settings page.
+     * Change the password.
      */
-    public function edit(TwoFactorAuthenticationRequest $request): Response
+    public function editPassword(): Response
+    {
+        return Inertia::render('studio/account/password', [
+            'passwordRules' => Password::defaults()->toPasswordRulesString(),
+        ]);
+    }
+
+    /**
+     * Turn two-factor sign-in on or off, and see the recovery codes.
+     */
+    public function editTwoFactor(TwoFactorAuthenticationRequest $request): Response
     {
         $props = [
             'canManageTwoFactor' => Features::canManageTwoFactorAuthentication(),
+        ];
+
+        if (Features::canManageTwoFactorAuthentication()) {
+            $request->ensureStateIsValid();
+
+            $props['twoFactorEnabled'] = $request->user()->hasEnabledTwoFactorAuthentication();
+            $props['requiresConfirmation'] = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
+        }
+
+        return Inertia::render('studio/account/two-factor', $props);
+    }
+
+    /**
+     * Add and remove passkeys.
+     */
+    public function editPasskeys(Request $request): Response
+    {
+        return Inertia::render('studio/account/passkeys', [
             'canManagePasskeys' => Features::canManagePasskeys(),
             'passkeys' => Features::canManagePasskeys()
                 ? $request->user()
@@ -37,17 +71,7 @@ class SecurityController extends Controller
                     ->values()
                     ->all()
                 : [],
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-        ];
-
-        if (Features::canManageTwoFactorAuthentication()) {
-            $request->ensureStateIsValid();
-
-            $props['twoFactorEnabled'] = $request->user()->hasEnabledTwoFactorAuthentication();
-            $props['requiresConfirmation'] = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
-        }
-
-        return Inertia::render('settings/security', $props);
+        ]);
     }
 
     /**

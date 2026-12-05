@@ -1,0 +1,31 @@
+{
+    "_comment": "Sign-in accounts of the isolated browser-testing instance only (APP_ENV=e2e). Read by database/seeders/BrowserTestingSeeder.php, which refuses to run anywhere else, and by tests/Browser/auth.ts. The password is a throw-away, test-only value, not a secret: it opens nothing outside that instance.",
+    "password": "e2e-only-not-a-secret",
+    "accounts": {
+        "owner": {
+            "name": "Olive Owner",
+            "email": "owner@studio.e2e.test",
+            "role": "owner",
+            "roleLabel": "Owner"
+        },
+        "administrator": {
+            "name": "Ada Administrator",
+            "email": "administrator@studio.e2e.test",
+            "role": "administrator",
+            "roleLabel": "Administrator"
+        },
+        "editor": {
+            "name": "Eddie Editor",
+            "email": "editor@studio.e2e.test",
+            "role": "editor",
+            "roleLabel": "Editor"
+        },
+        "disabled": {
+            "name": "Dee Disabled",
+            "email": "disabled@studio.e2e.test",
+            "role": "editor",
+            "roleLabel": "Editor",
+            "disabled": true
+        }
+    }
+}

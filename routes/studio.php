@@ -3,6 +3,10 @@
 use App\Enums\StudioPermission;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Studio\ArtworkController;
+use App\Http\Controllers\Studio\HomeController;
+use App\Http\Controllers\Studio\PageController;
+use App\Http\Controllers\Studio\ReferenceController;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Routing\RedirectController;
@@ -21,11 +25,26 @@ Route::prefix('studio')
     ->group(function () {
         $needs = fn (StudioPermission $permission): string => PermissionMiddleware::using($permission);
 
-        Route::inertia('/', 'studio/home')
+        Route::get('/', HomeController::class)
             ->middleware($needs(StudioPermission::UseStudio))
             ->name('studio.home');
 
-        // My account: needs only to use the studio.
+        Route::get('artwork', [ArtworkController::class, 'index'])
+            ->middleware($needs(StudioPermission::ManageArtwork))
+            ->name('studio.artwork.index');
+
+        Route::get('pages', [PageController::class, 'index'])
+            ->middleware($needs(StudioPermission::ManagePages))
+            ->name('studio.pages.index');
+
+        // Every shared studio part in every state, for review and the
+        // browser tests. Not served in production, like /styleguide.
+        Route::get('reference', ReferenceController::class)
+            ->middleware($needs(StudioPermission::UseStudio))
+            ->name('studio.reference');
+
+        // My account: needs only to use the studio. Password, two-factor and
+        // passkeys each need a recently confirmed password (plan section 9).
         Route::prefix('account')->group(function () use ($needs) {
             Route::get('/', RedirectController::class)
                 ->defaults('destination', '/studio/account/profile')
@@ -39,14 +58,22 @@ Route::prefix('studio')
                 ->middleware($needs(StudioPermission::UseStudio))
                 ->name('profile.update');
 
-            Route::get('security', [SecurityController::class, 'edit'])
+            Route::get('password', [SecurityController::class, 'editPassword'])
                 ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
-                ->name('security.edit');
+                ->name('user-password.edit');
             Route::put('password', [SecurityController::class, 'update'])
                 ->middleware([$needs(StudioPermission::UseStudio), 'throttle:6,1'])
                 ->name('user-password.update');
 
-            Route::inertia('appearance', 'settings/appearance')
+            Route::get('two-factor', [SecurityController::class, 'editTwoFactor'])
+                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
+                ->name('two-factor.edit');
+
+            Route::get('passkeys', [SecurityController::class, 'editPasskeys'])
+                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
+                ->name('passkey.edit');
+
+            Route::inertia('appearance', 'studio/account/appearance')
                 ->middleware($needs(StudioPermission::UseStudio))
                 ->name('appearance.edit');
         });
@@ -72,7 +99,7 @@ Route::prefix('studio')
 
 Route::get('.well-known/passkey-endpoints', function () {
     return response()->json([
-        'enroll' => route('security.edit'),
-        'manage' => route('security.edit'),
+        'enroll' => route('passkey.edit'),
+        'manage' => route('passkey.edit'),
     ]);
 })->name('well-known.passkeys');

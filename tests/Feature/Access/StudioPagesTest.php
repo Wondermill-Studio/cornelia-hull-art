@@ -22,9 +22,14 @@ class StudioPagesTest extends TestCase
 
         $pages = [
             '/studio' => 'studio/home',
-            '/studio/account/profile' => 'settings/profile',
-            '/studio/account/security' => 'settings/security',
-            '/studio/account/appearance' => 'settings/appearance',
+            '/studio/artwork' => 'studio/artwork/index',
+            '/studio/pages' => 'studio/pages/index',
+            '/studio/reference' => 'studio/reference',
+            '/studio/account/profile' => 'studio/account/profile',
+            '/studio/account/password' => 'studio/account/password',
+            '/studio/account/two-factor' => 'studio/account/two-factor',
+            '/studio/account/passkeys' => 'studio/account/passkeys',
+            '/studio/account/appearance' => 'studio/account/appearance',
             '/studio/site-settings' => 'studio/site-settings',
             '/studio/people' => 'studio/people',
             '/studio/activity' => 'studio/activity',
@@ -45,7 +50,7 @@ class StudioPagesTest extends TestCase
     {
         $owner = User::factory()->owner()->create();
 
-        foreach (['/dashboard', '/settings', '/settings/profile', '/settings/security', '/settings/appearance'] as $url) {
+        foreach (['/dashboard', '/settings', '/settings/profile', '/settings/security', '/settings/appearance', '/studio/account/security'] as $url) {
             $this->actingAs($owner)->get($url)->assertNotFound();
         }
     }
@@ -71,6 +76,7 @@ class StudioPagesTest extends TestCase
                 ->get('/studio')
                 ->assertInertia(fn (Assert $page) => $page
                     ->where('auth.role', $role)
+                    ->where('auth.roleLabel', UserRole::from($role)->label())
                     ->where('auth.permissions', array_combine($keys, $flags))
                     ->where('auth.user.id', $user->id)
                     ->missing('auth.user.roles')
@@ -87,6 +93,7 @@ class StudioPagesTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user', null)
                 ->where('auth.role', null)
+                ->where('auth.roleLabel', null)
                 ->where('auth.permissions', array_fill_keys(
                     ['useStudio', 'manageArtwork', 'managePages', 'manageSiteSettings', 'managePeople', 'viewActivity'],
                     false,

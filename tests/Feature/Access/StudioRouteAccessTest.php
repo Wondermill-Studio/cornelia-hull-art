@@ -76,8 +76,9 @@ class StudioRouteAccessTest extends TestCase
     {
         $uris = $this->studioRoutes()->map(fn (RoutingRoute $route) => $route->uri())->all();
 
-        foreach (['studio', 'studio/account', 'studio/account/profile', 'studio/account/security',
-            'studio/account/password', 'studio/account/appearance', 'studio/site-settings',
+        foreach (['studio', 'studio/artwork', 'studio/pages', 'studio/reference', 'studio/account',
+            'studio/account/profile', 'studio/account/password', 'studio/account/two-factor',
+            'studio/account/passkeys', 'studio/account/appearance', 'studio/site-settings',
             'studio/people', 'studio/activity'] as $expected) {
             $this->assertContains($expected, $uris);
         }

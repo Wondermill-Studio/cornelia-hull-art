@@ -16,6 +16,8 @@ const output = `storage/app/browser/runs/${process.env.E2E_RUN_ID}`;
 export default defineConfig({
     testDir: 'tests/Browser',
     testIgnore: '**/screenshots.spec.ts',
+    // Signs in once per role for the tests that start signed in (auth.ts).
+    globalSetup: './tests/Browser/global-setup.ts',
     outputDir: `${output}/results`,
     fullyParallel: true,
     forbidOnly: Boolean(process.env.CI),

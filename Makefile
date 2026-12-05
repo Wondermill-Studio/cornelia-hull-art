@@ -12,7 +12,7 @@ BROWSER_IMAGE := mcr.microsoft.com/playwright:v1.65.2-noble
 BROWSER := $(DC) --profile browser run --rm browser
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix test-db types build ci browser-image e2e screenshots hooks
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix test-db types build ci browser-image e2e e2e-build screenshots hooks
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -91,6 +91,11 @@ browser-image: ## Fetch the Playwright browser image if missing (about 2 GB)
 
 e2e: browser-image ## Browser tests in a headless browser (ARGS="..." passes Playwright options)
 	$(BROWSER) npx playwright test $(ARGS)
+
+e2e-build: browser-image build ## Smoke tests against compiled assets instead of the Vite dev server (pauses Vite)
+	$(DC) stop vite
+	$(EXEC) rm -f public/hot
+	$(BROWSER) npx playwright test $(or $(ARGS),tests/Browser/smoke.spec.ts); status=$$?; $(DC) start vite; exit $$status
 
 screenshots: browser-image ## Screenshot every styleguide page, theme and viewport into storage/app/browser/screenshots
 	$(BROWSER) npx playwright test --config=playwright.screenshots.config.ts $(ARGS)

@@ -364,6 +364,21 @@ dates have been set.
 | 6. Launch             | Performance budget, image and scenery optimization, security headers and review, backups including source photographs, Hostinger deploy workflow, cron, real content, live Stripe keys            | Lighthouse 90+ on phone for home, gallery and artwork pages; restore from backup rehearsed; live on the real domain                                                               |
 | After launch          | 3D viewers, then the rest of the later list                                                                                                                                                       | A real carousel shoot of one stone uploads as a zip and spins smoothly on a phone                                                                                                 |
 
+### Requirements set during review
+
+Set by the owner on 5 December 2026 after the independent review of
+Phase 2. They bind the phases named; they do not authorise starting them.
+
+| Requirement                                                                                                             | Applies               |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| Rich text character limits are enforced on the server wherever a limit applies                                          | From Phase 3          |
+| Real CMS persistence has regression coverage from browser to server to database and back to the browser                 | Phase 3               |
+| The rich text editor's toolbar on a phone is evaluated with the intended studio user                                    | Phase 3               |
+| Artwork presentation is tested with representative portrait, landscape, square and irregularly proportioned photographs | Phases 3 and 4        |
+| A basic automated browser verification gate runs in CI, proportionate and reliable                                      | By the end of Phase 3 |
+| Actual Hostinger capabilities are verified                                                                              | Early in Phase 3      |
+| Artwork source photographs are preserved independently of generated derivatives (`D-039`)                               | Phase 3 onward        |
+
 ### Standing risks
 
 | Risk                                                                    | Handling                                                                                      |

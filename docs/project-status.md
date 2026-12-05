@@ -10,14 +10,14 @@ started or blocked, something is verified, or a defect is found.
 
 ## Summary
 
-|                    |                                                                                                                |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Current phase      | 2, Design system: built and browser-verified; awaiting the owner's visual acceptance and an independent review |
-| Working branch     | `phase-2-design-system` (pushed; no pull request yet, by the owner's instruction)                              |
-| `main`             | Phase 1, MariaDB everywhere, and one round of dependency upgrades; CI green                                    |
-| Open pull requests | None                                                                                                           |
-| Next gate          | Owner accepts Phase 2, then one pull request for the phase                                                     |
-| Blocked on         | Owner review; see [Pending owner decisions](#pending-owner-decisions)                                          |
+|                    |                                                                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | 2, Design system: built, browser-verified and reviewed independently; awaiting the owner's visual acceptance                                       |
+| Working branch     | `phase-2-design-system` (pushed; no pull request yet, by the owner's instruction)                                                                  |
+| `main`             | Phase 1, MariaDB everywhere, and one round of dependency upgrades; CI green                                                                        |
+| Open pull requests | None                                                                                                                                               |
+| Next gate          | Owner accepts Phase 2, then one pull request for the phase. The [Phase 3 plan](plans/phase-3-studio-and-catalog.md) awaits his approval separately |
+| Blocked on         | Owner review; see [Pending owner decisions](#pending-owner-decisions)                                                                              |
 
 Do not merge, open the Phase 2 pull request or start Phase 3 until the
 owner says so.
@@ -28,7 +28,7 @@ owner says so.
 | --------------------- | ---------------------------------------------------------- |
 | 1. Foundation         | Done and merged                                            |
 | 2. Design system      | Built; verified in a headless browser; awaiting acceptance |
-| 3. Studio and catalog | Not started. Unreviewed drafts exist, see below            |
+| 3. Studio and catalog | Not started. A plan is proposed and awaits approval        |
 | 4. Public site        | Not started                                                |
 | 5. Shop               | Not started                                                |
 | 6. Launch             | Not started                                                |
@@ -98,12 +98,13 @@ headless Chromium or produced by an automated run, not inferred.
 
 ### Automated
 
-| Check                                                                          | Result                                                                                                                                                                                 |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make ci`: production build, Pint, `vp check`, PHPStan level 7, `tsc`, PHPUnit | Pass. 108 PHP tests, 350 assertions                                                                                                                                                    |
-| `make e2e`: Playwright on desktop, tablet and mobile                           | Pass. 137 passed, 37 skipped by design (behaviour tests that do not depend on viewport run on desktop only)                                                                            |
-| Stability                                                                      | The site specs passed 3 repeats on all viewports; the editor specs passed 5 repeats                                                                                                    |
-| GitHub CI                                                                      | Has not run on this branch: CI runs on `main` and on pull requests, and no pull request is open. It will run when the Phase 2 pull request is opened. Browser tests are not in CI yet. |
+| Check                                                                             | Result                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make ci`: production build, Pint, `vp check`, PHPStan level 7, `tsc`, PHPUnit    | Pass. 108 PHP tests, 350 assertions                                                                                                                                                    |
+| `make e2e`: Playwright on desktop, tablet and mobile, against the Vite dev server | Pass. 140 passed, 43 skipped by design (behaviour tests that do not depend on viewport run on desktop only)                                                                            |
+| The same full suite against compiled production assets (Vite stopped)             | Pass. 140 passed, 43 skipped. `make e2e-build` runs the smoke subset this way: 18 passed                                                                                               |
+| Stability                                                                         | The site specs passed 3 repeats on all viewports; the editor specs passed 5 repeats                                                                                                    |
+| GitHub CI                                                                         | Has not run on this branch: CI runs on `main` and on pull requests, and no pull request is open. It will run when the Phase 2 pull request is opened. Browser tests are not in CI yet. |
 
 ### Browser test coverage
 
@@ -113,7 +114,7 @@ headless Chromium or produced by an automated run, not inferred.
 | `site-home.spec.ts`            | One h1 and landmarks; theme and colour scheme; decorative scenery; artwork never cropped, distorted or clipped; no sideways scroll at 360px; visible focus on every focusable element; skip link; the sign-in page carries no theme; system dark mode does not alter a light theme; nothing animates under reduced motion |
 | `site-navigation.spec.ts`      | Desktop navigation and current page; phone menu by keyboard (open, focus kept inside, Escape, focus return); a menu link closes the menu and reaches its target; close button                                                                                                                                             |
 | `site-controls.spec.ts`        | Filter pills as a radio group (arrow keys, Home, End, one tab stop) and as links; "Turn it over" side by side when wide and switchable on phones                                                                                                                                                                          |
-| `rich-text-formatting.spec.ts` | Each formatting command produces the expected markup; pressed and disabled states; shortcuts; undo and redo                                                                                                                                                                                                               |
+| `rich-text-formatting.spec.ts` | Each formatting command produces the expected markup; pressed and disabled states; shortcuts; undo and redo; keyboard focus stays visible on a pressed button in every theme                                                                                                                                              |
 | `rich-text-dialogs.spec.ts`    | Link dialog: validation, normalising addresses, new-tab option, remove, focus handling. Picture dialog: upload, description required or marked decorative                                                                                                                                                                 |
 | `rich-text-variants.spec.ts`   | Minimal preset exposes only its controls and does not crash; character limit including paste; disabled editor; value sent with a form                                                                                                                                                                                     |
 | `rich-text-layout.spec.ts`     | Toolbar never covers the text; no overflow; editor and renderer typography match in every theme; pictures keep their shape                                                                                                                                                                                                |
@@ -141,13 +142,63 @@ Carried out through the headless browser at 360, 390/412, 820, 1440 and
     | Tagline over scenery                          | 8.62       | 9.08        | 10.34          |
     | Editor error text                             | 5.27       | 7.78        | 6.12           |
 
-- **Round trip.** Content made with every editor feature passed through the
-  server sanitizer and loaded back into the editor unchanged.
+- **Round trip.** Done once by hand: content made with every editor feature
+  was passed through the server sanitizer in a console and loaded back
+  into the editor unchanged. This is not persistence; see the closeout
+  section below.
 - **Fourth theme.** A throwaway theme was added with only a registry entry,
   a CSS file and a scenery folder, worked end to end, and was removed.
 - **Steward's own check.** After integrating both reviews, the steward
   viewed fresh screenshots of the phone hero and open menu in Alpine dusk,
   the editor section, and a 1920-wide hero.
+
+### Closeout verification (5 December)
+
+**Rich text toolbar contrast**, computed from rendered colours in all three
+themes:
+
+| State                                                            | Misty lake   | Alpine dusk  | Winter birches |
+| ---------------------------------------------------------------- | ------------ | ------------ | -------------- |
+| Label and icon on the toolbar                                    | 10.73        | 11.42        | 12.51          |
+| Hover                                                            | 12.39        | 9.20         | 13.34          |
+| Pressed                                                          | 12.15        | 9.31         | 14.23          |
+| Pressed, hovered                                                 | 9.42         | 7.96         | 10.89          |
+| Disabled (exempt from the contrast rule; shown at half strength) | 2.80         | 4.09         | 2.96           |
+| Focus ring against the toolbar                                   | 5.42         | 7.24         | 6.10           |
+| Placeholder                                                      | 5.38         | 7.83         | 5.52           |
+| Text / link in the editor                                        | 12.04 / 6.08 | 14.69 / 9.31 | 14.23 / 6.94   |
+
+**Hover states.** Every visible link and button on both styleguide pages
+(139 per theme) was hovered in each theme, and its colours, underline and
+position compared with the resting state.
+
+- No hovered control on a flat background fell below 4.5:1.
+- Controls over scenery or glass (32 per theme) cannot be computed this
+  way. The hero button and header links were screenshotted while hovered in
+  each theme and read clearly.
+- Controls with no hover change are, by design, the ones already selected
+  (current page, current theme, chosen pill, chosen face), plus the
+  "Cornelia Hull" wordmark link, which shows only the pointer cursor.
+
+**Compiled assets.** The whole browser suite passed with the Vite dev
+server stopped and pages served from `public/build`; the served HTML was
+checked to reference `build/assets/…` files. This verifies the production
+_assets_: the bundles, per-theme stylesheets, fonts and lazy editor chunk.
+It does **not** verify production _hosting_: the app still ran in the dev
+container with debug on, without config or route caching, on PHP's built-in
+server, not on Hostinger.
+
+**What the rich text verification does and does not show:**
+
+| Layer                                                                              | Evidence                                                                                                                                   | Automated |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| Editor behaviour in the browser                                                    | Playwright tests assert the HTML the editor produces, and that the value is present in the form's data in the browser                      | Yes       |
+| Server sanitizer                                                                   | PHPUnit tests of `RichText::clean()`, including a fixture of the editor's exact output that must pass through unchanged, and hostile input | Yes       |
+| Editor to sanitizer and back                                                       | Done once by hand: editor output was passed through `clean()` in a console and pasted back into the editor                                 | No        |
+| HTTP submission to a controller, storage in the database, reload from the database | **Not verified. Nothing stores rich text yet.**                                                                                            | No        |
+
+So the claim is: the editor and the sanitizer agree on the same HTML. End
+to end persistence is a Phase 3 requirement with its own regression test.
 
 ### Defects found and corrected in the Phase 2 review
 
@@ -201,6 +252,10 @@ Shared:
 4. Vite reloaded pages mid-test when the browser tests wrote trace files.
 5. A merged dependency update had moved a build package outside the range
    another package accepts, which blocked adding any dependency.
+6. Found in the closeout check: keyboard focus was invisible on a pressed
+   toolbar button, and on any primary button, in Alpine dusk, because the
+   ring is the same colour as the fill. The ring now sits 2px away from the
+   control. A regression test covers the toolbar in every theme.
 
 ## Known defects and limitations
 
@@ -225,11 +280,13 @@ Shared:
   used.
 - Screen-reader output. Roles and accessible names were checked, not
   speech.
-- Hover states, beyond their presence in code.
+- Hover states on controls over scenery or glass were judged from
+  screenshots, not measured.
 - Real artwork: only grey placeholders exist.
-- Production build behaviour: font fallbacks, typing speed in the editor.
-- Winter birches toolbar contrast was not measured; the other two themes
-  were, and its screenshots look right.
+- Production hosting: caching, the real web server, Hostinger. Compiled
+  assets were verified; see above. Typing speed and font-swap shifts in the
+  compiled build were not measured.
+- End-to-end persistence of rich text; nothing stores it yet.
 - Navigating between real pages from the phone menu; only an in-page link
   exists to test.
 
@@ -244,8 +301,8 @@ Shared:
 - Typing an image in Markdown form into the editor bypasses the up-front
   address check. The server sanitizer still removes it on save.
 - A font swap shifts the styleguide-only review strip on Misty lake at
-  phone width. The optional `fontaine` package would remove it; see pending
-  decisions.
+  phone width. `fontaine` could remove such shifts; the owner has said not
+  to add it now (`D-056`).
 - `config/site.php` names the default theme twice; unify when settings
   arrive in Phase 3.
 - The page-load progress bar colour in `app.tsx` is a colour literal.
@@ -259,7 +316,9 @@ Shared:
 
 Steward choices awaiting the owner's visual review. The earlier ones are
 `D-041` to `D-047` in the [decision register](decisions.md); those from the
-browser review are `D-048` to `D-054`.
+browser review are `D-048` to `D-055`. The owner has accepted `D-034`,
+`D-050`, `D-051`, `D-052` and `D-053` as technical recommendations, pending
+his visual acceptance.
 
 ## Hosting capabilities
 
@@ -284,48 +343,32 @@ Verify before the photo pipeline is finalised in Phase 3.
 
 1. **Phase 2 acceptance.** Review `/styleguide` and `/styleguide/home` in
    the three themes on desktop and phone.
-2. **Greyed-out editor buttons.** Formatting that cannot apply (for
-   example a list while in a heading) is disabled rather than hidden. Is
-   that clear enough for Cornelia, or should it behave differently?
-3. **Editor text size.** Editor and published text is now the body size
-   (18px) to match the site, up from 16px.
-4. **`fontaine`.** May this small build dependency be added to remove
-   font-swap layout shifts?
-5. **Repository visibility.** It is public. Is that intended?
-6. **Doppler workplace.** Is the workplace the CLI is logged into the right
+2. **Remaining differences from the boards**, listed above. None will be
+   changed without the owner's review (`D-057`): which, if any, should be?
+3. **The Phase 3 plan**,
+   [plans/phase-3-studio-and-catalog.md](plans/phase-3-studio-and-catalog.md),
+   and the fourteen questions in its section 13.
+4. **Repository visibility.** It is public. Is that intended?
+5. **Doppler workplace.** Is the workplace the CLI is logged into the right
    home for this project?
-7. **Branch protection** for `main`: turn it on?
-8. **Dependabot:** push the quieter configuration to `main` now rather than
+6. **Branch protection** for `main`: turn it on?
+7. **Dependabot:** push the quieter configuration to `main` now rather than
    with the Phase 2 merge?
-9. **Hostinger facts:** the table above, MariaDB version first.
-10. **Launch date:** is there a target?
-11. **Backups:** where should off-host backups go?
-12. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
+8. **Hostinger facts:** the table above, MariaDB version first.
+9. **Launch date:** is there a target?
+10. **Backups:** where should off-host backups go?
+11. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
     flat US shipping (`D-011`) and our own payment interface rather than an
     open-source one (`D-004`).
 
 ## Next steps
 
-1. Independent review of the branch, and the owner's visual acceptance.
-2. Fix whatever those find, on the same branch.
+1. The owner's visual acceptance of Phase 2.
+2. Fix whatever that finds, on the same branch.
 3. On the owner's word, open one pull request for Phase 2.
-4. After it merges and the owner approves, start Phase 3 on a new branch. A
-   sensible split into bounded pieces:
-    - Data model: migrations, models, enums, factories, seeders. Start from
-      `wip/domain-drafts` without the 3D parts.
-    - Roles and permissions; turn off public registration; an owner seeder.
-    - Settings store and site settings screen; move the active theme from
-      configuration to settings (`Themes::active()` is the one method to
-      change).
-    - Photo pipeline with source preservation (`D-039`): upload, three
-      sizes, reorder, labels, alt text.
-    - Artwork list, edit form and wizard sharing field components.
-    - Prints; made-to-order themes and options.
-    - Pages with the rich text editor, sanitized on save.
-    - People and roles screen.
-    - Trusted devices on top of the two-factor flow. Security sensitive:
-      give it the most careful review.
-    - Activity log.
-    - Studio dashboard and navigation.
-    - A plain-language studio guide for Cornelia.
-5. Early in Phase 3, verify the Hostinger capabilities above.
+4. The owner reviews the Phase 3 plan and answers its questions. Phase 3
+   starts only when he approves the plan, on a new branch.
+5. First in Phase 3: verify the Hostinger capabilities above.
+
+Requirements the owner has set for later phases are listed in the
+[brief](project-brief.md#requirements-set-during-review).

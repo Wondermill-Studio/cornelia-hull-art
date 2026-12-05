@@ -66,7 +66,14 @@ HTML that did not pass through `clean()`.
 
 Validating length: `maxLength` limits the number of text characters in the
 browser only. Validate on the server too, on the text without tags
-(`strip_tags(RichText::clean($value))`).
+(`strip_tags(RichText::clean($value))`). This is a requirement wherever a
+limit applies.
+
+What is tested today is the editor in a browser and the sanitizer in PHP,
+separately. Nothing stores rich text yet, so saving to the database and
+loading it back is not covered; the first screen that persists rich text
+must add a browser test of that full round trip. See
+[project-status.md](project-status.md#closeout-verification-5-december).
 
 ## RichTextEditor
 

@@ -9,12 +9,13 @@ to the app image.
 
 The dev stack must be up (`make up`).
 
-| Command                                                        | Does                                                                                    |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `make e2e`                                                     | Runs every browser test on three viewports                                              |
-| `make e2e ARGS="tests/Browser/smoke.spec.ts --project=mobile"` | Passes options through to Playwright: a file, a project, `-g "name"`, `--repeat-each=3` |
-| `make screenshots`                                             | Writes a full-page screenshot of each styleguide page, theme and viewport               |
-| `make browser-image`                                           | Fetches the browser image if it is missing; the two commands above do this for you      |
+| Command                                                        | Does                                                                                                                                                   |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `make e2e`                                                     | Runs every browser test on three viewports                                                                                                             |
+| `make e2e ARGS="tests/Browser/smoke.spec.ts --project=mobile"` | Passes options through to Playwright: a file, a project, `-g "name"`, `--repeat-each=3`                                                                |
+| `make e2e-build`                                               | Builds the assets, pauses the Vite container and runs the smoke tests against the compiled files, then restarts Vite. `ARGS` replaces the default file |
+| `make screenshots`                                             | Writes a full-page screenshot of each styleguide page, theme and viewport                                                                              |
+| `make browser-image`                                           | Fetches the browser image if it is missing; the two commands above do this for you                                                                     |
 
 ## How it is set up
 
@@ -85,8 +86,14 @@ Guidelines:
 ## Continuous integration
 
 Browser tests are not yet part of CI. They run against the dev stack, and
-CI does not start one. When they are added, the job needs: a MariaDB
-service, built assets, the app served with `php artisan serve`, and the
-tests run inside the same Playwright image used locally with
-`PLAYWRIGHT_BASE_URL` set. `playwright.config.ts` already reads that
-variable and switches on retries and `forbidOnly` when `CI` is set.
+CI does not start one. The owner requires a basic, reliable browser gate in
+CI by the end of Phase 3; the proposal is in the
+[Phase 3 plan](plans/phase-3-studio-and-catalog.md#10-test-strategy). The
+job will need: a MariaDB service, built assets, the app served with
+`php artisan serve`, and the tests run inside the same Playwright image
+used locally with `PLAYWRIGHT_BASE_URL` set. `playwright.config.ts` already
+reads that variable and switches on retries and `forbidOnly` when `CI` is
+set.
+
+`make e2e-build` checks compiled assets only. The app still runs in the dev
+container with debug on; it says nothing about the production host.

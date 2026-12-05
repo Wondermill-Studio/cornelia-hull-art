@@ -98,12 +98,12 @@ headless Chromium or produced by an automated run, not inferred.
 
 ### Automated
 
-| Check                                                                          | Result                                                                                                      |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `make ci`: production build, Pint, `vp check`, PHPStan level 7, `tsc`, PHPUnit | Pass. 108 PHP tests, 350 assertions                                                                         |
-| `make e2e`: Playwright on desktop, tablet and mobile                           | Pass. 137 passed, 37 skipped by design (behaviour tests that do not depend on viewport run on desktop only) |
-| Stability                                                                      | The site specs passed 3 repeats on all viewports; the editor specs passed 5 repeats                         |
-| GitHub CI                                                                      | Runs the first row on every push to the branch. Browser tests are not in CI yet.                            |
+| Check                                                                          | Result                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make ci`: production build, Pint, `vp check`, PHPStan level 7, `tsc`, PHPUnit | Pass. 108 PHP tests, 350 assertions                                                                                                                                                    |
+| `make e2e`: Playwright on desktop, tablet and mobile                           | Pass. 137 passed, 37 skipped by design (behaviour tests that do not depend on viewport run on desktop only)                                                                            |
+| Stability                                                                      | The site specs passed 3 repeats on all viewports; the editor specs passed 5 repeats                                                                                                    |
+| GitHub CI                                                                      | Has not run on this branch: CI runs on `main` and on pull requests, and no pull request is open. It will run when the Phase 2 pull request is opened. Browser tests are not in CI yet. |
 
 ### Browser test coverage
 

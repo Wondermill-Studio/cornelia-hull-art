@@ -10,29 +10,28 @@ started or blocked, something is verified, or a defect is found.
 
 ## Summary
 
-|                    |                                                                                                                                                    |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | 2, Design system: built, browser-verified and reviewed independently; awaiting the owner's visual acceptance                                       |
-| Working branch     | `phase-2-design-system` (pushed; no pull request yet, by the owner's instruction)                                                                  |
-| `main`             | Phase 1, MariaDB everywhere, and one round of dependency upgrades; CI green                                                                        |
-| Open pull requests | None                                                                                                                                               |
-| Next gate          | Owner accepts Phase 2, then one pull request for the phase. The [Phase 3 plan](plans/phase-3-studio-and-catalog.md) awaits his approval separately |
-| Blocked on         | Owner review; see [Pending owner decisions](#pending-owner-decisions)                                                                              |
+|                    |                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | 2, Design system: accepted by the owner on 5 December 2026; pull request open, awaiting CI and his authorisation to merge |
+| Working branch     | `phase-2-design-system`                                                                                                   |
+| `main`             | Phase 1, MariaDB everywhere, and one round of dependency upgrades; CI green                                               |
+| Open pull requests | The Phase 2 pull request into `main`                                                                                      |
+| Next gate          | The owner authorises the merge. Separately, he approves the [Phase 3 plan](plans/phase-3-studio-and-catalog.md)           |
+| Blocked on         | The owner's authorisation to merge; his decisions on the Phase 3 plan                                                     |
 
-Do not merge, open the Phase 2 pull request or start Phase 3 until the
-owner says so.
+Do not merge or start Phase 3 until the owner says so.
 
 ## Phase progress
 
-| Phase                 | State                                                      |
-| --------------------- | ---------------------------------------------------------- |
-| 1. Foundation         | Done and merged                                            |
-| 2. Design system      | Built; verified in a headless browser; awaiting acceptance |
-| 3. Studio and catalog | Not started. A plan is proposed and awaits approval        |
-| 4. Public site        | Not started                                                |
-| 5. Shop               | Not started                                                |
-| 6. Launch             | Not started                                                |
-| After launch          | Not started                                                |
+| Phase                 | State                                               |
+| --------------------- | --------------------------------------------------- |
+| 1. Foundation         | Done and merged                                     |
+| 2. Design system      | Accepted by the owner (`D-059`); pull request open  |
+| 3. Studio and catalog | Not started. A plan is proposed and awaits approval |
+| 4. Public site        | Not started                                         |
+| 5. Shop               | Not started                                         |
+| 6. Launch             | Not started                                         |
+| After launch          | Not started                                         |
 
 ## What exists
 
@@ -261,6 +260,8 @@ Shared:
 
 ### Differences from the boards that remain
 
+Accepted by the owner as they are (`D-059`).
+
 - Winter birches header is about 11px taller than the board (28px padding
   against 22px); matching it needs a per-theme token.
 - "Turn it over" heading is 44px; the board uses 40px, which is not a step
@@ -314,11 +315,10 @@ Shared:
 
 ## Assumptions introduced in Phase 2
 
-Steward choices awaiting the owner's visual review. The earlier ones are
-`D-041` to `D-047` in the [decision register](decisions.md); those from the
-browser review are `D-048` to `D-055`. The owner has accepted `D-034`,
-`D-050`, `D-051`, `D-052` and `D-053` as technical recommendations, pending
-his visual acceptance.
+Steward choices made in Phase 2 are `D-041` to `D-055` in the
+[decision register](decisions.md). The owner accepted them, together with
+the documented differences from the boards, when he accepted the phase
+(`D-059`).
 
 ## Hosting capabilities
 
@@ -341,10 +341,8 @@ Verify before the photo pipeline is finalised in Phase 3.
 
 ## Pending owner decisions
 
-1. **Phase 2 acceptance.** Review `/styleguide` and `/styleguide/home` in
-   the three themes on desktop and phone.
-2. **Remaining differences from the boards**, listed above. None will be
-   changed without the owner's review (`D-057`): which, if any, should be?
+1. **Merging the Phase 2 pull request.**
+2. _(Resolved: the owner accepted the remaining differences from the boards.)_
 3. **The Phase 3 plan**,
    [plans/phase-3-studio-and-catalog.md](plans/phase-3-studio-and-catalog.md),
    and the fourteen questions in its section 13.
@@ -363,9 +361,10 @@ Verify before the photo pipeline is finalised in Phase 3.
 
 ## Next steps
 
-1. The owner's visual acceptance of Phase 2.
-2. Fix whatever that finds, on the same branch.
-3. On the owner's word, open one pull request for Phase 2.
+1. GitHub CI passes on the Phase 2 pull request; fix any failure on the
+   branch.
+2. The owner authorises the merge.
+3. _(Done: the pull request is open.)_
 4. The owner reviews the Phase 3 plan and answers its questions. Phase 3
    starts only when he approves the plan, on a new branch.
 5. First in Phase 3: verify the Hostinger capabilities above.

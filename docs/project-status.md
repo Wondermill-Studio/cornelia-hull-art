@@ -55,8 +55,8 @@ except for the owner's observations of the host.
 | 8   | Prints                              | Not started                                                                                                                   |
 | 9   | Pages                               | Text half done, reviewed. Pictures in pages wait for package 6                                                                |
 | 10  | Site settings                       | Done, reviewed                                                                                                                |
-| 11  | People                              | In progress                                                                                                                   |
-| 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101). The set-up link after an owner's reset moves to package 11    |
+| 11  | People                              | Built, independently reviewed, findings fixed (D-102 to D-104)                                                                |
+| 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101)                                                                |
 | 13  | Activity screen                     | Done, reviewed. Artwork entries link to their screen once package 7 exists                                                    |
 | 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                    |
 | 15  | Guide and usability exercise        | Not started                                                                                                                   |
@@ -106,6 +106,27 @@ except for the owner's observations of the host.
   her trusted devices still work, and she is emailed.
 - The address-taken message on the email-change form tells a signed-in
   studio user that an address is registered. Accepted.
+- **People (package 11) and its review.** A second independent review
+  found no way for an administrator to become, create or take over an
+  owner, one Medium issue (a planted session could accept an invitation)
+  and five Low ones; seven were proven with failing tests, all now
+  passing. Six processes accepting one invitation at the same moment
+  made exactly one account. 24 protections were broken in turn: 21 were
+  caught, and the other three now have tests. Steward re-ran: 593 PHP
+  tests, lint, types and the browser gate. The author's last full browser
+  run passed (246); the one before had two failures the author believes
+  are flakes (a cancelled font request; two tests touching shared site
+  settings), not proven.
+- **Not verified in People:** real mail delivery; the production
+  `APP_URL`, which every emailed link now depends on; the reset form's
+  wrong-input path in a browser; truly simultaneous address collisions.
+- Invitation and set-up tokens appear once in the web server's access
+  log. The development mail driver writes emails, links included, to
+  `storage/logs`.
+- CI uploads browser traces from a public repository; they hold
+  throw-away test tokens and fixture passwords only.
+- The plain-words wording of the emails and security screens has not been
+  reviewed by the owner.
 - Session expiry was simulated by clearing the cookie, not by waiting out
   a real session. Firefox and Safari are untested.
 - On a phone the page editor's toolbar is four rows (231px). Options are

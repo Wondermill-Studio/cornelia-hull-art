@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
@@ -16,7 +17,8 @@ use Illuminate\Support\Carbon;
  * and App\Actions\People\RevokeAccess.
  *
  * The row never holds the device's token, only its SHA-256 hash, and the
- * hash is never sent to the browser.
+ * hash is never sent to the browser. Expired rows are deleted daily
+ * (model:prune, scheduled in routes/console.php).
  *
  * @property int $id
  * @property int $user_id
@@ -33,7 +35,7 @@ use Illuminate\Support\Carbon;
 class TrustedDevice extends Model
 {
     /** @use HasFactory<TrustedDeviceFactory> */
-    use HasFactory;
+    use HasFactory, Prunable;
 
     protected $guarded = ['id'];
 
@@ -52,6 +54,16 @@ class TrustedDevice extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Devices whose 90 days are over: no longer of any use, so not kept.
+     *
+     * @return Builder<self>
+     */
+    public function prunable(): Builder
+    {
+        return self::query()->where('expires_at', '<=', now());
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Enums\ActivityAction;
 use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Notifications\TwoFactorWasReset;
+use App\Security\SignInLimits;
 use App\Support\ActivityRecorder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
@@ -69,6 +70,10 @@ final class ResetTwoFactor
 
             return $target;
         });
+
+        // Codes may be tried again (SignInLimits): the reset is the owner's
+        // way to undo the pause on wrong codes.
+        SignInLimits::clearCodes($target);
 
         // After the transaction has committed, so no email is sent for a
         // reset that did not happen.

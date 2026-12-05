@@ -2,9 +2,13 @@
 
 namespace App\Actions\Account;
 
+use App\Actions\Fortify\CurrentSession;
+use App\Actions\People\RevokeAccess;
 use App\Enums\ActivityAction;
+use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Notifications\ConfirmNewEmailAddress;
+use App\Notifications\EmailAddressChanged;
 use App\Notifications\EmailChangeRequested;
 use App\Support\ActivityRecorder;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +27,8 @@ use Illuminate\Validation\ValidationException;
  *   replaces the pending change: one at a time.
  * - confirm(): from the link, signed in as that person. Only then does the
  *   address change, already verified, since the link proved it receives mail.
+ *   The address that resets the password has changed, so RevokeAccess ends
+ *   every other session and trusted device, and the old address is told.
  * - cancel(): forgets the pending change; its link stops working.
  *
  * The link is a signed address (APP_KEY) that expires after LINK_MINUTES and
@@ -57,7 +63,7 @@ final class EmailChange
      */
     public function confirm(User $user, string $hash): string
     {
-        return DB::transaction(function () use ($user, $hash): string {
+        [$from, $to] = DB::transaction(function () use ($user, $hash): array {
             $fresh = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $pending = $fresh->pending_email;
 
@@ -84,8 +90,17 @@ final class EmailChange
 
             ActivityRecorder::record(ActivityAction::EmailChanged, $fresh, sprintf('%s: from %s to %s', $fresh->name, $from, $pending), $fresh);
 
-            return $pending;
+            // The address that resets the password has changed: every other
+            // session and trusted device goes; this one stays.
+            app(RevokeAccess::class)($fresh, RevocationReason::EmailChanged, CurrentSession::id(), $fresh);
+
+            return [$from, $pending];
         });
+
+        // The old address hears of it too, once it is done.
+        Notification::route('mail', $from)->notify(new EmailAddressChanged($to));
+
+        return $to;
     }
 
     public function cancel(User $user): void

@@ -4,13 +4,17 @@ namespace Tests\Feature\Security;
 
 use App\Actions\Account\EmailChange;
 use App\Enums\ActivityAction;
+use App\Enums\RevocationReason;
 use App\Models\ActivityLogEntry;
+use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Notifications\ConfirmNewEmailAddress;
+use App\Notifications\EmailAddressChanged;
 use App\Notifications\EmailChangeRequested;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -100,6 +104,49 @@ class EmailChangeTest extends TestCase
         // Used once: it does nothing the second time.
         $this->get($this->linkFromEmail())->assertRedirect(route('profile.edit'));
         $this->assertSame(1, ActivityLogEntry::query()->where('action', ActivityAction::EmailChanged)->count());
+    }
+
+    /**
+     * Security review L-4: the old address is told once the change is done,
+     * and every other session and trusted device goes; this one stays.
+     */
+    public function test_the_change_tells_the_old_address_and_signs_out_everywhere_else(): void
+    {
+        Notification::fake();
+        config(['session.driver' => 'database']);
+        $user = User::factory()->editor()->create(['email' => 'old@example.com']);
+        TrustedDevice::factory()->for($user)->create();
+        DB::table('sessions')->insert([
+            'id' => 'somewhere-else', 'user_id' => $user->id, 'ip_address' => '127.0.0.1',
+            'user_agent' => 'test', 'payload' => '', 'last_activity' => time(),
+        ]);
+        $token = $user->remember_token;
+        $this->requestChange($user, 'new@example.com');
+        Notification::assertNotSentTo(new AnonymousNotifiable, EmailAddressChanged::class);
+
+        $this->get($this->linkFromEmail())->assertRedirect(route('profile.edit'));
+
+        Notification::assertSentOnDemand(
+            EmailAddressChanged::class,
+            function (EmailAddressChanged $notification, array $channels, AnonymousNotifiable $notifiable): bool {
+                $mail = $notification->toMail($notifiable);
+
+                return $notifiable->routes === ['mail' => 'old@example.com']
+                    && $notification->newEmail === 'new@example.com'
+                    && $mail->actionUrl === null;
+            },
+        );
+        Notification::assertSentOnDemandTimes(EmailAddressChanged::class, 1);
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'somewhere-else']);
+        $this->assertSame(0, $user->trustedDevices()->count());
+        $this->assertNotSame($token, $user->fresh()?->remember_token);
+        $this->assertAuthenticatedAs($user);
+        $this->get(route('studio.home'))->assertOk();
+        $this->assertStringContainsString(
+            RevocationReason::EmailChanged->label(),
+            (string) ActivityLogEntry::query()->where('summary', 'like', '%'.RevocationReason::EmailChanged->label().'%')->value('summary'),
+        );
     }
 
     public function test_the_link_works_only_for_the_person_who_asked_signed_in(): void

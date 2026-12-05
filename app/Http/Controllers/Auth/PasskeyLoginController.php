@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Security\PendingSignIn;
 use Laravel\Passkeys\Actions\VerifyPasskey;
 use Laravel\Passkeys\Contracts\PasskeyLoginResponse;
 use Laravel\Passkeys\Http\Controllers\PasskeyLoginController as BasePasskeyLoginController;
@@ -26,12 +27,14 @@ use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest;
  * - Anything an unfinished password sign-in left in the session is
  *   forgotten first.
  * - The sign-in counts as fresh authentication (D-088): a passkey confirmed.
+ * - No "remember me", whatever the request says.
  */
 final class PasskeyLoginController extends BasePasskeyLoginController
 {
     public function store(PasskeyVerificationRequest $request, VerifyPasskey $verify): PasskeyLoginResponse
     {
-        $request->session()->forget(['login.id', 'login.remember']);
+        PendingSignIn::forget($request);
+        $request->merge(['remember' => false]);
 
         $response = parent::store($request, $verify);
 

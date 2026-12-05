@@ -16,6 +16,8 @@ enum RevocationReason: string
     case TwoFactorReset = 'two_factor_reset';
     case RecoveryCodesRegenerated = 'recovery_codes_regenerated';
     case PasskeyRemoved = 'passkey_removed';
+    case FirstFactorAdded = 'first_factor_added';
+    case EmailChanged = 'email_changed';
 
     /**
      * In words, after "because": "the password was changed".
@@ -30,6 +32,8 @@ enum RevocationReason: string
             self::TwoFactorReset => 'two-factor sign-in was reset',
             self::RecoveryCodesRegenerated => 'new recovery codes were made',
             self::PasskeyRemoved => 'a passkey was removed',
+            self::FirstFactorAdded => 'two-factor sign-in was set up',
+            self::EmailChanged => 'the email address was changed',
         };
     }
 }

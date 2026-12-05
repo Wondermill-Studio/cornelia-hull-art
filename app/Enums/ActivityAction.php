@@ -32,6 +32,8 @@ enum ActivityAction: string
     case PasswordChanged = 'password_changed';
     case EmailChangeRequested = 'email_change_requested';
     case EmailChanged = 'email_changed';
+    case WrongSignInCode = 'wrong_sign_in_code';
+    case SignInPaused = 'sign_in_paused';
 
     public function label(): string
     {
@@ -60,6 +62,8 @@ enum ActivityAction: string
             self::PasswordChanged => 'Changed a password',
             self::EmailChangeRequested => 'Asked to change an email address',
             self::EmailChanged => 'Changed an email address',
+            self::WrongSignInCode => 'Typed a wrong sign-in code',
+            self::SignInPaused => 'Sign-in paused after too many tries',
         };
     }
 }

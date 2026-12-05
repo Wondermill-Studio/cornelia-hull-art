@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Auth;
 
 use App\Enums\ActivityAction;
 use App\Models\User;
+use App\Security\PendingSignIn;
+use App\Security\SignInLimits;
 use App\Security\TrustedDevices;
 use App\Support\ActivityRecorder;
 use Illuminate\Contracts\Auth\StatefulGuard;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
@@ -15,12 +18,18 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
 
 /**
- * Fortify's two-factor challenge (POST /two-factor-challenge), with three
+ * Fortify's two-factor challenge (POST /two-factor-challenge), with these
  * additions. Bound in place of Fortify's controller (FortifyServiceProvider),
- * so its route, its "guest" middleware and its rate limit are Fortify's.
+ * so its route, its "guest" middleware and its rate limit (five a minute) are
+ * Fortify's.
  *
  * - A person disabled, or whose authenticator app was turned off or reset,
  *   since they typed their password is sent back to sign in, told nothing.
+ *   So is a wait older than ten minutes, or one whose password has changed
+ *   or whose access was revoked since (PendingSignIn).
+ * - Twenty wrong codes (app or recovery) a day per account pause signing in
+ *   with a code (SignInLimits); each refused code counts.
+ * - No "remember me", whatever the request says.
  * - After a correct code from the authenticator app, and only then, the
  *   browser is trusted if she ticked "Trust this device for 90 days". A
  *   recovery code never trusts a device: it is the way in when the phone is
@@ -33,6 +42,8 @@ use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
  */
 final class TwoFactorChallengeController extends TwoFactorAuthenticatedSessionController
 {
+    public const PAUSED = 'Too many wrong codes have been typed for this account, so signing in with a code is paused until :time. You can still sign in with a passkey, or ask the owner of the site to reset your two-factor sign-in.';
+
     public function __construct(StatefulGuard $guard, private readonly TrustedDevices $trustedDevices)
     {
         parent::__construct($guard);
@@ -45,10 +56,23 @@ final class TwoFactorChallengeController extends TwoFactorAuthenticatedSessionCo
     {
         $user = $request->challengedUser();
 
-        if (! $user instanceof User || $user->isDisabled() || ! $user->hasAuthenticatorApp()) {
-            $request->session()->forget(['login.id', 'login.remember']);
+        if (! $user instanceof User
+            || $user->isDisabled()
+            || ! $user->hasAuthenticatorApp()
+            || ! PendingSignIn::stillValid($request, $user)) {
+            PendingSignIn::forget($request);
 
             return redirect()->route('login');
+        }
+
+        if (SignInLimits::codesPaused($user)) {
+            $field = $request->filled('recovery_code') ? 'recovery_code' : 'code';
+
+            throw ValidationException::withMessages([
+                $field => [__(self::PAUSED, [
+                    'time' => SignInLimits::codesPausedUntil($user)->format('j F \a\t g:i a'),
+                ])],
+            ])->redirectTo(route('two-factor.login'));
         }
 
         $usedRecoveryCode = false;
@@ -57,6 +81,7 @@ final class TwoFactorChallengeController extends TwoFactorAuthenticatedSessionCo
             $user->replaceRecoveryCode($code);
             $usedRecoveryCode = true;
         } elseif (! $request->hasValidCode()) {
+            SignInLimits::codeFailed($user);
             event(new TwoFactorAuthenticationFailed($user));
 
             return app(FailedTwoFactorLoginResponse::class)->toResponse($request);
@@ -64,7 +89,8 @@ final class TwoFactorChallengeController extends TwoFactorAuthenticatedSessionCo
 
         event(new ValidTwoFactorAuthenticationCodeProvided($user));
 
-        $this->guard->login($user, $request->remember());
+        PendingSignIn::forget($request);
+        $this->guard->login($user, false);
 
         $request->session()->regenerate();
         $request->session()->passwordConfirmed();

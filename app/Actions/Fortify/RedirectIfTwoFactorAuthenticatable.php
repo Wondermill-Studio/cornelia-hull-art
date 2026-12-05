@@ -3,6 +3,8 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Security\PendingSignIn;
+use App\Security\SignInLimits;
 use App\Security\TrustedDevices;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\Request;
@@ -21,18 +23,25 @@ use LogicException;
  * in. In order:
  *
  * 1. Anything an earlier, unfinished sign-in left in the session (the person
- *    waiting for a code, and their "remember me") is forgotten.
- * 2. The email and password are checked for one person, by Fortify's own
+ *    waiting for a code) is forgotten, and any "remember me" the request
+ *    asks for is ignored: the studio issues no remember-me cookie.
+ * 2. If the account has had twenty wrong passwords this hour (SignInLimits),
+ *    the password is not even checked, unless this browser holds a trusted
+ *    device of that account. Unknown addresses are limited the same way.
+ * 3. The email and password are checked for one person, by Fortify's own
  *    validateCredentials() through the authenticateUsing callback
  *    (FortifyServiceProvider), which refuses a disabled account. A wrong
- *    password or disabled account stops here with the usual message.
- * 3. That person has an authenticator app:
+ *    password or disabled account stops here with the usual message, and
+ *    counts towards that limit.
+ * 4. That person has an authenticator app:
  *    - and this browser's trusted-device cookie names an unexpired device of
  *      theirs: the code is skipped, and sign-in continues;
- *    - otherwise: the code is asked for (Fortify's challenge).
- * 4. No app, but a passkey: the password alone is only one factor, so it
+ *    - otherwise: the code is asked for (Fortify's challenge), and the wait
+ *      is fingerprinted (PendingSignIn) so a password change or any
+ *      RevokeAccess ends it.
+ * 5. No app, but a passkey: the password alone is only one factor, so it
  *    does not sign in. She is told to use her passkey.
- * 5. Neither: a new person, or one whose two-factor an owner has reset.
+ * 6. Neither: a new person, or one whose two-factor an owner has reset.
  *    Signed in, and then held on the set-up screen (EnsureSecondFactor)
  *    until she has one.
  */
@@ -53,9 +62,30 @@ final class RedirectIfTwoFactorAuthenticatable extends FortifyRedirectIfTwoFacto
      */
     public function handle($request, $next)
     {
-        $request->session()->forget(['login.id', 'login.remember']);
+        PendingSignIn::forget($request);
+        $request->merge(['remember' => false]);
 
-        $user = $this->validateCredentials($request);
+        $email = $request->input(Fortify::username());
+        $account = SignInLimits::isAcceptableAddress($email)
+            ? User::query()->where('email', $email)->first()
+            : null;
+
+        if (SignInLimits::passwordPaused($account, $email)
+            && ! ($account !== null && $this->trustedDevices->current($request, $account) !== null)) {
+            throw ValidationException::withMessages([
+                Fortify::username() => [__('Too many wrong passwords for this account. Signing in with the password is paused until :time. You can still sign in with a passkey.', [
+                    'time' => SignInLimits::passwordPausedUntil($account, $email)->format('g:i a'),
+                ])],
+            ]);
+        }
+
+        try {
+            $user = $this->validateCredentials($request);
+        } catch (ValidationException $exception) {
+            SignInLimits::passwordFailed($account, $email);
+
+            throw $exception;
+        }
 
         if (! $user instanceof User) {
             throw new LogicException('Sign-in found no person after checking the password.');
@@ -74,5 +104,21 @@ final class RedirectIfTwoFactorAuthenticatable extends FortifyRedirectIfTwoFacto
         }
 
         return $next($request);
+    }
+
+    /**
+     * Fortify's challenge, with the wait fingerprinted.
+     *
+     * @param  Request  $request
+     * @param  User  $user
+     * @return mixed
+     */
+    protected function twoFactorChallengeResponse($request, $user)
+    {
+        $response = parent::twoFactorChallengeResponse($request, $user);
+
+        PendingSignIn::start($request, $user);
+
+        return $response;
     }
 }

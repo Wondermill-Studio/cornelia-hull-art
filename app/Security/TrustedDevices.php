@@ -31,11 +31,17 @@ use Symfony\Component\HttpFoundation\Cookie as SymfonyCookie;
  * it cannot be guessed and a slow hash would add nothing but cost. A fast,
  * unsalted hash lets the row be found by an indexed lookup on the hash.
  *
- * Timing: the database compares hashes, not tokens. What an index lookup's
- * timing could reveal is how much of a guessed hash matches a stored one,
- * and that says nothing usable about any token (finding a token whose hash
- * has a chosen prefix is a preimage problem). The row is also checked with
- * hash_equals() before it is trusted.
+ * Timing ("compared in constant time", plan section 9): there is one
+ * comparison, the database's equality on token_hash, and it compares the
+ * SHA-256 of what the browser sent, never the token. A timing side channel
+ * on that comparison can at best reveal how many leading characters of the
+ * attacker's own hash match a stored hash. Choosing a token whose hash has a
+ * wanted prefix is a preimage problem, so that leaks nothing usable about
+ * any real token: hashing first is what makes the lookup safe, and is the
+ * usual design (as Sanctum's tokens). An extra hash_equals() over the row
+ * the query had already matched on the same value added nothing and could
+ * not be tested apart from the query, so it is not kept. The lookup's other
+ * conditions (this person, unexpired) are each pinned by a test.
  *
  * The cookie: HttpOnly; Secure everywhere (no setting turns it off);
  * SameSite=Strict; host-only with Path=/, which the __Host- prefix makes the
@@ -179,15 +185,11 @@ final class TrustedDevices
             return null;
         }
 
-        $hash = self::hash($token);
-
-        $device = TrustedDevice::query()
+        return TrustedDevice::query()
             ->where('user_id', $user->getKey())
-            ->where('token_hash', $hash)
+            ->where('token_hash', self::hash($token))
             ->unexpired()
             ->first();
-
-        return $device !== null && hash_equals($device->token_hash, $hash) ? $device : null;
     }
 
     private function cookie(string $value, int $minutes): SymfonyCookie

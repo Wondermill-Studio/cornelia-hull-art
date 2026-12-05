@@ -12,16 +12,19 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Passkeys\DeletePasskey;
 use App\Actions\Passkeys\StorePasskey;
 use App\Http\Controllers\Auth\PasskeyLoginController;
+use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RecoveryCodeController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
+use App\Http\Controllers\Auth\TwoFactorQrCodeController;
+use App\Http\Controllers\Auth\TwoFactorSecretKeyController;
 use App\Models\User;
+use App\Security\SignInLimits;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -36,8 +39,11 @@ use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
 use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController as FortifyPasswordResetLinkController;
 use Laravel\Fortify\Http\Controllers\RecoveryCodeController as FortifyRecoveryCodeController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
+use Laravel\Fortify\Http\Controllers\TwoFactorQrCodeController as FortifyTwoFactorQrCodeController;
+use Laravel\Fortify\Http\Controllers\TwoFactorSecretKeyController as FortifyTwoFactorSecretKeyController;
 use Laravel\Passkeys\Actions\DeletePasskey as PackageDeletePasskey;
 use Laravel\Passkeys\Actions\StorePasskey as PackageStorePasskey;
 use Laravel\Passkeys\Contracts\PasskeyUser;
@@ -76,14 +82,17 @@ class FortifyServiceProvider extends ServiceProvider
      *
      * | Route                                      | Replaced by                                  | Adds                                                   |
      * | ------------------------------------------ | -------------------------------------------- | ------------------------------------------------------ |
-     * | POST /two-factor-challenge                 | Auth\TwoFactorChallengeController            | refuse disabled; trust this device; fresh auth         |
-     * | POST /passkeys/login                       | Auth\PasskeyLoginController                  | fresh auth                                             |
+     * | POST /two-factor-challenge                 | Auth\TwoFactorChallengeController            | refuse disabled or stale waits; code cap; trust; fresh auth; no remember-me |
+     * | POST /passkeys/login                       | Auth\PasskeyLoginController                  | fresh auth; no remember-me                             |
      * | GET /user/two-factor-recovery-codes        | Auth\RecoveryCodeController                  | shown once                                             |
+     * | GET /user/two-factor-secret-key            | Auth\TwoFactorSecretKeyController            | only while setting up                                  |
+     * | GET /user/two-factor-qr-code               | Auth\TwoFactorQrCodeController               | only while setting up                                  |
+     * | POST /forgot-password                      | Auth\PasswordResetLinkController             | same answer always; limits; sent after the response    |
      * | POST /user/two-factor-authentication       | Fortify\EnableTwoFactorAuthentication        | never replaces a confirmed app                         |
-     * | POST /user/confirmed-two-factor-authentication | Fortify\ConfirmTwoFactorAuthentication   | log; codes shown once                                  |
+     * | POST /user/confirmed-two-factor-authentication | Fortify\ConfirmTwoFactorAuthentication   | first factor: RevokeAccess; log; codes shown once      |
      * | DELETE /user/two-factor-authentication     | Fortify\DisableTwoFactorAuthentication       | not the last factor; RevokeAccess; log                 |
      * | POST /user/two-factor-recovery-codes       | Fortify\GenerateNewRecoveryCodes             | RevokeAccess; log; codes shown once                    |
-     * | POST /user/passkeys                        | Passkeys\StorePasskey                        | log                                                    |
+     * | POST /user/passkeys                        | Passkeys\StorePasskey                        | first factor: RevokeAccess; log                        |
      * | DELETE /user/passkeys/{passkey}            | Passkeys\DeletePasskey                       | not the last factor; RevokeAccess; log                 |
      */
     private function replaceSecuritySteps(): void
@@ -91,6 +100,9 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->bind(TwoFactorAuthenticatedSessionController::class, TwoFactorChallengeController::class);
         $this->app->bind(PackagePasskeyLoginController::class, PasskeyLoginController::class);
         $this->app->bind(FortifyRecoveryCodeController::class, RecoveryCodeController::class);
+        $this->app->bind(FortifyTwoFactorSecretKeyController::class, TwoFactorSecretKeyController::class);
+        $this->app->bind(FortifyTwoFactorQrCodeController::class, TwoFactorQrCodeController::class);
+        $this->app->bind(FortifyPasswordResetLinkController::class, PasswordResetLinkController::class);
         $this->app->bind(FortifyEnableTwoFactorAuthentication::class, EnableTwoFactorAuthentication::class);
         $this->app->bind(FortifyConfirmTwoFactorAuthentication::class, ConfirmTwoFactorAuthentication::class);
         $this->app->bind(FortifyDisableTwoFactorAuthentication::class, DisableTwoFactorAuthentication::class);
@@ -166,10 +178,13 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });
 
+        // Five a minute per address and IP, the address taken as the
+        // database would match it (SignInLimits::addressKey), so respelling
+        // it with invisible characters does not buy more tries. Twenty wrong
+        // passwords an hour per account are counted in the sign-in step
+        // (RedirectIfTwoFactorAuthenticatable, SignInLimits).
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
-
-            return Limit::perMinute(5)->by($throttleKey);
+            return Limit::perMinute(5)->by(SignInLimits::addressKey($request->input(Fortify::username())).'|'.$request->ip());
         });
 
         RateLimiter::for('passkeys', function (Request $request) {
@@ -200,6 +215,11 @@ class FortifyServiceProvider extends ServiceProvider
             $provider = Auth::createUserProvider(config('auth.guards.web.provider'));
 
             if (! $provider instanceof EloquentUserProvider) {
+                return null;
+            }
+
+            // Only printable ASCII addresses are looked up (SignInLimits).
+            if (! SignInLimits::isAcceptableAddress($request->input(Fortify::username()))) {
                 return null;
             }
 

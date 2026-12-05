@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use App\Models\User;
+use App\Security\SignInLimits;
 use App\Support\ActivityRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,6 +97,7 @@ class SecurityController extends Controller
         $user->forceFill(['password' => $request->password])->save();
 
         $revokeAccess($user, RevocationReason::PasswordChanged, $request->session()->getId());
+        SignInLimits::clearAfterNewPassword($user);
 
         ActivityRecorder::record(ActivityAction::PasswordChanged, $user, $user->name, $user);
 

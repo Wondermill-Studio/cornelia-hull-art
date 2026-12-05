@@ -25,12 +25,18 @@ use Illuminate\Support\Str;
  * | New recovery codes made               | App\Actions\Fortify\GenerateNewRecoveryCodes   | yes                                    |
  * | Passkey removed                       | App\Actions\Passkeys\DeletePasskey             | yes                                    |
  * | Two-factor reset by an owner          | App\Actions\Account\ResetTwoFactor             | no (it is someone else's account)      |
+ * | First second factor added             | App\Security\FactorEnrolment (app confirmed, passkey added) | yes, under a new id      |
+ * | Email address changed                 | App\Actions\Account\EmailChange::confirm       | yes                                    |
  *
  * - Database sessions: their rows are deleted. Sessions are stored in the
  *   database (config/session.php); with any other driver they cannot be
  *   listed, and SignOutDisabledAccounts is what ends a disabled person's.
  * - "Remember me": the remember token is replaced, so an old cookie no
- *   longer matches, on every device including this one.
+ *   longer matches, on every device including this one. (The studio no
+ *   longer issues remember-me cookies, but any made before still die here.)
+ *   The token is also in every waiting sign-in's fingerprint
+ *   (App\Security\PendingSignIn), so a sign-in waiting for its code is
+ *   refused after any of these rules fires.
  * - Trusted devices: all of the person's rows are deleted, so every token
  *   they were given stops counting at once. Logged with the reason.
  */

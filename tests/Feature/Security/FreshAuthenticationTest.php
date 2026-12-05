@@ -101,6 +101,9 @@ class FreshAuthenticationTest extends TestCase
 
     public function test_guessing_the_password_at_the_confirmation_is_throttled(): void
     {
+        // The message counts the seconds left; a second ticking over during
+        // the test would make it say 59.
+        $this->freezeTime();
         $user = User::factory()->editor()->create();
         $this->actingAs($user);
 

@@ -8,6 +8,8 @@ use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Security\DeviceLabel;
 use App\Security\TrustedDevices;
+use Illuminate\Console\Scheduling\Event as ScheduledEvent;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -194,6 +196,35 @@ class TrustedDevicesTest extends TestCase
         TrustedDevice::factory()->for($user)->withToken($token)->expired()->create();
 
         $this->assertAskedForCode($user, $token);
+    }
+
+    /**
+     * The plan asks that a token be "compared in constant time". There is one
+     * comparison, the database's equality on the token's SHA-256 hash
+     * (App\Security\TrustedDevices explains why that is enough; timing itself
+     * cannot be tested here). These pin each condition of that lookup on its
+     * own: the hash (this test), the person (another person's token, above)
+     * and the expiry (an expired token, above).
+     */
+    public function test_her_own_unexpired_row_with_a_hash_one_character_off_does_not_match(): void
+    {
+        $user = User::factory()->editor()->create();
+        $token = TrustedDevices::newToken();
+        $hash = TrustedDevices::hash($token);
+        $offByOne = substr($hash, 0, -1).($hash[63] === '0' ? '1' : '0');
+        TrustedDevice::factory()->for($user)->create(['token_hash' => $offByOne]);
+
+        $this->assertAskedForCode($user, $token);
+        $this->assertNull(TrustedDevice::query()->sole()->last_used_at);
+
+        // Control: the same row with the exact hash does match.
+        TrustedDevice::query()->sole()->update(['token_hash' => $hash]);
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        RateLimiter::clear(md5('login'.implode('|', [$user->email, '127.0.0.1'])));
+        $this->withCookie(TrustedDevices::cookieName(), $token)
+            ->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect(route('studio.home'));
     }
 
     public function test_a_revoked_token_does_not_skip_the_code(): void
@@ -541,6 +572,30 @@ class TrustedDevicesTest extends TestCase
             ->assertNotFound();
 
         $this->assertModelExists($theirs);
+    }
+
+    // Expired rows are deleted (security review L-3).
+
+    public function test_the_prune_deletes_only_expired_devices(): void
+    {
+        $user = User::factory()->editor()->create();
+        $kept = TrustedDevice::factory()->for($user)->create();
+        TrustedDevice::factory()->for($user)->expired()->create();
+        TrustedDevice::factory()->for($user)->create(['expires_at' => now()]);
+
+        $this->artisan('model:prune', ['--model' => [TrustedDevice::class]])->assertSuccessful();
+
+        $this->assertSame([$kept->id], TrustedDevice::query()->pluck('id')->all());
+    }
+
+    public function test_the_prune_is_scheduled_daily(): void
+    {
+        $events = collect(app(Schedule::class)->events())
+            ->filter(fn (ScheduledEvent $event): bool => str_contains((string) $event->command, 'model:prune')
+                && str_contains((string) $event->command, 'TrustedDevice'));
+
+        $this->assertCount(1, $events);
+        $this->assertSame('0 0 * * *', $events->sole()->expression);
     }
 
     public function test_device_labels_are_plain_words(): void

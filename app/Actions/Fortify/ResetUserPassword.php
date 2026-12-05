@@ -7,6 +7,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Enums\ActivityAction;
 use App\Enums\RevocationReason;
 use App\Models\User;
+use App\Security\SignInLimits;
 use App\Support\ActivityRecorder;
 use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Support\Facades\Validator;
@@ -51,6 +52,7 @@ class ResetUserPassword implements ResetsUserPasswords
         ])->save();
 
         ($this->revokeAccess)($user, RevocationReason::PasswordReset, actor: $user);
+        SignInLimits::clearAfterNewPassword($user);
 
         ActivityRecorder::record(ActivityAction::PasswordChanged, $user, sprintf('%s: reset by email', $user->name), $user);
     }

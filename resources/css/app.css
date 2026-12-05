@@ -87,6 +87,8 @@
     --color-scenery-deep: var(--scenery-deep);
     --color-ripple: var(--ripple);
 
+    --text-shadow-scenery: var(--scenery-text-shadow);
+
     --blur-glass: var(--glass-blur);
     --blur-header: var(--header-blur);
 
@@ -169,6 +171,7 @@
     --scenery: var(--muted);
     --scenery-deep: var(--muted);
     --ripple: var(--card);
+    --scenery-text-shadow: none;
     --panel-radius: calc(var(--radius) * 2);
     --tile-radius: var(--radius);
     --heading-font: var(--font-sans);
@@ -224,5 +227,20 @@
     [data-theme] :where(h1, h2, h3, h4, h5, h6) {
         font-family: var(--heading-font);
         font-weight: var(--heading-weight);
+    }
+}
+
+/*
+ * Reduced motion: no animation or transition anywhere, public site and
+ * studio alike, including menus and dialogs rendered outside the page
+ * container.
+ */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
     }
 }

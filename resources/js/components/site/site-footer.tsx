@@ -1,7 +1,6 @@
-import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import { SceneryImage } from '@/components/site/scenery-image';
 import { focusRing, SiteLink } from '@/components/site/site-link';
-import { themeAsset } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import type { SiteNavLink } from '@/types';
 
@@ -66,21 +65,12 @@ export function SiteFooter({
     scenery = 'shoreline',
     className,
 }: SiteFooterProps) {
-    const { theme } = usePage().props;
     const shoreline = scenery === 'shoreline';
 
     return (
         <footer className={className}>
             {shoreline && (
-                <img
-                    src={themeAsset(theme, 'shore.svg')}
-                    alt=""
-                    width={1440}
-                    height={300}
-                    loading="lazy"
-                    decoding="async"
-                    className={shoreSize}
-                />
+                <SceneryImage file="shore.svg" className={shoreSize} />
             )}
             <div
                 className={cn(
@@ -91,13 +81,8 @@ export function SiteFooter({
             >
                 {shoreline && (
                     <>
-                        <img
-                            src={themeAsset(theme, 'shore.svg')}
-                            alt=""
-                            width={1440}
-                            height={300}
-                            loading="lazy"
-                            decoding="async"
+                        <SceneryImage
+                            file="shore.svg"
                             className={cn(
                                 shoreSize,
                                 'pointer-events-none absolute inset-x-0 top-0 -z-10 -translate-y-[12.5%] -scale-y-100 opacity-30 blur-[1.5px]',
@@ -106,23 +91,19 @@ export function SiteFooter({
                         <Ripples />
                     </>
                 )}
-                <img
-                    src={themeAsset(theme, 'cairn.svg')}
-                    alt=""
-                    width={1440}
-                    height={200}
-                    loading="lazy"
-                    decoding="async"
+                <SceneryImage
+                    file="cairn.svg"
                     className="block h-auto min-h-28 w-full object-cover"
                 />
                 <nav aria-label="Footer" className="px-5">
-                    <ul className="flex flex-wrap justify-center gap-x-7.5 gap-y-2 font-semibold">
+                    {/* Links get a 40px tall target; the negative margin keeps the board's spacing. */}
+                    <ul className="-my-2.5 flex flex-wrap justify-center gap-x-7.5 font-semibold">
                         {links.map((link) => (
                             <li key={link.href + link.label}>
                                 <SiteLink
                                     href={link.href}
                                     className={cn(
-                                        'text-foreground underline-offset-4 hover:underline',
+                                        'inline-block py-2.5 text-foreground underline-offset-4 hover:underline',
                                         focusRing,
                                     )}
                                 >
@@ -132,7 +113,8 @@ export function SiteFooter({
                         ))}
                     </ul>
                 </nav>
-                <p className="px-5 text-caption text-muted-foreground">
+                {/* Darker than muted text: it sits on the tinted water. */}
+                <p className="px-5 text-caption text-foreground/80">
                     {copyright ?? `© ${siteName}`}
                 </p>
             </div>

@@ -88,6 +88,9 @@ export default defineConfig({
                 '**/.claude/**',
                 '**/.cursor/**',
                 '**/.junie/**',
+                // Logs, caches and browser-test output (HTML trace files
+                // there would otherwise reload pages in the middle of a test).
+                '**/storage/**',
                 '**/vendor/**',
             ],
         },

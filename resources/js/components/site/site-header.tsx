@@ -1,4 +1,5 @@
 import { Menu } from 'lucide-react';
+import { useRef } from 'react';
 import {
     focusRing,
     SiteLink,
@@ -42,6 +43,10 @@ export function SiteHeader({
     const isCurrentPath = useIsCurrentPath();
     const isCurrent = (link: SiteNavLink) =>
         link.current ?? isCurrentPath(link.href);
+    // Set when the menu closes because a link in it was followed. Focus then
+    // stays with the link's destination instead of jumping back to the menu
+    // button, which would scroll an in-page target (#about) out of view.
+    const followedLink = useRef(false);
 
     return (
         <header
@@ -56,7 +61,7 @@ export function SiteHeader({
             <SiteLink
                 href={homeHref}
                 className={cn(
-                    'font-heading text-h3 leading-none text-foreground',
+                    'font-heading text-2xl leading-none text-foreground sm:text-[1.625rem]',
                     focusRing,
                 )}
             >
@@ -103,7 +108,13 @@ export function SiteHeader({
                 <SheetContent
                     side="right"
                     aria-describedby={undefined}
-                    className="bg-background px-6 pt-16 pb-8 font-body text-foreground motion-reduce:transition-none motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
+                    onCloseAutoFocus={(event) => {
+                        if (followedLink.current) {
+                            followedLink.current = false;
+                            event.preventDefault();
+                        }
+                    }}
+                    className="bg-background px-6 pt-16 pb-8 font-body text-foreground"
                 >
                     <SheetTitle className="sr-only">Menu</SheetTitle>
                     <nav aria-label="Main">
@@ -113,6 +124,9 @@ export function SiteHeader({
                                     <SheetClose asChild>
                                         <SiteLink
                                             href={link.href}
+                                            onClick={() => {
+                                                followedLink.current = true;
+                                            }}
                                             aria-current={
                                                 isCurrent(link)
                                                     ? 'page'

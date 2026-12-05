@@ -1,4 +1,3 @@
-import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { ArtworkCard } from '@/components/site/artwork-card';
 import { ArtworkImage } from '@/components/site/artwork-image';
@@ -8,6 +7,7 @@ import { MasonryGrid } from '@/components/site/masonry-grid';
 import { Panel } from '@/components/site/panel';
 import { QuoteBlock } from '@/components/site/quote-block';
 import { SceneryHero } from '@/components/site/scenery-hero';
+import { SceneryImage } from '@/components/site/scenery-image';
 import { SectionHeading } from '@/components/site/section-heading';
 import { SiteFooter } from '@/components/site/site-footer';
 import { SiteHeader } from '@/components/site/site-header';
@@ -20,7 +20,6 @@ import {
     sampleSiteName,
     sampleTotal,
 } from '@/components/styleguide/sample-content';
-import { themeAsset } from '@/lib/theme';
 import type { SiteNavLink } from '@/types';
 
 /*
@@ -40,15 +39,12 @@ function Caption({ children }: { children: string }) {
 }
 
 export function SiteHeaderDemo() {
-    const { theme } = usePage().props;
-
     return (
         <div className="flex flex-col gap-8">
             <div className="flex flex-col gap-3">
                 <div className="relative isolate h-56 overflow-hidden rounded-panel">
-                    <img
-                        src={themeAsset(theme, 'hero.svg')}
-                        alt=""
+                    <SceneryImage
+                        file="hero.svg"
                         className="absolute inset-0 -z-10 size-full object-cover object-top"
                     />
                     <SiteHeader siteName={sampleSiteName} links={demoNav} />
@@ -78,7 +74,7 @@ export function SceneryHeroDemo() {
     return (
         <div className="overflow-hidden rounded-panel">
             <SceneryHero
-                headingLevel={3}
+                level={3}
                 priority={false}
                 eyebrow="Placeholder tagline · objects · paintings"
                 title="A sample headline over the scenery"
@@ -90,14 +86,11 @@ export function SceneryHeroDemo() {
 }
 
 export function PanelDemo() {
-    const { theme } = usePage().props;
-
     return (
         <div className="flex flex-col gap-8">
             <div className="relative isolate overflow-hidden rounded-panel p-4 sm:p-10">
-                <img
-                    src={themeAsset(theme, 'hero.svg')}
-                    alt=""
+                <SceneryImage
+                    file="hero.svg"
                     className="absolute inset-0 -z-10 size-full object-cover"
                 />
                 <Panel className="pt-24 sm:pt-32">

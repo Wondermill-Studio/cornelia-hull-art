@@ -25,7 +25,7 @@ type FilterPillsProps = {
 };
 
 const pill = cn(
-    'inline-flex min-h-11 items-center gap-1.5 rounded-full px-4.5 py-2.5 text-small font-semibold whitespace-nowrap transition-colors motion-reduce:transition-none',
+    'inline-flex min-h-11 items-center gap-1.5 rounded-full px-4.5 py-2.5 text-small font-semibold whitespace-nowrap transition-colors',
     focusRing,
 );
 

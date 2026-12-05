@@ -68,7 +68,7 @@ export function MoreLink({
     return (
         <SiteLink
             className={cn(
-                'w-fit text-body font-semibold text-link underline-offset-4 hover:underline',
+                'w-fit text-base font-semibold text-link underline-offset-4 hover:underline',
                 focusRing,
                 className,
             )}

@@ -10,6 +10,7 @@ export { MasonryGrid } from './masonry-grid';
 export { Panel } from './panel';
 export { QuoteBlock } from './quote-block';
 export { SceneryHero } from './scenery-hero';
+export { SceneryImage } from './scenery-image';
 export { SectionHeading } from './section-heading';
 export { SiteFooter } from './site-footer';
 export { SiteHeader } from './site-header';

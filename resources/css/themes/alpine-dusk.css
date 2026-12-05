@@ -40,6 +40,10 @@
     --scenery: #1f253d;
     --scenery-deep: #1c2239;
     --ripple: #c9b9d6;
+    /* Light text crosses the snow peaks on narrow screens: a dusk halo. */
+    --scenery-text-shadow:
+        0 0 0.06em rgb(23 29 48 / 0.95), 0 0 0.25em rgb(23 29 48 / 0.9),
+        0 0 0.6em rgb(23 29 48 / 0.75), 0 0 1.2em rgb(23 29 48 / 0.5);
     --panel-radius: 1.5rem;
     --tile-radius: 0.875rem;
 

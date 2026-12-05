@@ -146,11 +146,11 @@ export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
                         title="Find your way in"
                         align="center"
                     />
-                    <ul className="grid w-full max-w-6xl gap-10 sm:grid-cols-3 sm:gap-6">
+                    <ul className="grid w-full max-w-7xl gap-10 sm:grid-cols-3 sm:gap-6">
                         {sampleCategories.map((category, index) => (
                             <li
                                 key={category.value}
-                                className="flex justify-center"
+                                className="flex justify-center sm:first:justify-start sm:last:justify-end"
                             >
                                 <CategoryCard
                                     name={category.name}
@@ -166,7 +166,7 @@ export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
                                             }}
                                         />
                                     }
-                                    className="w-full"
+                                    className="w-full max-w-75"
                                 />
                             </li>
                         ))}

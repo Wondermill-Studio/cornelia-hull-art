@@ -20,8 +20,10 @@ take `?theme={slug}` and are not served in production.
 - **Alt text is required** on artwork images (`ArtworkImageData.alt`). Use
   an empty string only for a decorative copy next to a link that already
   names the piece.
-- **Phone first**, usable from 360px. Motion is wrapped in `motion-safe:`
-  or switched off under `prefers-reduced-motion`.
+- **Phone first**, usable from 360px, with touch targets of at least 24px
+  (44px for the menu button and pills). Motion is wrapped in
+  `motion-safe:`; `app.css` also switches off every animation and
+  transition on themed pages under `prefers-reduced-motion`.
 - **Links.** Paths on this site become Inertia visits; anchors, other sites
   and `mailto:` stay plain links (`SiteLink`).
 
@@ -57,15 +59,16 @@ Use `header="overlay"` (the default) when the page starts with a
 
 ## Sections and surfaces
 
-| Component        | Purpose                                                                                    | Main props                                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `SceneryHero`    | Full-width theme scenery (`hero.svg`, decorative, loaded first) with the display headline. | `title`, `eyebrow?`, `subline?`, `action?: { label, href }`, `children?`, `headingLevel?` (1 by default), `priority?` (true) |
-| `Panel`          | The large rounded panel. `glass` is the frosted one over scenery; `solid` an opaque card.  | `variant?: 'glass' \| 'solid'`, `asChild?` (e.g. a `<section>`), `className` (padding is built in; override it here)         |
-| `SectionHeading` | Eyebrow, heading and lead at the top of a section.                                         | `title`, `eyebrow?`, `lead?`, `level?` (h1–h4, default 2), `size?` (type size if it should differ), `align?`, `id?`          |
-| `Eyebrow`        | Small spaced capitals above a heading, in `text-eyebrow`.                                  | `asChild?`, `className` (e.g. `text-foreground` on scenery)                                                                  |
-| `QuoteBlock`     | A short quotation in the heading font (About teaser).                                      | `children` (the quote), `cite?`, `align?: 'start' \| 'center'`                                                               |
-| `MoreLink`       | Text link in the link colour with a trailing arrow ("View the painting →").                | `href`, `plain?` (no arrow), anchor props                                                                                    |
-| `SiteLink`       | Inertia link for site paths, plain anchor otherwise. No styling.                           | `href`, `native?` (always a full page load), anchor props                                                                    |
+| Component        | Purpose                                                                                                        | Main props                                                                                                             |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `SceneryHero`    | Full-width theme scenery (`hero.svg`, decorative, loaded first) with the display headline.                     | `title`, `eyebrow?`, `subline?`, `action?: { label, href }`, `children?`, `level?` (h1 by default), `priority?` (true) |
+| `SceneryImage`   | One of the theme's scenery files (`hero.svg`, `shore.svg`, `cairn.svg`) with its canvas size, empty alt, lazy. | `file`, image props such as `className`, `loading`, `fetchPriority`                                                    |
+| `Panel`          | The large rounded panel. `glass` is the frosted one over scenery; `solid` an opaque card.                      | `variant?: 'glass' \| 'solid'`, `asChild?` (e.g. a `<section>`), `className` (padding is built in; override it here)   |
+| `SectionHeading` | Eyebrow, heading and lead at the top of a section.                                                             | `title`, `eyebrow?`, `lead?`, `level?` (h1–h4, default 2), `size?` (type size if it should differ), `align?`, `id?`    |
+| `Eyebrow`        | Small spaced capitals above a heading, in `text-eyebrow`.                                                      | `asChild?`, `className` (e.g. `text-foreground` on scenery)                                                            |
+| `QuoteBlock`     | A short quotation in the heading font (About teaser).                                                          | `children` (the quote), `cite?`, `align?: 'start' \| 'center'`                                                         |
+| `MoreLink`       | Text link in the link colour with a trailing arrow ("View the painting →").                                    | `href`, `plain?` (no arrow), anchor props                                                                              |
+| `SiteLink`       | Inertia link for site paths, plain anchor otherwise. No styling.                                               | `href`, `native?` (always a full page load), anchor props                                                              |
 
 ## Artwork
 

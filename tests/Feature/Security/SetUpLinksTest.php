@@ -3,8 +3,12 @@
 namespace Tests\Feature\Security;
 
 use App\Actions\Account\ResetTwoFactor;
+use App\Actions\People\DisablePerson;
+use App\Actions\People\EnablePerson;
+use App\Actions\People\RevokeAccess;
 use App\Actions\People\SendSetUpLink;
 use App\Enums\ActivityAction;
+use App\Enums\RevocationReason;
 use App\Http\Controllers\Auth\SetUpLinkController;
 use App\Models\ActivityLogEntry;
 use App\Models\SetUpLink;
@@ -24,6 +28,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\ReadsStoredSessions;
 use Tests\Support\TwoFactorCodes;
 use Tests\TestCase;
 
@@ -35,7 +40,7 @@ use Tests\TestCase;
  */
 class SetUpLinksTest extends TestCase
 {
-    use RefreshDatabase, TwoFactorCodes;
+    use ReadsStoredSessions, RefreshDatabase, TwoFactorCodes;
 
     // Without the link, the password alone is refused.
 
@@ -214,6 +219,61 @@ class SetUpLinksTest extends TestCase
         $this->assertNotSame(SetUpLinks::REFUSED, session('errors')->first('email'));
         $this->assertGuest();
         unset($response);
+    }
+
+    public function test_disabling_deletes_the_link_so_it_does_not_work_again_after_enabling(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $user = User::factory()->editor()->withoutTwoFactor()->create();
+        $link = SetUpLinks::issue($user);
+
+        app(DisablePerson::class)($owner, $user);
+        $this->assertSame(0, SetUpLink::query()->where('user_id', $user->id)->count());
+
+        app(EnablePerson::class)($owner, $user);
+        $this->get($link)->assertRedirect(route('set-up.show'));
+        $this->refusal($user);
+
+        // A new one, sent by an owner, works.
+        $this->flushSession();
+        $this->get(SetUpLinks::issue($user))->assertRedirect(route('login'));
+        $this->signIn($user)->assertRedirect(route('studio.home'));
+    }
+
+    public function test_a_password_reset_in_the_middle_of_setting_up_keeps_the_link(): void
+    {
+        $user = User::factory()->editor()->withoutTwoFactor()->create();
+        SetUpLinks::issue($user);
+
+        app(RevokeAccess::class)($user, RevocationReason::PasswordReset);
+
+        $this->assertSame(1, SetUpLink::query()->where('user_id', $user->id)->count());
+    }
+
+    public function test_a_session_planted_before_the_link_is_opened_cannot_use_it(): void
+    {
+        config(['session.driver' => 'database']);
+        $user = User::factory()->administrator()->withoutTwoFactor()->create();
+        $link = SetUpLinks::issue($user);
+
+        $planted = $this->get(route('login'))->getCookie(config('session.cookie'))?->getValue();
+        $this->assertIsString($planted);
+        $this->assertTrue(DB::table('sessions')->where('id', $planted)->exists());
+
+        $this->app['session']->driver()->flush();
+        $opened = $this->withCookie(config('session.cookie'), $planted)->get($link)->assertRedirect(route('login'));
+        $hers = $opened->getCookie(config('session.cookie'))?->getValue();
+        $this->assertNotSame($planted, $hers);
+        $this->assertFalse(DB::table('sessions')->where('id', $planted)->exists());
+
+        // Whoever planted it, knowing her password, gets the usual refusal.
+        $this->app['session']->driver()->flush();
+        $this->travel(61)->seconds();
+        $this->withCookie(config('session.cookie'), $planted)
+            ->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertSessionHasErrors(['email' => SetUpLinks::REFUSED]);
+        $this->assertGuest();
+        $this->assertSame(1, SetUpLink::query()->count(), 'The planted session used the link up.');
     }
 
     /**
@@ -424,7 +484,7 @@ class SetUpLinksTest extends TestCase
         Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged): void {
             $logged[] = $event->message.json_encode($event->context);
         });
-        config(['session.driver' => 'database']);
+        $this->storeSessionsInDatabase();
         Notification::fake();
         $owner = User::factory()->owner()->create();
         $user = User::factory()->editor()->create();
@@ -448,7 +508,7 @@ class SetUpLinksTest extends TestCase
         foreach ([
             'set-up links' => DB::table('set_up_links')->get()->toJson(),
             'activity log' => ActivityLogEntry::query()->get()->toJson(),
-            'sessions' => DB::table('sessions')->get()->toJson(),
+            'sessions' => $this->storedSessions(),
             'session' => (string) json_encode($session),
             'sign-in page' => (string) $login->getContent(),
             'set-up page' => (string) $secure->getContent(),

@@ -27,8 +27,8 @@ final class EmailChangeRequested extends Notification
     {
         return (new MailMessage)
             ->subject(__('A change to your studio email address was asked for'))
-            ->line(__('Someone signed in to your studio account asked to change its email address to :email.', ['email' => $this->newEmail]))
-            ->line(__('Nothing changes until a link sent to that address is used. Until then you keep signing in with this address.'))
-            ->line(__('If this was not you, sign in, cancel the change under My account, and change your password.'));
+            ->line(MailText::line('Someone signed in to your studio account asked to change its email address to :email.', ['email' => $this->newEmail]))
+            ->line(MailText::line('Nothing changes until a link sent to that address is used. Until then you keep signing in with this address.'))
+            ->line(MailText::line('If this was not you, sign in, cancel the change under My account, and change your password.'));
     }
 }

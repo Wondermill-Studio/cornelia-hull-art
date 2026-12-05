@@ -26,9 +26,9 @@ final class ConfirmNewEmailAddress extends Notification
     {
         return (new MailMessage)
             ->subject(__('Confirm your new email address'))
-            ->line(__('You asked to use this email address to sign in to the studio.'))
+            ->line(MailText::line('You asked to use this email address to sign in to the studio.'))
             ->action(__('Use this email address'), $this->url)
-            ->line(__('The link works for :minutes minutes. You will need to be signed in to the studio.', ['minutes' => $this->minutes]))
-            ->line(__('If you did not ask for this, you can ignore this email. Nothing changes until the link is used.'));
+            ->line(MailText::line('The link works for :minutes minutes. You will need to be signed in to the studio.', ['minutes' => $this->minutes]))
+            ->line(MailText::line('If you did not ask for this, you can ignore this email. Nothing changes until the link is used.'));
     }
 }

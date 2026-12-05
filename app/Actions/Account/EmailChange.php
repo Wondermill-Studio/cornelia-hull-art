@@ -11,6 +11,7 @@ use App\Notifications\ConfirmNewEmailAddress;
 use App\Notifications\EmailAddressChanged;
 use App\Notifications\EmailChangeRequested;
 use App\Support\ActivityRecorder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
@@ -81,12 +82,20 @@ final class EmailChange
 
             $from = $fresh->email;
 
-            $fresh->forceFill([
-                'email' => $pending,
-                'email_verified_at' => now(),
-                'pending_email' => null,
-                'pending_email_requested_at' => null,
-            ])->save();
+            try {
+                $fresh->forceFill([
+                    'email' => $pending,
+                    'email_verified_at' => now(),
+                    'pending_email' => null,
+                    'pending_email_requested_at' => null,
+                ])->save();
+            } catch (UniqueConstraintViolationException) {
+                // Taken in the same instant by another account (an accepted
+                // invitation, say): the same answer as a moment later.
+                throw ValidationException::withMessages([
+                    'email' => [__('That email address is now used by someone else, so it was not changed.')],
+                ]);
+            }
 
             ActivityRecorder::record(ActivityAction::EmailChanged, $fresh, sprintf('%s: from %s to %s', $fresh->name, $from, $pending), $fresh);
 

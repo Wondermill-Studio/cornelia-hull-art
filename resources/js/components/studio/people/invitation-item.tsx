@@ -5,6 +5,7 @@ import { ConfirmDialog, ItemListRow } from '@/components/studio';
 import { PEOPLE_ERROR_BAG } from '@/components/studio/people/person-item';
 import { PersonStateLabel } from '@/components/studio/people/person-state';
 import { Button } from '@/components/ui/button';
+import { friendlyDateInSentence } from '@/lib/friendly-date';
 import { cancel, resend } from '@/routes/studio/people/invitations';
 import type { InvitationRow } from '@/types';
 
@@ -45,7 +46,7 @@ export function InvitationItem({ invitation, busy, onBusy, onRefused }: Props) {
     return (
         <ItemListRow
             title={invitation.name}
-            meta={<span className="break-all">{invitation.email}</span>}
+            meta={<span className="wrap-anywhere">{invitation.email}</span>}
             aside={
                 <PersonStateLabel
                     state={invitation.expired ? 'expired' : 'invited'}
@@ -64,8 +65,11 @@ export function InvitationItem({ invitation, busy, onBusy, onRefused }: Props) {
                         {invitation.invitedBy &&
                             ` · Invited by ${invitation.invitedBy}`}
                         {invitation.expired
-                            ? ` · The link stopped working on ${invitation.expiresAt}`
-                            : ` · The link works until ${invitation.expiresAt}`}
+                            ? ' · The link stopped working '
+                            : ' · The link works until '}
+                        <time dateTime={invitation.expiresAt}>
+                            {friendlyDateInSentence(invitation.expiresAt)}
+                        </time>
                     </span>
                 </p>
 

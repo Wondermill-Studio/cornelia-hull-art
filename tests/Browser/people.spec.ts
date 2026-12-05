@@ -152,6 +152,11 @@ test.describe('journeys', () => {
             expect(text).toContain('Inviting Owner');
             expect(text).toMatch(/editor/i);
             const link = linkIn(text, '/invitation/');
+            // The link starts with the site's own address (APP_URL, pinned
+            // by App\Support\SiteAddress), whatever host the request used.
+            // Checked as true or false, so a failure never prints the token.
+            const site = String(test.info().project.use.baseURL);
+            expect(text.includes(`${site}/invitation/`)).toBe(true);
 
             const hers = await freshPage(browser);
             const herProblems = watchForProblems(hers);

@@ -15,6 +15,7 @@ use App\Models\Invitation;
 use App\Models\User;
 use App\Notifications\InvitationToStudio;
 use App\Security\LinkToken;
+use App\Security\OpenedLink;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\ReadsStoredSessions;
 use Tests\TestCase;
 
 /**
@@ -34,6 +36,7 @@ use Tests\TestCase;
  */
 class InvitationsTest extends TestCase
 {
+    use ReadsStoredSessions;
     use RefreshDatabase;
 
     private const PASSWORD = 'a-new-long-password';
@@ -198,7 +201,7 @@ class InvitationsTest extends TestCase
             ->assertHeader('Referrer-Policy', 'no-referrer');
 
         // The session keeps the hash, never the token.
-        $this->assertSame(LinkToken::hash($token), session('invitation_link'));
+        $this->assertSame(LinkToken::hash($token), session('invitation_link')['hash'] ?? null);
         $this->assertStringNotContainsString($token, (string) json_encode(session()->all()));
 
         $response = $this->get(route('invitation.show'))
@@ -534,12 +537,153 @@ class InvitationsTest extends TestCase
             ->missing('email'));
 
         // Even with the link opened before signing in.
-        $this->withSession(['invitation_link' => Invitation::query()->sole()->token_hash])
+        $this->withSession(['invitation_link' => ['hash' => Invitation::query()->sole()->token_hash, 'opened_at' => now()->getTimestamp()]])
             ->post(route('invitation.accept'), ['password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD])
             ->assertRedirect(route('invitation.show'));
 
         $this->assertAuthenticatedAs($owner);
         $this->assertSame(0, User::query()->where('email', 'ada@example.com')->count());
+    }
+
+    // Sessions: fixation and the hour after opening.
+
+    public function test_a_session_planted_before_the_link_is_opened_cannot_accept_the_invitation(): void
+    {
+        config(['session.driver' => 'database']);
+        $owner = User::factory()->owner()->create();
+        $link = $this->invite('ada@example.com', UserRole::Owner, $owner);
+
+        // Someone gets a valid session cookie of their own and plants it in
+        // her browser (a sibling subdomain, or a plain-HTTP answer).
+        $planted = $this->get(route('login'))->getCookie(config('session.cookie'))?->getValue();
+        $this->assertIsString($planted);
+        $this->assertTrue(DB::table('sessions')->where('id', $planted)->exists());
+
+        // She opens her link with it: the session gets a new id, the
+        // planted one is destroyed.
+        $this->app['session']->driver()->flush();
+        $opened = $this->withCookie(config('session.cookie'), $planted)->get($link)->assertRedirect(route('invitation.show'));
+        $hers = $opened->getCookie(config('session.cookie'))?->getValue();
+        $this->assertIsString($hers);
+        $this->assertNotSame($planted, $hers);
+        $this->assertFalse(DB::table('sessions')->where('id', $planted)->exists());
+
+        // Whoever still holds the planted cookie can accept nothing.
+        $this->app['session']->driver()->flush();
+        $this->withCookie(config('session.cookie'), $planted)
+            ->post(route('invitation.accept'), ['password' => 'attacker-chosen-password', 'password_confirmation' => 'attacker-chosen-password'])
+            ->assertRedirect(route('invitation.show'));
+        $this->assertDatabaseMissing('users', ['email' => 'ada@example.com']);
+        $this->assertGuest();
+
+        // She, with hers, can.
+        $this->app['session']->driver()->flush();
+        $this->withCookie(config('session.cookie'), $hers)
+            ->post(route('invitation.accept'), ['password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD])
+            ->assertRedirect(route('studio.secure-account'));
+        $this->assertDatabaseHas('users', ['email' => 'ada@example.com']);
+    }
+
+    public function test_accepting_gives_the_session_a_new_id(): void
+    {
+        config(['session.driver' => 'database']);
+        $link = $this->invite();
+
+        $opened = $this->get($link)->getCookie(config('session.cookie'))?->getValue();
+        $this->assertIsString($opened);
+        $this->assertTrue(DB::table('sessions')->where('id', $opened)->exists());
+
+        $this->app['session']->driver()->flush();
+        $accepted = $this->withCookie(config('session.cookie'), $opened)
+            ->post(route('invitation.accept'), ['password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD])
+            ->assertRedirect(route('studio.secure-account'));
+        $signedIn = $accepted->getCookie(config('session.cookie'))?->getValue();
+
+        $this->assertIsString($signedIn);
+        $this->assertNotSame($opened, $signedIn);
+        $this->assertFalse(DB::table('sessions')->where('id', $opened)->exists(), 'The session that opened the link lives on.');
+        $this->assertSame(
+            User::query()->where('email', 'ada@example.com')->value('id'),
+            DB::table('sessions')->where('id', $signedIn)->value('user_id'),
+        );
+    }
+
+    public function test_an_opened_link_is_good_for_an_hour_in_that_browser(): void
+    {
+        $this->get($this->invite());
+
+        $this->travel(OpenedLink::MINUTES + 1)->minutes();
+
+        $this->get(route('invitation.show'))->assertInertia(fn (Assert $page) => $page->component('auth/link-unusable'));
+        $this->post(route('invitation.accept'), ['password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD])
+            ->assertRedirect(route('invitation.show'));
+        $this->assertSame(0, User::query()->where('email', 'ada@example.com')->count());
+
+        // Opened again, it works: the invitation itself is still live.
+        $this->flushSession();
+        Invitation::query()->update(['expires_at' => now()->addHour()]);
+        $this->accept($this->linkSentTo('ada@example.com'))->assertRedirect(route('studio.secure-account'));
+    }
+
+    // An expired invitation replaced by a new one.
+
+    public function test_replacing_an_expired_invitation_is_cancelling_it_and_is_logged(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $first = app(InvitePerson::class)($owner, 'Ada', 'ada@example.com', UserRole::Owner);
+        $this->travel(73)->hours();
+
+        app(InvitePerson::class)($owner, 'Ada', 'ada@example.com', UserRole::Editor);
+
+        $this->assertNotNull($first->fresh()?->cancelled_at);
+        $entry = ActivityLogEntry::query()->where('action', ActivityAction::InvitationCancelled)->sole();
+        $this->assertSame($owner->id, $entry->user_id);
+        $this->assertSame($first->id, $entry->subject_id);
+        $this->assertStringContainsString('expired, replaced by a new invitation', $entry->summary);
+    }
+
+    public function test_an_administrator_cannot_close_an_expired_invitation_to_be_an_owner_by_inviting_the_address(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $admin = User::factory()->administrator()->create();
+        $ownersInvitation = app(InvitePerson::class)($owner, 'Second Owner', 'second@example.com', UserRole::Owner);
+        $ownersInvitation->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('studio.people.invitations.store'), ['name' => 'Second Owner', 'email' => 'second@example.com', 'role' => 'editor'])
+            ->assertSessionHasErrors(['email' => 'This address has an earlier invitation that has expired, and you cannot replace it. Only an owner can change an invitation to be an owner.']);
+
+        $this->assertNull($ownersInvitation->fresh()?->cancelled_at, 'The administrator closed an invitation to be an owner.');
+        $this->assertSame(1, Invitation::query()->count());
+        $this->assertSame(0, ActivityLogEntry::query()->where('action', ActivityAction::InvitationCancelled)->count());
+    }
+
+    // The address taken in the very instant of accepting.
+
+    public function test_an_address_taken_in_the_same_instant_gets_the_link_cannot_be_used_page(): void
+    {
+        $link = $this->invite();
+        $this->get($link);
+
+        // Another account takes the address after the check and before the
+        // insert (an email change confirmed at that instant): the unique
+        // index refuses the insert.
+        $taken = false;
+        User::creating(function (User $creating) use (&$taken): void {
+            if (! $taken && $creating->email === 'ada@example.com') {
+                $taken = true;
+                DB::table('users')->insert(['name' => 'Someone Else', 'email' => 'ada@example.com', 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+
+        $this->post(route('invitation.accept'), ['password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD])
+            ->assertRedirect(route('invitation.show'));
+
+        $this->assertTrue($taken);
+        $this->assertGuest();
+        $this->assertNull(Invitation::query()->sole()->accepted_at);
+        $this->assertSame(0, ActivityLogEntry::query()->where('action', ActivityAction::InvitationAccepted)->count());
     }
 
     // Limits and secrets.
@@ -574,7 +718,7 @@ class InvitationsTest extends TestCase
         Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged): void {
             $logged[] = $event->message.json_encode($event->context);
         });
-        config(['session.driver' => 'database']);
+        $this->storeSessionsInDatabase();
 
         $owner = User::factory()->owner()->create();
         $link = $this->invite(inviter: $owner);
@@ -592,7 +736,7 @@ class InvitationsTest extends TestCase
         foreach ([
             'invitations' => DB::table('invitations')->get()->toJson(),
             'activity log' => ActivityLogEntry::query()->get()->toJson(),
-            'sessions' => DB::table('sessions')->get()->toJson(),
+            'sessions' => $this->storedSessions(),
             'accept page' => (string) $page->getContent(),
             'set-up page' => (string) $setUp->getContent(),
             'People' => (string) $people->getContent(),

@@ -21,7 +21,9 @@ use Illuminate\Validation\ValidationException;
  * Refused when the address already has an account, or already has an
  * invitation whose link still works (one at a time per address; the list
  * offers "Send again" instead). An earlier invitation to the address whose
- * link has expired is closed, so the list shows only the new one.
+ * link has expired is closed (cancelled, and logged as such), so the list
+ * shows only the new one; that needs UserPolicy::cancelInvitation for each,
+ * and the invitation is refused, in words, if it is not allowed.
  *
  * No account is made until the invitation is accepted
  * (AcceptInvitation). The email carries the only copy of the link's token;
@@ -57,8 +59,30 @@ final class InvitePerson
                 ]);
             }
 
-            // Expired ones are closed: their links already do nothing.
-            $pending->each(fn (Invitation $earlier) => $earlier->forceFill(['cancelled_at' => now(), 'token_hash' => null])->save());
+            // Expired ones are closed, so the list shows only the new one.
+            // Closing is cancelling, so it needs the same right
+            // (UserPolicy::cancelInvitation: an administrator cannot close
+            // an invitation to be an owner) and is logged as such.
+            foreach ($pending as $earlier) {
+                $decision = Gate::forUser($actor)->inspect('cancelInvitation', [User::class, $earlier]);
+
+                if ($decision->denied()) {
+                    throw ValidationException::withMessages([
+                        'email' => [__('This address has an earlier invitation that has expired, and you cannot replace it. :reason', ['reason' => $decision->message()])],
+                    ]);
+                }
+            }
+
+            foreach ($pending as $earlier) {
+                $earlier->forceFill(['cancelled_at' => now(), 'token_hash' => null])->save();
+
+                ActivityRecorder::record(
+                    ActivityAction::InvitationCancelled,
+                    $earlier,
+                    sprintf('%s (%s), expired, replaced by a new invitation', $earlier->name, $earlier->email),
+                    $actor,
+                );
+            }
 
             $invitation = new Invitation;
             $invitation->forceFill([

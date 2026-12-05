@@ -12,7 +12,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Invitation;
 use App\Models\SetUpLink;
 use App\Models\User;
-use App\Notifications\LinkExpiry;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response as Decision;
@@ -61,7 +60,7 @@ class PeopleController extends Controller
                 'roleLabel' => $invitation->role->label(),
                 'invitedBy' => $invitation->inviter?->name,
                 'sentAt' => $invitation->sent_at->toIso8601String(),
-                'expiresAt' => LinkExpiry::words($invitation->expires_at),
+                'expiresAt' => $invitation->expires_at->toIso8601String(),
                 'expired' => $invitation->isExpired(),
                 'resend' => $this->decision($gate->inspect('resendInvitation', [User::class, $invitation])),
                 'cancel' => $this->decision($gate->inspect('cancelInvitation', [User::class, $invitation])),
@@ -145,7 +144,7 @@ class PeopleController extends Controller
             'disabled' => $person->isDisabled(),
             'twoFactor' => $twoFactor,
             'setUpLink' => $twoFactor || $link === null ? null : [
-                'expiresAt' => LinkExpiry::words($link->expires_at),
+                'expiresAt' => $link->expires_at->toIso8601String(),
                 'expired' => $link->expires_at->isPast(),
             ],
             'isYou' => $actor->is($person),

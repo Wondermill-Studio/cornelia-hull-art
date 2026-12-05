@@ -30,11 +30,11 @@ final class TwoFactorWasReset extends Notification
     {
         return (new MailMessage)
             ->subject(__('Your studio sign-in has been reset'))
-            ->line(__('The owner of the site has reset the second step of your sign-in to the studio.'))
-            ->line(__('Your password has not changed. To sign in again, open the link below on your own computer, then sign in with your password. You will then be asked to set up a passkey or an authenticator app.'))
+            ->line(MailText::line('The owner of the site has reset the second step of your sign-in to the studio.'))
+            ->line(MailText::line('Your password has not changed. To sign in again, open the link below on your own computer, then sign in with your password. You will then be asked to set up a passkey or an authenticator app.'))
             ->action(__('Set up my sign-in'), $this->link)
-            ->line(__('The link works once, until :time.', ['time' => LinkExpiry::words($this->expiresAt)]))
-            ->line(__('You have been signed out everywhere, and your trusted devices have been forgotten.'))
-            ->line(__('If you did not ask for this, tell the owner of the site straight away.'));
+            ->line(MailText::line('The link works once, until :time.', ['time' => LinkExpiry::words($this->expiresAt)]))
+            ->line(MailText::line('You have been signed out everywhere, and your trusted devices have been forgotten.'))
+            ->line(MailText::line('If you did not ask for this, tell the owner of the site straight away.'));
     }
 }

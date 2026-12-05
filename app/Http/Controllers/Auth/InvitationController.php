@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Invitation;
 use App\Notifications\LinkExpiry;
 use App\Security\LinkToken;
+use App\Security\OpenedLink;
 use App\Security\PendingSignIn;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,8 +24,9 @@ use Inertia\Response;
  * "Accounts"). Outside the studio: whoever opens it has no account yet.
  *
  * 1. open(): the emailed address, /invitation/{token}. It looks nothing up.
- *    It keeps only the token's hash in this browser's session (never the
- *    token) and at once redirects to /invitation, so the token leaves the
+ *    It gives the session a new id, then keeps only the token's hash in it
+ *    (never the token), for an hour (OpenedLink), and at once redirects to
+ *    /invitation, so the token leaves the
  *    address bar and history and is never sent on as a referrer. Every
  *    token, good or bad, gets this same answer.
  * 2. show(): /invitation. If the hash names an invitation that can be
@@ -56,7 +58,10 @@ class InvitationController extends Controller
     public function open(Request $request, string $token): RedirectResponse
     {
         if ($request->user() === null) {
-            $request->session()->put(self::SESSION_KEY, LinkToken::hashIfWellFormed($token));
+            // A new session id first (OpenedLink): a session planted in this
+            // browser beforehand gains nothing. Done for every token, good
+            // or bad, so the answer does not differ.
+            OpenedLink::remember($request, self::SESSION_KEY, (string) LinkToken::hashIfWellFormed($token));
         }
 
         return self::private(to_route('invitation.show', status: 303));
@@ -101,7 +106,7 @@ class InvitationController extends Controller
             return to_route('invitation.show');
         }
 
-        $request->session()->forget(self::SESSION_KEY);
+        OpenedLink::forget($request, self::SESSION_KEY);
         PendingSignIn::forget($request);
 
         Auth::guard('web')->login($user);
@@ -115,9 +120,9 @@ class InvitationController extends Controller
 
     private function hash(Request $request): ?string
     {
-        $hash = $request->session()->get(self::SESSION_KEY);
+        $hash = OpenedLink::recall($request, self::SESSION_KEY);
 
-        return is_string($hash) ? $hash : null;
+        return $hash === '' ? null : $hash;
     }
 
     /**

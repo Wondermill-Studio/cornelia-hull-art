@@ -11,7 +11,10 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Re-enables a disabled person: checked by UserPolicy::enable under the
  * people lock; logged. They sign in again from scratch: nothing that was
- * revoked when they were disabled comes back.
+ * revoked when they were disabled comes back, sessions, trusted devices
+ * and set-up link alike (DisablePerson). Someone who had not finished
+ * setting up their sign-in needs a new set-up link from an owner ("Send a
+ * new set-up link" in People).
  */
 final class EnablePerson
 {

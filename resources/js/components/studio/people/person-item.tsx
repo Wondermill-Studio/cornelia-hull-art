@@ -15,6 +15,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { friendlyDateInSentence } from '@/lib/friendly-date';
 import {
     disable,
     enable,
@@ -82,7 +83,7 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
           ? 'Two-factor sign-in is not set up yet'
           : person.setUpLink.expired
             ? 'Two-factor sign-in is not set up yet. Their set-up link has expired'
-            : `Two-factor sign-in is not set up yet. Their set-up link works until ${person.setUpLink.expiresAt}`;
+            : `Two-factor sign-in is not set up yet. Their set-up link works until ${friendlyDateInSentence(person.setUpLink.expiresAt)}`;
 
     return (
         <ItemListRow
@@ -97,7 +98,7 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
                     )}
                 </>
             }
-            meta={<span className="break-all">{person.email}</span>}
+            meta={<span className="wrap-anywhere">{person.email}</span>}
             aside={
                 <PersonStateLabel
                     state={person.disabled ? 'disabled' : 'active'}

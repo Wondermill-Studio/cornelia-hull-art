@@ -207,6 +207,35 @@ class EmailChangeTest extends TestCase
         $this->assertSame('old@example.com', $user->fresh()?->email);
     }
 
+    public function test_an_address_taken_in_the_same_instant_gets_the_same_plain_answer(): void
+    {
+        Notification::fake();
+        $user = User::factory()->editor()->create(['email' => 'old@example.com']);
+        $this->requestChange($user, 'wanted@example.com');
+        $link = $this->linkFromEmail();
+
+        // Another account takes the address after the check and before the
+        // save (an invitation accepted at that instant): the unique index
+        // refuses the save.
+        $taken = false;
+        User::updating(function (User $changing) use (&$taken): void {
+            if (! $taken && $changing->email === 'wanted@example.com') {
+                $taken = true;
+                DB::table('users')->insert(['name' => 'Someone Else', 'email' => 'wanted@example.com', 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+
+        // Not a server error: back to her account page with the answer an
+        // address taken a moment sooner gets (EmailController::confirm).
+        $this->actingAs($user)->get($link)->assertRedirect(route('profile.edit'));
+        $this->assertSame(0, ActivityLogEntry::query()->where('action', ActivityAction::EmailChanged)->count());
+
+        // (The row the listener inserted was inside the same transaction, so
+        // it went with the rollback; a real one would be another request's.)
+        $this->assertTrue($taken);
+        $this->assertSame('old@example.com', $user->fresh()?->email);
+    }
+
     public function test_asking_needs_fresh_authentication_and_a_real_new_address(): void
     {
         Notification::fake();

@@ -6,6 +6,7 @@ use App\Enums\ActivityAction;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Support\ActivityRecorder;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
  * Turns an invitation into an account (plan section 9, "Accounts"), from the
@@ -43,12 +44,21 @@ final class AcceptInvitation
             }
 
             $user = new User;
-            $user->forceFill([
-                'name' => $invitation->name,
-                'email' => $invitation->email,
-                'password' => $password,
-                'email_verified_at' => now(),
-            ])->save();
+
+            try {
+                $user->forceFill([
+                    'name' => $invitation->name,
+                    'email' => $invitation->email,
+                    'password' => $password,
+                    'email_verified_at' => now(),
+                ])->save();
+            } catch (UniqueConstraintViolationException) {
+                // Someone confirmed a change of their own address to this
+                // one in the same instant (EmailChange does not take the
+                // people lock). The address is taken: the invitation cannot
+                // be used, as if the address had been taken a moment sooner.
+                throw new InvitationCannotBeUsed;
+            }
             $user->syncRoles([$invitation->role->value]);
 
             $invitation->forceFill([

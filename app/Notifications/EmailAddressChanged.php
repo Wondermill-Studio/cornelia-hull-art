@@ -26,8 +26,8 @@ final class EmailAddressChanged extends Notification
     {
         return (new MailMessage)
             ->subject(__('Your studio email address has changed'))
-            ->line(__('The email address you sign in to the studio with is now :email. This address is no longer used for your account.', ['email' => $this->newEmail]))
-            ->line(__('You have been signed out everywhere else, and your trusted devices have been forgotten.'))
-            ->line(__('If this was not you, tell the owner of the site straight away.'));
+            ->line(MailText::line('The email address you sign in to the studio with is now :email. This address is no longer used for your account.', ['email' => $this->newEmail]))
+            ->line(MailText::line('You have been signed out everywhere else, and your trusted devices have been forgotten.'))
+            ->line(MailText::line('If this was not you, tell the owner of the site straight away.'));
     }
 }

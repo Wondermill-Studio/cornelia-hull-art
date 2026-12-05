@@ -36,12 +36,12 @@ final class InvitationToStudio extends Notification
 
         return (new MailMessage)
             ->subject(__('You are invited to the :site studio', ['site' => $site]))
-            ->greeting(__('Hello :name,', ['name' => $this->name]))
-            ->line(__(':inviter has invited you to the studio of the :site website, where its pictures and pages are looked after.', [
+            ->greeting(MailText::line('Hello :name,', ['name' => $this->name]))
+            ->line(MailText::line(':inviter has invited you to the studio of the :site website, where its pictures and pages are looked after.', [
                 'inviter' => $this->inviter,
                 'site' => $site,
             ]))
-            ->line(__('You are invited as :role. :what', [
+            ->line(MailText::line('You are invited as :role. :what', [
                 'role' => match ($this->role) {
                     UserRole::Owner => 'an owner',
                     UserRole::Administrator => 'an administrator',
@@ -53,9 +53,9 @@ final class InvitationToStudio extends Notification
                     UserRole::Editor => __('You will be able to add and change artwork and pages.'),
                 },
             ]))
-            ->line(__('Open the link to choose your password. Then you will set up a second step for signing in, a passkey or an authenticator app, to keep your account safe.'))
+            ->line(MailText::line('Open the link to choose your password. Then you will set up a second step for signing in, a passkey or an authenticator app, to keep your account safe.'))
             ->action(__('Choose my password'), $this->link)
-            ->line(__('The link works once, until :time.', ['time' => LinkExpiry::words($this->expiresAt)]))
-            ->line(__('If you were not expecting this, you can ignore this email. Nothing happens unless the link is used.'));
+            ->line(MailText::line('The link works once, until :time.', ['time' => LinkExpiry::words($this->expiresAt)]))
+            ->line(MailText::line('If you were not expecting this, you can ignore this email. Nothing happens unless the link is used.'));
     }
 }

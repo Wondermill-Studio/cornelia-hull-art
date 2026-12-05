@@ -25,7 +25,8 @@ use Illuminate\Http\Request;
  *    If it names a live link of an enabled account, this browser's session
  *    remembers the link's hash and when it was opened. Opening changes
  *    nothing in the database, so a mail scanner that follows the link uses
- *    nothing up.
+ *    nothing up. The session gets a new id before it is remembered
+ *    (OpenedLink), so a session planted in the browser gains nothing.
  * 3. claim(): password sign-in of an account with no second factor
  *    (App\Actions\Fortify\RedirectIfTwoFactorAuthenticatable), after the
  *    password has been checked. It succeeds only if this session opened, in
@@ -48,7 +49,7 @@ final class SetUpLinks
     public const HOURS = 72;
 
     /** How long after opening the link this browser may sign in with it. */
-    public const SESSION_MINUTES = 60;
+    public const SESSION_MINUTES = OpenedLink::MINUTES;
 
     public const REFUSED = 'This account has not finished setting up its sign-in. Open the set-up link we emailed you, then sign in here. If the link has expired, ask the studio owner to send you a new one.';
 
@@ -88,7 +89,9 @@ final class SetUpLinks
             ->exists();
 
         if ($live) {
-            $request->session()->put(self::SESSION_KEY, ['hash' => $hash, 'opened_at' => now()->getTimestamp()]);
+            // A new session id first (OpenedLink): a session planted in
+            // this browser beforehand gains nothing.
+            OpenedLink::remember($request, self::SESSION_KEY, (string) $hash);
         }
 
         return $live;
@@ -101,18 +104,15 @@ final class SetUpLinks
      */
     public static function claim(Request $request, User $user): bool
     {
-        $opened = $request->session()->get(self::SESSION_KEY);
+        $hash = OpenedLink::recall($request, self::SESSION_KEY);
 
-        if (! is_array($opened)
-            || ! is_string($opened['hash'] ?? null)
-            || ! is_int($opened['opened_at'] ?? null)
-            || now()->getTimestamp() - $opened['opened_at'] > self::SESSION_MINUTES * 60) {
+        if ($hash === null) {
             return false;
         }
 
         $claimed = SetUpLink::query()
             ->where('user_id', $user->getKey())
-            ->where('token_hash', $opened['hash'])
+            ->where('token_hash', $hash)
             ->where('expires_at', '>', now())
             ->delete();
 
@@ -120,7 +120,7 @@ final class SetUpLinks
             return false;
         }
 
-        $request->session()->forget(self::SESSION_KEY);
+        OpenedLink::forget($request, self::SESSION_KEY);
 
         return true;
     }

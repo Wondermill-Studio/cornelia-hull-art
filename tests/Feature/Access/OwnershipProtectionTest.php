@@ -2,17 +2,29 @@
 
 namespace Tests\Feature\Access;
 
+use App\Actions\Account\ResetTwoFactor;
+use App\Actions\People\AcceptInvitation;
+use App\Actions\People\CancelInvitation;
 use App\Actions\People\ChangeRole;
 use App\Actions\People\DisablePerson;
 use App\Actions\People\EnablePerson;
+use App\Actions\People\InvitePerson;
+use App\Actions\People\ResendInvitation;
+use App\Actions\People\SendSetUpLink;
 use App\Enums\ActivityAction;
 use App\Enums\UserRole;
 use App\Models\ActivityLogEntry;
+use App\Models\Invitation;
 use App\Models\User;
+use App\Security\LinkToken;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use LogicException;
 use Tests\TestCase;
 
@@ -301,26 +313,82 @@ class OwnershipProtectionTest extends TestCase
         $this->assertSame(1, User::query()->enabledOwners()->count());
     }
 
-    public function test_changes_to_people_take_the_people_lock_inside_a_transaction(): void
+    /**
+     * Every action that changes people takes the people lock first, inside
+     * its transaction: roles, disabling and enabling, inviting, sending an
+     * invitation again, cancelling one, accepting one, resetting two-factor
+     * sign-in and sending a set-up link.
+     */
+    public function test_every_change_to_people_takes_the_people_lock_first_inside_a_transaction(): void
     {
+        Notification::fake();
         $owner = User::factory()->owner()->create();
-        $admin = User::factory()->administrator()->create();
 
-        $queries = [];
-        DB::listen(function ($query) use (&$queries) {
-            $queries[] = ['sql' => $query->sql, 'level' => DB::transactionLevel()];
-        });
-        $outerLevel = DB::transactionLevel();
+        $actions = [
+            'change a role' => function () use ($owner): Closure {
+                $admin = User::factory()->administrator()->create();
 
-        app(ChangeRole::class)($owner, $admin, UserRole::Editor);
+                return fn () => app(ChangeRole::class)($owner, $admin, UserRole::Editor);
+            },
+            'disable' => function () use ($owner): Closure {
+                $editor = User::factory()->editor()->create();
 
-        $locks = array_values(array_filter(
-            $queries,
-            fn (array $q) => str_contains($q['sql'], 'from `roles`') && str_contains($q['sql'], 'for update'),
-        ));
-        $this->assertNotEmpty($locks, 'ChangeRole did not lock the owner role row.');
-        $this->assertGreaterThan($outerLevel, $locks[0]['level'], 'The lock was not taken inside a transaction.');
-        $this->assertSame($locks[0], array_values(array_filter($queries, fn (array $q) => $q['level'] > $outerLevel))[0], 'The lock must be the first thing the transaction does.');
+                return fn () => app(DisablePerson::class)($owner, $editor);
+            },
+            'enable' => function () use ($owner): Closure {
+                $editor = User::factory()->editor()->disabled()->create();
+
+                return fn () => app(EnablePerson::class)($owner, $editor);
+            },
+            'invite' => fn (): Closure => fn () => app(InvitePerson::class)($owner, 'Ada', 'invite-'.Str::random(8).'@example.com', UserRole::Editor),
+            'send an invitation again' => function () use ($owner): Closure {
+                $invitation = Invitation::factory()->withToken(LinkToken::generate())->create(['invited_by' => $owner->id]);
+
+                return fn () => app(ResendInvitation::class)($owner, $invitation);
+            },
+            'cancel an invitation' => function () use ($owner): Closure {
+                $invitation = Invitation::factory()->withToken(LinkToken::generate())->create(['invited_by' => $owner->id]);
+
+                return fn () => app(CancelInvitation::class)($owner, $invitation);
+            },
+            'accept an invitation' => function () use ($owner): Closure {
+                $token = LinkToken::generate();
+                Invitation::factory()->withToken($token)->create(['invited_by' => $owner->id]);
+                $hash = LinkToken::hash($token);
+
+                return fn () => app(AcceptInvitation::class)($hash, 'a-long-enough-password');
+            },
+            'reset two-factor sign-in' => function () use ($owner): Closure {
+                $editor = User::factory()->editor()->create();
+
+                return fn () => app(ResetTwoFactor::class)($owner, $editor);
+            },
+            'send a set-up link' => function () use ($owner): Closure {
+                $editor = User::factory()->editor()->withoutTwoFactor()->create();
+
+                return fn () => app(SendSetUpLink::class)($owner, $editor);
+            },
+        ];
+
+        foreach ($actions as $name => $prepare) {
+            $action = $prepare();
+
+            $queries = [];
+            DB::listen(function ($query) use (&$queries): void {
+                $queries[] = ['sql' => $query->sql, 'level' => DB::transactionLevel()];
+            });
+            $outerLevel = DB::transactionLevel();
+
+            $action();
+
+            $inside = array_values(array_filter($queries, fn (array $q): bool => $q['level'] > $outerLevel));
+            $this->assertNotEmpty($inside, "{$name}: nothing was done inside a transaction.");
+            $this->assertStringContainsString('from `roles`', $inside[0]['sql'], "{$name}: the first thing done in the transaction was not the lock.");
+            $this->assertStringContainsString('for update', $inside[0]['sql'], "{$name}: the owner role row was read without a lock.");
+
+            // Stop listening: the next action is measured on its own.
+            DB::getEventDispatcher()?->forget(QueryExecuted::class);
+        }
     }
 
     // Nobody can disable themselves.

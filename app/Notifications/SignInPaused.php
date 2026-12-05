@@ -36,15 +36,15 @@ final class SignInPaused extends Notification
         if ($this->kind === 'password') {
             return (new MailMessage)
                 ->subject(__('Too many wrong passwords for your studio account'))
-                ->line(__('Someone typed the wrong password for your studio account many times, so signing in with the password is paused until :until.', ['until' => $until]))
-                ->line(__('You can still sign in with your passkey, or on a computer you have trusted.'))
-                ->line(__('If this was not you, tell the owner of the site.'));
+                ->line(MailText::line('Someone typed the wrong password for your studio account many times, so signing in with the password is paused until :until.', ['until' => $until]))
+                ->line(MailText::line('You can still sign in with your passkey, or on a computer you have trusted.'))
+                ->line(MailText::line('If this was not you, tell the owner of the site.'));
         }
 
         return (new MailMessage)
             ->subject(__('Too many wrong codes for your studio account'))
-            ->line(__('Someone typed your password correctly, then many wrong codes, so signing in with a code is paused until :until.', ['until' => $until]))
-            ->line(__('You can still sign in with your passkey. The owner of the site can also reset your two-factor sign-in.'))
-            ->line(__('If this was not you, someone knows your password. Choose a new one with “Forgot your password?” on the sign-in page; that also ends the pause.'));
+            ->line(MailText::line('Someone typed your password correctly, then many wrong codes, so signing in with a code is paused until :until.', ['until' => $until]))
+            ->line(MailText::line('You can still sign in with your passkey. The owner of the site can also reset your two-factor sign-in.'))
+            ->line(MailText::line('If this was not you, someone knows your password. Choose a new one with “Forgot your password?” on the sign-in page; that also ends the pause.'));
     }
 }

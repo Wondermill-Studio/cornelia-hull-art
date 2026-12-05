@@ -6,6 +6,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Http\Middleware\StartSession;
+use App\Http\Responses\PasswordResetFailure;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,6 +14,7 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession as LaravelStartSession;
 use Illuminate\Session\TokenMismatchException;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -45,6 +47,21 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Never kept as old input after a failed form: the reset form's
+        // token would otherwise be stored in the session.
+        $exceptions->dontFlash(['token']);
+
+        // A failed "Choose a new password" form goes back to the reset page
+        // explicitly: that page's address holds the reset token, so it is
+        // not kept as "the previous address" (App\Http\Middleware\StartSession).
+        $exceptions->render(function (ValidationException $exception, Request $request) {
+            if ($request->routeIs('password.update') && $exception->redirectTo === null) {
+                $exception->redirectTo(PasswordResetFailure::url($request));
+            }
+
+            return null;
+        });
 
         // A save sent after the session expired fails the form-token check
         // before it reaches the sign-in check. Answer it as what it is,

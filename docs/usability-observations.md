@@ -62,6 +62,22 @@ and are used the same way on every screen and in every email.
 16. If she ever sees "That may not have been saved", does she know to
     press Save again?
 
+## For the staging and usability review
+
+Kept on record at the owner's direction (5 December 2026). Not to be built
+as part of closing checkpoint 4.
+
+- **Recovery for a person who uses only a passkey.** She has no recovery
+  codes; today the only way back is the owner's reset.
+- **Passwords.** The owner prefers memorable, sufficiently long
+  passphrases to composition rules. Production currently demands 12 or
+  more characters with capitals, a number and a sign. To be reconsidered
+  before she chooses her password on staging.
+- **Time zones in emails.** Times are given in UTC; they should read in
+  her own time.
+- **Words and onboarding.** The glossary above and the order of the first
+  sign-in are to be judged by watching her.
+
 ## Would need more than new words
 
 Recorded, not built.

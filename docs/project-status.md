@@ -138,7 +138,8 @@ except for the owner's observations of the host.
 - **Not established:** why the test instance's server stalled for about
   four seconds once; two earlier autosave failures on the signed-out
   paths, whose run folders were pruned before they could be examined.
-  Neither has recurred.
+  Neither has recurred. By the owner's direction they are not
+  pursued further unless they recur or new evidence appears.
 - **Two application defects found by the reliability work, fixed**
   (`D-111`, `D-112`): a refused save could be shown as "Saved"; every font
   was downloaded twice. Each has tests that fail on the old code.

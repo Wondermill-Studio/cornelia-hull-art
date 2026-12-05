@@ -123,15 +123,82 @@ at every start and before every reset (see
 ## Accounts
 
 No account is ever seeded. Roles and permissions are created by
-`php artisan db:seed` (safe to repeat). The first owner is created by hand:
+`make seed` (safe to repeat). The first owner is created by hand; everyone
+else is invited from the studio.
 
-```sh
-make shell
-php artisan studio:create-owner
-```
+### Exploring the studio locally
 
-It asks for a name, an email and a password, and refuses to run without a
-terminal. Everyone else is invited from the studio.
+Nothing here resets the database. Do not use `make fresh`: it drops
+everything.
+
+1. **Start the stack and bring the database up to date.**
+
+    ```sh
+    make up
+    make migrate
+    make seed
+    ```
+
+    `make migrate` only adds what is missing. `make seed` adds the roles,
+    the three collections, the four subjects and the two system pages if
+    they are not there.
+
+2. **Create your owner account**, if there is none yet.
+
+    ```sh
+    make shell
+    php artisan studio:create-owner
+    ```
+
+    It asks for a name, an email address and a password in the terminal,
+    and refuses to run without one. It then prints a **set-up link**, good
+    for 72 hours and usable once. The link is shown only there; it is not
+    logged. If it expires, or the account already exists without a second
+    step, `php artisan studio:set-up-link` prints a new one.
+
+3. **Finish setting up how you sign in.** Open the set-up link in your
+   browser, then sign in at
+   <http://corneliahull.localhost:8000/login> with the address and password
+   you chose. The password alone works only in the browser that has just
+   opened the link. You are taken to "Set up a second step for signing
+   in": choose a passkey (Windows Hello, Touch ID or a security key) or an
+   authenticator app. With the app you are shown recovery codes once; keep
+   them.
+
+4. **Mail.** Every email the site sends locally is caught by Mailpit at
+   <http://corneliahull.localhost:8025>: invitations, set-up links after a
+   reset, password resets, and the notices about your account. Nothing
+   leaves the machine. To try an invitation, invite an address from
+   People, open the email in Mailpit and follow its link in a private
+   window.
+
+### Where things are
+
+| Address                    | What                                                   |
+| -------------------------- | ------------------------------------------------------ |
+| `/login`                   | Sign in                                                |
+| `/studio`                  | Studio home                                            |
+| `/studio/pages`            | Pages: edit About and Contact, add, publish, trash     |
+| `/studio/site-settings`    | The look of the site, home page words, subjects        |
+| `/studio/people`           | Invite, roles, turn accounts off, reset a second step  |
+| `/studio/activity`         | Who changed what                                       |
+| `/studio/account/profile`  | My account: name, email address, password, second step |
+| `/studio/reference`        | The studio's form parts, for reference                 |
+| `/styleguide/home?theme=…` | A sample home page in each look (not in production)    |
+
+All under <http://corneliahull.localhost:8000>.
+
+### What works and what does not yet
+
+Usable now: signing in with a password and a code, a trusted device or a
+passkey; pages with rich text, autosave for drafts and explicit Save for
+published pages; site settings and subjects; people and invitations; the
+activity list; My account.
+
+Not built yet, waiting on the hosting checks: adding or editing artwork
+(the Artwork screen is an empty list and "Add a piece" leads nowhere),
+photographs, pictures inside pages, prints. The public site still shows
+the Phase 2 sample pages; it does not yet read pieces from the studio.
 
 ## Checks
 

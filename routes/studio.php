@@ -3,11 +3,14 @@
 use App\Enums\StudioPermission;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Studio\ActivityController;
 use App\Http\Controllers\Studio\ArtworkController;
 use App\Http\Controllers\Studio\HomeController;
 use App\Http\Controllers\Studio\PageController;
 use App\Http\Controllers\Studio\ReferenceController;
 use App\Http\Controllers\Studio\SessionController;
+use App\Http\Controllers\Studio\SiteSettingsController;
+use App\Http\Controllers\Studio\SubjectController;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Routing\RedirectController;
@@ -108,21 +111,36 @@ Route::prefix('studio')
                 ->name('appearance.edit');
         });
 
-        // Placeholders until work packages 10, 11 and 13 build these screens,
-        // so the permission boundary is real and tested now.
-        Route::inertia('site-settings', 'studio/site-settings')
+        // Site settings: the theme, the home page words and the contact email
+        // (one Save), and the gallery's subjects (each change at once).
+        Route::prefix('site-settings')
             ->middleware($needs(StudioPermission::ManageSiteSettings))
-            ->name('studio.site-settings');
+            ->group(function () {
+                Route::get('/', [SiteSettingsController::class, 'show'])->name('studio.site-settings');
+                Route::put('/', [SiteSettingsController::class, 'update'])->name('studio.site-settings.update');
 
-        // Every action in People needs a fresh password or passkey (plan
-        // section 9, "Accounts"): within config('auth.password_timeout').
+                Route::post('subjects', [SubjectController::class, 'store'])->name('studio.site-settings.subjects.store');
+
+                Route::prefix('subjects/{subject}')->whereNumber('subject')->group(function () {
+                    Route::put('/', [SubjectController::class, 'update'])->name('studio.site-settings.subjects.update');
+                    Route::post('move', [SubjectController::class, 'move'])->name('studio.site-settings.subjects.move');
+                    Route::delete('/', [SubjectController::class, 'destroy'])->name('studio.site-settings.subjects.destroy');
+                    Route::post('restore', [SubjectController::class, 'restore'])->withTrashed()->name('studio.site-settings.subjects.restore');
+                });
+            });
+
+        // A placeholder until work package 11 builds People, so the permission
+        // boundary is real and tested now. Every action in People needs a
+        // fresh password or passkey (plan section 9, "Accounts"): within
+        // config('auth.password_timeout').
         Route::prefix('people')
             ->middleware([$needs(StudioPermission::ManagePeople), 'password.confirm'])
             ->group(function () {
                 Route::inertia('/', 'studio/people')->name('studio.people');
             });
 
-        Route::inertia('activity', 'studio/activity')
+        // Who changed what: read-only.
+        Route::get('activity', [ActivityController::class, 'index'])
             ->middleware($needs(StudioPermission::ViewActivity))
             ->name('studio.activity');
     });

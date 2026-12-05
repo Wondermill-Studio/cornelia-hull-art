@@ -20,6 +20,7 @@ final readonly class Theme
     /**
      * @param  'light'|'dark'  $scheme
      * @param  array<string, FontStyles>  $fonts  Family name => weights per style.
+     * @param  string  $headline  The home page headline that goes with the theme.
      */
     public function __construct(
         public string $slug,
@@ -28,6 +29,7 @@ final readonly class Theme
         public string $background,
         public string $description,
         public array $fonts = [],
+        public string $headline = '',
     ) {}
 
     /**
@@ -53,6 +55,7 @@ final readonly class Theme
             background: (string) ($entry['background'] ?? ''),
             description: (string) ($entry['description'] ?? ''),
             fonts: $fonts,
+            headline: (string) ($entry['headline'] ?? ''),
         );
     }
 

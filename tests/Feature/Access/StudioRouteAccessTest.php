@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Http\Middleware\EnsureCanUseStudio;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Models\Page;
+use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Kernel;
@@ -62,6 +63,10 @@ class StudioRouteAccessTest extends TestCase
         'studio.pages.unpublish' => ['page' => 'page'],
         'studio.pages.move-to-trash' => ['page' => 'page'],
         'studio.pages.restore' => ['page' => 'trashed page'],
+        'studio.site-settings.subjects.update' => ['subject' => 'subject'],
+        'studio.site-settings.subjects.move' => ['subject' => 'subject'],
+        'studio.site-settings.subjects.destroy' => ['subject' => 'subject'],
+        'studio.site-settings.subjects.restore' => ['subject' => 'trashed subject'],
     ];
 
     /** @var array<string, Model> */
@@ -88,6 +93,10 @@ class StudioRouteAccessTest extends TestCase
         ],
         'studio.pages.publish' => ['lock_version' => 0],
         'studio.pages.unpublish' => ['lock_version' => 0],
+        'studio.site-settings.update' => ['theme' => 'alpine-dusk', 'home_headline' => 'Changed', 'home_text' => 'Changed', 'contact_email' => 'changed@example.com'],
+        'studio.site-settings.subjects.store' => ['name' => 'Changed by a refused request'],
+        'studio.site-settings.subjects.update' => ['name' => 'Changed by a refused request'],
+        'studio.site-settings.subjects.move' => ['direction' => 'down'],
     ];
 
     private const ROLES = ['owner', 'administrator', 'editor'];
@@ -102,7 +111,8 @@ class StudioRouteAccessTest extends TestCase
             'studio/people', 'studio/activity', 'studio/pages/{page}/edit', 'studio/pages/{page}',
             'studio/pages/{page}/publish', 'studio/pages/{page}/unpublish', 'studio/pages/{page}/restore',
             'studio/pages/trash', 'studio/pages/about', 'studio/session',
-            'studio/signed-in-again'] as $expected) {
+            'studio/signed-in-again', 'studio/site-settings/subjects', 'studio/site-settings/subjects/{subject}',
+            'studio/site-settings/subjects/{subject}/move', 'studio/site-settings/subjects/{subject}/restore'] as $expected) {
             $this->assertContains($expected, $uris);
         }
     }
@@ -332,6 +342,8 @@ class StudioRouteAccessTest extends TestCase
         return $this->records[$kind] ??= match ($kind) {
             'page' => Page::factory()->create(),
             'trashed page' => Page::factory()->trashed()->create(),
+            'subject' => Subject::factory()->create(),
+            'trashed subject' => Subject::factory()->trashed()->create(),
         };
     }
 
@@ -349,6 +361,8 @@ class StudioRouteAccessTest extends TestCase
             'roles' => DB::table('model_has_roles')->orderBy('model_id')->orderBy('role_id')->get()->toJson(),
             'activity' => (string) DB::table('activity_log')->count(),
             'pages' => DB::table('pages')->orderBy('id')->get()->toJson(),
+            'subjects' => DB::table('subjects')->orderBy('id')->get()->toJson(),
+            'settings' => DB::table('settings')->orderBy('key')->get()->toJson(),
         ];
     }
 }

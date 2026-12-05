@@ -47,6 +47,8 @@ export type ItemListRowProps = {
     href?: string;
     /** De-emphasises the title, e.g. for "Untitled piece". */
     placeholderTitle?: boolean;
+    /** Something under the row across its full width, such as a rename form. */
+    children?: ReactNode;
 };
 
 export function ItemListRow({
@@ -55,6 +57,7 @@ export function ItemListRow({
     aside,
     href,
     placeholderTitle = false,
+    children,
 }: ItemListRowProps) {
     const titleClass = cn(
         'text-lg font-semibold',
@@ -88,6 +91,7 @@ export function ItemListRow({
                 )}
             </div>
             {aside && <div className="shrink-0">{aside}</div>}
+            {children && <div className="w-full">{children}</div>}
         </li>
     );
 }

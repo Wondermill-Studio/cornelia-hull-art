@@ -2,10 +2,13 @@
 
 namespace App\Testing;
 
+use App\Enums\ActivityAction;
 use App\Enums\PageStatus;
 use App\Models\Page;
+use App\Support\ActivityRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -27,6 +30,8 @@ final class BrowserFixturesController
             Route::post('pages', [self::class, 'createPage']);
             Route::get('pages/{id}', [self::class, 'showPage'])->whereNumber('id');
             Route::patch('pages/{id}', [self::class, 'changePage'])->whereNumber('id');
+            Route::delete('settings', [self::class, 'resetSettings']);
+            Route::post('activity', [self::class, 'addActivity']);
         });
     }
 
@@ -73,6 +78,36 @@ final class BrowserFixturesController
         $page->fill($request->only(['title', 'intro', 'body', 'meta_description']))->save();
 
         return $this->row($id);
+    }
+
+    /**
+     * Puts every site setting back to what it is before anyone has saved
+     * one: the registry's default theme, the theme's own headline, no words
+     * and no contact email. A test that saves settings (they are shared by
+     * every test, so only one at a time; see tests/Browser/settings-lock.ts)
+     * calls this when it is done.
+     */
+    public function resetSettings(): Response
+    {
+        DB::table('settings')->delete();
+
+        return response()->noContent();
+    }
+
+    /**
+     * Writes lines in the activity log as the system (no person), so a test
+     * can have more than a page of them.
+     */
+    public function addActivity(Request $request): JsonResponse
+    {
+        $count = min(max($request->integer('count', 1), 1), 100);
+        $summary = $request->string('summary', 'Browser test entry')->toString();
+
+        foreach (range(1, $count) as $number) {
+            ActivityRecorder::record(ActivityAction::Created, null, "{$summary} {$number}", actor: null);
+        }
+
+        return new JsonResponse(['added' => $count], 201);
     }
 
     private function row(int $id, int $status = 200): JsonResponse

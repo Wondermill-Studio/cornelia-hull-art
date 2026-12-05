@@ -15,8 +15,8 @@ use InvalidArgumentException;
  * once per request (the container shares one instance per request) and the
  * copy is refreshed whenever a value is written here.
  *
- * Not yet wired into Themes or config/site.php; the Site settings package does
- * that.
+ * Themes::active() reads the theme from here; the default theme is named once,
+ * in config/site.php.
  */
 #[Scoped]
 final class SiteSettings
@@ -72,9 +72,13 @@ final class SiteSettings
         return (string) $this->get(SettingKey::Theme);
     }
 
-    public function homeHeadline(): string
+    /**
+     * The headline typed in Site settings, or null when there is none, in
+     * which case the theme's own is used (Themes::homeHeadline()).
+     */
+    public function homeHeadline(): ?string
     {
-        return (string) $this->get(SettingKey::HomeHeadline);
+        return $this->get(SettingKey::HomeHeadline);
     }
 
     public function homeText(): string

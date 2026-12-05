@@ -5,6 +5,7 @@ namespace Tests\Feature\Catalog;
 use App\Enums\SettingKey;
 use App\Models\Setting;
 use App\Support\SiteSettings;
+use App\Support\Themes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -19,7 +20,7 @@ class SiteSettingsTest extends TestCase
         $settings = new SiteSettings;
 
         $this->assertSame(config('site.default_theme'), $settings->theme());
-        $this->assertSame('Stillness, painted on stone', $settings->homeHeadline());
+        $this->assertNull($settings->homeHeadline(), 'no headline of her own: the theme brings one');
         $this->assertSame('', $settings->homeText());
         $this->assertNull($settings->contactEmail());
     }
@@ -88,8 +89,9 @@ class SiteSettingsTest extends TestCase
             ['theme', null],
             ['theme', ['a']],
             ['theme', 12],
-            ['home_headline', str_repeat('x', 201)],
-            ['home_text', str_repeat('x', 2001)],
+            ['home_headline', str_repeat('x', SettingKey::HomeHeadline->limit() + 1)],
+            ['home_text', str_repeat('x', SettingKey::HomeText->limit() + 1)],
+            ['contact_email', str_repeat('a', 250).'@example.com'],
             ['contact_email', 'not-an-email'],
         ];
 
@@ -139,5 +141,60 @@ class SiteSettingsTest extends TestCase
         ]);
 
         $this->assertSame(config('site.default_theme'), (new SiteSettings)->theme());
+    }
+
+    public function test_words_are_plain_text_and_the_headline_is_one_line(): void
+    {
+        $settings = new SiteSettings;
+
+        $settings->set('home_headline', "  A <b>quiet</b>\n  place  ");
+        $settings->set('home_text', "<script>x()</script>One\r\nTwo");
+
+        $fresh = new SiteSettings;
+        $this->assertSame('A quiet place', $fresh->homeHeadline());
+        $this->assertSame("x()One\nTwo", $fresh->homeText());
+    }
+
+    public function test_an_emptied_headline_goes_back_to_the_themes_own(): void
+    {
+        $settings = app(SiteSettings::class);
+        $settings->set('home_headline', 'Mine');
+        $settings->set('home_headline', '  ');
+
+        $this->assertNull($settings->homeHeadline());
+        $this->assertSame('Stillness, painted on stone', app(Themes::class)->homeHeadline());
+
+        config(['site.default_theme' => 'alpine-dusk']);
+        $this->assertSame('Where the evening light lingers', app(Themes::class)->homeHeadline());
+
+        $settings->set('home_headline', 'Mine');
+        $this->assertSame('Mine', app(Themes::class)->homeHeadline());
+    }
+
+    public function test_the_active_theme_is_the_stored_one_else_the_configured_default(): void
+    {
+        $themes = app(Themes::class);
+        $this->assertSame('misty-lake', $themes->active()->slug);
+
+        app(SiteSettings::class)->set('theme', 'alpine-dusk');
+        $this->assertSame('alpine-dusk', $themes->active()->slug);
+
+        // A stored theme that is no longer registered falls back to the default.
+        DB::table('settings')->where('key', 'theme')->update(['value' => '"retired"']);
+        app(SiteSettings::class)->flush();
+        $this->assertSame('misty-lake', $themes->active()->slug);
+
+        config(['site.default_theme' => 'winter-birches']);
+        $this->assertSame('winter-birches', $themes->active()->slug);
+    }
+
+    public function test_the_default_theme_and_headlines_are_named_in_one_place_each(): void
+    {
+        $this->assertArrayNotHasKey('theme', config('site.defaults'));
+        $this->assertArrayNotHasKey('headline', config('site.defaults'));
+
+        foreach (app(Themes::class)->all() as $theme) {
+            $this->assertNotSame('', $theme->headline, "{$theme->slug} has a headline");
+        }
     }
 }

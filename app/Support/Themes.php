@@ -42,14 +42,26 @@ final class Themes
     }
 
     /**
-     * The theme the site shows to visitors.
-     *
-     * The slug comes from config for now; when site settings arrive this is
-     * the one place to read the stored choice instead. An unknown slug falls
-     * back to the first registered theme so a stale setting never breaks the
-     * site.
+     * The theme the site shows to visitors: the one chosen in Site settings,
+     * else the one config/site.php names as the default. A slug that is no
+     * longer registered (a stale setting) falls through to the default, and
+     * that to the first registered theme, so the site never breaks.
      */
     public function active(): Theme
+    {
+        $chosen = $this->app->make(SiteSettings::class)->theme();
+
+        if (($theme = $this->find($chosen)) !== null) {
+            return $theme;
+        }
+
+        return $this->defaultTheme();
+    }
+
+    /**
+     * The theme config/site.php names as the default, or the first one.
+     */
+    public function defaultTheme(): Theme
     {
         $slug = $this->config->get('site.default_theme');
 
@@ -58,6 +70,15 @@ final class Themes
         }
 
         return $this->first();
+    }
+
+    /**
+     * The headline for the home page: the one typed in Site settings, else
+     * the one that goes with the theme.
+     */
+    public function homeHeadline(?Theme $theme = null): string
+    {
+        return $this->app->make(SiteSettings::class)->homeHeadline() ?? ($theme ?? $this->active())->headline;
     }
 
     /**

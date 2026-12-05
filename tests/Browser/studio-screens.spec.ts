@@ -24,7 +24,10 @@ test('Home lists the drafts and offers only actions that lead somewhere', async 
         .getByRole('listitem');
     await expect(drafts).toHaveCount(3);
     await expect(drafts.nth(0)).toContainText('Sample blue stone');
-    await expect(drafts.nth(0)).toContainText('Changed 20 minutes ago');
+    // Seeded 20 minutes before the run began; a long run reads a few more.
+    await expect(drafts.nth(0)).toContainText(
+        /Changed (20|21|22|23|24) minutes ago/,
+    );
     await expect(drafts.nth(1)).toContainText('Untitled piece');
     await expect(drafts.nth(2)).toContainText('Sample two herons');
 

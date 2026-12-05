@@ -198,8 +198,9 @@ export function Toolbar({
             orderedList: current.isActive('orderedList'),
             blockquote: current.isActive('blockquote'),
             link: current.isActive('link'),
-            canUndo: current.can().undo(),
-            canRedo: current.can().redo(),
+            // The undo/redo commands only exist when that feature is on.
+            canUndo: features.has('undoRedo') && current.can().undo(),
+            canRedo: features.has('undoRedo') && current.can().redo(),
         }),
     });
 

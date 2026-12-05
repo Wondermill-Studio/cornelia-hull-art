@@ -506,25 +506,17 @@ Decisions the steward made that the owner may wish to overrule are
 7. **Launch date:** is there a target?
 8. **Backups:** where should off-host backups go? Needed for Phase 6, and
    informally for staging (`D-077`).
-   8a. **Signing in again in a new tab** (`D-091`): acceptable, or should it
-   happen inside the editor's own tab as the plan first said? Best judged
-   in the usability exercise.
-   8b. **The editor toolbar on a phone:** keep words and four rows; hide the
-   less-used buttons behind "More" on phones; or keep the toolbar in view
-   while writing. To be judged with Cornelia.
-9. **A pull request for CI.** GitHub CI runs only on pull requests and on
-   `main`, so the new browser job cannot be proven until one exists. Open
-   a draft pull request for the phase now, or wait?
-   9a. **Session length** (`D-098`): "Remember me" is gone and a session
-   ends after two hours without use. Longer, or the box back with a short
-   life?
-   9b. **Administrators and administrators** (`D-063`): an administrator can
-   invite further administrators and re-enable one an owner disabled. Limit
-   either to owners?
-   9c. **CI traces:** keep uploading browser traces from the public
-   repository, or stop?
-   9d. **A passkey for Cornelia:** recommended, because a stranger who knows
-   her address can pause password sign-in (`D-099`); a passkey is unaffected.
+9. **Wording** of the sign-in screens and emails: being reviewed for
+   plain language; what needs watching in person goes to the usability
+   exercise.
+
+Decided by the owner on 5 December 2026 and no longer pending: "Remember
+me" and the two-hour session (`D-098`), signing in again in a new tab
+(`D-091`), the page text limit (`D-092`), administrators and
+administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
+(`D-107`), the phone toolbar (`D-108`) and the draft pull request
+(`D-109`).
+
 10. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
     flat US shipping (`D-011`) and our own payment interface rather than an
     open-source one (`D-004`).

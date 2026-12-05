@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { themes } from './support';
 import {
     demoEditor,
     desktopOnly,
@@ -197,4 +198,41 @@ test.describe('rich text formatting', () => {
 
         expect(problems).toEqual([]);
     });
+
+    for (const theme of themes) {
+        test(`keyboard focus shows on a pressed button in ${theme}`, async ({
+            page,
+        }) => {
+            await openDemo(page, theme);
+            const editor = demoEditor(page, 'Default editor');
+
+            // The cursor is in a heading, so Heading is pressed and filled.
+            await editor.textbox.getByText('Morning on the lake').click();
+            await page.keyboard.press('Shift+Tab');
+            await expect(editor.button('Heading')).toBeFocused();
+
+            // The ring must not touch the fill: where the ring colour is the
+            // fill colour (Alpine dusk) it would otherwise disappear. A gap
+            // in a different colour has to sit between them.
+            const { fill, rings } = await editor
+                .button('Heading')
+                .evaluate((element) => {
+                    const style = getComputedStyle(element);
+                    const layers = [
+                        ...style.boxShadow.matchAll(
+                            /([a-z]+\([^)]*\)) 0px 0px 0px ([\d.]+)px/g,
+                        ),
+                    ]
+                        .filter((layer) => Number(layer[2]) > 0)
+                        .sort((a, b) => Number(a[2]) - Number(b[2]))
+                        .map((layer) => layer[1]);
+
+                    return { fill: style.backgroundColor, rings: layers };
+                });
+
+            expect(rings.length).toBeGreaterThanOrEqual(2);
+            expect(rings[0]).not.toBe(fill);
+            expect(rings[0]).not.toBe(rings[1]);
+        });
+    }
 });

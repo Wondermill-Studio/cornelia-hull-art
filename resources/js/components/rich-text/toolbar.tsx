@@ -43,7 +43,7 @@ type ToolbarProps = {
  * the toolbar in every theme.
  */
 const BUTTON_CLASS =
-    'h-11 min-w-11 gap-2 px-3 text-base focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground';
+    'h-11 min-w-11 gap-2 px-3 text-base focus-visible:ring-ring focus-visible:ring-offset-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground';
 
 function shortcut(keys: string): string {
     const isMac =

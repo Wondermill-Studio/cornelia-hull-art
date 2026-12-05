@@ -1,0 +1,238 @@
+<?php
+
+namespace App\Models;
+
+use App\Casts\CleanRichText;
+use App\Enums\Availability;
+use App\Enums\ListingStatus;
+use App\Models\Concerns\HasLockVersion;
+use App\Models\Concerns\HasStableSlug;
+use App\Models\Concerns\TrashesNeverDeletes;
+use Carbon\CarbonInterface;
+use Database\Factories\ArtworkFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+use LogicException;
+
+/**
+ * One piece in the catalog.
+ *
+ * Status, address and first-publication time are changed only by publish(),
+ * unpublish() and archive(), never by mass assignment or as a side effect of
+ * save(). The address (`slug`) is NULL until the first publication, is made
+ * from the title then, and never changes again. `published_at` is likewise set
+ * once. Public code reads pieces only through scopePublished(). The private
+ * note is hidden from serialization, so a model handed to a page never leaks
+ * it; studio code that needs it calls makeVisible('private_note').
+ *
+ * @property int $id
+ * @property int|null $category_id
+ * @property string $title
+ * @property string|null $slug
+ * @property string|null $summary
+ * @property string|null $description Rich text, cleaned on write.
+ * @property ListingStatus $status
+ * @property Availability $availability
+ * @property string|null $year
+ * @property string|null $medium
+ * @property string|null $support
+ * @property string|null $dimensions
+ * @property int|null $price_cents
+ * @property bool $is_featured
+ * @property int|null $sort_order
+ * @property string|null $private_note
+ * @property string|null $source_ref
+ * @property int $lock_version
+ * @property Carbon|null $published_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
+ * @property-read Category|null $category
+ * @property-read Collection<int, Subject> $subjects
+ * @property-read Collection<int, PrintOption> $printOptions
+ */
+#[Fillable([
+    'category_id', 'title', 'summary', 'description', 'availability', 'year', 'medium',
+    'support', 'dimensions', 'price_cents', 'is_featured', 'sort_order', 'private_note',
+])]
+#[Hidden(['private_note'])]
+class Artwork extends Model
+{
+    /** @use HasFactory<ArtworkFactory> */
+    use HasFactory, HasLockVersion, HasStableSlug, TrashesNeverDeletes;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'title' => '',
+        'status' => 'draft',
+        'availability' => 'not_for_sale',
+        'is_featured' => false,
+        'lock_version' => 0,
+    ];
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function casts(): array
+    {
+        return [
+            'description' => CleanRichText::class,
+            'status' => ListingStatus::class,
+            'availability' => Availability::class,
+            'price_cents' => 'integer',
+            'is_featured' => 'boolean',
+            'sort_order' => 'integer',
+            'lock_version' => 'integer',
+            'published_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Artwork $artwork): void {
+            if ($artwork->status === ListingStatus::Published && ($artwork->slug === null || $artwork->published_at === null)) {
+                throw new LogicException('A piece goes on the site with publish(), which gives it its address and first-published time.');
+            }
+
+            if ($artwork->exists && $artwork->isDirty('published_at') && $artwork->getOriginal('published_at') !== null) {
+                throw new LogicException('The first-published time never changes.');
+            }
+        });
+    }
+
+    /**
+     * A draft may be saved before it has a title; an empty title is stored as ''.
+     *
+     * @return Attribute<string, string|null>
+     */
+    protected function title(): Attribute
+    {
+        return Attribute::set(fn (?string $value): string => trim((string) $value));
+    }
+
+    // Relations ------------------------------------------------------------
+
+    /** @return BelongsTo<Category, $this> */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    /** @return BelongsToMany<Subject, $this> */
+    public function subjects(): BelongsToMany
+    {
+        return $this->belongsToMany(Subject::class)->orderBy('subjects.sort_order')->orderBy('subjects.id');
+    }
+
+    /** @return HasMany<PrintOption, $this> */
+    public function printOptions(): HasMany
+    {
+        return $this->hasMany(PrintOption::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    // Scopes ---------------------------------------------------------------
+
+    /**
+     * The only way public code reads pieces: on the site and not in the trash.
+     * Holds even on a query that asked for trashed rows.
+     *
+     * @param  Builder<Artwork>  $query
+     */
+    public function scopePublished(Builder $query): void
+    {
+        $query->where($this->qualifyColumn('status'), ListingStatus::Published)
+            ->whereNull($this->qualifyColumn('deleted_at'));
+    }
+
+    /**
+     * The default order everywhere (D-083): curation position where set, lowest
+     * first and unset last; then most recently first-published; then most
+     * recently created; then newest row, so the order is never ambiguous.
+     *
+     * @param  Builder<Artwork>  $query
+     */
+    public function scopeInDefaultOrder(Builder $query): void
+    {
+        $query->orderByRaw('artworks.sort_order is null')
+            ->orderBy($this->qualifyColumn('sort_order'))
+            ->orderByRaw('artworks.published_at is null')
+            ->orderByDesc($this->qualifyColumn('published_at'))
+            ->orderByDesc($this->qualifyColumn('created_at'))
+            ->orderByDesc($this->qualifyColumn('id'));
+    }
+
+    // Lifecycle ------------------------------------------------------------
+
+    /**
+     * Put the piece on the site. The first time, this also gives it its address
+     * (made from the title now, unique) and its first-published time; neither
+     * changes on later publications. Checking that the piece is complete enough
+     * to publish is the caller's job.
+     *
+     * @param  CarbonInterface|null  $at  The first-published time, if it is not now. Ignored after the first publication.
+     * @param  int|null  $ifVersion  Save only if the stored lock version is still this.
+     */
+    public function publish(?CarbonInterface $at = null, ?int $ifVersion = null): static
+    {
+        if ($this->trashed()) {
+            throw new LogicException('A piece in the trash cannot be published. Restore it first.');
+        }
+
+        if ($this->slug === null) {
+            $this->slug = static::uniqueSlugFor($this->title);
+        }
+
+        if ($this->published_at === null) {
+            $this->setAttribute('published_at', $at ?? now());
+        }
+
+        $this->status = ListingStatus::Published;
+
+        return $this->persist($ifVersion);
+    }
+
+    /**
+     * Take the piece off the site and back to being a draft. Address and
+     * first-published time are kept.
+     */
+    public function unpublish(?int $ifVersion = null): static
+    {
+        $this->status = ListingStatus::Draft;
+
+        return $this->persist($ifVersion);
+    }
+
+    /**
+     * Keep the piece but hide it ("Hidden"). Address and first-published time
+     * are kept.
+     */
+    public function archive(?int $ifVersion = null): static
+    {
+        $this->status = ListingStatus::Archived;
+
+        return $this->persist($ifVersion);
+    }
+
+    private function persist(?int $ifVersion): static
+    {
+        $ifVersion === null ? $this->save() : $this->saveIfVersion($ifVersion);
+
+        return $this;
+    }
+
+    protected function generatesSlugOnCreate(): bool
+    {
+        return false;
+    }
+}

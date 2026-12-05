@@ -9,12 +9,12 @@ to the app image.
 
 The dev stack must be up (`make up`).
 
-| Command | Does |
-| --- | --- |
-| `make e2e` | Runs every browser test on three viewports |
+| Command                                                        | Does                                                                                    |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `make e2e`                                                     | Runs every browser test on three viewports                                              |
 | `make e2e ARGS="tests/Browser/smoke.spec.ts --project=mobile"` | Passes options through to Playwright: a file, a project, `-g "name"`, `--repeat-each=3` |
-| `make screenshots` | Writes a full-page screenshot of each styleguide page, theme and viewport |
-| `make browser-image` | Fetches the browser image if it is missing; the two commands above do this for you |
+| `make screenshots`                                             | Writes a full-page screenshot of each styleguide page, theme and viewport               |
+| `make browser-image`                                           | Fetches the browser image if it is missing; the two commands above do this for you      |
 
 ## How it is set up
 
@@ -41,11 +41,11 @@ The dev stack must be up (`make up`).
 
 Everything generated lands under `storage/app/browser/`, which git ignores:
 
-| Path | Contents |
-| --- | --- |
+| Path                               | Contents                                                              |
+| ---------------------------------- | --------------------------------------------------------------------- |
 | `storage/app/browser/screenshots/` | Output of `make screenshots`, named `{page}--{theme}--{viewport}.png` |
-| `storage/app/browser/results/` | Traces and failure screenshots from the last test run |
-| `storage/app/browser/report/` | HTML report of the last test run; open `index.html` in a browser |
+| `storage/app/browser/results/`     | Traces and failure screenshots from the last test run                 |
+| `storage/app/browser/report/`      | HTML report of the last test run; open `index.html` in a browser      |
 
 To keep a screenshot as durable reference material, copy it deliberately
 into `docs/` and commit it. Do not commit the output folders.
@@ -55,11 +55,11 @@ tests against pages showing real customer data or secrets.
 
 ## Viewports
 
-| Project | Size | Stands for |
-| --- | --- | --- |
-| `desktop` | 1440 × 900 | Laptop and desktop |
-| `tablet` | 820 × 1180 | Tablet, portrait |
-| `mobile` | Pixel 7 (412 × 915, touch) | Phone |
+| Project   | Size                       | Stands for         |
+| --------- | -------------------------- | ------------------ |
+| `desktop` | 1440 × 900                 | Laptop and desktop |
+| `tablet`  | 820 × 1180                 | Tablet, portrait   |
+| `mobile`  | Pixel 7 (412 × 915, touch) | Phone              |
 
 ## Writing tests
 

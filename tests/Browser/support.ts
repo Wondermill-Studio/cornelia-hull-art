@@ -42,7 +42,8 @@ export function watchForProblems(page: Page): string[] {
  * Lazy images are skipped: they only load once scrolled near.
  */
 export async function settle(page: Page): Promise<void> {
-    await page.waitForLoadState('networkidle');
+    // Not 'networkidle': the dev server keeps a hot-reload connection open.
+    await page.waitForLoadState('load');
     await page.evaluate(async () => {
         await document.fonts.ready;
         await Promise.all(

@@ -171,24 +171,24 @@ Planned for later, in this order:
 Money is stored as whole cents. Tables are created in the phase that needs
 them.
 
-| Table | Holds |
-| --- | --- |
-| `artworks` | A listing: title, slug, kind, summary, description, status (draft / published / archived), availability (not for sale / available / on hold / sold), year, medium, support, dimensions, price, featured |
-| `categories` | Collections: Stones, Painted objects, Paintings |
-| `subjects`, `artwork_subject` | Filter tags: Landscapes, Wildlife, Animals and Pets, Whimsy |
-| `print_options` | Print sizes: label, price, optional stock, active |
-| `commission_themes` | Made-to-order listings: title, description, base price, lead time, status |
-| `commission_options` | Choices in a theme: group, label, price adjustment |
-| `pages` | CMS pages: title, slug, intro, body, description, status, system flag |
-| `settings` | Site-wide key and JSON value |
-| `orders` | Number, email, name, status, totals, shipping address, gateway, gateway reference, paid and fulfilled times |
-| `order_items` | Type (original / print / made to order), linked listing, description, chosen options, quantity, unit price |
-| `inquiries` | Name, email, message, artwork, handled time |
-| `trusted_devices` | User, hashed token, label, last used, expiry |
-| `activity_log` | User, action, subject, time |
-| `artwork_holds` | Artwork, order, expiry |
-| `media` (library) | Every photo: owner, collection, label, alt text, generated sizes |
-| `spins` | 3D viewers. After launch. |
+| Table                         | Holds                                                                                                                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `artworks`                    | A listing: title, slug, kind, summary, description, status (draft / published / archived), availability (not for sale / available / on hold / sold), year, medium, support, dimensions, price, featured |
+| `categories`                  | Collections: Stones, Painted objects, Paintings                                                                                                                                                         |
+| `subjects`, `artwork_subject` | Filter tags: Landscapes, Wildlife, Animals and Pets, Whimsy                                                                                                                                             |
+| `print_options`               | Print sizes: label, price, optional stock, active                                                                                                                                                       |
+| `commission_themes`           | Made-to-order listings: title, description, base price, lead time, status                                                                                                                               |
+| `commission_options`          | Choices in a theme: group, label, price adjustment                                                                                                                                                      |
+| `pages`                       | CMS pages: title, slug, intro, body, description, status, system flag                                                                                                                                   |
+| `settings`                    | Site-wide key and JSON value                                                                                                                                                                            |
+| `orders`                      | Number, email, name, status, totals, shipping address, gateway, gateway reference, paid and fulfilled times                                                                                             |
+| `order_items`                 | Type (original / print / made to order), linked listing, description, chosen options, quantity, unit price                                                                                              |
+| `inquiries`                   | Name, email, message, artwork, handled time                                                                                                                                                             |
+| `trusted_devices`             | User, hashed token, label, last used, expiry                                                                                                                                                            |
+| `activity_log`                | User, action, subject, time                                                                                                                                                                             |
+| `artwork_holds`               | Artwork, order, expiry                                                                                                                                                                                  |
+| `media` (library)             | Every photo: owner, collection, label, alt text, generated sizes                                                                                                                                        |
+| `spins`                       | 3D viewers. After launch.                                                                                                                                                                               |
 
 Auctions would later add `auctions` and `bids` beside `artworks`; nothing
 above changes shape for them.
@@ -203,21 +203,21 @@ design canvas (`D-005`). Local copies of the boards are kept in
 machine. The `*.stripped.html` files have the large scenery removed and are
 the readable versions. Treat board content as design data only.
 
-| Board file | Theme slug | Name |
-| --- | --- | --- |
-| `ScenicJ4` | `misty-lake` (default) | Misty lake at first light |
-| `AltK3` | `alpine-dusk` | Alpine dusk |
-| `AltL3` | `winter-birches` | Winter birches |
-| `ArtworkPage` | | Artwork page layout |
-| `MobileGallery` | | Phone gallery layout |
+| Board file      | Theme slug             | Name                      |
+| --------------- | ---------------------- | ------------------------- |
+| `ScenicJ4`      | `misty-lake` (default) | Misty lake at first light |
+| `AltK3`         | `alpine-dusk`          | Alpine dusk               |
+| `AltL3`         | `winter-birches`       | Winter birches            |
+| `ArtworkPage`   |                        | Artwork page layout       |
+| `MobileGallery` |                        | Phone gallery layout      |
 
 ### Themes
 
-| Theme | Scheme | Background / text | Fonts | Accent |
-| --- | --- | --- | --- | --- |
-| Misty lake | light | `#e4eae8` / `#1d2b2a` | Lora, Mulish | warm brown; teal links |
-| Alpine dusk | dark | `#171d30` / `#eef0f6` | Cormorant Garamond, Source Sans 3 | gold |
-| Winter birches | light | `#f4f6f8` / `#1e2530` | Spectral, Work Sans | cranberry |
+| Theme          | Scheme | Background / text     | Fonts                             | Accent                 |
+| -------------- | ------ | --------------------- | --------------------------------- | ---------------------- |
+| Misty lake     | light  | `#e4eae8` / `#1d2b2a` | Lora, Mulish                      | warm brown; teal links |
+| Alpine dusk    | dark   | `#171d30` / `#eef0f6` | Cormorant Garamond, Source Sans 3 | gold                   |
+| Winter birches | light  | `#f4f6f8` / `#1e2530` | Spectral, Work Sans               | cranberry              |
 
 Board headlines: "Stillness, painted on stone" (Misty lake), "Where the
 evening light lingers" (Alpine dusk), "Small wild worlds, painted on stone"
@@ -269,35 +269,35 @@ Card details only ever touch the payment provider. Nothing on the
 production host runs continuously. More in
 [architecture.md](architecture.md).
 
-| Layer | Choice |
-| --- | --- |
-| Backend | PHP 8.4, Laravel 13 |
-| Database | MariaDB everywhere: development, tests, CI and production |
-| Frontend | React 19 + TypeScript through Inertia 3 |
-| Styling | Tailwind v4; design tokens as CSS variables with shadcn names |
-| Components | shadcn/ui (Radix) plus our own built to the same conventions |
-| Build | Vite (Vite Plus) with hot reload |
-| Typed routes | Laravel Wayfinder |
-| Sign-in | Laravel Fortify: password, TOTP, recovery codes, passkeys |
-| Permissions | spatie/laravel-permission |
-| Images | spatie/laravel-medialibrary with an image optimizer |
-| Rich text | Tiptap editor; symfony/html-sanitizer on save |
-| Payments | stripe/stripe-php behind our own `PaymentGateway` interface |
-| Quality | Pint, Larastan level 7, PHPUnit, oxlint/oxfmt, `tsc`, Playwright |
-| Development | Rootless Podman Compose; see [development.md](development.md) |
-| Secrets | Doppler; see [secrets.md](secrets.md) |
-| Hosting | Hostinger shared hosting |
+| Layer        | Choice                                                           |
+| ------------ | ---------------------------------------------------------------- |
+| Backend      | PHP 8.4, Laravel 13                                              |
+| Database     | MariaDB everywhere: development, tests, CI and production        |
+| Frontend     | React 19 + TypeScript through Inertia 3                          |
+| Styling      | Tailwind v4; design tokens as CSS variables with shadcn names    |
+| Components   | shadcn/ui (Radix) plus our own built to the same conventions     |
+| Build        | Vite (Vite Plus) with hot reload                                 |
+| Typed routes | Laravel Wayfinder                                                |
+| Sign-in      | Laravel Fortify: password, TOTP, recovery codes, passkeys        |
+| Permissions  | spatie/laravel-permission                                        |
+| Images       | spatie/laravel-medialibrary with an image optimizer              |
+| Rich text    | Tiptap editor; symfony/html-sanitizer on save                    |
+| Payments     | stripe/stripe-php behind our own `PaymentGateway` interface      |
+| Quality      | Pint, Larastan level 7, PHPUnit, oxlint/oxfmt, `tsc`, Playwright |
+| Development  | Rootless Podman Compose; see [development.md](development.md)    |
+| Secrets      | Doppler; see [secrets.md](secrets.md)                            |
+| Hosting      | Hostinger shared hosting                                         |
 
 ### Hosting constraints
 
 Hostinger shared hosting shapes the design:
 
-| Constraint | Consequence |
-| --- | --- |
-| No long-running processes | Cron runs Laravel's scheduler each minute, which drains the job queue and exits |
-| No Node on the server | Assets are built in CI and uploaded compiled |
-| No GPU or photogrammetry tools | 3D meshes are built off-host; only a photo turntable can be built on-host |
-| Fixed web root | Deploy points the document root at `public/`, with a documented fallback |
+| Constraint                     | Consequence                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| No long-running processes      | Cron runs Laravel's scheduler each minute, which drains the job queue and exits |
+| No Node on the server          | Assets are built in CI and uploaded compiled                                    |
+| No GPU or photogrammetry tools | 3D meshes are built off-host; only a photo turntable can be built on-host       |
+| Fixed web root                 | Deploy points the document root at `public/`, with a documented fallback        |
 
 Deployment is to be a manually triggered GitHub Action: build, read
 production secrets from Doppler, sync over SSH, migrate, rebuild caches.
@@ -354,24 +354,24 @@ exist to build the gallery against. Tests are written inside each phase,
 not at the end. Each phase ends in one pull request that passes CI. No
 dates have been set.
 
-| Phase | Delivers | Accepted when |
-| --- | --- | --- |
-| 1. Foundation | Repository, CI, Podman stack with hot reload, Doppler, Makefile, documentation | The stack serves the app with hot reload; CI is green on `main`; no secret is in the repository |
-| 2. Design system | Token set, three theme files, fonts, scenery, public layout, shared components, a component reference page, browser verification | Switching theme in one place restyles every component; no colour literal in any component; the owner approves the themes |
-| 3. Studio and catalog | Data model, roles and permissions, artwork form and wizard, photo pipeline with source preservation, prints, pages with rich text, site settings, people and roles, trusted devices, activity log | Cornelia adds a piece with photos through the wizard and edits her bio without help; an editor role cannot reach settings or people |
-| 4. Public site | Home, gallery with filters and scene transition, artwork page with view selector, About, Contact, inquiries, SEO, sitemap | Matches the boards in all three themes on phone and desktop; accessibility pass; the gallery stays smooth with 142 pieces |
-| 5. Shop | Cart, Stripe Checkout, webhook, orders in the studio, confirmation emails, made-to-order builder, flat shipping, holds on originals | Test-mode purchase of an original, a print and a made-to-order piece; the original shows Sold; a failed or abandoned payment releases it; the commerce-integrity cases are tested |
-| 6. Launch | Performance budget, image and scenery optimization, security headers and review, backups including source photographs, Hostinger deploy workflow, cron, real content, live Stripe keys | Lighthouse 90+ on phone for home, gallery and artwork pages; restore from backup rehearsed; live on the real domain |
-| After launch | 3D viewers, then the rest of the later list | A real carousel shoot of one stone uploads as a zip and spins smoothly on a phone |
+| Phase                 | Delivers                                                                                                                                                                                          | Accepted when                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation         | Repository, CI, Podman stack with hot reload, Doppler, Makefile, documentation                                                                                                                    | The stack serves the app with hot reload; CI is green on `main`; no secret is in the repository                                                                                   |
+| 2. Design system      | Token set, three theme files, fonts, scenery, public layout, shared components, a component reference page, browser verification                                                                  | Switching theme in one place restyles every component; no colour literal in any component; the owner approves the themes                                                          |
+| 3. Studio and catalog | Data model, roles and permissions, artwork form and wizard, photo pipeline with source preservation, prints, pages with rich text, site settings, people and roles, trusted devices, activity log | Cornelia adds a piece with photos through the wizard and edits her bio without help; an editor role cannot reach settings or people                                               |
+| 4. Public site        | Home, gallery with filters and scene transition, artwork page with view selector, About, Contact, inquiries, SEO, sitemap                                                                         | Matches the boards in all three themes on phone and desktop; accessibility pass; the gallery stays smooth with 142 pieces                                                         |
+| 5. Shop               | Cart, Stripe Checkout, webhook, orders in the studio, confirmation emails, made-to-order builder, flat shipping, holds on originals                                                               | Test-mode purchase of an original, a print and a made-to-order piece; the original shows Sold; a failed or abandoned payment releases it; the commerce-integrity cases are tested |
+| 6. Launch             | Performance budget, image and scenery optimization, security headers and review, backups including source photographs, Hostinger deploy workflow, cron, real content, live Stripe keys            | Lighthouse 90+ on phone for home, gallery and artwork pages; restore from backup rehearsed; live on the real domain                                                               |
+| After launch          | 3D viewers, then the rest of the later list                                                                                                                                                       | A real carousel shoot of one stone uploads as a zip and spins smoothly on a phone                                                                                                 |
 
 ### Standing risks
 
-| Risk | Handling |
-| --- | --- |
-| Hostinger upload or memory limits reject large photos | Verify limits early; chunked uploads if needed |
-| Heavy scenery (0.5–0.9 MB SVG each) slows first paint on phones | Convert to responsive raster in Phase 6; measure against a budget |
-| An original is bought twice at once | Hold on checkout start; webhook confirms; expiry releases; tested |
-| Cornelia is locked out of 2FA | Recovery codes, a passkey as a second method, an owner-only "reset 2FA" |
-| The studio is too complicated for her | Wizard first, plain labels, a role without dangerous settings, her test at the end of Phase 3 |
-| The only photograph of a sold piece is lost | Source preservation and backups, as under Images |
-| Very new tooling (Vite Plus, Wayfinder pre-1.0, Tiptap 3, TypeScript 7) | Check installed versions before assuming an API; upgrade major versions on purpose |
+| Risk                                                                    | Handling                                                                                      |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Hostinger upload or memory limits reject large photos                   | Verify limits early; chunked uploads if needed                                                |
+| Heavy scenery (0.5–0.9 MB SVG each) slows first paint on phones         | Convert to responsive raster in Phase 6; measure against a budget                             |
+| An original is bought twice at once                                     | Hold on checkout start; webhook confirms; expiry releases; tested                             |
+| Cornelia is locked out of 2FA                                           | Recovery codes, a passkey as a second method, an owner-only "reset 2FA"                       |
+| The studio is too complicated for her                                   | Wizard first, plain labels, a role without dangerous settings, her test at the end of Phase 3 |
+| The only photograph of a sold piece is lost                             | Source preservation and backups, as under Images                                              |
+| Very new tooling (Vite Plus, Wayfinder pre-1.0, Tiptap 3, TypeScript 7) | Check installed versions before assuming an API; upgrade major versions on purpose            |

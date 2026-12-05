@@ -38,12 +38,12 @@ yet, so run them before handing work over.
 The repository is the durable record. When your work changes any of these,
 update it in the same branch:
 
-| If you... | Update |
-| --- | --- |
-| Finish, start or block a piece of work; verify something; find a defect | [docs/project-status.md](docs/project-status.md) |
-| Make or change a product or architectural decision | [docs/decisions.md](docs/decisions.md), with who approved it |
-| Change goals, scope, working agreements or phase criteria (owner only) | [docs/project-brief.md](docs/project-brief.md) |
-| Change setup, hosting, secrets, tokens or component interfaces | The matching technical document in `docs/` |
+| If you...                                                               | Update                                                       |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Finish, start or block a piece of work; verify something; find a defect | [docs/project-status.md](docs/project-status.md)             |
+| Make or change a product or architectural decision                      | [docs/decisions.md](docs/decisions.md), with who approved it |
+| Change goals, scope, working agreements or phase criteria (owner only)  | [docs/project-brief.md](docs/project-brief.md)               |
+| Change setup, hosting, secrets, tokens or component interfaces          | The matching technical document in `docs/`                   |
 
 Record only what was actually decided or verified. Do not present an
 inference as the owner's decision.

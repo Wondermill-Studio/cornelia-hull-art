@@ -34,11 +34,11 @@ the browser tests.
 Start with the first three; together they let a newcomer pick the project up
 without any other history.
 
-| Document | Answers |
-| --- | --- |
-| [Project brief](docs/project-brief.md) | What is this for, who is it for, what must it do, how do we work? |
-| [Project status](docs/project-status.md) | Where are we now, what is verified, what is open, what is next? |
-| [Decision register](docs/decisions.md) | What was decided, why, and who approved it? |
+| Document                                 | Answers                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------- |
+| [Project brief](docs/project-brief.md)   | What is this for, who is it for, what must it do, how do we work? |
+| [Project status](docs/project-status.md) | Where are we now, what is verified, what is open, what is next?   |
+| [Decision register](docs/decisions.md)   | What was decided, why, and who approved it?                       |
 
 Technical references:
 

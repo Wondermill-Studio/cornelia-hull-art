@@ -6,6 +6,7 @@ import { PEOPLE_ERROR_BAG } from '@/components/studio/people/person-item';
 import { PersonStateLabel } from '@/components/studio/people/person-state';
 import { Button } from '@/components/ui/button';
 import { friendlyDateInSentence } from '@/lib/friendly-date';
+import { ACTION_NOT_CONFIRMED, submission } from '@/lib/submission';
 import { cancel, resend } from '@/routes/studio/people/invitations';
 import type { InvitationRow } from '@/types';
 
@@ -21,8 +22,9 @@ type Props = {
  * link; the old one stops working) or cancel it.
  */
 export function InvitationItem({ invitation, busy, onBusy, onRefused }: Props) {
-    const options = (done: string) => ({
+    const options = (done: string, sent = submission()) => ({
         errorBag: PEOPLE_ERROR_BAG,
+        headers: sent.headers,
         preserveScroll: true,
         onStart: () => onBusy(true),
         onFinish: () => onBusy(false),
@@ -31,7 +33,10 @@ export function InvitationItem({ invitation, busy, onBusy, onRefused }: Props) {
                 Object.values(errors)[0] ??
                     'That could not be done. Please try again.',
             ),
-        onSuccess: () => toast.success(done),
+        onSuccess: () =>
+            sent.confirmed()
+                ? toast.success(done)
+                : onRefused(ACTION_NOT_CONFIRMED),
     });
 
     const reasons = Array.from(

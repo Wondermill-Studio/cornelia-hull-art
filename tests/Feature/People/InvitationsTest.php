@@ -633,11 +633,21 @@ class InvitationsTest extends TestCase
         $this->assertNotSame($planted, $hers);
         $this->assertFalse(DB::table('sessions')->where('id', $planted)->exists());
 
-        // Whoever still holds the planted cookie can accept nothing.
+        // Whoever still holds the planted cookie can accept nothing. In the
+        // first minute the replaced session is answered "try again"
+        // (App\Http\Middleware\StartSession), after it as a session that is
+        // simply gone.
+        $attempt = fn () => $this->withCookie(config('session.cookie'), $planted)
+            ->post(route('invitation.accept'), ['password' => 'attacker-chosen-password', 'password_confirmation' => 'attacker-chosen-password']);
+
         $this->app['session']->driver()->flush();
-        $this->withCookie(config('session.cookie'), $planted)
-            ->post(route('invitation.accept'), ['password' => 'attacker-chosen-password', 'password_confirmation' => 'attacker-chosen-password'])
-            ->assertRedirect(route('invitation.show'));
+        $attempt()->assertStatus(503);
+        $this->assertDatabaseMissing('users', ['email' => 'ada@example.com']);
+        $this->assertGuest();
+
+        $this->travel(2)->minutes();
+        $this->app['session']->driver()->flush();
+        $attempt()->assertRedirect(route('invitation.show'));
         $this->assertDatabaseMissing('users', ['email' => 'ada@example.com']);
         $this->assertGuest();
 

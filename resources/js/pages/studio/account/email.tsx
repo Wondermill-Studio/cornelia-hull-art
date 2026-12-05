@@ -1,5 +1,6 @@
 import { Form, Head, router } from '@inertiajs/react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import EmailController from '@/actions/App/Http/Controllers/Settings/EmailController';
 import {
     ActionBar,
@@ -10,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { friendlyDate } from '@/lib/friendly-date';
+import { NOT_CONFIRMED, submission } from '@/lib/submission';
 
 type Props = {
     email: string;
@@ -36,6 +38,8 @@ export default function Email({
     linkMinutes,
 }: Props) {
     const [cancelling, setCancelling] = useState(false);
+    // A new id for each request (lib/submission.ts).
+    const [sent, setSent] = useState(submission);
 
     return (
         <>
@@ -116,8 +120,17 @@ export default function Email({
 
             <Form
                 {...EmailController.store.form()}
+                headers={sent.headers}
                 options={{ preserveScroll: true }}
-                resetOnSuccess
+                onSubmitComplete={({ reset }) => {
+                    // Empty the field only once the request is confirmed.
+                    if (sent.confirmed()) {
+                        reset();
+                    } else {
+                        toast.error(NOT_CONFIRMED);
+                    }
+                }}
+                onFinish={() => setSent(submission())}
                 className="space-y-8"
             >
                 {({ processing, errors }) => (

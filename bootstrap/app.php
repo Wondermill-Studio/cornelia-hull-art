@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ApplySiteTheme;
+use App\Http\Middleware\ConfirmSubmissions;
 use App\Http\Middleware\EnsureCanUseStudio;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -24,7 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        // `submission` holds only an id the page chose, for the page to read
+        // (ConfirmSubmissions).
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', ConfirmSubmissions::COOKIE]);
 
         $middleware->alias([
             'themed' => ApplySiteTheme::class,
@@ -41,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             SignOutDisabledAccounts::class,
+            ConfirmSubmissions::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -139,6 +139,18 @@ except for the owner's observations of the host.
   four seconds once; two earlier autosave failures on the signed-out
   paths, whose run folders were pruned before they could be examined.
   Neither has recurred.
+- **Two application defects found by the reliability work, fixed**
+  (`D-111`, `D-112`): a refused save could be shown as "Saved"; every font
+  was downloaded twice. Each has tests that fail on the old code.
+- **Not verified for `D-111`:** the production cache store's locks; real
+  use in several tabs by a person; Firefox and Safari. The sign-in,
+  reset and profile screens have no positive confirmation: a lost message
+  there shows nothing rather than a false success. A page opened in
+  another tab at the exact moment between a refused save and its answer
+  can still use the message up; the form then says it may not have been
+  saved.
+- Two preloaded font weights are unused on some pages (Instrument Sans
+  600 on sign-in, Cormorant 600 on the Alpine dusk home).
 - Session expiry was simulated by clearing the cookie, not by waiting out
   a real session. Firefox and Safari are untested.
 - On a phone the page editor's toolbar is four rows (231px). Options are

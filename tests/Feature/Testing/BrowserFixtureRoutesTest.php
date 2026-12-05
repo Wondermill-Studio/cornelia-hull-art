@@ -35,6 +35,7 @@ class BrowserFixtureRoutesTest extends TestCase
         $this->postJson('/e2e/fixtures/activity', ['count' => 3])->assertNotFound();
         $this->assertSame(0, ActivityLogEntry::query()->count());
         $this->postJson('/e2e/fixtures/people')->assertNotFound();
+        $this->get('/e2e/fixtures/session/hold?ms=10')->assertNotFound();
     }
 
     public function test_no_session_can_be_copied_outside_the_browser_testing_instance(): void

@@ -2,18 +2,39 @@
 
 namespace App\Http\Middleware;
 
+use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession as LaravelStartSession;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Laravel's session middleware, except that it does not remember the
- * address of a request whose address holds a secret.
+ * Laravel's session middleware, with four changes.
  *
- * After every GET, Laravel keeps the full address in the session as "the
- * previous URL" (for back() and validation redirects). For an emailed link,
- * /invitation/{token} or /set-up/{token}, that would write the token into
- * the session, which is stored in the database (config/session.php).
+ * 1. It does not remember the address of a request whose address holds a
+ *    secret. After every GET, Laravel keeps the full address in the session
+ *    as "the previous URL" (for back() and validation redirects). For an
+ *    emailed link, /invitation/{token} or /set-up/{token}, that would write
+ *    the token into the session, which is stored in the database
+ *    (config/session.php).
+ *
+ * 2. Requests of one session run one at a time (config/session.php,
+ *    `block`). One that cannot have its turn in time is answered "try
+ *    again" (503), before anything is read or written.
+ *
+ * 3. A request in the background (a fetch that asks for JSON, or an Inertia
+ *    prefetch) leaves flashed data for the next page. A refused form flashes
+ *    its errors for the page it redirects to; the editor's autosave or the
+ *    session check, landing in between, would otherwise use them up, and the
+ *    page would take the refusal for a success.
+ *
+ * 4. A request that waited while another request of the same browser
+ *    replaced the session (signing in or out, opening an emailed link) is
+ *    answered "try again" instead of being run in the ended session. Run,
+ *    it would send the browser the old session's cookie after the new one,
+ *    and undo the sign-in.
+ *
  * Bound in place of Laravel's in bootstrap/app.php, and built as Laravel
  * builds its own in AppServiceProvider::register.
  */
@@ -37,6 +58,18 @@ class StartSession extends LaravelStartSession
         'email-change.confirm',
     ];
 
+    /** What she reads when a request could not have its turn. */
+    public const TRY_AGAIN = 'This page was busy with something else you were doing. Nothing was lost. Please try again.';
+
+    /** Cache key prefix: the session with this id was just replaced by a new one. */
+    private const REPLACED = 'session-replaced:';
+
+    /**
+     * How long a replaced session is remembered: longer than any request
+     * that was waiting for its turn when it was replaced can still wait.
+     */
+    private const REPLACED_SECONDS = 60;
+
     /**
      * @param  Session  $session
      */
@@ -47,5 +80,97 @@ class StartSession extends LaravelStartSession
         }
 
         parent::storeCurrentUrl($request, $session);
+    }
+
+    /**
+     * @param  Session  $session
+     */
+    protected function handleRequestWhileBlocking(Request $request, $session, Closure $next)
+    {
+        try {
+            return parent::handleRequestWhileBlocking($request, $session, $next);
+        } catch (LockTimeoutException) {
+            return $this->tryAgain($request);
+        }
+    }
+
+    /**
+     * @param  Session  $session
+     */
+    protected function handleStatefulRequest(Request $request, $session, Closure $next)
+    {
+        if ($this->replacedWhileWaiting($request, $session)) {
+            return $this->tryAgain($request);
+        }
+
+        return parent::handleStatefulRequest($request, $session, $next);
+    }
+
+    /**
+     * @param  Request  $request
+     */
+    protected function saveSession($request)
+    {
+        $session = $this->manager->driver();
+        $arrivedWith = $request->cookies->get($session->getName());
+
+        if ($this->inBackground($request)) {
+            $session->reflash();
+        }
+
+        parent::saveSession($request);
+
+        if (is_string($arrivedWith) && $arrivedWith !== $session->getId()) {
+            $this->cache($this->manager->blockDriver())->put(self::REPLACED.$arrivedWith, true, self::REPLACED_SECONDS);
+        }
+    }
+
+    /**
+     * Whether the session this request came with was replaced, and ended, by
+     * another request of the same browser while this one waited. That
+     * request's answer gave the browser the new session already.
+     *
+     * Only a session replaced moments ago counts: one ended any other way
+     * (expired, or ended from another device) is simply gone, and the
+     * request goes ahead signed out, as before.
+     *
+     * @param  Session  $session
+     */
+    private function replacedWhileWaiting(Request $request, $session): bool
+    {
+        $id = $request->cookies->get($session->getName());
+
+        return is_string($id)
+            && $this->cache($this->manager->blockDriver())->has(self::REPLACED.$id)
+            && $session->getHandler()->read($id) === '';
+    }
+
+    /**
+     * A fetch that asks for JSON (the save queue, the session check, passkey
+     * and two-factor set-up), or an Inertia prefetch. Inertia visits, forms
+     * and page loads are not: they are the pages flashed data is for.
+     */
+    private function inBackground(Request $request): bool
+    {
+        return $request->prefetch()
+            || ($request->expectsJson() && ! $request->hasHeader('X-Inertia'));
+    }
+
+    /**
+     * Answered before the session is read, so nothing is written and no
+     * cookie is sent. In JSON for a fetch: the editor's save queue counts a
+     * 503 as "not saved yet" and sends the same save again. A plain page
+     * otherwise; an Inertia form shows it over the page, and what she typed
+     * stays in the form underneath.
+     */
+    private function tryAgain(Request $request): Response
+    {
+        $headers = ['Retry-After' => '1', 'Cache-Control' => 'no-store'];
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => self::TRY_AGAIN], 503, $headers);
+        }
+
+        return response()->view('try-again', ['message' => self::TRY_AGAIN], 503, $headers);
     }
 }

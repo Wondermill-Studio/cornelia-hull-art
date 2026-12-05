@@ -230,4 +230,33 @@ return [
 
     'serialization' => 'json',
 
+    /*
+    |--------------------------------------------------------------------------
+    | One Request At A Time Per Session
+    |--------------------------------------------------------------------------
+    |
+    | A session is read when a request starts and written whole when it ends.
+    | Two requests of one browser at once (two tabs, an autosave, the
+    | studio's session check) would each write what they read, and the later
+    | write would wipe out the earlier one's changes: a validation error, a
+    | message, a sign-in step. So every request with a session waits for the
+    | one before it to finish, holding a lock in the cache store
+    | (CACHE_STORE; the database in development and on the browser-testing
+    | instance, the array store in PHP tests). The store must support
+    | atomic locks.
+    |
+    | A request holds the lock for at most block_lock_seconds and waits at
+    | most block_wait_seconds; one that cannot get it in time is answered
+    | "try again" (App\Http\Middleware\StartSession), never half done.
+    |
+    */
+
+    'block' => env('SESSION_BLOCK', true),
+
+    'block_store' => env('SESSION_BLOCK_STORE'),
+
+    'block_lock_seconds' => 10,
+
+    'block_wait_seconds' => 10,
+
 ];

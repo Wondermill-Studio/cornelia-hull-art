@@ -16,6 +16,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { friendlyDateInSentence } from '@/lib/friendly-date';
+import { ACTION_NOT_CONFIRMED, submission } from '@/lib/submission';
 import {
     disable,
     enable,
@@ -48,11 +49,13 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
         method: 'post' | 'put',
         data: object,
         done: string,
+        sent = submission(),
     ) =>
         router.visit(url, {
             method,
             data: data as Record<string, string>,
             errorBag: PEOPLE_ERROR_BAG,
+            headers: sent.headers,
             preserveScroll: true,
             onStart: () => onBusy(true),
             onFinish: () => onBusy(false),
@@ -61,7 +64,10 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
                     Object.values(errors)[0] ??
                         'That could not be done. Please try again.',
                 ),
-            onSuccess: () => toast.success(done),
+            onSuccess: () =>
+                sent.confirmed()
+                    ? toast.success(done)
+                    : onRefused(ACTION_NOT_CONFIRMED),
         });
 
     const reasons = Array.from(

@@ -2,14 +2,17 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\ConfirmSubmissions;
 use App\Http\Middleware\StartSession;
 use App\Support\SiteAddress;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Routing\Events\ResponsePrepared;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -36,6 +39,13 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        // The router prepares a route's answer first when its controller
+        // returns, inside the route's middleware: the sign that the request
+        // was carried out, for ConfirmSubmissions.
+        Event::listen(ResponsePrepared::class, function (ResponsePrepared $event): void {
+            $event->request->attributes->set(ConfirmSubmissions::ANSWERED, true);
+        });
 
         SiteAddress::pin((string) $this->app->environment(), config('app.url'), $this->app->runningInConsole());
     }

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
+import { NOT_CONFIRMED, submission } from '@/lib/submission';
 import { update } from '@/routes/studio/site-settings';
 import type { SubjectRow, ThemeChoice } from '@/types';
 
@@ -75,6 +76,9 @@ export default function SiteSettings({
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
     const [savedAt, setSavedAt] = useState<string | null>(null);
+    // The answer did not confirm the save (lib/submission.ts): what she
+    // typed stays, and she is asked to try again.
+    const [unconfirmed, setUnconfirmed] = useState(false);
     const form = useRef<HTMLFormElement>(null);
 
     const dirty =
@@ -94,15 +98,18 @@ export default function SiteSettings({
     }, [errors]);
 
     const chosen = themes.find((theme) => theme.slug === values.theme);
-    const failed = dirty && Object.keys(errors).length > 0;
+    const failed = dirty && (unconfirmed || Object.keys(errors).length > 0);
 
     const change = <K extends keyof Settings>(key: K, value: Settings[K]) => {
         setValues((current) => ({ ...current, [key]: value }));
         setSavedAt(null);
+        setUnconfirmed(false);
     };
 
     const save = (event: FormEvent) => {
         event.preventDefault();
+
+        const sent = submission();
 
         router.put(
             update.url(),
@@ -114,14 +121,25 @@ export default function SiteSettings({
             },
             {
                 errorBag: 'settings',
+                headers: sent.headers,
                 preserveScroll: true,
                 onStart: () => {
                     setSaving(true);
                     setErrors({});
+                    setUnconfirmed(false);
                 },
                 onFinish: () => setSaving(false),
                 onError: setErrors,
                 onSuccess: (page) => {
+                    // No errors arrived, but that alone is no proof it was
+                    // saved: keep her typing unless the server said so.
+                    if (!sent.confirmed()) {
+                        setUnconfirmed(true);
+                        toast.error(NOT_CONFIRMED);
+
+                        return;
+                    }
+
                     // Show what the server kept: it trims and tidies.
                     setValues(page.props.settings as Settings);
                     setSavedAt(clockTime(new Date()));
@@ -264,11 +282,13 @@ export default function SiteSettings({
                                         : 'saved'
                             }
                             detail={
-                                failed
-                                    ? 'Look for the message above.'
-                                    : !dirty && savedAt
-                                      ? `at ${savedAt}`
-                                      : undefined
+                                failed && unconfirmed
+                                    ? 'Your changes are still here. Press Save again.'
+                                    : failed
+                                      ? 'Look for the message above.'
+                                      : !dirty && savedAt
+                                        ? `at ${savedAt}`
+                                        : undefined
                             }
                         />
                     }

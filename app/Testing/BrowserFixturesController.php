@@ -34,9 +34,10 @@ use Laravel\Fortify\RecoveryCode;
  *
  * The routes exist only when the application is that instance
  * (BrowserTestingServiceProvider, after BrowserTestingInstance has checked
- * that its databases and storage are its own). All but one carry no
+ * that its databases and storage are its own). All but two carry no
  * session, so they sign no one in and change nothing about anyone's
- * account; copySession() works only on a session already signed in.
+ * account; copySession() works only on a session already signed in, and
+ * holdSession() only reads and writes back the caller's own.
  */
 final class BrowserFixturesController
 {
@@ -53,6 +54,9 @@ final class BrowserFixturesController
             // The one fixture route with a session (and so with its CSRF
             // check): it works on the caller's own session.
             Route::post('session/copy', [self::class, 'copySession'])->middleware('web');
+            // A slow request in the caller's own session, for the test of
+            // two requests at once (session-turns.spec.ts).
+            Route::get('session/hold', [self::class, 'holdSession'])->middleware('web');
         });
     }
 
@@ -81,6 +85,20 @@ final class BrowserFixturesController
         $request->session()->migrate(false);
 
         return response()->noContent();
+    }
+
+    /**
+     * Takes up to three seconds in the caller's session, then answers: what
+     * any slow request does, such as another tab's page or the editor's
+     * autosave on a slow connection. A browser test starts it, sends a form
+     * in the same session while it runs, and sees whether the form's answer
+     * survives it. Changes nothing in the session itself.
+     */
+    public function holdSession(Request $request): JsonResponse
+    {
+        usleep(1000 * min(3000, max(0, $request->integer('ms'))));
+
+        return response()->json(['held' => true]);
     }
 
     /** What a page put on the site through a fixture says, unless told otherwise. */

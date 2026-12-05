@@ -7,6 +7,7 @@ import { Field } from '@/components/studio';
 import { RoleChoices } from '@/components/studio/people/role-choices';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NOT_CONFIRMED, submission } from '@/lib/submission';
 import { store } from '@/routes/studio/people/invitations';
 import type { StudioRole } from '@/types';
 
@@ -35,11 +36,14 @@ export function InviteForm({ roles, nameRef }: Props) {
     const submit = (event: FormEvent) => {
         event.preventDefault();
 
+        const sent = submission();
+
         router.post(
             store.url(),
             { name, email, role: role ?? '' },
             {
                 errorBag: ERROR_BAG,
+                headers: sent.headers,
                 preserveScroll: true,
                 onStart: () => {
                     setSending(true);
@@ -48,6 +52,12 @@ export function InviteForm({ roles, nameRef }: Props) {
                 onFinish: () => setSending(false),
                 onError: setErrors,
                 onSuccess: () => {
+                    if (!sent.confirmed()) {
+                        toast.error(NOT_CONFIRMED);
+
+                        return;
+                    }
+
                     toast.success(
                         `The invitation is on its way to ${email.trim()}.`,
                     );

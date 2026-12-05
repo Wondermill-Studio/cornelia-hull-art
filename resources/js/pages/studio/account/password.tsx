@@ -1,13 +1,17 @@
 import { Form, Head } from '@inertiajs/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import PasswordInput from '@/components/password-input';
 import { ActionBar, Field, PageHeader } from '@/components/studio';
 import { Button } from '@/components/ui/button';
+import { NOT_CONFIRMED, submission } from '@/lib/submission';
 
 export default function Password({ passwordRules }: { passwordRules: string }) {
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
+    // A new id for each change (lib/submission.ts).
+    const [sent, setSent] = useState(submission);
 
     return (
         <>
@@ -21,6 +25,7 @@ export default function Password({ passwordRules }: { passwordRules: string }) {
 
             <Form
                 {...SecurityController.update.form()}
+                headers={sent.headers}
                 options={{
                     preserveScroll: true,
                 }}
@@ -29,7 +34,15 @@ export default function Password({ passwordRules }: { passwordRules: string }) {
                     'password_confirmation',
                     'current_password',
                 ]}
-                resetOnSuccess
+                onSubmitComplete={({ reset }) => {
+                    // Empty the fields only once the change is confirmed.
+                    if (sent.confirmed()) {
+                        reset();
+                    } else {
+                        toast.error(NOT_CONFIRMED);
+                    }
+                }}
+                onFinish={() => setSent(submission())}
                 onError={(errors) => {
                     if (errors.password) {
                         passwordInput.current?.focus();

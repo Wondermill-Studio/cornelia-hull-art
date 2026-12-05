@@ -27,6 +27,7 @@ import {
     store,
     update,
 } from '@/routes/studio/site-settings/subjects';
+import { NOT_CONFIRMED, submission } from '@/lib/submission';
 import type { SubjectRow } from '@/types';
 
 type Props = {
@@ -87,11 +88,14 @@ export function SubjectsSection({ subjects, removed, nameLimit }: Props) {
     const add = (event: FormEvent) => {
         event.preventDefault();
 
+        const sent = submission();
+
         router.post(
             store.url(),
             { name: newName },
             {
                 errorBag: ERROR_BAG,
+                headers: sent.headers,
                 preserveScroll: true,
                 onStart: () => {
                     setAdding(true);
@@ -100,6 +104,12 @@ export function SubjectsSection({ subjects, removed, nameLimit }: Props) {
                 onFinish: () => setAdding(false),
                 onError: setAddErrors,
                 onSuccess: () => {
+                    if (!sent.confirmed()) {
+                        toast.error(NOT_CONFIRMED);
+
+                        return;
+                    }
+
                     toast.success(
                         `“${tidy(newName)}” is added to your subjects.`,
                     );
@@ -412,11 +422,14 @@ function RenameForm({
     const submit = (event: FormEvent) => {
         event.preventDefault();
 
+        const sent = submission();
+
         router.put(
             update.url(subject.id),
             { name },
             {
                 errorBag: ERROR_BAG,
+                headers: sent.headers,
                 preserveScroll: true,
                 onStart: () => {
                     setSaving(true);
@@ -425,6 +438,12 @@ function RenameForm({
                 onFinish: () => setSaving(false),
                 onError: setErrors,
                 onSuccess: () => {
+                    if (!sent.confirmed()) {
+                        toast.error(NOT_CONFIRMED);
+
+                        return;
+                    }
+
                     toast.success(`Renamed to “${tidy(name)}”.`);
                     onDone();
                 },

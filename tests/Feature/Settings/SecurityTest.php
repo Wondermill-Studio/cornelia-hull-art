@@ -41,7 +41,9 @@ class SecurityTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('studio/account/two-factor')
                 ->where('canManageTwoFactor', true)
-                ->where('twoFactorEnabled', false)
+                // Everyone in the studio has a second factor (D-065).
+                ->where('twoFactorEnabled', true)
+                ->where('hasPasskey', false)
                 ->where('requiresConfirmation', true),
             );
 

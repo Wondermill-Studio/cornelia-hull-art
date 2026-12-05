@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { totp, untilNextStep } from './totp';
 
 /**
  * Signing in to the studio in browser tests.
@@ -20,8 +22,13 @@ import type { Page } from '@playwright/test';
  *   attempts a minute per address, so tests cannot each sign in afresh.
  *   Never sign out in such a test: the session is shared.
  *
- * Two-factor sign-in is not required yet. Work package 12 makes it required
- * and changes signInAs() to answer the code.
+ * Two-factor sign-in is required (D-065): every fixture account has an
+ * authenticator-app key (totpSecret) and signInAs() answers the code with
+ * tests/Browser/totp.ts. The server accepts each code once (replay
+ * protection), so when two tests sign in as the same person within the same
+ * 30 seconds, the second waits for the next code. A test that signs in
+ * several times, or trusts a device, makes a person of its own with
+ * createPerson() instead.
  */
 
 export type Role = 'owner' | 'administrator' | 'editor';
@@ -32,6 +39,7 @@ export type Account = {
     email: string;
     role: Role;
     roleLabel: string;
+    totpSecret: string;
     disabled?: boolean;
 };
 
@@ -77,8 +85,115 @@ export async function submitSignIn(
     await page.getByRole('button', { name: 'Log in' }).click();
 }
 
-/** Signs in through the real form and waits for studio Home. */
+/**
+ * Answers the two-factor challenge with the code for `key`, ticking "Trust
+ * this device" if asked.
+ *
+ * The server accepts each code once, and accepts the code of the 30 seconds
+ * before and after now (for clocks that differ a little). So when the
+ * current code was just used by another sign-in as the same person, the next
+ * one is tried; if that was used too, the helper waits for the next 30
+ * seconds (and gives the test that much longer). The field is emptied after
+ * a refusal, so no code is left on the page for a failure's snapshot.
+ */
+export async function answerTwoFactorChallenge(
+    page: Page,
+    key: string,
+    { trust = false }: { trust?: boolean } = {},
+): Promise<void> {
+    await page.waitForURL(/\/two-factor-challenge$/);
+    const field = page.locator('input[name="code"]');
+
+    for (let round = 1; round <= 2; round++) {
+        for (const offset of [0, 30_000]) {
+            await field.fill(totp(key, Date.now() + offset));
+
+            if (trust) {
+                await page
+                    .getByRole('checkbox', { name: /Trust this device/ })
+                    .check();
+            }
+
+            const [response] = await Promise.all([
+                page.waitForResponse(
+                    (candidate) =>
+                        candidate.request().method() === 'POST' &&
+                        new URL(candidate.url()).pathname ===
+                            '/two-factor-challenge',
+                ),
+                page.getByRole('button', { name: 'Continue' }).click(),
+            ]);
+
+            if (response.status() === 429) {
+                throw new Error('Too many two-factor attempts.');
+            }
+
+            const next = new URL(
+                response.headers()['location'] ?? '/',
+                'http://localhost',
+            );
+
+            if (!next.pathname.endsWith('/two-factor-challenge')) {
+                return;
+            }
+
+            await expect(page.getByText(/code was invalid/)).toBeVisible();
+            await field.fill('');
+        }
+
+        try {
+            test.info().setTimeout(test.info().timeout + 40_000);
+        } catch {
+            // Outside a test (global set-up): no test time limit applies.
+        }
+
+        await new Promise((resolve) =>
+            setTimeout(resolve, untilNextStep() + 500),
+        );
+    }
+
+    throw new Error('Every two-factor code was refused.');
+}
+
+/** Signs in through the real form, answers the code, waits for studio Home. */
 export async function signInAs(page: Page, role: Role): Promise<void> {
     await submitSignIn(page, role);
+    await answerTwoFactorChallenge(page, account(role).totpSecret);
     await page.waitForURL(/\/studio$/);
+}
+
+/** A person made for one test (BrowserFixturesController::createPerson). */
+export type Person = {
+    id: number;
+    name: string;
+    email: string;
+    /** Null for a person made without an authenticator app. */
+    totpSecret: string | null;
+    recoveryCodes: string[];
+};
+
+export async function createPerson(
+    request: APIRequestContext,
+    options: { role?: Role; twoFactor?: boolean; name?: string } = {},
+): Promise<Person> {
+    const response = await request.post('/e2e/fixtures/people', {
+        data: options,
+    });
+
+    if (!response.ok()) {
+        throw new Error(`Could not make a person: ${response.status()}`);
+    }
+
+    return (await response.json()) as Person;
+}
+
+/** Fills in and sends the sign-in form for a person made with createPerson(). */
+export async function submitSignInFor(
+    page: Page,
+    person: Person,
+): Promise<void> {
+    await page.goto('/login');
+    await page.getByLabel('Email address').fill(person.email);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Log in' }).click();
 }

@@ -6,10 +6,19 @@ use App\Enums\UserRole;
 use App\Models\User;
 use App\Support\StudioRoles;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Fortify;
+use Laravel\Fortify\RecoveryCode;
 
 /**
+ * People for tests. Like every studio account (D-065), a person has a second
+ * factor by default: a confirmed authenticator app with a real secret of its
+ * own, so a test can compute its codes (Tests\Support\TwoFactorCodes). Use
+ * withoutTwoFactor() for someone who has not set one up yet.
+ *
  * @extends Factory<User>
  */
 class UserFactory extends Factory
@@ -32,9 +41,26 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
-            'two_factor_secret' => null,
-            'two_factor_recovery_codes' => null,
-            'two_factor_confirmed_at' => null,
+            ...$this->authenticatorApp(),
+        ];
+    }
+
+    /**
+     * A confirmed authenticator app: a fresh secret and eight recovery codes,
+     * stored encrypted as Fortify stores them.
+     *
+     * @return array<string, mixed>
+     */
+    private function authenticatorApp(): array
+    {
+        $secret = app(TwoFactorAuthenticationProvider::class)->generateSecretKey();
+
+        return [
+            'two_factor_secret' => Fortify::currentEncrypter()->encrypt($secret),
+            'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(
+                (string) json_encode(Collection::times(8, fn () => RecoveryCode::generate())->all()),
+            ),
+            'two_factor_confirmed_at' => now(),
         ];
     }
 
@@ -49,14 +75,24 @@ class UserFactory extends Factory
     }
 
     /**
-     * Indicate that the model has two-factor authentication configured.
+     * Indicate that the model has two-factor authentication configured (the
+     * default; kept so tests can say so).
      */
     public function withTwoFactor(): static
     {
+        return $this->state(fn (array $attributes) => $this->authenticatorApp());
+    }
+
+    /**
+     * Someone with no second factor yet: newly invited, or after an owner
+     * reset their two-factor sign-in.
+     */
+    public function withoutTwoFactor(): static
+    {
         return $this->state(fn (array $attributes) => [
-            'two_factor_secret' => encrypt('secret'),
-            'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
-            'two_factor_confirmed_at' => now(),
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
         ]);
     }
 

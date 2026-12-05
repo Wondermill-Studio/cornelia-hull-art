@@ -127,15 +127,24 @@ class OwnershipProtectionTest extends TestCase
         $owner = User::factory()->owner()->create(['email' => 'owner@example.com']);
         $admin = User::factory()->administrator()->create();
 
-        // There is no address that names another person: the profile and
-        // password routes act on $request->user() alone. An attempt to
+        // There is no address that names another person: the profile, email
+        // and password routes act on $request->user() alone. An attempt to
         // smuggle another person's id is ignored.
         $this->actingAs($admin)
             ->patch(route('profile.update'), ['id' => $owner->id, 'name' => 'Renamed', 'email' => 'admin-new@example.com'])
             ->assertSessionHasNoErrors();
 
+        $this->assertSame('Renamed', $admin->fresh()?->name);
+        $this->assertNotSame('Renamed', $owner->fresh()?->name);
+
+        $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('account-email.store'), ['id' => $owner->id, 'email' => 'admin-new@example.com'])
+            ->assertSessionHasNoErrors();
+
         $this->assertSame('owner@example.com', $owner->fresh()?->email);
-        $this->assertSame('admin-new@example.com', $admin->fresh()?->email);
+        $this->assertNull($owner->fresh()?->pending_email);
+        $this->assertSame('admin-new@example.com', $admin->fresh()?->pending_email);
     }
 
     public function test_an_administrator_cannot_disable_an_owner(): void

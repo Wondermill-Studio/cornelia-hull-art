@@ -21,7 +21,10 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_authenticate_using_the_login_screen()
     {
-        $user = User::factory()->create();
+        // Someone without a second factor yet (a new person): the password
+        // signs them in, and the studio then holds them on the set-up screen
+        // (TwoFactorRequiredTest). With one, the code is asked for (below).
+        $user = User::factory()->withoutTwoFactor()->create();
 
         $response = $this->post(route('login.store'), [
             'email' => $user->email,

@@ -5,9 +5,11 @@ namespace Tests\Feature\Access;
 use App\Enums\StudioPermission;
 use App\Enums\UserRole;
 use App\Http\Middleware\EnsureCanUseStudio;
+use App\Http\Middleware\EnsureSecondFactor;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Models\Page;
 use App\Models\Subject;
+use App\Models\TrustedDevice;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Kernel;
@@ -67,6 +69,7 @@ class StudioRouteAccessTest extends TestCase
         'studio.site-settings.subjects.move' => ['subject' => 'subject'],
         'studio.site-settings.subjects.destroy' => ['subject' => 'subject'],
         'studio.site-settings.subjects.restore' => ['subject' => 'trashed subject'],
+        'trusted-devices.destroy' => ['device' => 'trusted device'],
     ];
 
     /** @var array<string, Model> */
@@ -81,6 +84,7 @@ class StudioRouteAccessTest extends TestCase
      */
     private const PAYLOADS = [
         'profile.update' => ['name' => 'Changed Name', 'email' => 'changed@example.com'],
+        'account-email.store' => ['email' => 'changed@example.com'],
         'user-password.update' => [
             'current_password' => 'password',
             'password' => 'a-new-password-1',
@@ -112,7 +116,9 @@ class StudioRouteAccessTest extends TestCase
             'studio/pages/{page}/publish', 'studio/pages/{page}/unpublish', 'studio/pages/{page}/restore',
             'studio/pages/trash', 'studio/pages/about', 'studio/session',
             'studio/signed-in-again', 'studio/site-settings/subjects', 'studio/site-settings/subjects/{subject}',
-            'studio/site-settings/subjects/{subject}/move', 'studio/site-settings/subjects/{subject}/restore'] as $expected) {
+            'studio/site-settings/subjects/{subject}/move', 'studio/site-settings/subjects/{subject}/restore',
+            'studio/secure-your-account', 'studio/account/email', 'studio/account/trusted-devices',
+            'studio/account/trusted-devices/{device}'] as $expected) {
             $this->assertContains($expected, $uris);
         }
     }
@@ -125,7 +131,7 @@ class StudioRouteAccessTest extends TestCase
             $middleware = $route->gatherMiddleware();
             $label = implode('|', $route->methods()).' /'.$route->uri();
 
-            foreach (['auth', SignOutDisabledAccounts::class, 'verified', 'studio'] as $required) {
+            foreach (['auth', SignOutDisabledAccounts::class, 'verified', 'studio', EnsureSecondFactor::class] as $required) {
                 $this->assertContains($required, $middleware, "{$label} is missing the studio group's [{$required}] middleware.");
             }
 
@@ -184,7 +190,7 @@ class StudioRouteAccessTest extends TestCase
 
             foreach ($actors as $name => $user) {
                 $response = $this->requestAs($user, 'get', $url);
-                $this->assertOutcome($name, $permission, $response, "GET {$url} as {$name}");
+                $this->assertOutcome($name, $permission, $response, "GET {$url} as {$name}", $route);
                 $checked++;
             }
         }
@@ -211,7 +217,7 @@ class StudioRouteAccessTest extends TestCase
 
                     $response = $this->requestAs($user, strtolower($method), $url, self::PAYLOADS[$route->getName()] ?? []);
 
-                    $this->assertOutcome($name, $permission, $response, "{$method} {$url} as {$name}");
+                    $this->assertOutcome($name, $permission, $response, "{$method} {$url} as {$name}", $route);
                     $this->assertSame($before, $this->snapshot(), "{$method} {$url} as {$name} changed the database.");
                     $checked++;
                 }
@@ -238,6 +244,8 @@ class StudioRouteAccessTest extends TestCase
         foreach (self::ROLES as $role) {
             $actors[$role] = User::factory()->withRole(UserRole::from($role))->create();
             $actors["disabled {$role}"] = User::factory()->disabled()->withRole(UserRole::from($role))->create();
+            // Signed in, but with no second factor yet (D-065).
+            $actors["{$role} without a second factor"] = User::factory()->withoutTwoFactor()->withRole(UserRole::from($role))->create();
         }
 
         $actors['no role'] = User::factory()->create();
@@ -251,11 +259,21 @@ class StudioRouteAccessTest extends TestCase
         return in_array($actor, self::ALLOWED[$permission], true);
     }
 
-    private function assertOutcome(string $actor, string $permission, TestResponse $response, string $label): void
+    private function assertOutcome(string $actor, string $permission, TestResponse $response, string $label, RoutingRoute $route): void
     {
         if ($actor === 'signed out' || str_starts_with($actor, 'disabled ')) {
             $response->assertRedirect(route('login'));
             $this->assertGuest();
+
+            return;
+        }
+
+        if (str_ends_with($actor, ' without a second factor')) {
+            if (in_array($route->getName(), EnsureSecondFactor::ALLOWED_ROUTES, true)) {
+                $this->assertSame(200, $response->getStatusCode(), "{$label}: the set-up screen must open.");
+            } else {
+                $this->assertSame(route('studio.secure-account'), $response->headers->get('Location'), "{$label}: expected the set-up screen, got {$response->getStatusCode()}.");
+            }
 
             return;
         }
@@ -344,6 +362,7 @@ class StudioRouteAccessTest extends TestCase
             'trashed page' => Page::factory()->trashed()->create(),
             'subject' => Subject::factory()->create(),
             'trashed subject' => Subject::factory()->trashed()->create(),
+            'trusted device' => TrustedDevice::factory()->create(),
         };
     }
 
@@ -363,6 +382,7 @@ class StudioRouteAccessTest extends TestCase
             'pages' => DB::table('pages')->orderBy('id')->get()->toJson(),
             'subjects' => DB::table('subjects')->orderBy('id')->get()->toJson(),
             'settings' => DB::table('settings')->orderBy('key')->get()->toJson(),
+            'trusted devices' => DB::table('trusted_devices')->orderBy('id')->get()->toJson(),
         ];
     }
 }

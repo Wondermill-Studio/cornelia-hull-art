@@ -8,6 +8,8 @@ use App\Models\ActivityLogEntry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Fortify\Fortify;
+use PragmaRX\Google2FA\Google2FA;
 use Symfony\Component\Console\Exception\InvalidOptionException;
 use Tests\TestCase;
 
@@ -50,8 +52,21 @@ class CreateOwnerCommandTest extends TestCase
 
         $this->post(route('login.store'), ['email' => 'ada@example.com', 'password' => 'a-long-password']);
 
-        $this->get(route('studio.people'))->assertRedirect(route('password.confirm'));
+        // Signed in, and held on the set-up screen until she has a second
+        // factor (D-065)...
+        $this->get(route('studio.site-settings'))->assertRedirect(route('studio.secure-account'));
+        $this->get(route('studio.secure-account'))->assertOk();
+
+        // ...which she sets up with Fortify's routes, just signed in, so with
+        // no second "confirm your password".
+        $this->postJson(route('two-factor.enable'))->assertOk();
+        $owner = User::query()->sole();
+        $code = (new Google2FA)->getCurrentOtp((string) Fortify::currentEncrypter()->decrypt((string) $owner->two_factor_secret));
+        $this->postJson(route('two-factor.confirm'), ['code' => $code])->assertOk();
+
+        // Then the studio is hers, People included.
         $this->get(route('studio.site-settings'))->assertOk();
+        $this->get(route('studio.people'))->assertOk();
     }
 
     public function test_it_refuses_to_run_without_a_terminal(): void

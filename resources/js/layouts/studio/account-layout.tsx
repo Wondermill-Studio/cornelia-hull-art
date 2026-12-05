@@ -2,21 +2,28 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/studio';
 import { cn } from '@/lib/utils';
+import { show as accountEmail } from '@/routes/account-email';
 import { edit as appearance } from '@/routes/appearance';
 import { edit as passkeys } from '@/routes/passkey';
 import { edit as profile } from '@/routes/profile';
+import { index as trustedDevices } from '@/routes/trusted-devices';
 import { edit as twoFactor } from '@/routes/two-factor';
 import { edit as password } from '@/routes/user-password';
 
 /**
- * My account's parts, in plain words. Trusted devices join them in work
- * package 12.
+ * My account's parts, in plain words. `also` lists the other screens a part
+ * owns, so its link stays marked on them.
  */
-const sections = [
-    { label: 'Name and email', href: profile().url },
+const sections: { label: string; href: string; also?: string[] }[] = [
+    {
+        label: 'Name and email',
+        href: profile().url,
+        also: [accountEmail().url],
+    },
     { label: 'Password', href: password().url },
-    { label: 'Two-factor sign-in', href: twoFactor().url },
+    { label: 'Authenticator app', href: twoFactor().url },
     { label: 'Passkeys', href: passkeys().url },
+    { label: 'Trusted devices', href: trustedDevices().url },
     { label: 'Light or dark', href: appearance().url },
 ];
 
@@ -39,7 +46,9 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
                 <nav aria-label="My account" className="lg:w-56 lg:shrink-0">
                     <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-1">
                         {sections.map((section) => {
-                            const current = path === section.href;
+                            const current =
+                                path === section.href ||
+                                (section.also ?? []).includes(path);
 
                             return (
                                 <li key={section.href}>

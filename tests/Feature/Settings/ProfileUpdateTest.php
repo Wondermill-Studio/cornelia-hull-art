@@ -2,14 +2,17 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Actions\Account\EmailChange;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\TwoFactorCodes;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, TwoFactorCodes;
 
     public function test_profile_page_is_displayed()
     {
@@ -21,9 +24,9 @@ class ProfileUpdateTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('studio/account/profile'));
     }
 
-    public function test_profile_information_can_be_updated()
+    public function test_the_name_can_be_changed_and_an_email_sent_with_it_changes_nothing()
     {
-        $user = User::factory()->editor()->create();
+        $user = User::factory()->editor()->create(['email' => 'before@example.com']);
 
         $response = $this
             ->actingAs($user)
@@ -38,9 +41,12 @@ class ProfileUpdateTest extends TestCase
 
         $user->refresh();
 
+        // The address is changed only from its own screen, after fresh
+        // authentication and a link to the new address (EmailChangeTest).
         $this->assertSame('Test User', $user->name);
-        $this->assertSame('test@example.com', $user->email);
-        $this->assertNull($user->email_verified_at);
+        $this->assertSame('before@example.com', $user->email);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertNull($user->pending_email);
     }
 
     public function test_email_is_stored_in_lowercase_so_the_user_can_still_log_in()
@@ -49,11 +55,16 @@ class ProfileUpdateTest extends TestCase
 
         $this
             ->actingAs($user)
-            ->patch(route('profile.update'), [
-                'name' => 'Test User',
-                'email' => 'Test@Example.com',
-            ])
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('account-email.store'), ['email' => 'Test@Example.com'])
             ->assertSessionHasNoErrors();
+
+        $this->assertSame('test@example.com', $user->refresh()->pending_email);
+
+        $this->get(URL::temporarySignedRoute('email-change.confirm', now()->addHour(), [
+            'id' => $user->id,
+            'hash' => EmailChange::hash('test@example.com'),
+        ]))->assertRedirect(route('profile.edit'));
 
         $this->assertSame('test@example.com', $user->refresh()->email);
 
@@ -62,7 +73,9 @@ class ProfileUpdateTest extends TestCase
         $this->post(route('login.store'), [
             'email' => 'Test@Example.com',
             'password' => 'password',
-        ]);
+        ])->assertRedirect(route('two-factor.login'));
+
+        $this->post(route('two-factor.login.store'), ['code' => $this->codeFor($user)]);
 
         $this->assertAuthenticatedAs($user);
     }
@@ -75,15 +88,17 @@ class ProfileUpdateTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->from(route('profile.edit'))
-            ->patch(route('profile.update'), [
-                'name' => 'Test User',
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->from(route('account-email.show'))
+            ->post(route('account-email.store'), [
                 'email' => 'Taken@Example.com',
             ]);
 
         $response
             ->assertSessionHasErrors('email')
-            ->assertRedirect(route('profile.edit'));
+            ->assertRedirect(route('account-email.show'));
+
+        $this->assertNull($user->refresh()->pending_email);
     }
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged()

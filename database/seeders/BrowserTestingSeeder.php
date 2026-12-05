@@ -9,14 +9,18 @@ use App\Models\User;
 use App\Support\StudioRoles;
 use App\Testing\BrowserTestingInstance;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use JsonException;
+use Laravel\Fortify\Fortify;
+use Laravel\Fortify\RecoveryCode;
 use RuntimeException;
 
 /**
  * Fixtures of the isolated browser-testing instance, and nowhere else: one
  * person per studio role and a disabled one, all with the known test-only
- * password, and a few sample pieces and a page with made-up titles.
+ * password and authenticator-app key (two-factor is required, D-065), and a
+ * few sample pieces and a page with made-up titles.
  *
  * The accounts are listed once, in tests/Browser/fixtures/accounts.json,
  * which the Playwright helper (tests/Browser/auth.ts) reads too.
@@ -67,6 +71,11 @@ class BrowserTestingSeeder extends Seeder
                 'password' => $password,
                 'email_verified_at' => now(),
                 'disabled_at' => ($account['disabled'] ?? false) ? now() : null,
+                'two_factor_secret' => Fortify::currentEncrypter()->encrypt($account['totpSecret']),
+                'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt((string) json_encode(
+                    Collection::times(8, fn () => RecoveryCode::generate())->all(),
+                )),
+                'two_factor_confirmed_at' => now(),
             ])->save();
 
             $user->syncRoles([UserRole::from($account['role'])->value]);
@@ -111,14 +120,14 @@ class BrowserTestingSeeder extends Seeder
     }
 
     /**
-     * @return array{password: string, accounts: array<string, array{name: string, email: string, role: string, disabled?: bool}>}
+     * @return array{password: string, accounts: array<string, array{name: string, email: string, role: string, totpSecret: string, disabled?: bool}>}
      */
     private function accounts(): array
     {
         $path = base_path(self::ACCOUNTS_FILE);
 
         try {
-            /** @var array{password: string, accounts: array<string, array{name: string, email: string, role: string, disabled?: bool}>} $fixtures */
+            /** @var array{password: string, accounts: array<string, array{name: string, email: string, role: string, totpSecret: string, disabled?: bool}>} $fixtures */
             $fixtures = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
             throw new RuntimeException("Could not read {$path}: {$exception->getMessage()}", previous: $exception);

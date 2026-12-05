@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AuthLayout from '@/layouts/auth-layout';
 import AccountLayout from '@/layouts/studio/account-layout';
+import SecureAccountLayout from '@/layouts/studio/secure-account-layout';
 import StudioLayout from '@/layouts/studio-layout';
 import ThemedLayout from '@/layouts/themed-layout';
 import { installHistoryGuard } from '@/lib/saving/history-guard';
@@ -23,6 +24,8 @@ void createInertiaApp({
                 return ThemedLayout;
             case name.startsWith('auth/'):
                 return AuthLayout;
+            case name === 'studio/secure-account':
+                return SecureAccountLayout;
             case name.startsWith('studio/account/'):
                 return [StudioLayout, AccountLayout];
             default:

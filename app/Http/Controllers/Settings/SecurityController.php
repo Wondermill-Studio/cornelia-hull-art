@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Actions\People\RevokeAccess;
+use App\Enums\ActivityAction;
+use App\Enums\RevocationReason;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
+use App\Models\User;
+use App\Support\ActivityRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
@@ -14,8 +19,10 @@ use Laravel\Fortify\Features;
 
 /**
  * The sign-in parts of My account, one screen each: Password, Two-factor
- * sign-in and Passkeys. The flows themselves are the starter kit's and
- * Fortify's, unchanged.
+ * sign-in and Passkeys. Each screen needs fresh authentication
+ * (routes/studio.php). The changes themselves go to Fortify's and the passkey
+ * package's routes, whose actions are replaced by this application's
+ * (App\Actions\Fortify, App\Actions\Passkeys; FortifyServiceProvider).
  */
 class SecurityController extends Controller
 {
@@ -43,6 +50,7 @@ class SecurityController extends Controller
 
             $props['twoFactorEnabled'] = $request->user()->hasEnabledTwoFactorAuthentication();
             $props['requiresConfirmation'] = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
+            $props['hasPasskey'] = $request->user()->passkeys()->exists();
         }
 
         return Inertia::render('studio/account/two-factor', $props);
@@ -55,6 +63,7 @@ class SecurityController extends Controller
     {
         return Inertia::render('studio/account/passkeys', [
             'canManagePasskeys' => Features::canManagePasskeys(),
+            'hasAuthenticatorApp' => $request->user()->hasAuthenticatorApp(),
             'passkeys' => Features::canManagePasskeys()
                 ? $request->user()
                     ->passkeys()
@@ -75,15 +84,22 @@ class SecurityController extends Controller
     }
 
     /**
-     * Update the user's password.
+     * Change the password (the current one is asked for: fresh
+     * authentication). Every other session of hers ends and every trusted
+     * device is forgotten (RevokeAccess); this one carries on.
      */
-    public function update(PasswordUpdateRequest $request): RedirectResponse
+    public function update(PasswordUpdateRequest $request, RevokeAccess $revokeAccess): RedirectResponse
     {
-        $request->user()->update([
-            'password' => $request->password,
-        ]);
+        /** @var User $user */
+        $user = $request->user();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
+        $user->forceFill(['password' => $request->password])->save();
+
+        $revokeAccess($user, RevocationReason::PasswordChanged, $request->session()->getId());
+
+        ActivityRecorder::record(ActivityAction::PasswordChanged, $user, $user->name, $user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password changed. You have been signed out everywhere else.')]);
 
         return back();
     }

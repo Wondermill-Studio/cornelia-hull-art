@@ -23,6 +23,15 @@ enum ActivityAction: string
     case TwoFactorReset = 'two_factor_reset';
     case DeviceTrusted = 'device_trusted';
     case DeviceRevoked = 'device_revoked';
+    case TwoFactorEnabled = 'two_factor_enabled';
+    case TwoFactorDisabled = 'two_factor_disabled';
+    case RecoveryCodesRegenerated = 'recovery_codes_regenerated';
+    case RecoveryCodeUsed = 'recovery_code_used';
+    case PasskeyAdded = 'passkey_added';
+    case PasskeyRemoved = 'passkey_removed';
+    case PasswordChanged = 'password_changed';
+    case EmailChangeRequested = 'email_change_requested';
+    case EmailChanged = 'email_changed';
 
     public function label(): string
     {
@@ -42,6 +51,15 @@ enum ActivityAction: string
             self::TwoFactorReset => 'Reset two-factor sign-in',
             self::DeviceTrusted => 'Trusted a device',
             self::DeviceRevoked => 'Revoked a trusted device',
+            self::TwoFactorEnabled => 'Set up an authenticator app',
+            self::TwoFactorDisabled => 'Turned off the authenticator app',
+            self::RecoveryCodesRegenerated => 'Made new recovery codes',
+            self::RecoveryCodeUsed => 'Signed in with a recovery code',
+            self::PasskeyAdded => 'Added a passkey',
+            self::PasskeyRemoved => 'Removed a passkey',
+            self::PasswordChanged => 'Changed a password',
+            self::EmailChangeRequested => 'Asked to change an email address',
+            self::EmailChanged => 'Changed an email address',
         };
     }
 }

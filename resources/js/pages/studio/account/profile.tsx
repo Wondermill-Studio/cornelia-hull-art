@@ -3,6 +3,7 @@ import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileCo
 import { ActionBar, Field, PageHeader } from '@/components/studio';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { show as changeEmail } from '@/routes/account-email';
 import { send } from '@/routes/verification';
 
 export default function Profile({
@@ -21,7 +22,7 @@ export default function Profile({
             <PageHeader
                 level={2}
                 title="Name and email"
-                description="Your name is shown in the studio. You sign in with your email address."
+                description="Your name is shown in the studio and in the activity list."
             />
 
             <Form
@@ -42,15 +43,24 @@ export default function Profile({
                             />
                         </Field>
 
-                        <Field label="Email address" error={errors.email}>
-                            <Input
-                                type="email"
-                                defaultValue={auth.user.email}
-                                name="email"
-                                required
-                                autoComplete="username"
-                            />
-                        </Field>
+                        <div className="space-y-2">
+                            <p className="text-base font-medium">
+                                Email address
+                            </p>
+                            <p className="text-base" data-test="current-email">
+                                You sign in with{' '}
+                                <strong className="break-all">
+                                    {auth.user.email}
+                                </strong>
+                                .
+                            </p>
+                            <Link
+                                href={changeEmail()}
+                                className="inline-flex min-h-11 items-center text-base text-link underline underline-offset-4"
+                            >
+                                Change email address
+                            </Link>
+                        </div>
 
                         {mustVerifyEmail &&
                             auth.user.email_verified_at === null && (
@@ -85,7 +95,7 @@ export default function Profile({
                                 disabled={processing}
                                 data-test="update-profile-button"
                             >
-                                Save
+                                Save name
                             </Button>
                         </ActionBar>
                     </>

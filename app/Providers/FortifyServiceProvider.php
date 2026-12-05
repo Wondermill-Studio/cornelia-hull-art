@@ -2,7 +2,18 @@
 
 namespace App\Providers;
 
+use App\Actions\Fortify\ConfirmPasswordOnSignIn;
+use App\Actions\Fortify\ConfirmTwoFactorAuthentication;
+use App\Actions\Fortify\DisableTwoFactorAuthentication;
+use App\Actions\Fortify\EnableTwoFactorAuthentication;
+use App\Actions\Fortify\GenerateNewRecoveryCodes;
+use App\Actions\Fortify\RedirectIfTwoFactorAuthenticatable;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Actions\Passkeys\DeletePasskey;
+use App\Actions\Passkeys\StorePasskey;
+use App\Http\Controllers\Auth\PasskeyLoginController;
+use App\Http\Controllers\Auth\RecoveryCodeController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Models\User;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -12,10 +23,25 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Laravel\Fortify\Actions\AttemptToAuthenticate;
+use Laravel\Fortify\Actions\CanonicalizeUsername;
+use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication as FortifyConfirmTwoFactorAuthentication;
+use Laravel\Fortify\Actions\DisableTwoFactorAuthentication as FortifyDisableTwoFactorAuthentication;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication as FortifyEnableTwoFactorAuthentication;
+use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
+use Laravel\Fortify\Actions\GenerateNewRecoveryCodes as FortifyGenerateNewRecoveryCodes;
+use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
+use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\RecoveryCodeController as FortifyRecoveryCodeController;
+use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
+use Laravel\Passkeys\Actions\DeletePasskey as PackageDeletePasskey;
+use Laravel\Passkeys\Actions\StorePasskey as PackageStorePasskey;
 use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\Http\Controllers\PasskeyLoginController as PackagePasskeyLoginController;
 use Laravel\Passkeys\Passkeys;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -25,7 +51,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->replaceSecuritySteps();
     }
 
     /**
@@ -34,9 +60,64 @@ class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureActions();
+        $this->configureSignIn();
         $this->configureViews();
         $this->configureRateLimiting();
         $this->refuseDisabledAccounts();
+        $this->throttlePasswordConfirmation();
+    }
+
+    /**
+     * Fortify's and the passkey package's routes stay as they are; the steps
+     * behind them that decide or change how a person signs in are replaced
+     * with this application's (work package 12). Controllers and actions are
+     * resolved from the container, so binding a subclass in place of each is
+     * enough; tests prove each one is in use.
+     *
+     * | Route                                      | Replaced by                                  | Adds                                                   |
+     * | ------------------------------------------ | -------------------------------------------- | ------------------------------------------------------ |
+     * | POST /two-factor-challenge                 | Auth\TwoFactorChallengeController            | refuse disabled; trust this device; fresh auth         |
+     * | POST /passkeys/login                       | Auth\PasskeyLoginController                  | fresh auth                                             |
+     * | GET /user/two-factor-recovery-codes        | Auth\RecoveryCodeController                  | shown once                                             |
+     * | POST /user/two-factor-authentication       | Fortify\EnableTwoFactorAuthentication        | never replaces a confirmed app                         |
+     * | POST /user/confirmed-two-factor-authentication | Fortify\ConfirmTwoFactorAuthentication   | log; codes shown once                                  |
+     * | DELETE /user/two-factor-authentication     | Fortify\DisableTwoFactorAuthentication       | not the last factor; RevokeAccess; log                 |
+     * | POST /user/two-factor-recovery-codes       | Fortify\GenerateNewRecoveryCodes             | RevokeAccess; log; codes shown once                    |
+     * | POST /user/passkeys                        | Passkeys\StorePasskey                        | log                                                    |
+     * | DELETE /user/passkeys/{passkey}            | Passkeys\DeletePasskey                       | not the last factor; RevokeAccess; log                 |
+     */
+    private function replaceSecuritySteps(): void
+    {
+        $this->app->bind(TwoFactorAuthenticatedSessionController::class, TwoFactorChallengeController::class);
+        $this->app->bind(PackagePasskeyLoginController::class, PasskeyLoginController::class);
+        $this->app->bind(FortifyRecoveryCodeController::class, RecoveryCodeController::class);
+        $this->app->bind(FortifyEnableTwoFactorAuthentication::class, EnableTwoFactorAuthentication::class);
+        $this->app->bind(FortifyConfirmTwoFactorAuthentication::class, ConfirmTwoFactorAuthentication::class);
+        $this->app->bind(FortifyDisableTwoFactorAuthentication::class, DisableTwoFactorAuthentication::class);
+        $this->app->bind(FortifyGenerateNewRecoveryCodes::class, GenerateNewRecoveryCodes::class);
+        $this->app->bind(PackageStorePasskey::class, StorePasskey::class);
+        $this->app->bind(PackageDeletePasskey::class, DeletePasskey::class);
+    }
+
+    /**
+     * Password sign-in, step by step: Fortify's pipeline with this
+     * application's two-factor step (App\Actions\Fortify\RedirectIfTwoFactorAuthenticatable,
+     * the only reader of the trusted-device cookie) and a last step that
+     * records the sign-in as fresh authentication. The route's own throttle
+     * (the "login" limiter below) runs before any of it.
+     */
+    private function configureSignIn(): void
+    {
+        Fortify::redirectUserForTwoFactorAuthenticationUsing(RedirectIfTwoFactorAuthenticatable::class);
+
+        Fortify::authenticateThrough(fn (Request $request): array => array_values(array_filter([
+            config('fortify.limiters.login') ? null : EnsureLoginIsNotThrottled::class,
+            config('fortify.lowercase_usernames') ? CanonicalizeUsername::class : null,
+            RedirectsIfTwoFactorAuthenticatable::class,
+            AttemptToAuthenticate::class,
+            PrepareAuthenticatedSession::class,
+            ConfirmPasswordOnSignIn::class,
+        ])));
     }
 
     /**
@@ -143,5 +224,36 @@ class FortifyServiceProvider extends ServiceProvider
         Passkeys::authorizeLoginUsing(
             fn (Request $request, PasskeyUser $user): bool => $user instanceof User && ! $user->isDisabled(),
         );
+    }
+
+    /**
+     * "Confirm your password" (fresh authentication) is not limited by
+     * Fortify. Here wrong passwords count against the person: after five in a
+     * minute, it refuses until the minute is up, so a session left open
+     * cannot be used to guess the password.
+     */
+    private function throttlePasswordConfirmation(): void
+    {
+        Fortify::confirmPasswordsUsing(function (User $user, ?string $password): bool {
+            $key = 'confirm-password:'.$user->getKey();
+
+            if (RateLimiter::tooManyAttempts($key, 5)) {
+                throw ValidationException::withMessages([
+                    'password' => [__('Too many tries. Please wait :seconds seconds and try again.', ['seconds' => RateLimiter::availableIn($key)])],
+                ]);
+            }
+
+            $provider = Auth::createUserProvider(config('auth.guards.web.provider'));
+            $confirmed = $provider !== null && $password !== null && $password !== ''
+                && $provider->validateCredentials($user, ['password' => $password]);
+
+            if ($confirmed) {
+                RateLimiter::clear($key);
+            } else {
+                RateLimiter::hit($key, 60);
+            }
+
+            return $confirmed;
+        });
     }
 }

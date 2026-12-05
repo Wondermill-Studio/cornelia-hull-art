@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Actions\Account;
+
+use App\Enums\ActivityAction;
+use App\Models\User;
+use App\Notifications\ConfirmNewEmailAddress;
+use App\Notifications\EmailChangeRequested;
+use App\Support\ActivityRecorder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Changing the email address a person signs in with, without ever locking
+ * them out (the defect found in package 2: the old screen unverified the
+ * address at once, and the studio requires a verified one).
+ *
+ * - request(): the new address is kept as pending. The current address stays
+ *   in force, verified, for signing in and for password reset. A link is sent
+ *   to the new address, and a notice to the current one. Asking again
+ *   replaces the pending change: one at a time.
+ * - confirm(): from the link, signed in as that person. Only then does the
+ *   address change, already verified, since the link proved it receives mail.
+ * - cancel(): forgets the pending change; its link stops working.
+ *
+ * The link is a signed address (APP_KEY) that expires after LINK_MINUTES and
+ * names the pending address by its hash, so cancelling or asking for another
+ * address makes earlier links useless. Asking needs fresh authentication
+ * (routes/studio.php).
+ */
+final class EmailChange
+{
+    public const LINK_MINUTES = 60;
+
+    public function request(User $user, string $email): void
+    {
+        $user->forceFill([
+            'pending_email' => $email,
+            'pending_email_requested_at' => now(),
+        ])->save();
+
+        $url = URL::temporarySignedRoute('email-change.confirm', now()->addMinutes(self::LINK_MINUTES), [
+            'id' => $user->getKey(),
+            'hash' => self::hash($email),
+        ]);
+
+        Notification::route('mail', $email)->notify(new ConfirmNewEmailAddress($url, self::LINK_MINUTES));
+        $user->notify(new EmailChangeRequested($email));
+
+        ActivityRecorder::record(ActivityAction::EmailChangeRequested, $user, sprintf('%s: to %s', $user->name, $email), $user);
+    }
+
+    /**
+     * @throws ValidationException if the link no longer matches a pending change, or the address was taken meanwhile
+     */
+    public function confirm(User $user, string $hash): string
+    {
+        return DB::transaction(function () use ($user, $hash): string {
+            $fresh = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $pending = $fresh->pending_email;
+
+            if ($pending === null || ! hash_equals(self::hash($pending), $hash)) {
+                throw ValidationException::withMessages([
+                    'email' => [__('This link is no longer valid. If you still want to change your address, ask again under My account.')],
+                ]);
+            }
+
+            if (User::query()->where('email', $pending)->whereKeyNot($fresh->getKey())->exists()) {
+                throw ValidationException::withMessages([
+                    'email' => [__('That email address is now used by someone else, so it was not changed.')],
+                ]);
+            }
+
+            $from = $fresh->email;
+
+            $fresh->forceFill([
+                'email' => $pending,
+                'email_verified_at' => now(),
+                'pending_email' => null,
+                'pending_email_requested_at' => null,
+            ])->save();
+
+            ActivityRecorder::record(ActivityAction::EmailChanged, $fresh, sprintf('%s: from %s to %s', $fresh->name, $from, $pending), $fresh);
+
+            return $pending;
+        });
+    }
+
+    public function cancel(User $user): void
+    {
+        $user->forceFill(['pending_email' => null, 'pending_email_requested_at' => null])->save();
+    }
+
+    public static function hash(string $email): string
+    {
+        return hash('sha256', $email);
+    }
+}

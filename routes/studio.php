@@ -1,16 +1,20 @@
 <?php
 
 use App\Enums\StudioPermission;
+use App\Http\Controllers\Settings\EmailController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\TrustedDeviceController;
 use App\Http\Controllers\Studio\ActivityController;
 use App\Http\Controllers\Studio\ArtworkController;
 use App\Http\Controllers\Studio\HomeController;
 use App\Http\Controllers\Studio\PageController;
 use App\Http\Controllers\Studio\ReferenceController;
+use App\Http\Controllers\Studio\SecureAccountController;
 use App\Http\Controllers\Studio\SessionController;
 use App\Http\Controllers\Studio\SiteSettingsController;
 use App\Http\Controllers\Studio\SubjectController;
+use App\Http\Middleware\EnsureSecondFactor;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Routing\RedirectController;
@@ -19,15 +23,22 @@ use Spatie\Permission\Middleware\PermissionMiddleware;
 
 /*
  * The studio. Every route here is signed in, has a verified email, belongs to
- * an enabled person who may use the studio, and names the permission it
- * needs with PermissionMiddleware::using(). The route-by-role test
+ * an enabled person who may use the studio and who has a second factor
+ * (EnsureSecondFactor, D-065), and names the permission it needs with
+ * PermissionMiddleware::using(). The route-by-role test
  * (tests/Feature/Access/StudioRouteAccessTest.php) fails for any that does
  * not, and walks each one as every role.
  */
 Route::prefix('studio')
-    ->middleware(['auth', SignOutDisabledAccounts::class, 'verified', 'studio'])
+    ->middleware(['auth', SignOutDisabledAccounts::class, 'verified', 'studio', EnsureSecondFactor::class])
     ->group(function () {
         $needs = fn (StudioPermission $permission): string => PermissionMiddleware::using($permission);
+
+        // Where a person without a second factor is held until she sets one
+        // up: the only studio route EnsureSecondFactor lets her reach.
+        Route::get('secure-your-account', SecureAccountController::class)
+            ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
+            ->name('studio.secure-account');
 
         Route::get('/', HomeController::class)
             ->middleware($needs(StudioPermission::UseStudio))
@@ -76,8 +87,11 @@ Route::prefix('studio')
             ->middleware($needs(StudioPermission::UseStudio))
             ->name('studio.reference');
 
-        // My account: needs only to use the studio. Password, two-factor and
-        // passkeys each need a recently confirmed password (plan section 9).
+        // My account: needs only to use the studio. The email address,
+        // password, two-factor, passkeys and trusted devices each need fresh
+        // authentication: a password or passkey confirmed within the last 15
+        // minutes (plan section 9; D-088). Changing the password asks for the
+        // current one instead.
         Route::prefix('account')->group(function () use ($needs) {
             Route::get('/', RedirectController::class)
                 ->defaults('destination', '/studio/account/profile')
@@ -90,6 +104,16 @@ Route::prefix('studio')
             Route::patch('profile', [ProfileController::class, 'update'])
                 ->middleware($needs(StudioPermission::UseStudio))
                 ->name('profile.update');
+
+            Route::get('email', [EmailController::class, 'show'])
+                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
+                ->name('account-email.show');
+            Route::post('email', [EmailController::class, 'store'])
+                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class, 'throttle:6,1'])
+                ->name('account-email.store');
+            Route::delete('email', [EmailController::class, 'destroy'])
+                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
+                ->name('account-email.destroy');
 
             Route::get('password', [SecurityController::class, 'editPassword'])
                 ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
@@ -105,6 +129,17 @@ Route::prefix('studio')
             Route::get('passkeys', [SecurityController::class, 'editPasskeys'])
                 ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
                 ->name('passkey.edit');
+
+            Route::get('trusted-devices', [TrustedDeviceController::class, 'index'])
+                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
+                ->name('trusted-devices.index');
+            Route::delete('trusted-devices', [TrustedDeviceController::class, 'destroyAll'])
+                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
+                ->name('trusted-devices.destroy-all');
+            Route::delete('trusted-devices/{device}', [TrustedDeviceController::class, 'destroy'])
+                ->whereNumber('device')
+                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
+                ->name('trusted-devices.destroy');
 
             Route::inertia('appearance', 'studio/account/appearance')
                 ->middleware($needs(StudioPermission::UseStudio))
@@ -144,6 +179,16 @@ Route::prefix('studio')
             ->middleware($needs(StudioPermission::ViewActivity))
             ->name('studio.activity');
     });
+
+// The link sent to a new email address (App\Actions\Account\EmailChange). It
+// works only signed, unexpired, and for the person who asked, signed in
+// (EmailController::confirm). It sits outside the studio group because it is
+// a link from an email rather than a studio page; a change can only be asked
+// for from inside the studio, past every check of the group.
+Route::get('account/email/confirm/{id}/{hash}', [EmailController::class, 'confirm'])
+    ->middleware(['auth', SignOutDisabledAccounts::class, 'signed', 'throttle:6,1'])
+    ->whereNumber('id')
+    ->name('email-change.confirm');
 
 Route::get('.well-known/passkey-endpoints', function () {
     return response()->json([

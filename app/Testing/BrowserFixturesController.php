@@ -4,13 +4,26 @@ namespace App\Testing;
 
 use App\Enums\ActivityAction;
 use App\Enums\PageStatus;
+use App\Enums\UserRole;
 use App\Models\Page;
+use App\Models\TrustedDevice;
+use App\Models\User;
+use App\Security\TrustedDevices;
 use App\Support\ActivityRecorder;
+use App\Support\StudioRoles;
+use Database\Seeders\BrowserTestingSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Fortify;
+use Laravel\Fortify\RecoveryCode;
 
 /**
  * Lets a browser test make the records it needs under names of its own, and
@@ -32,6 +45,8 @@ final class BrowserFixturesController
             Route::patch('pages/{id}', [self::class, 'changePage'])->whereNumber('id');
             Route::delete('settings', [self::class, 'resetSettings']);
             Route::post('activity', [self::class, 'addActivity']);
+            Route::post('people', [self::class, 'createPerson']);
+            Route::get('people/{id}/trusted-devices', [self::class, 'trustedDevices'])->whereNumber('id');
         });
     }
 
@@ -108,6 +123,81 @@ final class BrowserFixturesController
         }
 
         return new JsonResponse(['added' => $count], 201);
+    }
+
+    /**
+     * A person of their own for a test that signs in, out and in again, so
+     * it neither shares the fixture accounts' limit of five sign-ins a
+     * minute nor reuses their codes. With an authenticator app unless
+     * `twoFactor` is false (then the studio holds them on the set-up
+     * screen). Returns the test-only password's account, its app key and
+     * recovery codes: this instance's throw-away values, like the password.
+     */
+    public function createPerson(Request $request): JsonResponse
+    {
+        $request->validate([
+            'role' => ['sometimes', Rule::enum(UserRole::class)],
+            'twoFactor' => ['sometimes', 'boolean'],
+            'trustedDevices' => ['sometimes', 'array', 'max:20'],
+            'trustedDevices.*' => ['string', 'max:100'],
+        ]);
+
+        StudioRoles::ensure();
+
+        $fixtures = json_decode((string) file_get_contents(base_path(BrowserTestingSeeder::ACCOUNTS_FILE)), true);
+        $password = is_array($fixtures) && is_string($fixtures['password'] ?? null) ? $fixtures['password'] : '';
+        abort_if($password === '', 500, 'The fixture password could not be read.');
+
+        $secret = $request->boolean('twoFactor', true)
+            ? app(TwoFactorAuthenticationProvider::class)->generateSecretKey()
+            : null;
+        $codes = $secret === null ? [] : Collection::times(8, fn () => RecoveryCode::generate())->all();
+
+        $person = new User;
+        $person->forceFill([
+            'name' => $request->string('name', 'Browser Person')->toString(),
+            'email' => 'person-'.Str::lower(Str::random(12)).'@studio.e2e.test',
+            'password' => Hash::make($password),
+            'email_verified_at' => now(),
+            'two_factor_secret' => $secret === null ? null : Fortify::currentEncrypter()->encrypt($secret),
+            'two_factor_recovery_codes' => $secret === null ? null : Fortify::currentEncrypter()->encrypt((string) json_encode($codes)),
+            'two_factor_confirmed_at' => $secret === null ? null : now(),
+        ])->save();
+        $person->syncRoles([$request->enum('role', UserRole::class, UserRole::Editor)->value]);
+
+        // Devices trusted elsewhere, to fill the list. Their tokens are
+        // made and thrown away here: no browser holds them.
+        foreach ((array) $request->input('trustedDevices', []) as $index => $label) {
+            TrustedDevice::query()->create([
+                'user_id' => $person->id,
+                'token_hash' => TrustedDevices::hash(TrustedDevices::newToken()),
+                'label' => (string) $label,
+                'ip_address' => '192.0.2.'.($index + 1),
+                'last_used_at' => $index % 2 === 0 ? now()->subDays($index + 1) : null,
+                'expires_at' => now()->addDays(TrustedDevices::DAYS - $index),
+            ]);
+        }
+
+        return new JsonResponse([
+            'id' => $person->id,
+            'name' => $person->name,
+            'email' => $person->email,
+            'totpSecret' => $secret,
+            'recoveryCodes' => $codes,
+        ], 201);
+    }
+
+    /**
+     * A person's trusted devices as stored: no token, only what the row
+     * holds, so a test can check that revoking removed them.
+     */
+    public function trustedDevices(int $id): JsonResponse
+    {
+        return new JsonResponse(
+            DB::table('trusted_devices')->where('user_id', $id)->orderBy('id')
+                ->get(['id', 'label', 'last_used_at', 'expires_at'])
+                ->all(),
+        );
     }
 
     private function row(int $id, int $status = 200): JsonResponse

@@ -1,6 +1,12 @@
 import type { Request } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { account, password, signedInAs, signInAs } from './auth';
+import {
+    account,
+    answerTwoFactorChallenge,
+    password,
+    signedInAs,
+    signInAs,
+} from './auth';
 import {
     changePageElsewhere,
     createPage,
@@ -853,8 +859,10 @@ test.describe('the session expires', () => {
         const signIn = await opened;
         await signIn.getByLabel('Email address').fill(account('editor').email);
         await signIn.getByLabel('Password', { exact: true }).fill(password);
+        const closed = signIn.waitForEvent('close');
         await signIn.getByRole('button', { name: 'Log in' }).click();
-        await signIn.waitForEvent('close');
+        await answerTwoFactorChallenge(signIn, account('editor').totpSecret);
+        await closed;
 
         await expect(notice).toBeHidden();
         await expect(saveState(page)).toHaveAttribute('data-status', 'saved');

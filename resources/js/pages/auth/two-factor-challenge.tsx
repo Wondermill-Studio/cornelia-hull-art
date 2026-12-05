@@ -3,14 +3,19 @@ import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
     InputOTP,
     InputOTPGroup,
     InputOTPSlot,
 } from '@/components/ui/input-otp';
+import { Label } from '@/components/ui/label';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
 import { store } from '@/routes/two-factor/login';
+
+/** How long a trusted device skips the code (App\Security\TrustedDevices::DAYS). */
+const TRUSTED_DAYS = 90;
 
 export default function TwoFactorChallenge() {
     const [showRecoveryInput, setShowRecoveryInput] = useState<boolean>(false);
@@ -23,18 +28,18 @@ export default function TwoFactorChallenge() {
     }>(() => {
         if (showRecoveryInput) {
             return {
-                title: 'Recovery code',
+                title: 'Use a recovery code',
                 description:
-                    'Please confirm access to your account by entering one of your emergency recovery codes.',
-                toggleText: 'login using an authentication code',
+                    'Type one of the recovery codes you kept when you set up the app. Each works once.',
+                toggleText: 'Use the code from my app instead',
             };
         }
 
         return {
-            title: 'Authentication code',
+            title: 'Type the code from your app',
             description:
-                'Enter the authentication code provided by your authenticator application.',
-            toggleText: 'login using a recovery code',
+                'Open the authenticator app on your phone and type the 6-digit code it shows.',
+            toggleText: 'I can’t use my phone: use a recovery code',
         };
     }, [showRecoveryInput]);
 
@@ -51,7 +56,7 @@ export default function TwoFactorChallenge() {
 
     return (
         <>
-            <Head title="Two-factor authentication" />
+            <Head title="Code from your app" />
 
             <div className="space-y-6">
                 <Form
@@ -67,7 +72,8 @@ export default function TwoFactorChallenge() {
                                     <Input
                                         name="recovery_code"
                                         type="text"
-                                        placeholder="Enter recovery code"
+                                        aria-label="Recovery code"
+                                        autoComplete="off"
                                         autoFocus={showRecoveryInput}
                                         required
                                     />
@@ -104,6 +110,36 @@ export default function TwoFactorChallenge() {
                                 </div>
                             )}
 
+                            {!showRecoveryInput && (
+                                <div className="space-y-1 rounded-lg border border-border px-4 py-3">
+                                    <div className="flex items-start gap-3">
+                                        <Checkbox
+                                            id="trust_device"
+                                            name="trust_device"
+                                            value="1"
+                                            aria-describedby="trust_device_help"
+                                            className="mt-0.5"
+                                        />
+                                        <Label
+                                            htmlFor="trust_device"
+                                            className="leading-snug"
+                                        >
+                                            Trust this device for {TRUSTED_DAYS}{' '}
+                                            days
+                                        </Label>
+                                    </div>
+                                    <p
+                                        id="trust_device_help"
+                                        className="pl-7 text-sm text-muted-foreground"
+                                    >
+                                        Tick this on your own computer and you
+                                        won’t be asked for a code here for{' '}
+                                        {TRUSTED_DAYS} days; never tick it on a
+                                        shared computer.
+                                    </p>
+                                </div>
+                            )}
+
                             <Button
                                 type="submit"
                                 className="w-full"
@@ -112,11 +148,10 @@ export default function TwoFactorChallenge() {
                                 Continue
                             </Button>
 
-                            <div className="text-center text-sm text-muted-foreground">
-                                <span>or you can </span>
+                            <div className="text-center text-sm">
                                 <button
                                     type="button"
-                                    className="cursor-pointer text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                                    className="min-h-11 cursor-pointer text-link underline underline-offset-4"
                                     onClick={() =>
                                         toggleRecoveryMode(clearErrors)
                                     }

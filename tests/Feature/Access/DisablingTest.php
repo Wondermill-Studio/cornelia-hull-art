@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Tests\Support\FakesPasskeyVerification;
+use Tests\Support\TwoFactorCodes;
 use Tests\TestCase;
 
 /**
@@ -23,7 +24,7 @@ use Tests\TestCase;
  */
 class DisablingTest extends TestCase
 {
-    use FakesPasskeyVerification, RefreshDatabase;
+    use FakesPasskeyVerification, RefreshDatabase, TwoFactorCodes;
 
     public function test_disabling_sets_the_date_and_deletes_that_persons_sessions_only(): void
     {
@@ -124,8 +125,8 @@ class DisablingTest extends TestCase
     {
         $user = User::factory()->editor()->create();
 
-        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
-            ->assertRedirect(route('studio.home', absolute: false));
+        // Password, then the code from the authenticator app (D-065).
+        $this->signInWithCode($user)->assertRedirect(route('studio.home', absolute: false));
 
         $this->assertAuthenticatedAs($user);
     }
@@ -204,8 +205,8 @@ class DisablingTest extends TestCase
         $this->withCookie(...$cookie)->get(route('studio.home'))->assertRedirect(route('login'));
         $this->assertGuest();
 
-        // ...and the password works again.
-        $this->post(route('login.store'), ['email' => $editor->email, 'password' => 'password']);
+        // ...and the password (with the code) works again.
+        $this->signInWithCode($editor);
         $this->assertAuthenticatedAs($editor);
     }
 

@@ -1,48 +1,43 @@
+# Deliberately quiet: one grouped pull request per ecosystem per month.
+# Major versions are not proposed automatically; upgrade those on purpose.
+# Security updates are separate and still arrive as soon as they exist.
 version: 2
 updates:
   - package-ecosystem: "composer"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
     cooldown:
       default-days: 5
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      laravel:
-        patterns: ["laravel/*", "inertiajs/*"]
-      spatie:
-        patterns: ["spatie/*"]
-      php-dev:
-        dependency-type: "development"
-      php-minor-patch:
-        update-types: ["minor", "patch"]
+      php:
+        patterns: ["*"]
 
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
     cooldown:
       default-days: 5
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      react:
-        patterns: ["react", "react-dom", "@types/react*", "@inertiajs/*"]
-      ui:
-        patterns: ["@radix-ui/*", "@tiptap/*", "lucide-react", "tailwind*", "@tailwindcss/*"]
-      build-tooling:
-        patterns: ["vite*", "@vitejs/*", "typescript", "oxc-*", "@laravel/*", "laravel-vite-plugin"]
-      js-minor-patch:
-        update-types: ["minor", "patch"]
+      js:
+        patterns: ["*"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     cooldown:
       default-days: 5
+    open-pull-requests-limit: 1
     groups:
       github-actions:
-        patterns:
-          - "*"
+        patterns: ["*"]

@@ -4,7 +4,9 @@
 
 1. Branch from `main`. `main` is protected: changes arrive by pull request
    with CI passing.
-2. Keep a pull request to one concern. Fill in the template.
+2. Open a pull request when a cohesive, substantial piece of work is ready
+   for review (typically a phase or a feature), not for every change. Small
+   fixes ride along on the branch in progress. Fill in the template.
 3. Squash-merge.
 
 ## Commits

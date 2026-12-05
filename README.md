@@ -26,17 +26,31 @@ make up                # builds the dev image on first run, then starts the stac
 | Vite (HMR) | http://corneliahull.localhost:5173 |
 | MariaDB    | 127.0.0.1:3306                     |
 
-`make help` lists every target. `make ci` runs what CI runs.
+`make help` lists every target. `make ci` runs what CI runs; `make e2e` runs
+the browser tests.
 
 ## Documentation
 
-- [Project brief](docs/project-brief.md): goals, design, decisions, state
+Start with the first three; together they let a newcomer pick the project up
+without any other history.
+
+| Document | Answers |
+| --- | --- |
+| [Project brief](docs/project-brief.md) | What is this for, who is it for, what must it do, how do we work? |
+| [Project status](docs/project-status.md) | Where are we now, what is verified, what is open, what is next? |
+| [Decision register](docs/decisions.md) | What was decided, why, and who approved it? |
+
+Technical references:
+
 - [Development environment](docs/development.md)
+- [Browser testing](docs/browser-testing.md)
 - [Secrets and Doppler](docs/secrets.md)
 - [Architecture](docs/architecture.md)
 - [Theming](docs/theming.md)
 - [Public-site components](docs/components.md)
+- [Rich text editor](docs/rich-text.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)
+- [Agent instructions](AGENTS.md)
 
 All rights reserved. Artwork and photographs are © Cornelia Hull.

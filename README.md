@@ -40,6 +40,9 @@ without any other history.
 | [Project status](docs/project-status.md) | Where are we now, what is verified, what is open, what is next?   |
 | [Decision register](docs/decisions.md)   | What was decided, why, and who approved it?                       |
 
+Plans awaiting or holding the owner's approval are in
+[docs/plans/](docs/plans/).
+
 Technical references:
 
 - [Development environment](docs/development.md)

@@ -1,0 +1,35 @@
+{
+    "_comment": "Sign-in accounts of the isolated browser-testing instance only (APP_ENV=e2e). Read by database/seeders/BrowserTestingSeeder.php, which refuses to run anywhere else, and by tests/Browser/auth.ts. The password is a throw-away, test-only value, not a secret: it opens nothing outside that instance. Each account's totpSecret is its authenticator-app key in that instance only (D-065), equally throw-away: tests compute the codes with tests/Browser/totp.ts.",
+    "password": "e2e-only-not-a-secret",
+    "accounts": {
+        "owner": {
+            "name": "Olive Owner",
+            "email": "owner@studio.e2e.test",
+            "role": "owner",
+            "roleLabel": "Owner",
+            "totpSecret": "YLAA3PXTWN4SYQY52BIBRSZWKM3NAR24"
+        },
+        "administrator": {
+            "name": "Ada Administrator",
+            "email": "administrator@studio.e2e.test",
+            "role": "administrator",
+            "roleLabel": "Administrator",
+            "totpSecret": "D7DRIM2ALQI2AQIZNF7QARQJ6HCSXVB5"
+        },
+        "editor": {
+            "name": "Eddie Editor",
+            "email": "editor@studio.e2e.test",
+            "role": "editor",
+            "roleLabel": "Editor",
+            "totpSecret": "RUNUGTGJA6N7UTSIVSAU7Y26X3JJCGPE"
+        },
+        "disabled": {
+            "name": "Dee Disabled",
+            "email": "disabled@studio.e2e.test",
+            "role": "editor",
+            "roleLabel": "Editor",
+            "disabled": true,
+            "totpSecret": "MQE2BVU47EJFE2HLC4H4P4IRL7BGSLJG"
+        }
+    }
+}

@@ -9,10 +9,13 @@ DC      := $(DOPPLER) $(COMPOSE)
 EXEC    := $(DC) exec app
 IMAGE   := localhost/cornelia-hull-art-dev:latest
 BROWSER_IMAGE := mcr.microsoft.com/playwright:v1.65.2-noble
-BROWSER := $(DC) --profile browser run --rm browser
+# One browser test run against the isolated browser-testing instance: lock,
+# reset, build, test (containers/e2e/run.sh, docs/browser-testing.md).
+E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
+E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix test-db types build ci browser-image e2e e2e-build screenshots hooks
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix test-db types build ci browser-image e2e e2e-gate screenshots hooks
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -32,11 +35,14 @@ image: ## Build the dev image (rerun after changing containers/app)
 
 up: doctor ## Start the dev stack (corneliahull.localhost: app :8000, vite :5173, mailpit :8025)
 	@podman image exists $(IMAGE) || $(MAKE) image
+	@# The browser-testing instance shares db's network namespace; remove it
+	@# first so db can be recreated when its settings change.
+	$(DC) --profile browser rm --stop --force $(E2E_SERVICES)
 	$(DC) up -d
 	@echo "App http://corneliahull.localhost:8000  ·  Mail http://corneliahull.localhost:8025"
 
-down: ## Stop the dev stack (the database volume is kept)
-	$(DC) down
+down: ## Stop the dev stack and the browser-testing instance (volumes are kept)
+	$(DC) --profile browser down
 
 restart: down up ## Restart the dev stack
 
@@ -89,16 +95,14 @@ ci: test-db ## Everything CI runs
 browser-image: ## Fetch the Playwright browser image if missing (about 2 GB)
 	@podman image exists $(BROWSER_IMAGE) || podman pull $(BROWSER_IMAGE)
 
-e2e: browser-image ## Browser tests in a headless browser (ARGS="..." passes Playwright options)
-	$(BROWSER) npx playwright test $(ARGS)
+e2e: browser-image ## Browser tests on a fresh, isolated test instance (ARGS="..." passes Playwright options)
+	@$(E2E_RUN) $(ARGS)
 
-e2e-build: browser-image build ## Smoke tests against compiled assets instead of the Vite dev server (pauses Vite)
-	$(DC) stop vite
-	$(EXEC) rm -f public/hot
-	$(BROWSER) npx playwright test $(or $(ARGS),tests/Browser/smoke.spec.ts); status=$$?; $(DC) start vite; exit $$status
+e2e-gate: browser-image ## Only the tests tagged @gate, as the CI browser job runs them
+	@$(E2E_RUN) --grep @gate $(ARGS)
 
 screenshots: browser-image ## Screenshot every styleguide page, theme and viewport into storage/app/browser/screenshots
-	$(BROWSER) npx playwright test --config=playwright.screenshots.config.ts $(ARGS)
+	@$(E2E_RUN) --config=playwright.screenshots.config.ts $(ARGS)
 
 hooks: ## Install git hooks (requires lefthook)
 	lefthook install

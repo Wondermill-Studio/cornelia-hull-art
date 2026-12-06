@@ -52,6 +52,8 @@ Technical references:
 - [Theming](docs/theming.md)
 - [Public-site components](docs/components.md)
 - [Rich text editor](docs/rich-text.md)
+- [Catalog assessment](docs/catalog-assessment.md)
+- [Hosting verification](docs/hosting-verification.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)
 - [Agent instructions](AGENTS.md)

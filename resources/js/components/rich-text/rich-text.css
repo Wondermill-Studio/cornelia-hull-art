@@ -121,6 +121,29 @@
     }
 
     /*
+     * A placed photograph (`<figure data-photo>`): a block of its own, the
+     * whole picture at its own shape, never wider than the text, never
+     * taller than most of the window, never cut.
+     */
+    .rich-text figure {
+        margin: 1.75em 0;
+    }
+
+    .rich-text figure img {
+        height: auto;
+        margin: 0;
+        max-height: 85vh;
+        max-width: 100%;
+        width: auto;
+    }
+
+    .rich-text figcaption {
+        color: var(--muted-foreground);
+        font-size: var(--text-small);
+        margin-top: 0.5em;
+    }
+
+    /*
      * Editor only. Tiptap's own injected stylesheet is turned off
      * (`injectCSS: false`) because it is unlayered and paints the gap cursor
      * black; these are the parts of it the editor needs.
@@ -150,6 +173,44 @@
     .rich-text-surface img.ProseMirror-selectednode {
         outline: 3px solid var(--ring);
         outline-offset: 2px;
+    }
+
+    .rich-text-surface .rich-text-picture {
+        border-radius: calc(var(--radius) + 2px);
+        cursor: grab;
+        display: grid;
+        gap: 0.5rem;
+        justify-items: start;
+        padding: 0.25rem;
+        white-space: normal;
+    }
+
+    .rich-text-surface .rich-text-picture.ProseMirror-selectednode {
+        outline: 3px solid var(--ring);
+        outline-offset: 2px;
+    }
+
+    .rich-text-picture-placeholder {
+        align-items: center;
+        background: var(--muted);
+        border-radius: calc(var(--radius) - 2px);
+        color: var(--muted-foreground);
+        display: flex;
+        justify-content: center;
+        max-width: 100%;
+        min-height: 6rem;
+        min-width: 8rem;
+    }
+
+    .rich-text-picture-placeholder svg {
+        height: 2.5rem;
+        width: 2.5rem;
+    }
+
+    .rich-text-picture-note {
+        color: var(--muted-foreground);
+        font-size: 1rem;
+        line-height: 1.4;
     }
 
     .rich-text-surface img.ProseMirror-separator {

@@ -47,6 +47,42 @@ return [
             'report' => false,
         ],
 
+        /*
+         * The photo pipeline's private disks (config/photos.php). Never
+         * served: no `url`, no `serve`. Their roots can be moved outside the
+         * release folder on a host that deploys into a new folder each time,
+         * so the photographs survive a deploy. `throw` is on: a failed write
+         * must be an error, never a silent false.
+         *
+         * originals: every source photograph exactly as uploaded. Nothing in
+         * the application deletes or overwrites a file here (D-039).
+         */
+        'originals' => [
+            'driver' => 'local',
+            'root' => env('PHOTOS_ORIGINALS_ROOT', storage_path('app/photo-originals')),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
+        // The generated WebP sizes; regenerable from the originals.
+        'derivatives' => [
+            'driver' => 'local',
+            'root' => env('PHOTOS_DERIVATIVES_ROOT', storage_path('app/photo-derivatives')),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
+        // Scratch space for the pipeline, emptied by photos:clean-temp.
+        'photo-temp' => [
+            'driver' => 'local',
+            'root' => env('PHOTOS_TEMP_ROOT', storage_path('app/photo-temp')),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

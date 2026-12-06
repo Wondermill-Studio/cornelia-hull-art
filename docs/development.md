@@ -38,6 +38,19 @@ stack is built to work without it (see "Networking").
 `app`, `vite`, `queue` and `scheduler` share one image, built by `make image`
 from `containers/app/`. Rebuild it after changing anything in that folder.
 
+Behind the Compose profile `browser`, and so never started by `make up`, are
+the browser tests' own services. `make e2e`, `make e2e-gate` and
+`make screenshots` start them; `make up` and `make down` remove them. See
+[browser-testing.md](browser-testing.md).
+
+| Service         | Role                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------ |
+| `e2e-app`       | The browser-testing instance, port 8100; same image, isolated data and configuration |
+| `e2e-queue`     | Its queue worker                                                                     |
+| `e2e-scheduler` | Its scheduler                                                                        |
+| `e2e-mail`      | Its own Mailpit, reachable inside the stack only                                     |
+| `browser`       | Playwright and Chromium; runs the tests against `e2e-app`                            |
+
 ### Start-up
 
 `containers/app/entrypoint.sh` prepares the project in the `app` service only:
@@ -59,20 +72,24 @@ and the Vite dev server both use this name; plain `localhost:8000` still
 answers but generated links point at the name.
 
 Ports bind to `127.0.0.1` only. Override them with `APP_PORT`, `VITE_PORT`,
-`MAILPIT_UI_PORT` or `DB_FORWARD_PORT` if one is taken.
+`MAILPIT_UI_PORT`, `DB_FORWARD_PORT` or `E2E_PORT` (the browser-testing
+instance, `http://localhost:8100`) if one is taken.
 
 ### Data
 
-| Data                  | Where                                                |
-| --------------------- | ---------------------------------------------------- |
-| Database              | Podman volume `cornelia-hull-art-db-data`            |
-| Uploads, logs, caches | `storage/` in the project                            |
-| Dependencies          | `vendor/` and `node_modules/` in the project         |
-| Tool caches           | `/tmp/home` inside each container; discarded with it |
+| Data                                   | Where                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| Database                               | Podman volume `cornelia-hull-art-db-data`                                |
+| Uploads, logs, caches                  | `storage/` in the project                                                |
+| Browser-testing instance: storage, key | Podman volume `cornelia-hull-art-e2e-storage`, mounted as its `storage/` |
+| Browser test output                    | `storage/app/browser/` in the project                                    |
+| Dependencies                           | `vendor/` and `node_modules/` in the project                             |
+| Tool caches                            | `/tmp/home` inside each container; discarded with it                     |
 
-`make down` keeps the database volume. To start from an empty database:
+`make down` keeps both volumes. To start from an empty database:
 `make fresh`, or remove the volume with
-`podman volume rm cornelia-hull-art-db-data` while the stack is down.
+`podman volume rm cornelia-hull-art-db-data` while the stack is down. The
+browser-testing volume needs no care: every browser test run empties it.
 
 ### File ownership
 
@@ -91,14 +108,97 @@ the container and on the production server, and it is not committed.
 MariaDB everywhere, to match Hostinger: the dev stack, the tests and CI all
 use the `mariadb:11` image. SQLite is not used.
 
-| Database        | Used by                                                |
-| --------------- | ------------------------------------------------------ |
-| `cornelia`      | The dev site                                           |
-| `cornelia_test` | Tests; created by `make test`, wiped on every test run |
+| Database            | Used by                                                                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cornelia`          | The dev site                                                                                                                                    |
+| `cornelia_test`     | PHP tests; created by `make test`, wiped on every test run                                                                                      |
+| `cornelia_e2e_test` | The browser-testing instance; created by `make e2e`, wiped and reseeded on every run. Its account, `cornelia_e2e`, can reach this database only |
 
 `phpunit.xml` forces the test database and `tests/TestCase.php` refuses to
 run against any database whose name does not end in `_test`, so tests cannot
-touch dev data.
+touch dev data. The browser-testing instance applies the same rule in code
+at every start and before every reset (see
+[browser-testing.md](browser-testing.md#safety-checks)).
+
+## Accounts
+
+No account is ever seeded. Roles and permissions are created by
+`make seed` (safe to repeat). The first owner is created by hand; everyone
+else is invited from the studio.
+
+### Exploring the studio locally
+
+Nothing here resets the database. Do not use `make fresh`: it drops
+everything.
+
+1. **Start the stack and bring the database up to date.**
+
+    ```sh
+    make up
+    make migrate
+    make seed
+    ```
+
+    `make migrate` only adds what is missing. `make seed` adds the roles,
+    the three collections, the four subjects and the two system pages if
+    they are not there.
+
+2. **Create your owner account**, if there is none yet.
+
+    ```sh
+    make shell
+    php artisan studio:create-owner
+    ```
+
+    It asks for a name, an email address and a password in the terminal,
+    and refuses to run without one. It then prints a **set-up link**, good
+    for 72 hours and usable once. The link is shown only there; it is not
+    logged. If it expires, or the account already exists without a second
+    step, `php artisan studio:set-up-link` prints a new one.
+
+3. **Finish setting up how you sign in.** Open the set-up link in your
+   browser, then sign in at
+   <http://corneliahull.localhost:8000/login> with the address and password
+   you chose. The password alone works only in the browser that has just
+   opened the link. You are taken to "Set up a second step for signing
+   in": choose a passkey (Windows Hello, Touch ID or a security key) or an
+   authenticator app. With the app you are shown recovery codes once; keep
+   them.
+
+4. **Mail.** Every email the site sends locally is caught by Mailpit at
+   <http://corneliahull.localhost:8025>: invitations, set-up links after a
+   reset, password resets, and the notices about your account. Nothing
+   leaves the machine. To try an invitation, invite an address from
+   People, open the email in Mailpit and follow its link in a private
+   window.
+
+### Where things are
+
+| Address                    | What                                                   |
+| -------------------------- | ------------------------------------------------------ |
+| `/login`                   | Sign in                                                |
+| `/studio`                  | Studio home                                            |
+| `/studio/pages`            | Pages: edit About and Contact, add, publish, trash     |
+| `/studio/site-settings`    | The look of the site, home page words, subjects        |
+| `/studio/people`           | Invite, roles, turn accounts off, reset a second step  |
+| `/studio/activity`         | Who changed what                                       |
+| `/studio/account/profile`  | My account: name, email address, password, second step |
+| `/studio/reference`        | The studio's form parts, for reference                 |
+| `/styleguide/home?theme=…` | A sample home page in each look (not in production)    |
+
+All under <http://corneliahull.localhost:8000>.
+
+### What works and what does not yet
+
+Usable now: signing in with a password and a code, a trusted device or a
+passkey; pages with rich text, autosave for drafts and explicit Save for
+published pages; site settings and subjects; people and invitations; the
+activity list; My account.
+
+Not built yet, waiting on the hosting checks: adding or editing artwork
+(the Artwork screen is an empty list and "Add a piece" leads nowhere),
+photographs, pictures inside pages, prints. The public site still shows
+the Phase 2 sample pages; it does not yet read pieces from the studio.
 
 ## Checks
 

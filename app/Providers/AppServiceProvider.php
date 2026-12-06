@@ -2,9 +2,20 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\ConfirmSubmissions;
+use App\Http\Middleware\StartSession;
+use App\Notifications\PasswordResetEmail;
+use App\Support\SecurityConfiguration;
+use App\Support\SiteAddress;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Routing\Events\ResponsePrepared;
+use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -15,7 +26,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // The session middleware that keeps tokens out of the stored session
+        // (bootstrap/app.php) is built as the framework builds its own
+        // (Illuminate\Session\SessionServiceProvider): one instance, with
+        // the cache it needs for session blocking (->block()).
+        $this->app->singleton(StartSession::class, fn (Application $app) => new StartSession(
+            $app->make(SessionManager::class),
+            fn () => $app->make(CacheFactory::class),
+        ));
     }
 
     /**
@@ -23,7 +41,33 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Refuses to serve with a setting that would quietly turn a
+        // protection off; other artisan commands only warn, so the
+        // configuration can still be put right.
+        SecurityConfiguration::enforce(
+            (string) $this->app->environment(),
+            $this->app->make(ConfigRepository::class),
+            $this->app->make(CacheFactory::class),
+            console: $this->app->runningInConsole(),
+            worker: $this->app->runningConsoleCommand(SecurityConfiguration::WORKER_COMMANDS),
+            warn: function (string $message): void {
+                fwrite(STDERR, PHP_EOL.'ERROR: '.$message.PHP_EOL.PHP_EOL);
+            },
+        );
+
         $this->configureDefaults();
+
+        // The router prepares a route's answer first when its controller
+        // returns, inside the route's middleware: the sign that the request
+        // was carried out, for ConfirmSubmissions.
+        Event::listen(ResponsePrepared::class, function (ResponsePrepared $event): void {
+            $event->request->attributes->set(ConfirmSubmissions::ANSWERED, true);
+        });
+
+        SiteAddress::pin((string) $this->app->environment(), config('app.url'), $this->app->runningInConsole());
+
+        // "Forgot your password?" email in the studio's words.
+        PasswordResetEmail::register();
     }
 
     /**

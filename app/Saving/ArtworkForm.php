@@ -1,0 +1,722 @@
+<?php
+
+namespace App\Saving;
+
+use App\Actions\Photos\DescribePhoto;
+use App\Actions\Photos\RemovePhoto;
+use App\Actions\Photos\ReorderPhotos;
+use App\Actions\Photos\ReplacePhoto;
+use App\Actions\Photos\RestorePhoto;
+use App\Actions\Photos\StagedPhotos;
+use App\Enums\ActivityAction;
+use App\Enums\Availability;
+use App\Enums\ListingStatus;
+use App\Enums\PhotoState;
+use App\Models\Artwork;
+use App\Models\Photograph;
+use App\Models\PrintOption;
+use App\Models\Subject;
+use App\Photos\PhotoPresenter;
+use App\Photos\PhotoPublisher;
+use App\Rules\DistinctInColumn;
+use App\Rules\RichTextMaxLength;
+use App\Support\ActivityRecorder;
+use Closure;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Fluent;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+/**
+ * A piece in the studio's editor and wizard (work packages 7 and 8): one
+ * definition of its fields, both levels of validation and how its whole
+ * intended state is written, for App\Saving\RecordSaver (D-082).
+ *
+ * The fields, as `values` carries them:
+ *
+ * | Field          | Shape                                                                                   |
+ * | -------------- | --------------------------------------------------------------------------------------- |
+ * | title, summary, year, medium, support, dimensions, private_note | text; empty is none                    |
+ * | description    | rich text (HTML), cleaned by the model's cast                                           |
+ * | category_id    | the collection's number, or null                                                        |
+ * | subjects       | the numbers of its subjects                                                             |
+ * | availability   | not_for_sale, available or sold (on_hold only if the shop set it)                       |
+ * | price          | what she typed: "120", "1,200.50", "$85"; empty is none. Stored in whole cents          |
+ * | is_featured    | true or false                                                                           |
+ * | photos         | its photographs in order, the first the cover: `{id, label, alt_text, replaces}`        |
+ * | removed_photos | photographs she removed, by number                                                      |
+ * | prints         | print options in order: `{id (null for a new one), label, price, stock ("" unlimited)}` |
+ *
+ * Photographs are changed only by the photo actions (App\Actions\Photos), here
+ * through their apply() methods under the save's lock. A photograph listed in
+ * `photos` that is removed is restored; one with `replaces` takes that
+ * photograph's place (ReplacePhoto); staged ones (added while the piece was on
+ * the site) become part of the piece (StagedPhotos::adopt). Nothing is removed
+ * because it is missing from the list, only because `removed_photos` names it:
+ * a photograph that arrived while a save was on its way is never lost.
+ *
+ * A piece on the site is saved at publish level, all or nothing, and only
+ * when she presses Save changes; a draft or a hidden piece saves itself, each
+ * valid field on its own.
+ *
+ * @extends RecordForm<Artwork>
+ */
+final class ArtworkForm extends RecordForm
+{
+    public const TITLE_MAX = 160;
+
+    public const SUMMARY_MAX = 300;
+
+    public const YEAR_MAX = 40;
+
+    public const DETAIL_MAX = 120;
+
+    /** Characters a reader sees in the description (markup does not count). */
+    public const DESCRIPTION_MAX = 5_000;
+
+    /** A cap on the raw markup, checked before anything is cleaned. */
+    public const DESCRIPTION_MARKUP_MAX = 10 * self::DESCRIPTION_MAX;
+
+    public const PRIVATE_NOTE_MAX = 2_000;
+
+    /** The highest price the studio takes, in dollars. */
+    public const PRICE_MAX_DOLLARS = 1_000_000;
+
+    public const PHOTOS_MAX = 60;
+
+    public const PRINTS_MAX = 20;
+
+    public const PRINT_LABEL_MAX = 60;
+
+    public const STOCK_MAX = 10_000;
+
+    /** Labels offered for a photograph; she may type any other. */
+    public const LABEL_SUGGESTIONS = ['Front', 'Reverse', 'Detail', 'Side', 'Top', 'Signature', 'In a room'];
+
+    private const NOT_A_PRICE = 'The price must be a number, such as 120.';
+
+    private const SAME_PRINT_SIZE = 'Two prints have the same size. Give each a different one.';
+
+    private const DECIMAL_COMMA = 'Use a point before the cents, such as 12.50.';
+
+    /**
+     * A price as she may type it, in dollars: digits, with commas only
+     * between groups of three ("1,200"), and up to two figures of cents after
+     * a point. A leading $ and spaces around it are allowed. Anything else,
+     * a decimal comma ("12,50") above all, is refused rather than guessed at.
+     */
+    private const PRICE_PATTERN = '/^(?:\d{1,3}(?:,\d{3})*|\d+)(?:\.\d{1,2})?$/';
+
+    public function __construct(
+        private readonly DescribePhoto $describe,
+        private readonly RemovePhoto $remove,
+        private readonly RestorePhoto $restore,
+        private readonly ReplacePhoto $replace,
+        private readonly ReorderPhotos $reorder,
+        private readonly StagedPhotos $staged,
+    ) {}
+
+    public function fields(): array
+    {
+        return [
+            'photos', 'removed_photos',
+            'title', 'category_id', 'subjects', 'summary',
+            'year', 'medium', 'support', 'dimensions', 'description',
+            'availability', 'price', 'prints',
+            'is_featured', 'private_note',
+        ];
+    }
+
+    public function rules(Model $record, ValidationLevel $level): array
+    {
+        $publish = $level === ValidationLevel::Publish;
+        $photoIds = Photograph::withTrashed()->where('artwork_id', $record->id)->pluck('id')->map(intval(...))->all();
+        $printIds = PrintOption::query()->where('artwork_id', $record->id)->pluck('id')->map(intval(...))->all();
+        $belongs = fn (array $ids, string $message): Closure => function (string $attribute, mixed $value, Closure $fail) use ($ids, $message): void {
+            if (! in_array((int) $value, $ids, true)) {
+                $fail($message);
+            }
+        };
+        $photo = $belongs($photoIds, 'This photo is not one of this piece’s photos. Reload the page.');
+
+        $availability = array_map(fn (Availability $choice) => $choice->value, Availability::studioChoices());
+
+        // "On hold" is set only by the shop; a piece already on hold may keep it.
+        if ($record->availability === Availability::OnHold) {
+            $availability[] = Availability::OnHold->value;
+        }
+
+        return [
+            'title' => [$publish ? 'required' : 'nullable', 'string', 'max:'.self::TITLE_MAX],
+            'category_id' => [$publish ? 'required' : 'nullable', 'integer', Rule::exists('categories', 'id')],
+            'subjects' => ['array', 'max:50'],
+            'subjects.*' => ['integer', 'distinct', Rule::exists('subjects', 'id')->whereNull('deleted_at')],
+            'summary' => ['nullable', 'string', 'max:'.self::SUMMARY_MAX],
+            'year' => ['nullable', 'string', 'max:'.self::YEAR_MAX],
+            'medium' => ['nullable', 'string', 'max:'.self::DETAIL_MAX],
+            'support' => ['nullable', 'string', 'max:'.self::DETAIL_MAX],
+            'dimensions' => ['nullable', 'string', 'max:'.self::DETAIL_MAX],
+            'description' => [
+                // Stop at the first failure: an over-sized value is never cleaned.
+                'bail',
+                'nullable',
+                'string',
+                'max:'.self::DESCRIPTION_MARKUP_MAX,
+                new RichTextMaxLength(self::DESCRIPTION_MAX, 'Keep the description to :max characters or fewer.'),
+            ],
+            'availability' => ['required', 'string', Rule::in($availability)],
+            'price' => [
+                'nullable',
+                ...($publish ? [
+                    'required_if:availability,'.Availability::Available->value,
+                    Rule::when(fn (Fluent $input) => $input->get('availability') === Availability::Available->value, [$this->isNotFree(...)]),
+                ] : []),
+                'string',
+                'max:20',
+                $this->isPrice(...),
+            ],
+            'is_featured' => ['boolean'],
+            'private_note' => ['nullable', 'string', 'max:'.self::PRIVATE_NOTE_MAX],
+
+            'photos' => ['array', 'max:'.self::PHOTOS_MAX, ...($publish ? ['min:1', $this->hasAPreparedPhoto(...)] : [])],
+            'photos.*' => ['array'],
+            'photos.*.id' => ['required', 'integer', 'distinct', $photo],
+            'photos.*.label' => ['nullable', 'string', 'max:'.(int) config('photos.label_max', 100)],
+            'photos.*.alt_text' => [$publish ? 'required' : 'nullable', 'string', 'max:'.(int) config('photos.alt_text_max', 1000)],
+            'photos.*.replaces' => ['nullable', 'integer', $photo],
+            'removed_photos' => ['array', 'max:200'],
+            'removed_photos.*' => ['integer', 'distinct', $photo],
+
+            'prints' => ['array', 'max:'.self::PRINTS_MAX],
+            'prints.*' => ['array'],
+            'prints.*.id' => ['nullable', 'integer', 'distinct', $belongs($printIds, 'This print is no longer on this piece. Reload the page.')],
+            'prints.*.label' => [
+                'required',
+                'string',
+                'max:'.self::PRINT_LABEL_MAX,
+                'distinct:ignore_case',
+                // As the unique index compares them: "Petite" and "Petité" are one size there.
+                new DistinctInColumn('prints', 'label', 'print_options', 'label', self::SAME_PRINT_SIZE),
+            ],
+            'prints.*.price' => ['required', 'string', 'max:20', $this->isPrice(...), $this->isNotFree(...)],
+            'prints.*.stock' => ['nullable', 'string', 'max:10', $this->isStock(...)],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'title.required' => 'Give the piece a title.',
+            'title.string' => 'The title must be words.',
+            'title.max' => 'Keep the title to :max characters or fewer.',
+            'category_id.required' => 'Choose which collection the piece belongs to.',
+            'category_id.integer' => 'Choose one of the collections.',
+            'category_id.exists' => 'Choose one of the collections.',
+            'subjects.array' => 'Choose subjects from the list.',
+            'subjects.max' => 'Choose at most :max subjects.',
+            'subjects.*.integer' => 'Choose subjects from the list.',
+            'subjects.*.distinct' => 'Each subject can be chosen once.',
+            'subjects.*.exists' => 'One of these subjects is no longer in Site settings. Untick it.',
+            'summary.string' => 'The short description must be words.',
+            'summary.max' => 'Keep the short description to :max characters or fewer.',
+            'year.string' => 'The year must be words or numbers, such as 2024 or “about 2010”.',
+            'year.max' => 'Keep the year to :max characters or fewer.',
+            'medium.string' => 'The medium must be words.',
+            'medium.max' => 'Keep the medium to :max characters or fewer.',
+            'support.string' => 'What it is painted on must be words.',
+            'support.max' => 'Keep what it is painted on to :max characters or fewer.',
+            'dimensions.string' => 'The size must be words or numbers.',
+            'dimensions.max' => 'Keep the size to :max characters or fewer.',
+            'description.string' => 'The description must be words.',
+            'description.max' => 'The description is too long to save. Keep it to '.number_format(self::DESCRIPTION_MAX).' characters or fewer.',
+            'availability.required' => 'Choose whether the piece is for sale.',
+            'availability.in' => 'Choose one of the choices for sale.',
+            'price.required_if' => 'Give a price, because the piece is marked Available.',
+            'price.string' => self::NOT_A_PRICE,
+            'price.max' => self::NOT_A_PRICE,
+            'is_featured.boolean' => 'Choose yes or no.',
+            'private_note.string' => 'The private note must be words.',
+            'private_note.max' => 'Keep the private note to :max characters or fewer.',
+            'photos.array' => 'The photos could not be read. Reload the page.',
+            'photos.min' => 'Add at least one photo of the piece.',
+            'photos.max' => 'A piece can have up to :max photos.',
+            'photos.*.array' => 'The photos could not be read. Reload the page.',
+            'photos.*.id.required' => 'The photos could not be read. Reload the page.',
+            'photos.*.id.integer' => 'The photos could not be read. Reload the page.',
+            'photos.*.id.distinct' => 'This photo is in the list twice. Reload the page.',
+            'photos.*.label.string' => 'The label must be words.',
+            'photos.*.label.max' => 'Keep the label to :max characters or fewer.',
+            'photos.*.alt_text.required' => 'Describe what this photo shows, for people who cannot see it.',
+            'photos.*.alt_text.string' => 'The description of the photo must be words.',
+            'photos.*.alt_text.max' => 'Keep the description of the photo to :max characters or fewer.',
+            'photos.*.replaces.integer' => 'The photos could not be read. Reload the page.',
+            'removed_photos.array' => 'The removed photos could not be read. Reload the page.',
+            'removed_photos.max' => 'The removed photos could not be read. Reload the page.',
+            'removed_photos.*.integer' => 'The removed photos could not be read. Reload the page.',
+            'removed_photos.*.distinct' => 'The removed photos could not be read. Reload the page.',
+            'prints.array' => 'The prints could not be read. Reload the page.',
+            'prints.max' => 'A piece can offer up to :max prints.',
+            'prints.*.array' => 'The prints could not be read. Reload the page.',
+            'prints.*.id.integer' => 'The prints could not be read. Reload the page.',
+            'prints.*.id.distinct' => 'The prints could not be read. Reload the page.',
+            'prints.*.label.required' => 'Say what this print is, such as “A4” or “Small, 20 x 25 cm”.',
+            'prints.*.label.string' => 'The print’s size must be words.',
+            'prints.*.label.max' => 'Keep the print’s size to :max characters or fewer.',
+            'prints.*.label.distinct' => self::SAME_PRINT_SIZE,
+            'prints.*.price.required' => 'Give this print a price.',
+            'prints.*.price.string' => self::NOT_A_PRICE,
+            'prints.*.price.max' => self::NOT_A_PRICE,
+            'prints.*.stock.string' => 'How many there are must be a whole number, such as 10, or left empty.',
+            'prints.*.stock.max' => 'How many there are must be a whole number, such as 10, or left empty.',
+        ];
+    }
+
+    public function levelFor(Model $record): ValidationLevel
+    {
+        return $record->status === ListingStatus::Published ? ValidationLevel::Publish : ValidationLevel::Draft;
+    }
+
+    public function apply(Model $record, array $values): bool
+    {
+        foreach (['title', 'summary', 'year', 'medium', 'support', 'dimensions', 'private_note'] as $field) {
+            if (array_key_exists($field, $values)) {
+                $text = self::textOrNull($values[$field]);
+                // A draft may be saved before it has a title; the column is not null.
+                $record->setAttribute($field, $field === 'title' ? (string) $text : $text);
+            }
+        }
+
+        if (array_key_exists('description', $values)) {
+            // Cleaned by the model's cast as it is set, so what is compared
+            // with the stored text, and stored, is the cleaned text.
+            $record->description = self::textOrNull($values['description']);
+        }
+
+        if (array_key_exists('category_id', $values)) {
+            $record->category_id = is_numeric($values['category_id']) ? (int) $values['category_id'] : null;
+        }
+
+        if (array_key_exists('availability', $values) && is_string($values['availability'])) {
+            $record->availability = Availability::from($values['availability']);
+        }
+
+        if (array_key_exists('price', $values)) {
+            $record->price_cents = self::cents($values['price']);
+        }
+
+        if (array_key_exists('is_featured', $values)) {
+            $record->is_featured = (bool) $values['is_featured'];
+        }
+
+        $related = false;
+
+        if (array_key_exists('subjects', $values)) {
+            $related = $this->applySubjects($record, (array) $values['subjects']);
+        }
+
+        if (array_key_exists('prints', $values)) {
+            $related = $this->applyPrints($record, array_values((array) $values['prints'])) || $related;
+        }
+
+        if (array_key_exists('photos', $values) || array_key_exists('removed_photos', $values)) {
+            $related = $this->applyPhotos(
+                $record,
+                array_key_exists('photos', $values) ? array_values((array) $values['photos']) : null,
+                array_values(array_map(intval(...), (array) ($values['removed_photos'] ?? []))),
+            ) || $related;
+        }
+
+        // A saved change to a piece on the site is worth a line in the log;
+        // a draft's autosaves are not.
+        if ($record->isOnSite() && ($related || $record->isDirty())) {
+            ActivityRecorder::record(ActivityAction::Changed, $record, $record->photoOwnerLabel());
+        }
+
+        return $related;
+    }
+
+    public function values(Model $record): array
+    {
+        return [
+            'photos' => Photograph::query()->of($record)->where('state', PhotoState::Live)->inOrder()->get()
+                ->map(fn (Photograph $photo) => [
+                    'id' => $photo->id,
+                    'label' => $photo->label ?? '',
+                    'alt_text' => $photo->alt_text ?? '',
+                    'replaces' => null,
+                ])->values()->all(),
+            'removed_photos' => [],
+            'title' => $record->title,
+            'category_id' => $record->category_id,
+            'subjects' => $record->subjects()->pluck('subjects.id')->map(intval(...))->sort()->values()->all(),
+            'summary' => $record->summary ?? '',
+            'year' => $record->year ?? '',
+            'medium' => $record->medium ?? '',
+            'support' => $record->support ?? '',
+            'dimensions' => $record->dimensions ?? '',
+            'description' => $record->description ?? '',
+            'availability' => $record->availability->value,
+            'price' => self::dollars($record->price_cents),
+            'prints' => $record->printOptions()->get()
+                ->map(fn (PrintOption $option) => [
+                    'id' => $option->id,
+                    'label' => $option->label,
+                    'price' => self::dollars($option->price_cents),
+                    'stock' => $option->stock === null ? '' : (string) $option->stock,
+                ])->values()->all(),
+            'is_featured' => $record->is_featured,
+            'private_note' => $record->private_note ?? '',
+        ];
+    }
+
+    public function meta(Model $record): array
+    {
+        $photos = PhotoPresenter::all($record);
+
+        return [
+            'status' => $record->status->value,
+            'status_label' => $record->status->label(),
+            // Made on first publication; never changes afterwards.
+            'slug' => $record->slug,
+            'published_at' => $record->published_at?->toIso8601String(),
+            // Every photograph of the piece as the photo field shows it:
+            // live and staged in order, and the removed ones.
+            'photo_details' => ['photos' => $photos['photos'], 'removed' => $photos['removed']],
+        ];
+    }
+
+    /**
+     * Once committed, every photograph of the piece is brought into line
+     * with the publication boundary (the actions have each asked for their
+     * own photographs already; this covers the whole piece once more).
+     */
+    public function afterCommit(Model $record): void
+    {
+        app(PhotoPublisher::class)->syncOwner($record);
+    }
+
+    /**
+     * Whole cents from what she typed ("1,200.50", "$85", "120"), or null
+     * when it is empty or not a price (PRICE_PATTERN). A price too large
+     * to count in cents is null too; isPrice() calls it over the limit.
+     */
+    public static function cents(mixed $value): ?int
+    {
+        $text = self::priceText($value);
+
+        if ($text === null || preg_match(self::PRICE_PATTERN, $text) !== 1) {
+            return null;
+        }
+
+        [$whole, $fraction] = array_pad(explode('.', str_replace(',', '', $text)), 2, '');
+
+        if (strlen(ltrim($whole, '0')) > 12) {
+            return null;
+        }
+
+        return ((int) $whole) * 100 + (int) str_pad($fraction, 2, '0');
+    }
+
+    /**
+     * What she typed without a leading $ and the spaces around it, or null
+     * when it is empty or not text.
+     */
+    private static function priceText(mixed $value): ?string
+    {
+        if (! is_string($value) && ! is_int($value)) {
+            return null;
+        }
+
+        $text = trim((string) preg_replace('/^[\s\x{00A0}]*\$?[\s\x{00A0}]*|[\s\x{00A0}]+$/u', '', (string) $value));
+
+        return $text === '' ? null : $text;
+    }
+
+    /**
+     * "120" for 12000 cents, "120.50" for 12050; "" for none.
+     */
+    public static function dollars(?int $cents): string
+    {
+        if ($cents === null) {
+            return '';
+        }
+
+        return $cents % 100 === 0
+            ? (string) intdiv($cents, 100)
+            : sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
+    }
+
+    private function isPrice(string $attribute, mixed $value, Closure $fail): void
+    {
+        if ($value === null || $value === '') {
+            return;
+        }
+
+        $text = self::priceText($value);
+        $limit = 'The price must be '.number_format(self::PRICE_MAX_DOLLARS).' or less.';
+
+        if ($text === null || preg_match(self::PRICE_PATTERN, $text) !== 1) {
+            $fail(preg_match('/^\d+,\d{1,2}$/', (string) $text) === 1 ? self::DECIMAL_COMMA : self::NOT_A_PRICE);
+
+            return;
+        }
+
+        $cents = self::cents($text);
+
+        if ($cents === null || $cents > self::PRICE_MAX_DOLLARS * 100) {
+            $fail($limit);
+        }
+    }
+
+    /**
+     * A piece marked Available, and a print, are sold for something: 0 is
+     * not a price. (An empty price is required_if's, or required's.)
+     */
+    private function isNotFree(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (self::cents($value) !== 0) {
+            return;
+        }
+
+        if (str_starts_with($attribute, 'prints.')) {
+            $fail('Give this print a price above 0.');
+
+            return;
+        }
+
+        $fail('Give a price above 0, because the piece is marked Available.');
+    }
+
+    private function isStock(string $attribute, mixed $value, Closure $fail): void
+    {
+        if ($value === null || $value === '') {
+            return;
+        }
+
+        if (preg_match('/^\d{1,5}$/', trim((string) $value)) !== 1 || (int) $value > self::STOCK_MAX) {
+            $fail('How many there are must be a whole number, such as 10, or left empty for no limit.');
+        }
+    }
+
+    /**
+     * Publish level: at least one of the photographs listed is ready to be
+     * shown (its sizes are made).
+     *
+     * @param  mixed  $value  The list of photographs.
+     */
+    private function hasAPreparedPhoto(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (! is_array($value) || $value === []) {
+            return;
+        }
+
+        $ids = array_values(array_filter(array_map(fn ($item) => is_array($item) && is_numeric($item['id'] ?? null) ? (int) $item['id'] : null, $value)));
+        $ready = Photograph::withTrashed()->whereKey($ids)->get()->contains(fn (Photograph $photo) => $photo->hasSizes());
+
+        if (! $ready) {
+            $fail('Wait until at least one photo is ready (it says “Preparing…” until then).');
+        }
+    }
+
+    /**
+     * @param  array<int, mixed>  $sent
+     */
+    private function applySubjects(Artwork $record, array $sent): bool
+    {
+        $wanted = array_values(array_unique(array_map(intval(...), $sent)));
+        // Only subjects still in Site settings: a piece keeps its tag of a
+        // removed subject, so restoring the subject brings the tag back.
+        $current = $record->subjects()->pluck('subjects.id')->map(intval(...))->all();
+        $detach = array_values(array_diff($current, $wanted));
+        $attach = array_values(array_diff($wanted, $current));
+
+        if ($detach !== []) {
+            $record->subjects()->detach($detach);
+        }
+
+        if ($attach !== []) {
+            $record->subjects()->attach(Subject::query()->whereKey($attach)->pluck('id')->all());
+        }
+
+        return $detach !== [] || $attach !== [];
+    }
+
+    /**
+     * Brings the piece's print options to the list: updates those it names,
+     * adds new ones, removes the rest, in the order given.
+     *
+     * @param  list<mixed>  $rows
+     */
+    private function applyPrints(Artwork $record, array $rows): bool
+    {
+        $existing = PrintOption::query()->where('artwork_id', $record->id)->lockForUpdate()->get()->keyBy('id');
+        $rows = array_map(fn ($row) => (array) $row, $rows);
+        $named = array_filter(array_map(fn (array $row) => is_numeric($row['id'] ?? null) ? (int) $row['id'] : null, $rows));
+        $keep = [];
+        $changed = false;
+        $pending = [];
+
+        foreach ($rows as $position => $row) {
+            $id = is_numeric($row['id'] ?? null) ? (int) $row['id'] : null;
+            $label = Str::lower(trim((string) ($row['label'] ?? '')));
+            $option = $id !== null ? $existing->get($id) : null;
+
+            // A print the editor added has no number until it reloads, so
+            // each save sends it without one: the stored print of the same
+            // size is that print, not a second one.
+            $option ??= $existing->first(fn (PrintOption $stored) => Str::lower($stored->label) === $label
+                && ! in_array($stored->id, $named, true)
+                && ! in_array($stored->id, $keep, true));
+            $option ??= new PrintOption(['artwork_id' => $record->id]);
+
+            $option->forceFill([
+                'label' => trim((string) ($row['label'] ?? '')),
+                'price_cents' => (int) self::cents($row['price'] ?? null),
+                'stock' => ($stock = trim((string) ($row['stock'] ?? ''))) === '' ? null : (int) $stock,
+                'sort_order' => $position,
+            ]);
+
+            if ($option->exists) {
+                $keep[] = $option->id;
+            }
+
+            $pending[] = $option;
+        }
+
+        $gone = $existing->keys()->diff($keep)->all();
+
+        if ($gone !== []) {
+            PrintOption::query()->whereKey($gone)->delete();
+            $changed = true;
+        }
+
+        // Labels are unique per piece: two rows that swap labels would
+        // collide half way, so changed labels are moved aside first.
+        foreach ($pending as $option) {
+            if ($option->exists && $option->isDirty('label')) {
+                PrintOption::query()->whereKey($option->id)->update(['label' => '~'.$option->id.'~'.Str::random(8)]);
+            }
+        }
+
+        foreach ($pending as $option) {
+            if (! $option->exists || $option->isDirty()) {
+                $option->save();
+                $changed = true;
+            }
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Brings the piece's photographs to the list she arranged, through the
+     * photo actions, under the save's lock.
+     *
+     * @param  list<mixed>|null  $items  Null when the list was not saved (refused in a draft).
+     * @param  list<int>  $removed
+     */
+    private function applyPhotos(Artwork $record, ?array $items, array $removed): bool
+    {
+        $before = $this->photoRows($record);
+        $items = array_map(fn ($item) => (array) $item, $items ?? []);
+        $listed = array_map(fn (array $item) => (int) $item['id'], $items);
+        $find = fn (int $id): ?Photograph => Photograph::withTrashed()->of($record)->whereKey($id)->first();
+
+        // 1. Removed: a soft delete each, recoverable. One she listed again
+        // (she restored it) stays.
+        foreach ($removed as $id) {
+            $photo = $find($id);
+
+            if ($photo !== null && ! $photo->trashed() && ! in_array($id, $listed, true)) {
+                $this->remove->apply($record, $photo);
+            }
+        }
+
+        // 2. Restored: listed, but removed.
+        foreach ($items as $item) {
+            $photo = $find((int) $item['id']);
+
+            if ($photo !== null && $photo->trashed()) {
+                $this->restore->apply($record, $photo);
+            }
+        }
+
+        // 3. Replacements: on a draft at once; on a piece on the site the
+        // old one is marked, and the swap made by adopt() below.
+        foreach ($items as $item) {
+            $old = is_numeric($item['replaces'] ?? null) ? $find((int) $item['replaces']) : null;
+            $new = $find((int) $item['id']);
+
+            if ($old === null || $new === null || $old->id === $new->id || $old->trashed() || $new->trashed()) {
+                continue;
+            }
+
+            if (in_array($old->id, $listed, true)) {
+                continue;
+            }
+
+            $this->replace->request($record, $old, $new);
+        }
+
+        // 4. Staged photographs she kept become part of the piece, with any
+        // replacement waiting for them.
+        $staged = Photograph::query()->of($record)->whereKey($listed)->where('state', PhotoState::Staged)->pluck('id')->map(intval(...))->values()->all();
+
+        if ($staged !== []) {
+            $this->staged->adopt($record, array_values($staged));
+        }
+
+        // 5. Labels and descriptions, as she typed them.
+        foreach ($items as $item) {
+            $photo = Photograph::query()->of($record)->whereKey((int) $item['id'])->first();
+
+            if ($photo === null) {
+                continue;
+            }
+
+            $label = self::tidy($item['label'] ?? null);
+            $alt = self::tidy($item['alt_text'] ?? null);
+
+            if ($photo->label !== $label || $photo->alt_text !== $alt) {
+                $this->describe->apply($record, $photo, $label, $alt);
+            }
+        }
+
+        // 6. Her order; any photograph not in her list (one that arrived
+        // meanwhile, or is waiting for her) keeps its place after them.
+        $current = Photograph::query()->of($record)->inOrder()->pluck('id')->map(intval(...))->all();
+        $order = [...array_values(array_intersect($listed, $current)), ...array_values(array_diff($current, $listed))];
+
+        if ($order !== $current) {
+            $this->reorder->apply($record, $order);
+        }
+
+        return $before !== $this->photoRows($record);
+    }
+
+    /**
+     * What a save can change about the piece's photographs, to tell whether
+     * it changed anything.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function photoRows(Artwork $record): array
+    {
+        return Photograph::withTrashed()->of($record)->orderBy('id')->get()
+            ->map(fn (Photograph $photo) => Arr::only($photo->getAttributes(), ['id', 'state', 'position', 'label', 'alt_text', 'replaced_by_id', 'deleted_at']))
+            ->values()->all();
+    }
+
+    private static function tidy(mixed $text): ?string
+    {
+        $text = trim((string) preg_replace('/\s+/u', ' ', is_string($text) ? $text : ''));
+
+        return $text === '' ? null : $text;
+    }
+
+    private static function textOrNull(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? $value : null;
+    }
+}

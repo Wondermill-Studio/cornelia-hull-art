@@ -73,7 +73,7 @@ return [
     |
     */
 
-    'home' => '/dashboard',
+    'home' => '/studio',
 
     /*
     |--------------------------------------------------------------------------
@@ -160,8 +160,9 @@ return [
     |
     */
 
+    // Registration is off (decision D-006): accounts come from an invitation
+    // or, for the first owner, from `php artisan studio:create-owner`.
     'features' => [
-        Features::registration(),
         Features::resetPasswords(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([

@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\StudioPermission;
+use App\Models\User;
 use App\Support\Themes;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -46,11 +48,36 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'auth' => [
-                'user' => $request->user(),
-            ],
+            'auth' => $this->auth($request),
             'theme' => fn (): array => (ApplySiteTheme::themeOf($request) ?? app(Themes::class)->forRequest($request))->toInertia(),
-            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    /**
+     * The signed-in person, their role and what they may do, for the menu to
+     * reflect. The server enforces every permission itself; these only decide
+     * what is shown.
+     *
+     * @return array{user: User|null, role: string|null, roleLabel: string|null, permissions: array<string, bool>}
+     */
+    private function auth(Request $request): array
+    {
+        $user = $request->user();
+        $user = $user instanceof User ? $user : null;
+
+        $permissions = [];
+
+        foreach (StudioPermission::cases() as $permission) {
+            $permissions[$permission->key()] = $user?->holds($permission) ?? false;
+        }
+
+        $role = $user?->isDisabled() ? null : $user?->studioRole();
+
+        return [
+            'user' => $user,
+            'role' => $role?->value,
+            'roleLabel' => $role?->label(),
+            'permissions' => $permissions,
         ];
     }
 }

@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Enums;
+
+/**
+ * What the activity log can record (plan section 9, "Elsewhere"). The subject
+ * says what it was done to; the action says only what was done.
+ */
+enum ActivityAction: string
+{
+    case Created = 'created';
+    case Published = 'published';
+    case Unpublished = 'unpublished';
+    case Hidden = 'hidden';
+    case Changed = 'changed';
+    case Trashed = 'trashed';
+    case Restored = 'restored';
+    case PhotoAdded = 'photo_added';
+    case PhotoRemoved = 'photo_removed';
+    case PhotoRestored = 'photo_restored';
+    case PhotoReplaced = 'photo_replaced';
+    case SettingsChanged = 'settings_changed';
+    case PersonInvited = 'person_invited';
+    case InvitationResent = 'invitation_resent';
+    case InvitationCancelled = 'invitation_cancelled';
+    case InvitationAccepted = 'invitation_accepted';
+    case SetUpLinkSent = 'set_up_link_sent';
+    case PersonDisabled = 'person_disabled';
+    case PersonEnabled = 'person_enabled';
+    case RoleChanged = 'role_changed';
+    case TwoFactorReset = 'two_factor_reset';
+    case DeviceTrusted = 'device_trusted';
+    case DeviceRevoked = 'device_revoked';
+    case TwoFactorEnabled = 'two_factor_enabled';
+    case TwoFactorDisabled = 'two_factor_disabled';
+    case RecoveryCodesRegenerated = 'recovery_codes_regenerated';
+    case RecoveryCodeUsed = 'recovery_code_used';
+    case PasskeyAdded = 'passkey_added';
+    case PasskeyRemoved = 'passkey_removed';
+    case PasswordChanged = 'password_changed';
+    case EmailChangeRequested = 'email_change_requested';
+    case EmailChanged = 'email_changed';
+    case WrongSignInCode = 'wrong_sign_in_code';
+    case SignInPaused = 'sign_in_paused';
+    case EmailsHeldBack = 'emails_held_back';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Created => 'Created',
+            self::Published => 'Put on the site',
+            self::Unpublished => 'Took off the site',
+            self::Hidden => 'Hid from the site',
+            self::Changed => 'Saved changes on the site',
+            self::Trashed => 'Moved to trash',
+            self::Restored => 'Restored',
+            self::PhotoAdded => 'Added a photo',
+            self::PhotoRemoved => 'Removed a photo',
+            self::PhotoRestored => 'Got a removed photo back',
+            self::PhotoReplaced => 'Replaced a photo',
+            self::SettingsChanged => 'Changed site settings',
+            self::PersonInvited => 'Invited a person',
+            self::InvitationResent => 'Sent an invitation again',
+            self::InvitationCancelled => 'Cancelled an invitation',
+            self::InvitationAccepted => 'Joined the studio',
+            self::SetUpLinkSent => 'Sent a set-up link',
+            self::PersonDisabled => 'Turned off an account',
+            self::PersonEnabled => 'Turned an account back on',
+            self::RoleChanged => 'Changed a role',
+            self::TwoFactorReset => 'Reset someone’s second step',
+            self::DeviceTrusted => 'Trusted a device',
+            self::DeviceRevoked => 'Stopped trusting a device',
+            self::TwoFactorEnabled => 'Set up an authenticator app',
+            self::TwoFactorDisabled => 'Turned off the authenticator app',
+            self::RecoveryCodesRegenerated => 'Made new recovery codes',
+            self::RecoveryCodeUsed => 'Signed in with a recovery code',
+            self::PasskeyAdded => 'Added a passkey',
+            self::PasskeyRemoved => 'Removed a passkey',
+            self::PasswordChanged => 'Changed a password',
+            self::EmailChangeRequested => 'Asked to change an email address',
+            self::EmailChanged => 'Changed an email address',
+            self::WrongSignInCode => 'Typed a wrong sign-in code',
+            self::SignInPaused => 'Sign-in paused after too many tries',
+            self::EmailsHeldBack => 'Held back emails over the daily limit',
+        };
+    }
+}

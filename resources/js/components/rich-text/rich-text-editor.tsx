@@ -7,6 +7,11 @@ import { buildExtensions } from './extensions';
 import { resolveFeatures } from './features';
 import { ImageDialog } from './image-dialog';
 import { LinkDialog } from './link-dialog';
+import {
+    blockIndexOfSelection,
+    PicturesContext,
+    placePicture,
+} from './picture-node';
 import { Toolbar } from './toolbar';
 import type { RichTextEditorProps } from './types';
 import './rich-text.css';
@@ -50,7 +55,9 @@ function CharacterCounter({
                     : 'text-muted-foreground',
             )}
         >
-            {count} of {max} characters{atLimit ? ' (limit reached)' : ''}
+            {/* "1,234 of 20,000": large limits read more easily grouped. */}
+            {count.toLocaleString('en-GB')} of {max.toLocaleString('en-GB')}{' '}
+            characters{atLimit ? ' (limit reached)' : ''}
         </div>
     );
 }
@@ -75,6 +82,7 @@ export function RichTextEditor({
     maxLength,
     showLabels = true,
     onImageUpload,
+    pictures,
     className,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
@@ -178,7 +186,23 @@ export function RichTextEditor({
         });
     }, [editor, attributesKey]);
 
-    const canInsertImage = featureSet.has('image') && Boolean(onImageUpload);
+    const canPlacePicture = featureSet.has('picture') && Boolean(pictures);
+    const canInsertImage =
+        canPlacePicture || (featureSet.has('image') && Boolean(onImageUpload));
+
+    const onPictureButton = () => {
+        if (!editor || !pictures) {
+            return;
+        }
+
+        // Where the cursor is now; the picture goes there once it is ready.
+        const index = blockIndexOfSelection(editor);
+        pictures.onAdd((photo) => {
+            if (!editor.isDestroyed) {
+                placePicture(editor, index, photo);
+            }
+        });
+    };
 
     return (
         <div
@@ -210,11 +234,17 @@ export function RichTextEditor({
                     canInsertImage={canInsertImage}
                     controls={editorId}
                     onLink={() => setLinkOpen(true)}
-                    onImage={() => setImageOpen(true)}
+                    onImage={
+                        canPlacePicture
+                            ? onPictureButton
+                            : () => setImageOpen(true)
+                    }
                 />
             )}
 
-            <EditorContent editor={editor} />
+            <PicturesContext.Provider value={pictures?.view ?? null}>
+                <EditorContent editor={editor} />
+            </PicturesContext.Provider>
 
             {editor && maxLength !== undefined && (
                 <CharacterCounter
@@ -240,7 +270,7 @@ export function RichTextEditor({
                     onOpenChange={setLinkOpen}
                 />
             )}
-            {editor && canInsertImage && onImageUpload && (
+            {editor && !canPlacePicture && canInsertImage && onImageUpload && (
                 <ImageDialog
                     editor={editor}
                     onImageUpload={onImageUpload}

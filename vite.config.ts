@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
+import type { Plugin } from 'vite-plus';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 type ThemeFont = {
@@ -41,6 +42,123 @@ const themeFonts = () =>
         }),
     );
 
+/**
+ * One @font-face rule per face, WOFF2 only.
+ *
+ * Bunny answers each face with a WOFF2 and a WOFF source. The font plugin
+ * (laravel-vite-plugin 3.2) writes each source of a face that has a
+ * unicode-range as a rule of its own, WOFF2 first, with the same
+ * descriptors; the later rule wins, so every page preloaded the WOFF2 and
+ * then downloaded and drew with the WOFF too. Every browser the site
+ * supports reads WOFF2, so the WOFF rules, their entries in
+ * fonts-manifest.json and their files are dropped from the build.
+ * tests/Feature/BuiltFontsTest.php and tests/Browser/fonts.spec.ts check
+ * the result.
+ *
+ * Applies to the production build only; the Vite dev server serves the
+ * plugin's fonts as they are.
+ */
+const woff2Only = (): Plugin => {
+    const fontFace = /@font-face\s*\{[^}]*\}/g;
+    const descriptors = (rule: string) =>
+        rule
+            .split('\n')
+            .filter((line) => !line.trim().startsWith('src:'))
+            .join('\n');
+    const urls = (rule: string) =>
+        Array.from(rule.matchAll(/url\("([^"]+)"\)/g), (match) => match[1]);
+
+    // Drops each rule with no WOFF2 source whose face has a WOFF2 rule.
+    const prune = (css: string, dropped: Set<string>) => {
+        const withWoff2 = new Set(
+            Array.from(css.matchAll(fontFace), ([rule]) => rule)
+                .filter((rule) => rule.includes('format("woff2")'))
+                .map(descriptors),
+        );
+
+        return css.replace(
+            new RegExp(`(?:\\n\\n)?${fontFace.source}`, 'g'),
+            (rule) => {
+                if (
+                    rule.includes('format("woff2")') ||
+                    !withWoff2.has(descriptors(rule.replace(/^\n\n/, '')))
+                ) {
+                    return rule;
+                }
+
+                urls(rule).forEach((url) => dropped.add(url));
+
+                return '';
+            },
+        );
+    };
+
+    return {
+        name: 'woff2-only-fonts',
+        apply: 'build',
+        enforce: 'post',
+        generateBundle(_options, bundle) {
+            const manifestAsset = bundle['fonts-manifest.json'];
+
+            if (manifestAsset?.type !== 'asset') {
+                return;
+            }
+
+            const manifest = JSON.parse(String(manifestAsset.source)) as {
+                style: { file?: string; familyStyles: Record<string, string> };
+                families: Record<
+                    string,
+                    {
+                        variants: Record<
+                            string,
+                            { files: { file?: string; format: string }[] }
+                        >;
+                    }
+                >;
+            };
+            const dropped = new Set<string>();
+
+            for (const alias of Object.keys(manifest.style.familyStyles)) {
+                manifest.style.familyStyles[alias] = prune(
+                    manifest.style.familyStyles[alias],
+                    dropped,
+                );
+            }
+
+            const stylesheet = manifest.style.file
+                ? bundle[manifest.style.file]
+                : undefined;
+
+            if (stylesheet?.type === 'asset') {
+                stylesheet.source = prune(String(stylesheet.source), dropped);
+            }
+
+            // The same files, as paths inside the build directory.
+            const droppedFiles = new Set(
+                Object.keys(bundle).filter((fileName) =>
+                    Array.from(dropped).some((url) =>
+                        url.endsWith(`/${fileName}`),
+                    ),
+                ),
+            );
+
+            for (const family of Object.values(manifest.families)) {
+                for (const variant of Object.values(family.variants)) {
+                    variant.files = variant.files.filter(
+                        (file) => !droppedFiles.has(file.file ?? ''),
+                    );
+                }
+            }
+
+            for (const fileName of droppedFiles) {
+                delete bundle[fileName];
+            }
+
+            manifestAsset.source = JSON.stringify(manifest, null, 2);
+        },
+    };
+};
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
@@ -58,6 +176,8 @@ export default defineConfig({
                 ...themeFonts(),
             ],
         }),
+        // After the font plugin, which is also a post plugin.
+        woff2Only(),
         inertia(),
         react({ compiler: true }),
         tailwindcss(),

@@ -1,12 +1,15 @@
 import { router, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { usePhotoUploads } from '@/components/studio/photos/use-photo-uploads';
 import type { UploadTask as Task } from '@/components/studio/photos/use-photo-uploads';
 import { showUndoMessage } from '@/components/studio/undo-message';
 import { useRecordSaver } from '@/hooks/use-record-saver';
 import type { StudioPhoto } from '@/lib/photos/upload';
+import { cents, priceProblem } from '@/lib/price';
+import { discardRefusal } from '@/lib/saving/discard-refusal';
 import type { ActionResult } from '@/lib/saving/save-queue';
+import type { RecordState } from '@/lib/saving/transport';
 import { ACTION_NOT_CONFIRMED, submission } from '@/lib/submission';
 import {
     archive,
@@ -32,19 +35,82 @@ import type {
 /**
  * Files chosen on the wizard's first step before the piece existed: the
  * wizard makes the draft (a visit), and the editor of the new piece picks
- * them up here and sends them. Kept in memory only, for that one visit.
+ * them up here and sends them. Kept in memory only, for that one visit:
+ * the wizard names the piece the visit led to (handedOffTo) once it knows,
+ * and forgets them when the visit ends anywhere else (forgetHandedOffFiles),
+ * so they can never be sent to another piece.
  */
-let handedOff: File[] | null = null;
+let handedOff: { files: File[]; pieceId: number | null } | null = null;
 
 export function handOffFiles(files: File[]): void {
-    handedOff = files;
+    handedOff = files.length > 0 ? { files, pieceId: null } : null;
 }
 
-function takeHandedOffFiles(): File[] {
-    const files = handedOff ?? [];
+/** The visit led to this piece: only its editor may take the files. */
+export function handedOffTo(pieceId: number): void {
+    if (handedOff && handedOff.pieceId === null) {
+        handedOff.pieceId = pieceId;
+    }
+}
+
+export function forgetHandedOffFiles(): void {
+    handedOff = null;
+}
+
+function takeHandedOffFiles(pieceId: number): File[] {
+    if (
+        !handedOff ||
+        (handedOff.pieceId !== null && handedOff.pieceId !== pieceId)
+    ) {
+        return [];
+    }
+
+    const { files } = handedOff;
     handedOff = null;
 
     return files;
+}
+
+/**
+ * New print rows get the numbers the server gave them as soon as a save
+ * is stored, so they are never matched by their size again.
+ */
+function numberNewPrints(
+    sent: ArtworkValues,
+    stored: RecordState<ArtworkValues>,
+): ((values: ArtworkValues) => ArtworkValues) | null {
+    const storedRows = stored.values.prints;
+    const numbers = new Map<string, number>();
+
+    if (storedRows.length !== sent.prints.length) {
+        return null;
+    }
+
+    sent.prints.forEach((row, at) => {
+        const storedRow = storedRows[at];
+
+        if (
+            row.id === null &&
+            row.key &&
+            storedRow?.id &&
+            storedRow.label === row.label.trim()
+        ) {
+            numbers.set(row.key, storedRow.id);
+        }
+    });
+
+    if (numbers.size === 0) {
+        return null;
+    }
+
+    return (values) => ({
+        ...values,
+        prints: values.prints.map((row) =>
+            row.id === null && row.key && numbers.has(row.key)
+                ? { ...row, id: numbers.get(row.key) ?? null }
+                : row,
+        ),
+    });
 }
 
 /** One file on its way to the piece. */
@@ -94,6 +160,8 @@ function refusal(result: ActionResult, fallback: string): string {
 export function useArtworkEditor(piece: PieceProps) {
     const { auth } = usePage().props;
     const userId = auth.user.id;
+    // Photos on their way: leaving is not settled while there are any.
+    const sendingPhotos = useRef(0);
     const saver = useRecordSaver<ArtworkValues>({
         record: { type: 'artwork', id: piece.id },
         noun: 'piece',
@@ -102,6 +170,8 @@ export function useArtworkEditor(piece: PieceProps) {
         modeFor: (record) =>
             record.status === 'published' ? 'manual' : 'auto',
         discardUrl: discard.url(piece.id),
+        uploads: { count: sendingPhotos, noun: 'photo' },
+        afterSaved: numberNewPrints,
     });
 
     const record = saver.record as ArtworkRecord;
@@ -179,14 +249,18 @@ export function useArtworkEditor(piece: PieceProps) {
     const { known, detailOf, previews, uploads, addFiles, busyUploads } =
         photos;
 
+    useEffect(() => {
+        sendingPhotos.current = busyUploads;
+    }, [busyUploads]);
+
     // Files chosen before the piece existed (the wizard's first step).
     useEffect(() => {
-        const files = takeHandedOffFiles();
+        const files = takeHandedOffFiles(piece.id);
 
         if (files.length > 0) {
             addFiles(files);
         }
-    }, [addFiles]);
+    }, [addFiles, piece.id]);
 
     // ---- Arranging photographs -------------------------------------------
 
@@ -414,13 +488,28 @@ export function useArtworkEditor(piece: PieceProps) {
         });
     }
 
-    if (values.availability === 'available' && values.price.trim() === '') {
-        missing.push({
-            key: 'price',
-            text: 'Give a price, because the piece is marked Available.',
-            field: 'price',
-            targetId: FIELD_IDS.price,
-        });
+    // As the server checks it: a price it would refuse, or did refuse, is
+    // as missing as none.
+    if (values.availability === 'available') {
+        const text =
+            values.price.trim() === ''
+                ? 'Give a price, because the piece is marked Available.'
+                : (priceProblem(
+                      values.price,
+                      'The price must be a number, such as 120.',
+                  ) ??
+                  (cents(values.price) === 0
+                      ? 'Give a price above 0, because the piece is marked Available.'
+                      : (saver.errors.price ?? null)));
+
+        if (text !== null) {
+            missing.push({
+                key: 'price',
+                text,
+                field: 'price',
+                targetId: FIELD_IDS.price,
+            });
+        }
     }
 
     // ---- Explicit actions ------------------------------------------------
@@ -496,23 +585,26 @@ export function useArtworkEditor(piece: PieceProps) {
         }
     };
 
-    /** A piece on the site: back to what is on the site, here and there. */
+    /**
+     * A piece on the site: back to what is on the site, here and there. The
+     * server is asked first to let go of photos added since the last Save;
+     * if it did not, her changes are put back as they were and she is told.
+     */
     const discardChanges = async () => {
+        // Her changes leave the editor first, so asking the server cannot
+        // save them on the way (an action saves what is waiting).
         const discarded = saver.discard();
         setMessage(null);
-        photos.forgetFinishedUploads();
         const result = await saver.action(discard.url(piece.id));
 
         if (!result.ok) {
-            setMessage(
-                refusal(
-                    result,
-                    'Your changes were put back here, but photos you added may still be waiting.',
-                ),
-            );
+            saver.setValues(discarded);
+            setMessage(discardRefusal(result, 'piece'));
 
             return;
         }
+
+        photos.forgetFinishedUploads();
 
         showUndoMessage({
             message:

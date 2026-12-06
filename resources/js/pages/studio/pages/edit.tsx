@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { useRecordSaver } from '@/hooks/use-record-saver';
+import { discardRefusal } from '@/lib/saving/discard-refusal';
 import type { ActionResult } from '@/lib/saving/save-queue';
 import type { RecordState } from '@/lib/saving/transport';
 import { cn } from '@/lib/utils';
@@ -123,6 +124,8 @@ function refusal(result: ActionResult, fallback: string): string {
  */
 export default function EditPage({ page, limits }: Props) {
     const { auth } = usePage().props;
+    // Pictures on their way: leaving is not settled while there are any.
+    const sendingPictures = useRef(0);
     const saver = useRecordSaver<PageValues>({
         record: { type: 'page', id: page.id },
         noun: 'page',
@@ -131,12 +134,18 @@ export default function EditPage({ page, limits }: Props) {
         modeFor: (record) => (record.status === 'draft' ? 'auto' : 'manual'),
         // Leaving with changes discarded drops pictures added meanwhile too.
         discardUrl: discardWaiting.url(page.id),
+        uploads: { count: sendingPictures, noun: 'picture' },
     });
     const pictures = usePagePictures({
         saver,
         pageId: page.id,
         userId: auth.user.id,
     });
+    const busyPictures = pictures.uploads.busyUploads;
+
+    useEffect(() => {
+        sendingPictures.current = busyPictures;
+    }, [busyPictures]);
     const [message, setMessage] = useState<string | null>(null);
     const [working, setWorking] = useState(false);
     const [moreOpen, setMoreOpen] = useState(false);
@@ -228,23 +237,26 @@ export default function EditPage({ page, limits }: Props) {
         }
     };
 
-    /** Back to what is on the site, here and there: added pictures go too. */
+    /**
+     * Back to what is on the site, here and there: added pictures go too.
+     * If the server did not let them go, her changes are put back as they
+     * were and she is told.
+     */
     const discard = async () => {
+        // Her changes leave the editor first, so asking the server cannot
+        // save them on the way (an action saves what is waiting).
         const discarded = saver.discard();
         setMessage(null);
-        pictures.uploads.forgetFinishedUploads();
         const result = await saver.action(discardWaiting.url(page.id));
 
         if (!result.ok) {
-            setMessage(
-                refusal(
-                    result,
-                    'Your changes were put back here, but pictures you added may still be waiting.',
-                ),
-            );
+            saver.setValues(discarded);
+            setMessage(discardRefusal(result, 'page'));
 
             return;
         }
+
+        pictures.uploads.forgetFinishedUploads();
 
         showUndoMessage({
             message:

@@ -110,13 +110,26 @@ class ArtworkController extends Controller
      * Makes an untitled draft and opens the wizard on it, at the step asked
      * for: the photos (she chose some, which upload once it exists) or the
      * next one.
+     *
+     * The wizard names the draft it means to make with `start_id`, a uuid of
+     * its own, kept as the draft's `last_save_id` until its first save: the
+     * same request sent again (a double click, an answer that was lost)
+     * opens that draft rather than making a second. Requests on one session
+     * take turns (D-111), so the second always finds the first's draft.
      */
     public function store(Request $request): RedirectResponse
     {
         $step = in_array($request->input('step'), self::STEPS, true) ? (string) $request->input('step') : 'photos';
+        $startId = Str::isUuid($request->input('start_id')) ? Str::lower((string) $request->input('start_id')) : null;
+        $made = $startId === null ? null : Artwork::query()->where('last_save_id', $startId)->first();
 
-        $artwork = DB::transaction(function (): Artwork {
-            $artwork = Artwork::query()->create(['title' => '']);
+        if ($made !== null) {
+            return to_route('studio.artwork.wizard', ['artwork' => $made, 'step' => $step]);
+        }
+
+        $artwork = DB::transaction(function () use ($startId): Artwork {
+            $artwork = new Artwork(['title' => '']);
+            $artwork->forceFill(['last_save_id' => $startId])->save();
             ActivityRecorder::record(ActivityAction::Created, $artwork, ArtworkSummary::UNTITLED);
 
             return $artwork;

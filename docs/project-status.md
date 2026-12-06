@@ -43,26 +43,26 @@ Work packages are defined in the
 (catalog assessment, hosting verification, refined plan) is complete
 except for the owner's observations of the host.
 
-| #   | Package                             | State                                                                                                                         |
-| --- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| —   | Plan amended and decisions recorded | Done: `D-060` to `D-085`                                                                                                      |
-| —   | Catalog assessment                  | Done, read-only: [catalog-assessment.md](catalog-assessment.md)                                                               |
-| 0   | Verify the host                     | Checklist written from public documentation; **nothing observed on the account yet**                                          |
-| 1   | Data model                          | Done, reviewed. `media`, invitations and trusted devices come with their own packages                                         |
-| 2   | Access                              | Done, reviewed. Two-factor is not yet required; that is package 12                                                            |
-| 3   | Studio shell                        | Done, reviewed; screens looked at by the steward at laptop, tablet and phone widths                                           |
-| 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main` |
-| 5   | Save mechanism                      | Done, reviewed. Proven on a page's title and intro before any large form uses it                                              |
-| 6   | Photo pipeline                      | Built locally and independently reviewed; findings fixed (`D-125` to `D-128`). Nothing verified on the host                   |
-| 7   | Artwork                             | Built: list, editor, wizard, drafts, staged edits, trash (`D-129`). Browser-tested; independent review still to come          |
-| 8   | Prints                              | Built inside Selling, with package 7                                                                                          |
-| 9   | Pages                               | Done, including pictures in the text (`D-133`). The pictures half is not yet independently reviewed                           |
-| 10  | Site settings                       | Done, reviewed                                                                                                                |
-| 11  | People                              | Built, independently reviewed, findings fixed (D-102 to D-104)                                                                |
-| 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101)                                                                |
-| 13  | Activity screen                     | Done, reviewed. Artwork entries link to their screen once package 7 exists                                                    |
-| 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                    |
-| 15  | Guide and usability exercise        | Not started                                                                                                                   |
+| #   | Package                             | State                                                                                                                                |
+| --- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| —   | Plan amended and decisions recorded | Done: `D-060` to `D-085`                                                                                                             |
+| —   | Catalog assessment                  | Done, read-only: [catalog-assessment.md](catalog-assessment.md)                                                                      |
+| 0   | Verify the host                     | Checklist written from public documentation; **nothing observed on the account yet**                                                 |
+| 1   | Data model                          | Done, reviewed. `media`, invitations and trusted devices come with their own packages                                                |
+| 2   | Access                              | Done, reviewed. Two-factor is not yet required; that is package 12                                                                   |
+| 3   | Studio shell                        | Done, reviewed; screens looked at by the steward at laptop, tablet and phone widths                                                  |
+| 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main`        |
+| 5   | Save mechanism                      | Done, reviewed. Proven on a page's title and intro before any large form uses it                                                     |
+| 6   | Photo pipeline                      | Built locally and independently reviewed; findings fixed (`D-125` to `D-128`). Nothing verified on the host                          |
+| 7   | Artwork                             | Built: list, editor, wizard, drafts, staged edits, trash (`D-129`). Browser-tested; independently reviewed, findings fixed (`D-134`) |
+| 8   | Prints                              | Built inside Selling, with package 7                                                                                                 |
+| 9   | Pages                               | Done, including pictures in the text (`D-133`). Independently reviewed with package 7 (`D-134`)                                      |
+| 10  | Site settings                       | Done, reviewed                                                                                                                       |
+| 11  | People                              | Built, independently reviewed, findings fixed (D-102 to D-104)                                                                       |
+| 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101)                                                                       |
+| 13  | Activity screen                     | Done, reviewed. Artwork entries link to their screen once package 7 exists                                                           |
+| 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                           |
+| 15  | Guide and usability exercise        | Not started                                                                                                                          |
 
 ### Defects found in earlier work during Phase 3
 

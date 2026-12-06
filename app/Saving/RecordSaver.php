@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Validator as ValidatorInstance;
+use Throwable;
 
 /**
  * The one save contract of the studio (D-082, plan section 7).
@@ -130,7 +131,7 @@ final class RecordSaver
         [$status, $outcome, $extra, $fresh, $changed] = $result;
 
         if ($changed) {
-            $form->afterCommit($fresh);
+            $this->afterCommit($form, $fresh);
         }
 
         return $this->respond($status, $outcome, $fresh, $form, $extra);
@@ -138,10 +139,14 @@ final class RecordSaver
 
     /**
      * A change of state with its own button (put on the site, take off the
-     * site…), never a side effect of a save. The request carries only
-     * `lock_version`; the change applies to the SAVED state, which must pass
-     * $requires (publish level for publishing) first. The editor empties its
-     * save queue before asking.
+     * site…), never a side effect of a save. The request carries
+     * `lock_version` and, from the editor, a `save_id` of its own; the change
+     * applies to the SAVED state, which must pass $requires (publish level
+     * for publishing) first. The editor empties its save queue before asking.
+     *
+     * Like a save, a change sent again with the same `save_id` after its
+     * answer was lost is answered as done, not refused because the version
+     * it moved on is no longer the one it names, and not made twice.
      *
      * @template TRecord of Model&LockVersioned
      *
@@ -164,6 +169,7 @@ final class RecordSaver
 
         $envelope = Validator::make($request->all(), [
             'lock_version' => ['required', 'integer', 'min:0'],
+            'save_id' => ['nullable', 'string', 'uuid'],
         ]);
 
         if ($envelope->fails()) {
@@ -174,10 +180,16 @@ final class RecordSaver
         }
 
         $lockVersion = $request->integer('lock_version');
+        $saveId = $request->filled('save_id') ? Str::lower($request->string('save_id')->toString()) : null;
 
         /** @var array{0: int, 1: string, 2: array<string, mixed>, 3: TRecord} $result */
-        $result = DB::transaction(function () use ($record, $form, $change, $requires, $action, $refusal, $lockVersion): array {
+        $result = DB::transaction(function () use ($record, $form, $change, $requires, $action, $refusal, $lockVersion, $saveId): array {
             $fresh = $this->lock($record);
+
+            // Done before; the editor did not hear the answer.
+            if ($saveId !== null && $fresh->getAttribute('last_save_id') === $saveId) {
+                return [200, 'saved', ['replayed' => true], $fresh];
+            }
 
             if ((int) $fresh->getAttribute('lock_version') !== $lockVersion) {
                 return [409, 'conflict', ['message' => 'This was changed somewhere else.'], $fresh];
@@ -201,16 +213,46 @@ final class RecordSaver
                 ActivityRecorder::record($action, $fresh, $this->label($fresh));
             }
 
+            // A change that moved the version on remembers who asked for it,
+            // so the same request sent again is known (a direct update: the
+            // version is not moved again).
+            if ($saveId !== null && (int) $fresh->newQuery()->whereKey($fresh->getKey())->value('lock_version') !== $lockVersion) {
+                $fresh->newQuery()->whereKey($fresh->getKey())->update(['last_save_id' => $saveId]);
+                $fresh->setAttribute('last_save_id', $saveId);
+                $fresh->syncOriginalAttribute('last_save_id');
+            }
+
             return [200, 'saved', [], $fresh];
         });
 
         [$status, $outcome, $extra, $fresh] = $result;
 
-        if ($status === 200) {
-            $form->afterCommit($fresh);
+        if ($status === 200 && ! isset($extra['replayed'])) {
+            $this->afterCommit($form, $fresh);
         }
 
         return $this->respond($status, $outcome, $fresh, $form, $extra);
+    }
+
+    /**
+     * The form's work once the change is committed (the public copies of
+     * photographs brought into line). The change is stored whatever happens
+     * there: a failure (a disk that cannot be written) is reported, and the
+     * answer still says it was saved, which it was. photos:reconcile, every
+     * hour, brings the public copies into line again.
+     *
+     * @template TRecord of Model&LockVersioned
+     *
+     * @param  RecordForm<TRecord>  $form
+     * @param  TRecord  $record
+     */
+    private function afterCommit(RecordForm $form, Model $record): void
+    {
+        try {
+            $form->afterCommit($record);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

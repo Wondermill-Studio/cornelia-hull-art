@@ -7,6 +7,7 @@ use App\Models\Contracts\HasPhotographs;
 use App\Models\Page;
 use App\Models\Photograph;
 use App\Support\PictureNodes;
+use Closure;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Throwable;
 
 /**
  * The publication boundary of D-076 and D-081: the one place that decides
@@ -80,7 +82,7 @@ final class PhotoPublisher
         $isArtwork = $owner instanceof Artwork;
         $id = (int) $owner->getKey();
 
-        DB::afterCommit(function () use ($isArtwork, $id): void {
+        DB::afterCommit(fn () => self::safely(function () use ($isArtwork, $id): void {
             $fresh = $isArtwork
                 ? Artwork::withTrashed()->whereKey($id)->first()
                 : Page::withTrashed()->whereKey($id)->first();
@@ -88,7 +90,7 @@ final class PhotoPublisher
             if ($fresh !== null) {
                 app(self::class)->syncOwner($fresh);
             }
-        });
+        }));
     }
 
     /**
@@ -98,7 +100,22 @@ final class PhotoPublisher
     {
         $id = $photo->id;
 
-        DB::afterCommit(fn () => app(self::class)->syncId($id));
+        DB::afterCommit(fn () => self::safely(fn () => app(self::class)->syncId($id)));
+    }
+
+    /**
+     * Runs a sync after the change that asked for it was committed. That
+     * change is stored whatever happens here, so a failure (a disk that
+     * cannot be written) is reported rather than turning the answer into an
+     * error; photos:reconcile, every hour, brings the copies into line.
+     */
+    private static function safely(Closure $sync): void
+    {
+        try {
+            $sync();
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     public function shouldBePublic(Photograph $photo): bool

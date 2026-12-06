@@ -106,6 +106,12 @@ Route::prefix('studio')
         // JSON for the studio's photo field, the two private file routes, and
         // the upload ticket. The file itself goes to routes/uploads.php,
         // outside the session. Each kind of record needs its own permission.
+        //
+        // Nothing here changes how a photograph is arranged, described,
+        // removed or restored: those travel in the piece's or page's own
+        // save, so one on the site changes only at Save (D-129, D-133).
+        // Only "try again" (making the sizes again) and the ticket write
+        // anything; PhotoActionsTest holds the list.
         foreach ([
             'artwork' => ['artwork', StudioPermission::ManageArtwork, 'studio.artwork.photos'],
             'pages' => ['page', StudioPermission::ManagePages, 'studio.pages.photos'],
@@ -118,15 +124,9 @@ Route::prefix('studio')
                     Route::post('tickets', [PhotoController::class, 'ticket'])
                         ->middleware('throttle:photo-tickets')
                         ->name("{$name}.ticket");
-                    Route::put('order', [PhotoController::class, 'order'])->name("{$name}.order");
 
                     Route::prefix('{photo}')->whereNumber('photo')->group(function () use ($name) {
                         Route::get('/', [PhotoController::class, 'show'])->name("{$name}.show");
-                        Route::put('/', [PhotoController::class, 'describe'])->name("{$name}.describe");
-                        // Removing is a soft delete; nothing here deletes for good (D-064).
-                        Route::delete('/', [PhotoController::class, 'remove'])->name("{$name}.remove");
-                        Route::post('restore', [PhotoController::class, 'restore'])->name("{$name}.restore");
-                        Route::post('replace', [PhotoController::class, 'replace'])->name("{$name}.replace");
                         Route::post('try-again', [PhotoController::class, 'tryAgain'])->name("{$name}.try-again");
                         Route::get('source', [PhotoController::class, 'source'])->name("{$name}.source");
                         Route::get('sizes/{size}', [PhotoController::class, 'size'])

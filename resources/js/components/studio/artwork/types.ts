@@ -14,6 +14,12 @@ export type PhotoItem = {
 export type PrintRow = {
     /** Null until it is first saved. */
     id: number | null;
+    /**
+     * Made here for a row added in this editor, so the number the server
+     * gives it can be matched to it (and its messages stay with it). Not
+     * stored; the server ignores it.
+     */
+    key?: string;
     label: string;
     /** What she typed, in dollars: "45" or "45.50". */
     price: string;

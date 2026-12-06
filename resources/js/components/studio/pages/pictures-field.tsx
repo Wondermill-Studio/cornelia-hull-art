@@ -150,6 +150,39 @@ export function PicturesField({
     const arriving = pictures.uploads.uploads.filter(
         (task) => task.replaces === null,
     );
+    const addButton = useRef<HTMLButtonElement>(null);
+    const [announcement, setAnnouncement] = useState('');
+
+    /** After the list has changed: the focus to an element, or Add a picture. */
+    const focusLater = (id: string | null) =>
+        window.requestAnimationFrame(() => {
+            const target = id ? document.getElementById(id) : null;
+            (target ?? addButton.current)?.focus();
+        });
+
+    /**
+     * Out of the text, to Removed pictures. The focus goes to the picture
+     * that takes its place in the list (or the one before, or Add a
+     * picture), and it is said.
+     */
+    const takeOut = (picture: PagePicture, index: number) => {
+        const rest = values.pictures.filter((other) => other.id !== picture.id);
+        const next = rest[Math.min(index, rest.length - 1)];
+        pictures.takeOut(picture.id);
+        setAnnouncement(
+            `Picture ${index + 1} removed from the text. It is under Removed pictures, where Put back returns it.`,
+        );
+        focusLater(next ? `picture-${next.id}-remove` : null);
+    };
+
+    /** Back at the end of the text; the focus goes to it, and it is said. */
+    const putBack = (id: number) => {
+        pictures.putBack(id);
+        setAnnouncement(
+            `Picture put back at the end of the text. It is picture ${values.pictures.length + 1}.`,
+        );
+        focusLater(`picture-${id}-heading`);
+    };
 
     return (
         <section
@@ -162,6 +195,7 @@ export function PicturesField({
                     Pictures in the main text
                 </h3>
                 <Button
+                    ref={addButton}
                     type="button"
                     variant="outline"
                     className={TOUCH}
@@ -199,10 +233,15 @@ export function PicturesField({
                             pictures={pictures}
                             onSite={onSite}
                             altMax={altMax}
+                            onTakeOut={() => takeOut(picture, index)}
                         />
                     ))}
                 </ul>
             )}
+
+            <p aria-live="polite" className="sr-only">
+                {announcement}
+            </p>
 
             {arriving.length > 0 && (
                 <ul aria-label="Pictures on their way" className="grid gap-4">
@@ -244,7 +283,7 @@ export function PicturesField({
                                     type="button"
                                     variant="outline"
                                     className={TOUCH}
-                                    onClick={() => pictures.putBack(photo.id)}
+                                    onClick={() => putBack(photo.id)}
                                 >
                                     Put it in the text
                                 </Button>
@@ -273,7 +312,7 @@ export function PicturesField({
             {pictures.removed.length > 0 && (
                 <RemovedPhotos
                     photos={pictures.removed}
-                    onRestore={pictures.putBack}
+                    onRestore={putBack}
                     noun="picture"
                     restoreLabel="Put back"
                     nameOf={(photo) => photo.alt_text || photo.original_name}
@@ -295,6 +334,7 @@ function PictureRow({
     pictures,
     onSite,
     altMax,
+    onTakeOut,
 }: {
     picture: PagePicture;
     index: number;
@@ -302,6 +342,7 @@ function PictureRow({
     pictures: PagePictures;
     onSite: boolean;
     altMax: number;
+    onTakeOut: () => void;
 }) {
     const chooser = useRef<HTMLInputElement>(null);
     const detail = pictures.known.get(picture.id) ?? null;
@@ -348,7 +389,13 @@ function PictureRow({
             </div>
 
             <div className="grid min-w-0 content-start gap-4">
-                <h4 className="text-lg font-semibold">{name}</h4>
+                <h4
+                    id={`picture-${picture.id}-heading`}
+                    tabIndex={-1}
+                    className="rounded-sm text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                >
+                    {name}
+                </h4>
                 {otherError && (
                     <p className="text-base font-medium text-destructive-foreground">
                         {otherError}
@@ -399,11 +446,12 @@ function PictureRow({
                         Replace
                     </Button>
                     <Button
+                        id={`picture-${picture.id}-remove`}
                         type="button"
                         variant="outline"
                         className={cn(TOUCH)}
                         aria-label={`Remove ${name}`}
-                        onClick={() => pictures.takeOut(picture.id)}
+                        onClick={onTakeOut}
                     >
                         <Trash2 aria-hidden="true" />
                         Remove

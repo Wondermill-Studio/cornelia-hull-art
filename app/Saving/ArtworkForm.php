@@ -18,11 +18,13 @@ use App\Models\PrintOption;
 use App\Models\Subject;
 use App\Photos\PhotoPresenter;
 use App\Photos\PhotoPublisher;
+use App\Rules\DistinctInColumn;
 use App\Rules\RichTextMaxLength;
 use App\Support\ActivityRecorder;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Fluent;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -94,6 +96,18 @@ final class ArtworkForm extends RecordForm
 
     private const NOT_A_PRICE = 'The price must be a number, such as 120.';
 
+    private const SAME_PRINT_SIZE = 'Two prints have the same size. Give each a different one.';
+
+    private const DECIMAL_COMMA = 'Use a point before the cents, such as 12.50.';
+
+    /**
+     * A price as she may type it, in dollars: digits, with commas only
+     * between groups of three ("1,200"), and up to two figures of cents after
+     * a point. A leading $ and spaces around it are allowed. Anything else,
+     * a decimal comma ("12,50") above all, is refused rather than guessed at.
+     */
+    private const PRICE_PATTERN = '/^(?:\d{1,3}(?:,\d{3})*|\d+)(?:\.\d{1,2})?$/';
+
     public function __construct(
         private readonly DescribePhoto $describe,
         private readonly RemovePhoto $remove,
@@ -154,7 +168,10 @@ final class ArtworkForm extends RecordForm
             'availability' => ['required', 'string', Rule::in($availability)],
             'price' => [
                 'nullable',
-                ...($publish ? ['required_if:availability,'.Availability::Available->value] : []),
+                ...($publish ? [
+                    'required_if:availability,'.Availability::Available->value,
+                    Rule::when(fn (Fluent $input) => $input->get('availability') === Availability::Available->value, [$this->isNotFree(...)]),
+                ] : []),
                 'string',
                 'max:20',
                 $this->isPrice(...),
@@ -174,8 +191,15 @@ final class ArtworkForm extends RecordForm
             'prints' => ['array', 'max:'.self::PRINTS_MAX],
             'prints.*' => ['array'],
             'prints.*.id' => ['nullable', 'integer', 'distinct', $belongs($printIds, 'This print is no longer on this piece. Reload the page.')],
-            'prints.*.label' => ['required', 'string', 'max:'.self::PRINT_LABEL_MAX, 'distinct:ignore_case'],
-            'prints.*.price' => ['required', 'string', 'max:20', $this->isPrice(...)],
+            'prints.*.label' => [
+                'required',
+                'string',
+                'max:'.self::PRINT_LABEL_MAX,
+                'distinct:ignore_case',
+                // As the unique index compares them: "Petite" and "Petité" are one size there.
+                new DistinctInColumn('prints', 'label', 'print_options', 'label', self::SAME_PRINT_SIZE),
+            ],
+            'prints.*.price' => ['required', 'string', 'max:20', $this->isPrice(...), $this->isNotFree(...)],
             'prints.*.stock' => ['nullable', 'string', 'max:10', $this->isStock(...)],
         ];
     }
@@ -239,7 +263,7 @@ final class ArtworkForm extends RecordForm
             'prints.*.label.required' => 'Say what this print is, such as “A4” or “Small, 20 x 25 cm”.',
             'prints.*.label.string' => 'The print’s size must be words.',
             'prints.*.label.max' => 'Keep the print’s size to :max characters or fewer.',
-            'prints.*.label.distinct' => 'Two prints have the same size. Give each a different one.',
+            'prints.*.label.distinct' => self::SAME_PRINT_SIZE,
             'prints.*.price.required' => 'Give this print a price.',
             'prints.*.price.string' => self::NOT_A_PRICE,
             'prints.*.price.max' => self::NOT_A_PRICE,
@@ -374,23 +398,39 @@ final class ArtworkForm extends RecordForm
 
     /**
      * Whole cents from what she typed ("1,200.50", "$85", "120"), or null
-     * when it is empty or not a price.
+     * when it is empty or not a price (PRICE_PATTERN). A price too large
+     * to count in cents is null too; isPrice() calls it over the limit.
      */
     public static function cents(mixed $value): ?int
+    {
+        $text = self::priceText($value);
+
+        if ($text === null || preg_match(self::PRICE_PATTERN, $text) !== 1) {
+            return null;
+        }
+
+        [$whole, $fraction] = array_pad(explode('.', str_replace(',', '', $text)), 2, '');
+
+        if (strlen(ltrim($whole, '0')) > 12) {
+            return null;
+        }
+
+        return ((int) $whole) * 100 + (int) str_pad($fraction, 2, '0');
+    }
+
+    /**
+     * What she typed without a leading $ and the spaces around it, or null
+     * when it is empty or not text.
+     */
+    private static function priceText(mixed $value): ?string
     {
         if (! is_string($value) && ! is_int($value)) {
             return null;
         }
 
-        $text = str_replace([',', '$', ' ', "\u{00A0}"], '', trim((string) $value));
+        $text = trim((string) preg_replace('/^[\s\x{00A0}]*\$?[\s\x{00A0}]*|[\s\x{00A0}]+$/u', '', (string) $value));
 
-        if ($text === '' || preg_match('/^\d{1,7}(\.\d{1,2})?$/', $text) !== 1) {
-            return null;
-        }
-
-        [$whole, $fraction] = array_pad(explode('.', $text), 2, '');
-
-        return ((int) $whole) * 100 + (int) str_pad($fraction, 2, '0');
+        return $text === '' ? null : $text;
     }
 
     /**
@@ -413,17 +453,39 @@ final class ArtworkForm extends RecordForm
             return;
         }
 
-        $cents = self::cents($value);
+        $text = self::priceText($value);
+        $limit = 'The price must be '.number_format(self::PRICE_MAX_DOLLARS).' or less.';
 
-        if ($cents === null) {
-            $fail(self::NOT_A_PRICE);
+        if ($text === null || preg_match(self::PRICE_PATTERN, $text) !== 1) {
+            $fail(preg_match('/^\d+,\d{1,2}$/', (string) $text) === 1 ? self::DECIMAL_COMMA : self::NOT_A_PRICE);
 
             return;
         }
 
-        if ($cents > self::PRICE_MAX_DOLLARS * 100) {
-            $fail('The price must be '.number_format(self::PRICE_MAX_DOLLARS).' or less.');
+        $cents = self::cents($text);
+
+        if ($cents === null || $cents > self::PRICE_MAX_DOLLARS * 100) {
+            $fail($limit);
         }
+    }
+
+    /**
+     * A piece marked Available, and a print, are sold for something: 0 is
+     * not a price. (An empty price is required_if's, or required's.)
+     */
+    private function isNotFree(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (self::cents($value) !== 0) {
+            return;
+        }
+
+        if (str_starts_with($attribute, 'prints.')) {
+            $fail('Give this print a price above 0.');
+
+            return;
+        }
+
+        $fail('Give a price above 0, because the piece is marked Available.');
     }
 
     private function isStock(string $attribute, mixed $value, Closure $fail): void

@@ -2,18 +2,11 @@
 
 namespace App\Http\Controllers\Studio;
 
-use App\Actions\Photos\DescribePhoto;
-use App\Actions\Photos\PhotoActionRefused;
-use App\Actions\Photos\RemovePhoto;
-use App\Actions\Photos\ReorderPhotos;
-use App\Actions\Photos\ReplacePhoto;
-use App\Actions\Photos\RestorePhoto;
 use App\Enums\SizesState;
 use App\Http\Controllers\Controller;
 use App\Jobs\GeneratePhotoSizes;
 use App\Models\Artwork;
 use App\Models\Contracts\HasPhotographs;
-use App\Models\Exceptions\StaleVersionException;
 use App\Models\Page;
 use App\Models\Photograph;
 use App\Models\User;
@@ -22,7 +15,6 @@ use App\Photos\PhotoPresenter;
 use App\Photos\SourceStore;
 use App\Photos\Upload\UploadTickets;
 use App\Saving\RecordSaver;
-use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,15 +36,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Neither is ever a public address; both send `nosniff` and their own
  * content type, decided at upload from the file's bytes.
  *
- * The changes (describe, order, remove, restore, replace) take the record's
- * `lock_version`, like a save (PhotoOwnerChange), and answer:
- *
- * | Status | outcome  | Meaning                                                             |
- * | ------ | -------- | ------------------------------------------------------------------- |
- * | 200    | saved    | Done. `lock_version` and the photographs as they now stand            |
- * | 409    | conflict | The record moved on since `lock_version`; nothing done. Current state |
- * | 422    | invalid  | `message`, and `errors` per field; nothing done                       |
- * | 403    | other_user | Someone else is signed in now (X-Studio-User); nothing done          |
+ * Nothing here arranges, describes, removes, restores or replaces a
+ * photograph: every such change travels in the piece's or page's own save
+ * (App\Saving\ArtworkForm, App\Saving\PageForm), so one on the site changes
+ * only at Save (D-129, D-133). The only writes are the upload ticket and
+ * tryAgain(), which makes the sizes again and changes nothing she arranged.
  *
  * Uploading is two steps: ticket() here, in her session, then the file to
  * App\Http\Controllers\PhotoUploadController, outside it.
@@ -118,54 +106,6 @@ class PhotoController extends Controller
             'expires_at' => $issued['expires_at']->toIso8601String(),
             'max_bytes' => $maxBytes,
         ]);
-    }
-
-    public function describe(Request $request, DescribePhoto $describe): JsonResponse
-    {
-        $max = ['label' => (int) config('photos.label_max', 100), 'alt' => (int) config('photos.alt_text_max', 1000)];
-
-        return $this->change($request, [
-            'label' => ['present', 'nullable', 'string', 'max:'.$max['label']],
-            'alt_text' => ['present', 'nullable', 'string', 'max:'.$max['alt']],
-        ], function (Model&HasPhotographs $owner, int $version, Request $request) use ($describe): Model {
-            $photo = $this->photo($request, $owner);
-
-            return $describe($owner, $version, $photo, $request->input('label'), $request->input('alt_text'));
-        });
-    }
-
-    public function order(Request $request, ReorderPhotos $reorder): JsonResponse
-    {
-        return $this->change($request, [
-            'order' => ['required', 'array'],
-            'order.*' => ['integer', 'distinct'],
-        ], fn (Model&HasPhotographs $owner, int $version, Request $request): Model => $reorder($owner, $version, array_values(array_map(intval(...), (array) $request->input('order')))));
-    }
-
-    public function remove(Request $request, RemovePhoto $remove): JsonResponse
-    {
-        return $this->change($request, [], fn (Model&HasPhotographs $owner, int $version, Request $request): Model => $remove($owner, $version, $this->photo($request, $owner)));
-    }
-
-    public function restore(Request $request, RestorePhoto $restore): JsonResponse
-    {
-        return $this->change($request, [], fn (Model&HasPhotographs $owner, int $version, Request $request): Model => $restore($owner, $version, $this->photo($request, $owner)));
-    }
-
-    public function replace(Request $request, ReplacePhoto $replace): JsonResponse
-    {
-        return $this->change($request, [
-            'replacement_id' => ['required', 'integer'],
-        ], function (Model&HasPhotographs $owner, int $version, Request $request) use ($replace): Model {
-            $old = $this->photo($request, $owner);
-            $new = Photograph::withTrashed()->of($owner)->find($request->integer('replacement_id'));
-
-            if ($new === null) {
-                throw new PhotoActionRefused('replacement');
-            }
-
-            return $replace($owner, $version, $old, $new);
-        });
     }
 
     /**
@@ -239,53 +179,6 @@ class PhotoController extends Controller
             HeaderUtils::DISPOSITION_INLINE,
             $name.'.webp',
         ), 'private, max-age=600');
-    }
-
-    /**
-     * Runs one change under the record's lock and version.
-     *
-     * @param  array<string, mixed>  $rules
-     * @param  Closure(Model&HasPhotographs, int, Request): (Model&HasPhotographs)  $change
-     */
-    private function change(Request $request, array $rules, Closure $change): JsonResponse
-    {
-        if ($someoneElse = $this->forSomeoneElse($request)) {
-            return $someoneElse;
-        }
-
-        $owner = $this->owner($request);
-        $validator = Validator::make($request->all(), [
-            'lock_version' => ['required', 'integer', 'min:0'],
-            ...$rules,
-        ]);
-
-        if ($validator->fails()) {
-            return $this->json([
-                'outcome' => 'invalid',
-                'message' => 'Nothing was changed. Check what was sent.',
-                'errors' => $validator->errors()->toArray(),
-                ...PhotoPresenter::all($owner),
-            ], 422);
-        }
-
-        try {
-            $owner = $change($owner, $request->integer('lock_version'), $request);
-        } catch (StaleVersionException) {
-            return $this->json([
-                'outcome' => 'conflict',
-                'message' => (string) __('photos.refusals.conflict'),
-                ...PhotoPresenter::all($owner->refresh()),
-            ], 409);
-        } catch (PhotoActionRefused $refused) {
-            return $this->json([
-                'outcome' => 'invalid',
-                'message' => $refused->getMessage(),
-                'errors' => [],
-                ...PhotoPresenter::all($owner->refresh()),
-            ], 422);
-        }
-
-        return $this->json(['outcome' => 'saved', ...PhotoPresenter::all($owner)]);
     }
 
     /**

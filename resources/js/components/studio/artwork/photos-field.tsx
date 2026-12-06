@@ -57,6 +57,7 @@ export function PhotosField({
 }) {
     const { values, saver } = editor;
     const chooser = useRef<HTMLInputElement>(null);
+    const chooseButton = useRef<HTMLButtonElement>(null);
     const [over, setOver] = useState(false);
     const [dragging, setDragging] = useState<number | null>(null);
     const [announcement, setAnnouncement] = useState('');
@@ -80,6 +81,37 @@ export function PhotosField({
 
     const replacing = (id: number) =>
         editor.uploads.find((task) => task.replaces === id);
+
+    /** After the list has changed: the focus to an element, or the fallback. */
+    const focusLater = (id: string | null) =>
+        window.requestAnimationFrame(() => {
+            const target = id ? document.getElementById(id) : null;
+            (target ?? chooseButton.current)?.focus();
+        });
+
+    /**
+     * To Removed photos. The focus goes to the photo that takes its place
+     * in the list (or the one before, or Choose photos), and it is said.
+     */
+    const remove = (item: PhotoItem, index: number) => {
+        const rest = values.photos.filter((photo) => photo.id !== item.id);
+        const next = rest[Math.min(index, rest.length - 1)];
+        editor.removePhoto(item.id);
+        setAnnouncement(
+            `Photo ${index + 1} removed. It is under Removed photos, where Restore puts it back.`,
+        );
+        focusLater(next ? `photo-${next.id}-remove` : null);
+    };
+
+    /** Back to the end of the list; the focus goes to it, and it is said. */
+    const restore = (id: number) => {
+        const at = values.photos.findIndex((item) => item.id === id);
+        editor.restorePhoto(id);
+        setAnnouncement(
+            `Photo restored. It is photo ${at >= 0 ? at + 1 : values.photos.length + 1} in the list.`,
+        );
+        focusLater(`photo-${id}-heading`);
+    };
 
     return (
         <div
@@ -128,6 +160,7 @@ export function PhotosField({
                     Drag photos here, or choose them from your computer.
                 </p>
                 <Button
+                    ref={chooseButton}
                     type="button"
                     size="lg"
                     className={TOUCH}
@@ -194,6 +227,7 @@ export function PhotosField({
                             replacing={replacing(item.id)}
                             dragging={dragging === item.id}
                             onMove={(to) => move(item, to)}
+                            onRemove={() => remove(item, index)}
                             onDragStart={() => setDragging(item.id)}
                             onDragEnd={() => setDragging(null)}
                             onDropHere={(id) => {
@@ -253,9 +287,7 @@ export function PhotosField({
                                     type="button"
                                     variant="outline"
                                     className={TOUCH}
-                                    onClick={() =>
-                                        editor.restorePhoto(photo.id)
-                                    }
+                                    onClick={() => restore(photo.id)}
                                 >
                                     Use this photo
                                 </Button>
@@ -276,7 +308,7 @@ export function PhotosField({
             {editor.removed.length > 0 && (
                 <RemovedPhotos
                     photos={editor.removed}
-                    onRestore={editor.restorePhoto}
+                    onRestore={restore}
                     noun="photo"
                     description="Removed photos are kept. Restore one to put it back at the end of the list."
                 />
@@ -315,6 +347,7 @@ function PhotoTile({
     replacing,
     dragging,
     onMove,
+    onRemove,
     onDragStart,
     onDragEnd,
     onDropHere,
@@ -330,6 +363,7 @@ function PhotoTile({
     replacing: UploadTask | undefined;
     dragging: boolean;
     onMove: (to: number) => void;
+    onRemove: () => void;
     onDragStart: () => void;
     onDragEnd: () => void;
     onDropHere: (id: number) => void;
@@ -428,7 +462,11 @@ function PhotoTile({
             </div>
 
             <div className="grid min-w-0 content-start gap-4">
-                <h4 className="text-lg font-semibold break-words">
+                <h4
+                    id={`photo-${item.id}-heading`}
+                    tabIndex={-1}
+                    className="rounded-sm text-lg font-semibold break-words outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                >
                     {name}
                     {item.label.trim() !== '' && (
                         <span className="font-normal text-muted-foreground">
@@ -532,11 +570,12 @@ function PhotoTile({
                         Replace
                     </Button>
                     <Button
+                        id={`photo-${item.id}-remove`}
                         type="button"
                         variant="outline"
                         className={TOUCH}
                         aria-label={`Remove: ${name.toLowerCase()}`}
-                        onClick={() => editor.removePhoto(item.id)}
+                        onClick={onRemove}
                     >
                         <Trash2 aria-hidden="true" />
                         Remove

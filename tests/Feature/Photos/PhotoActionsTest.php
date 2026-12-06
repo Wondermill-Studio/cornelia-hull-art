@@ -2,12 +2,19 @@
 
 namespace Tests\Feature\Photos;
 
+use App\Actions\Photos\DescribePhoto;
+use App\Actions\Photos\PhotoActionRefused;
+use App\Actions\Photos\RemovePhoto;
+use App\Actions\Photos\ReorderPhotos;
+use App\Actions\Photos\ReplacePhoto;
+use App\Actions\Photos\RestorePhoto;
 use App\Enums\ActivityAction;
 use App\Enums\PhotoState;
 use App\Enums\SizesState;
 use App\Models\ActivityLogEntry;
 use App\Models\Artwork;
 use App\Models\Exceptions\PermanentDeletionException;
+use App\Models\Exceptions\StaleVersionException;
 use App\Models\Page;
 use App\Models\Photograph;
 use App\Models\User;
@@ -15,16 +22,24 @@ use App\Photos\Conversion\ConversionFailed;
 use App\Photos\Conversion\ConversionOptions;
 use App\Photos\Conversion\ConversionResult;
 use App\Photos\Conversion\PhotoConverter;
+use App\Saving\ArtworkForm;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route as Router;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\Photos\WorksWithPhotos;
 use Tests\TestCase;
 
 /**
- * The studio's photo actions (plan section 6, "What each action does"),
- * through their routes, and the preservation table: every row asserted by
- * the source's checksum before and after (D-039).
+ * The studio's photo actions (plan section 6, "What each action does") and
+ * the preservation table: every row asserted by the source's checksum before
+ * and after (D-039). The actions are reached only through the piece's or
+ * page's save (D-129, D-133); no photo route of their own changes a
+ * photograph (independent review of 7773a05).
  */
 class PhotoActionsTest extends TestCase
 {
@@ -52,6 +67,20 @@ class PhotoActionsTest extends TestCase
     private function url(string $path = ''): string
     {
         return "/studio/artwork/{$this->piece->id}/photos".$path;
+    }
+
+    /**
+     * The piece's save, with the values as stored changed by $change.
+     *
+     * @param  Closure(array<string, mixed>): array<string, mixed>  $change
+     */
+    private function save(Closure $change): TestResponse
+    {
+        $values = $change(app(ArtworkForm::class)->values($this->piece->refresh()));
+
+        return $this->actingAs($this->editor)->putJson("/studio/artwork/{$this->piece->id}", [
+            'save_id' => (string) Str::uuid(), 'lock_version' => $this->version(), 'values' => $values,
+        ]);
     }
 
     /**
@@ -97,17 +126,34 @@ class PhotoActionsTest extends TestCase
         $this->artisan('photos:regenerate', ['--all' => true])->assertSuccessful();
         $this->assertSourcesUntouched($before, $photos, 'Regenerating every size on the queue');
 
-        $this->actingAs($this->editor)->deleteJson($this->url("/{$photo->id}"), ['lock_version' => $this->version()])->assertOk();
+        // Removing, restoring and replacing travel in the piece's save.
+        $this->save(fn (array $values) => [
+            ...$values,
+            'photos' => array_values(array_filter($values['photos'], fn (array $item) => $item['id'] !== $photo->id)),
+            'removed_photos' => [$photo->id],
+        ])->assertOk();
         $this->assertTrue($photo->refresh()->trashed());
         $this->assertSourcesUntouched($before, $photos, 'Removing a photo');
 
-        $this->actingAs($this->editor)->postJson($this->url("/{$photo->id}/restore"), ['lock_version' => $this->version()])->assertOk();
+        $this->save(fn (array $values) => [
+            ...$values,
+            'photos' => [...$values['photos'], ['id' => $photo->id, 'label' => '', 'alt_text' => '', 'replaces' => null]],
+        ])->assertOk();
+        $this->assertFalse($photo->refresh()->trashed());
         $this->assertSourcesUntouched($before, $photos, 'Restoring a photo');
 
         $replacement = $this->upload($this->editor, $this->piece);
         $photos[] = $replacement;
         $before = $this->checksums($photos);
-        $this->actingAs($this->editor)->postJson($this->url("/{$photo->id}/replace"), ['lock_version' => $this->version(), 'replacement_id' => $replacement->id])->assertOk();
+        $this->save(fn (array $values) => [
+            ...$values,
+            'photos' => array_values(array_map(
+                fn (array $item) => $item['id'] === $photo->id ? [...$item, 'id' => $replacement->id, 'replaces' => $photo->id] : $item,
+                array_filter($values['photos'], fn (array $item) => $item['id'] !== $replacement->id),
+            )),
+        ])->assertOk();
+        $this->assertTrue($photo->refresh()->trashed());
+        $this->assertSame($replacement->id, $photo->replaced_by_id);
         $this->assertSourcesUntouched($before, $photos, 'Replacing a photo');
 
         $this->piece->refresh()->publish();
@@ -150,23 +196,22 @@ class PhotoActionsTest extends TestCase
         $photo->forceFill(['label' => 'Front'])->save();
         $version = $this->version();
 
-        $this->actingAs($this->editor)->deleteJson($this->url("/{$photo->id}"), ['lock_version' => $version])
-            ->assertOk()
-            ->assertJsonPath('outcome', 'saved')
-            ->assertJsonPath('lock_version', $version + 1)
-            ->assertJsonCount(0, 'photos')
-            ->assertJsonPath('removed.0.id', $photo->id);
+        app(RemovePhoto::class)($this->piece, $version, $photo);
 
+        $this->assertSame($version + 1, $this->version());
         $this->assertSoftDeleted('photographs', ['id' => $photo->id]);
         $this->assertTrue($this->originals()->exists($photo->source_path));
         $this->assertTrue($this->derivativesDisk()->exists("{$photo->id}/full.webp"));
+        $this->actingAs($this->editor)->getJson($this->url())
+            ->assertJsonCount(0, 'photos')
+            ->assertJsonPath('removed.0.id', $photo->id);
 
         $entry = ActivityLogEntry::query()->latest('id')->firstOrFail();
         $this->assertSame(ActivityAction::PhotoRemoved, $entry->action);
         $this->assertStringContainsString('(Front)', $entry->summary);
 
         // Removing it again changes nothing.
-        $this->actingAs($this->editor)->deleteJson($this->url("/{$photo->id}"), ['lock_version' => $version + 1])->assertStatus(422);
+        $this->assertRefused(fn () => app(RemovePhoto::class)($this->piece, $version + 1, $photo));
         $this->assertSame($version + 1, $this->version());
     }
 
@@ -176,16 +221,16 @@ class PhotoActionsTest extends TestCase
         $b = $this->upload($this->editor, $this->piece);
         $a->delete();
 
-        $this->actingAs($this->editor)->postJson($this->url("/{$a->id}/restore"), ['lock_version' => $this->version()])
-            ->assertOk()
+        app(RestorePhoto::class)($this->piece, $this->version(), $a);
+
+        $this->actingAs($this->editor)->getJson($this->url())
             ->assertJsonPath('photos.0.id', $b->id)
             ->assertJsonPath('photos.1.id', $a->id);
-
         $this->assertFalse($a->refresh()->trashed());
         $this->assertSame(ActivityAction::PhotoRestored, ActivityLogEntry::query()->latest('id')->firstOrFail()->action);
 
         // Restoring one that is not removed is refused.
-        $this->actingAs($this->editor)->postJson($this->url("/{$a->id}/restore"), ['lock_version' => $this->version()])->assertStatus(422);
+        $this->assertRefused(fn () => app(RestorePhoto::class)($this->piece, $this->version(), $a));
     }
 
     public function test_replace_takes_the_old_ones_place_label_alt_text_and_state(): void
@@ -197,8 +242,9 @@ class PhotoActionsTest extends TestCase
         $new = $this->upload($this->editor, $this->piece);
         $new->forceFill(['state' => PhotoState::Staged])->save();
 
-        $this->actingAs($this->editor)->postJson($this->url("/{$old->id}/replace"), ['lock_version' => $this->version(), 'replacement_id' => $new->id])
-            ->assertOk()
+        app(ReplacePhoto::class)($this->piece, $this->version(), $old, $new);
+
+        $this->actingAs($this->editor)->getJson($this->url())
             ->assertJsonPath('photos.0.id', $first->id)
             ->assertJsonPath('photos.1.id', $new->id)
             ->assertJsonPath('photos.2.id', $last->id)
@@ -220,9 +266,8 @@ class PhotoActionsTest extends TestCase
         $removed->delete();
         $version = $this->version();
 
-        foreach ([$old->id, $elsewhere->id, $removed->id, 999999] as $replacement) {
-            $this->actingAs($this->editor)->postJson($this->url("/{$old->id}/replace"), ['lock_version' => $version, 'replacement_id' => $replacement])
-                ->assertStatus(422);
+        foreach ([$old, $elsewhere, $removed->refresh()] as $replacement) {
+            $this->assertRefused(fn () => app(ReplacePhoto::class)($this->piece, $version, $old, $replacement), (string) $replacement->id);
         }
 
         $this->assertSame($version, $this->version());
@@ -237,48 +282,44 @@ class PhotoActionsTest extends TestCase
         $version = $this->version();
 
         foreach ([[$a->id, $b->id], [$a->id, $b->id, $c->id, 999], [$a->id, $a->id, $b->id]] as $wrong) {
-            $this->actingAs($this->editor)->putJson($this->url('/order'), ['lock_version' => $version, 'order' => $wrong])->assertStatus(422);
+            $this->assertRefused(fn () => app(ReorderPhotos::class)($this->piece, $version, $wrong), implode(',', $wrong));
         }
 
-        $this->actingAs($this->editor)->putJson($this->url('/order'), ['lock_version' => $version, 'order' => [$c->id, $a->id, $b->id]])
-            ->assertOk()
+        app(ReorderPhotos::class)($this->piece, $version, [$c->id, $a->id, $b->id]);
+
+        $this->actingAs($this->editor)->getJson($this->url())
             ->assertJsonPath('photos.0.id', $c->id)
             ->assertJsonPath('photos.2.id', $b->id);
     }
 
-    public function test_label_and_alt_text_are_set_tidied_and_limited(): void
+    public function test_label_and_alt_text_are_set_and_tidied(): void
     {
         $photo = $this->upload($this->editor, $this->piece);
 
-        $this->actingAs($this->editor)->putJson($this->url("/{$photo->id}"), ['lock_version' => $this->version(), 'label' => "  Face \n 2 ", 'alt_text' => 'A hare on a grey stone'])
-            ->assertOk()
-            ->assertJsonPath('photos.0.label', 'Face 2')
-            ->assertJsonPath('photos.0.alt_text', 'A hare on a grey stone');
+        app(DescribePhoto::class)($this->piece, $this->version(), $photo, "  Face \n 2 ", 'A hare on a grey stone');
+        $this->assertSame(['Face 2', 'A hare on a grey stone'], [$photo->refresh()->label, $photo->alt_text]);
 
-        $this->actingAs($this->editor)->putJson($this->url("/{$photo->id}"), ['lock_version' => $this->version(), 'label' => '', 'alt_text' => null])
-            ->assertOk()
-            ->assertJsonPath('photos.0.label', null);
-
-        $this->actingAs($this->editor)->putJson($this->url("/{$photo->id}"), ['lock_version' => $this->version(), 'label' => str_repeat('x', 101), 'alt_text' => 'ok'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['label']);
+        app(DescribePhoto::class)($this->piece, $this->version(), $photo, '', null);
+        $this->assertSame([null, null], [$photo->refresh()->label, $photo->alt_text]);
     }
 
-    public function test_a_stale_version_changes_nothing_and_says_so(): void
+    public function test_a_stale_version_changes_nothing(): void
     {
         $photo = $this->upload($this->editor, $this->piece);
         $stale = $this->version();
         $this->piece->refresh()->forceFill(['title' => 'Changed in another tab'])->saveIfVersion($stale);
 
         foreach ([
-            ['deleteJson', "/{$photo->id}", []],
-            ['putJson', "/{$photo->id}", ['label' => 'Front', 'alt_text' => 'x']],
-            ['putJson', '/order', ['order' => [$photo->id]]],
-        ] as [$method, $path, $body]) {
-            $this->actingAs($this->editor)->{$method}($this->url($path), ['lock_version' => $stale, ...$body])
-                ->assertStatus(409)
-                ->assertJsonPath('outcome', 'conflict')
-                ->assertJsonPath('lock_version', $stale + 1);
+            fn () => app(RemovePhoto::class)($this->piece, $stale, $photo),
+            fn () => app(DescribePhoto::class)($this->piece, $stale, $photo, 'Front', 'x'),
+            fn () => app(ReorderPhotos::class)($this->piece, $stale, [$photo->id]),
+        ] as $change) {
+            try {
+                $change();
+                $this->fail('A change based on an old version was made.');
+            } catch (StaleVersionException) {
+                // Refused, as it should be.
+            }
         }
 
         $this->assertFalse($photo->refresh()->trashed());
@@ -286,17 +327,135 @@ class PhotoActionsTest extends TestCase
         $this->assertSame($stale + 1, $this->version());
     }
 
+    /**
+     * D-129, D-133: no photo route changes a photograph on its own. The only
+     * photo routes that write are the upload ticket and "try again" (the
+     * sizes made again); arranging, describing, removing, restoring and
+     * replacing travel in the piece's or page's save. A route added here
+     * must not let a piece or page on the site change outside its Save.
+     */
+    public function test_the_only_photo_routes_that_write_are_the_ticket_and_try_again(): void
+    {
+        $writing = collect(Router::getRoutes()->getRoutes())
+            ->filter(fn (Route $route) => str_contains($route->uri(), '/photos'))
+            ->flatMap(fn (Route $route) => array_map(
+                fn (string $method) => "{$method} {$route->uri()}",
+                array_values(array_diff($route->methods(), ['GET', 'HEAD', 'OPTIONS'])),
+            ))
+            ->sort()->values()->all();
+
+        $this->assertSame([
+            'POST studio/artwork/{artwork}/photos/tickets',
+            'POST studio/artwork/{artwork}/photos/{photo}/try-again',
+            'POST studio/pages/{page}/photos/tickets',
+            'POST studio/pages/{page}/photos/{photo}/try-again',
+            'POST uploads/photos',
+        ], $writing);
+    }
+
+    public function test_the_former_change_routes_are_not_found(): void
+    {
+        $photo = $this->upload($this->editor, $this->piece);
+        $version = $this->version();
+
+        foreach ([
+            ['deleteJson', "/{$photo->id}", []],
+            ['putJson', "/{$photo->id}", ['label' => 'Front', 'alt_text' => 'x']],
+            ['putJson', '/order', ['order' => [$photo->id]]],
+            ['postJson', "/{$photo->id}/restore", []],
+            ['postJson', "/{$photo->id}/replace", ['replacement_id' => $photo->id]],
+        ] as [$method, $path, $body]) {
+            $status = $this->actingAs($this->editor)->{$method}($this->url($path), ['lock_version' => $version, ...$body])->status();
+            $this->assertContains($status, [404, 405], "{$method} {$path} answered {$status}.");
+        }
+
+        $this->assertFalse($photo->refresh()->trashed());
+        $this->assertNull($photo->label);
+        $this->assertSame($version, $this->version());
+    }
+
+    /** A piece on the site with one described photograph. */
+    private function publishedPiece(): Artwork
+    {
+        $piece = Artwork::factory()->create(['title' => 'Sleeping fox']);
+        $photo = $this->upload($this->editor, $piece);
+        $photo->forceFill(['alt_text' => 'A fox asleep on a round stone'])->save();
+        $piece->refresh()->publish();
+
+        return $piece->refresh();
+    }
+
+    private function versionOf(Artwork $piece): int
+    {
+        return (int) Artwork::withTrashed()->whereKey($piece->id)->value('lock_version');
+    }
+
+    /**
+     * D-129: a piece on the site changes only at Save. The former remove
+     * route is gone, so it cannot strip the piece of its only photograph
+     * (independent review of 7773a05).
+     */
+    public function test_no_separate_request_can_strip_a_piece_on_the_site_of_its_only_photo(): void
+    {
+        $piece = $this->publishedPiece();
+        $cover = $piece->photographs()->firstOrFail();
+        $public = $this->publicFilesOf($cover);
+        $this->assertNotSame([], $public);
+
+        $this->actingAs($this->editor)
+            ->deleteJson("/studio/artwork/{$piece->id}/photos/{$cover->id}", ['lock_version' => $this->versionOf($piece)]);
+
+        $this->assertFalse($cover->refresh()->trashed(), 'A published piece lost its only photograph without Save.');
+        $this->assertSame($public, $this->publicFilesOf($cover), 'Public copies were withdrawn without Save.');
+    }
+
+    public function test_no_separate_request_can_blank_the_alt_text_of_a_photo_on_the_site(): void
+    {
+        $piece = $this->publishedPiece();
+        $cover = $piece->photographs()->firstOrFail();
+
+        $this->actingAs($this->editor)
+            ->putJson("/studio/artwork/{$piece->id}/photos/{$cover->id}", [
+                'lock_version' => $this->versionOf($piece), 'label' => null, 'alt_text' => null,
+            ]);
+
+        $this->assertSame('A fox asleep on a round stone', $cover->refresh()->alt_text, 'Publish-level rule bypassed outside Save.');
+    }
+
+    public function test_no_separate_request_puts_a_removed_photo_back_on_the_site_without_save(): void
+    {
+        $piece = $this->publishedPiece();
+        $cover = $piece->photographs()->firstOrFail();
+        $second = $this->upload($this->editor, $piece);
+        $values = app(ArtworkForm::class)->values($piece->refresh());
+        // Adopt the second photo with Save, then remove it with Save.
+        $values['photos'][] = ['id' => $second->id, 'label' => '', 'alt_text' => 'Detail', 'replaces' => null];
+        $this->actingAs($this->editor)->putJson("/studio/artwork/{$piece->id}", ['save_id' => (string) Str::uuid(), 'lock_version' => $this->versionOf($piece), 'values' => $values])->assertOk();
+        $values = app(ArtworkForm::class)->values($piece->refresh());
+        $values['photos'] = [['id' => $cover->id, 'label' => '', 'alt_text' => 'A fox asleep on a round stone', 'replaces' => null]];
+        $values['removed_photos'] = [$second->id];
+        $this->putJson("/studio/artwork/{$piece->id}", ['save_id' => (string) Str::uuid(), 'lock_version' => $this->versionOf($piece), 'values' => $values])->assertOk();
+        $this->assertTrue($second->refresh()->trashed());
+        $this->assertSame([], $this->publicFilesOf($second));
+
+        $this->postJson("/studio/artwork/{$piece->id}/photos/{$second->id}/restore", ['lock_version' => $this->versionOf($piece)]);
+
+        $this->assertSame([], $this->publicFilesOf($second), 'A removed photo went public again without Save.');
+    }
+
     public function test_a_change_for_someone_else_is_refused_unread(): void
     {
         $photo = $this->upload($this->editor, $this->piece);
+        $this->derivativesDisk()->deleteDirectory((string) $photo->id);
+        $photo->forceFill(['sizes_state' => SizesState::Failed, 'sizes_error' => 'too_big', 'sizes' => null])->save();
 
         $this->actingAs($this->editor)
             ->withHeaders(['X-Studio-User' => (string) ($this->editor->id + 1000)])
-            ->deleteJson($this->url("/{$photo->id}"), ['lock_version' => $this->version()])
+            ->postJson($this->url("/{$photo->id}/try-again"))
             ->assertForbidden()
             ->assertJsonPath('outcome', 'other_user');
 
-        $this->assertFalse($photo->refresh()->trashed());
+        $this->assertSame(SizesState::Failed, $photo->refresh()->sizes_state);
     }
 
     public function test_a_photograph_of_another_piece_or_kind_is_not_found_here(): void
@@ -306,11 +465,21 @@ class PhotoActionsTest extends TestCase
         $picture = $this->upload($this->editor, $page);
 
         $this->actingAs($this->editor)->getJson($this->url("/{$elsewhere->id}"))->assertNotFound();
-        $this->actingAs($this->editor)->deleteJson($this->url("/{$elsewhere->id}"), ['lock_version' => $this->version()])->assertNotFound();
+        $this->actingAs($this->editor)->postJson($this->url("/{$elsewhere->id}/try-again"))->assertNotFound();
         $this->actingAs($this->editor)->getJson($this->url("/{$picture->id}/source"))->assertNotFound();
         $this->actingAs($this->editor)->getJson("/studio/pages/{$page->id}/photos/{$elsewhere->id}/source")->assertNotFound();
 
         $this->assertFalse($elsewhere->refresh()->trashed());
+    }
+
+    private function assertRefused(Closure $change, string $case = ''): void
+    {
+        try {
+            $change();
+            $this->fail("The action was not refused {$case}.");
+        } catch (PhotoActionRefused) {
+            // Refused, as it should be.
+        }
     }
 
     public function test_try_again_after_a_failure_makes_the_sizes(): void

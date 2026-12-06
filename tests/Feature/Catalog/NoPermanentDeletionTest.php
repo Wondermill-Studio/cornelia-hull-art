@@ -276,7 +276,9 @@ class NoPermanentDeletionTest extends TestCase
             ->filter(fn (Route $route) => (bool) preg_match('#^studio/(artwork|pages)/#', $route->uri()))
             // Photographs first: a page in the trash no longer answers for its photographs.
             ->sortByDesc(fn (Route $route) => strlen($route->uri()));
-        $this->assertGreaterThanOrEqual(3, $routes->count());
+        // A piece and a page to the trash. Photographs have no DELETE route
+        // of their own: they are removed in their piece's or page's save.
+        $this->assertGreaterThanOrEqual(2, $routes->count());
 
         foreach ($routes as $route) {
             $url = '/'.strtr($route->uri(), [
@@ -293,8 +295,8 @@ class NoPermanentDeletionTest extends TestCase
             $this->actingAs($owner)->deleteJson($url, ['lock_version' => $version]);
         }
 
-        $this->assertSoftDeleted('photographs', ['id' => $artworkPhoto->id]);
-        $this->assertSoftDeleted('photographs', ['id' => $pagePhoto->id]);
+        $this->assertNotNull(Photograph::withTrashed()->find($artworkPhoto->id));
+        $this->assertNotNull(Photograph::withTrashed()->find($pagePhoto->id));
         $this->assertSoftDeleted('pages', ['id' => $page->id]);
         $this->assertDatabaseHas('artworks', ['id' => $artwork->id]);
     }

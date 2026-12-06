@@ -34,6 +34,19 @@ import { checkSession, newSaveId, sendJson } from './transport';
  * - A request whose outcome is unknown (no answer, server error) is sent
  *   again exactly as it was, same `save_id`, before anything newer; the
  *   server answers a repeat as saved without applying it twice.
+ * - A save the server fails the same way SERVER_ERROR_LIMIT times running
+ *   is given up (`stuck`), so one change that cannot be stored never holds
+ *   back the ones after it. Her values stay, here and in recovery data, and
+ *   the next change sends her whole state anew. That is safe: the server
+ *   applies a save in one transaction, which an error rolls back; and should
+ *   the given-up one have been stored after all (a gateway that timed out
+ *   after the commit), the newer save still names the version the editor
+ *   last heard of, so the server refuses it as a conflict rather than
+ *   writing over it. The given-up request is never sent again, so nothing
+ *   is applied twice.
+ * - Server messages about one row of a list (`photos.2.alt_text`) are kept
+ *   with that row, by its `id` (or a new row's `key`), and shown at the
+ *   place it has now, so a reorder never moves them to another row.
  * - Unsaved values are mirrored to recovery data in this browser.
  */
 
@@ -47,6 +60,11 @@ export type Problem =
     | 'offline'
     /** The server failed. Retrying with back-off. */
     | 'server'
+    /**
+     * The server failed the same save SERVER_ERROR_LIMIT times: given up.
+     * Her values are kept; her next change is sent as usual.
+     */
+    | 'stuck'
     /** Signed out: waits until she signs in again. */
     | 'signed-out'
     /** Someone else signed in to this browser meanwhile. */
@@ -132,6 +150,13 @@ export type QueueOptions<V extends Values> = {
     maxWaitMs?: number;
     transport?: Transport;
     sessionCheck?: (url: string) => Promise<SessionCheck>;
+    /**
+     * After a save is stored: what the answer tells the editor about what
+     * it sent, as a change to apply to her values and to the confirmed ones
+     * alike (so nothing looks changed by it), or null. A piece's new print
+     * rows get the numbers the server gave them here.
+     */
+    afterSaved?: (sent: V, stored: RecordState<V>) => ((values: V) => V) | null;
 };
 
 type Request<V> = {
@@ -149,6 +174,23 @@ export const DEBOUNCE_MS = 800;
 export const MAX_WAIT_MS = 5_000;
 const RETRY_BASE_MS = 2_000;
 const RETRY_MAX_MS = 30_000;
+/** The same save failed by the server this many times running is given up. */
+export const SERVER_ERROR_LIMIT = 5;
+
+/** What a row of a list is known by: its stored number, or a new row's key. */
+function rowIdentity(row: unknown): string | null {
+    if (typeof row !== 'object' || row === null) {
+        return null;
+    }
+
+    const { id, key } = row as { id?: unknown; key?: unknown };
+
+    if (typeof id === 'number') {
+        return `id:${id}`;
+    }
+
+    return typeof key === 'string' && key !== '' ? `key:${key}` : null;
+}
 
 export function sameValues(a: unknown, b: unknown): boolean {
     if (a === b) {
@@ -201,6 +243,12 @@ export class RecordSaveQueue<V extends Values> {
 
     private inFlight: Request<V> | null = null;
     private uncertain: Request<V> | null = null;
+    /** Server errors in a row for the request in `uncertain`. */
+    private serverErrors = 0;
+    /** A payload given up after SERVER_ERROR_LIMIT server errors: not sent again unchanged. */
+    private abandoned: V | null = null;
+    /** The values the publish refusal's errors were about. */
+    private actionErrorBase: V | null = null;
     private problem: Problem | null = null;
     private saveErrors: FieldErrors = {};
     private actionErrors: FieldErrors = {};
@@ -227,8 +275,11 @@ export class RecordSaveQueue<V extends Values> {
     private recoveryKept = true;
     private readonly tab = newSaveId();
 
-    private readonly options: Required<Omit<QueueOptions<V>, 'recoveryKey'>> & {
+    private readonly options: Required<
+        Omit<QueueOptions<V>, 'recoveryKey' | 'afterSaved'>
+    > & {
         recoveryKey: string | null;
+        afterSaved?: QueueOptions<V>['afterSaved'];
     };
 
     constructor(options: QueueOptions<V>) {
@@ -341,8 +392,18 @@ export class RecordSaveQueue<V extends Values> {
         return promise;
     };
 
-    /** "Save changes" (manual mode). */
-    save = (): Promise<boolean> => this.flush();
+    /**
+     * "Save changes" (manual mode). Pressed on a change that was given up,
+     * it is her asking for it to be tried again: sent as a new save.
+     */
+    save = (): Promise<boolean> => {
+        if (this.problem === 'stuck') {
+            this.problem = null;
+            this.abandoned = null;
+        }
+
+        return this.flush();
+    };
 
     /** Whether Discard can run now: not while a save's outcome is open. */
     canDiscard = (): boolean =>
@@ -365,10 +426,15 @@ export class RecordSaveQueue<V extends Values> {
         this.saveErrors = {};
         this.actionErrors = {};
         this.refused = null;
+        this.abandoned = null;
         this.requested = false;
         this.clearAutoTimers();
 
-        if (this.problem === 'invalid' || this.problem === 'failed') {
+        if (
+            this.problem === 'invalid' ||
+            this.problem === 'failed' ||
+            this.problem === 'stuck'
+        ) {
             this.problem = null;
         }
 
@@ -401,6 +467,12 @@ export class RecordSaveQueue<V extends Values> {
             this.problem = null;
         }
 
+        // She asks for the given-up change to be tried again: as a new save.
+        if (this.problem === 'stuck') {
+            this.problem = null;
+            this.abandoned = null;
+        }
+
         this.pump();
     };
 
@@ -417,6 +489,7 @@ export class RecordSaveQueue<V extends Values> {
         this.problem = null;
         this.uncertain = null;
         this.refused = null;
+        this.abandoned = null;
         this.requested = false;
         this.saveErrors = {};
         this.actionErrors = {};
@@ -447,6 +520,7 @@ export class RecordSaveQueue<V extends Values> {
         this.problem = null;
         this.uncertain = null;
         this.refused = null;
+        this.abandoned = null;
         this.adopt(latest);
         this.confirmed = copy(latest.values);
         this.requested = this.mode === 'manual';
@@ -558,6 +632,7 @@ export class RecordSaveQueue<V extends Values> {
         if (!this.isDirty()) {
             this.requested = false;
             this.refused = null;
+            this.abandoned = null;
             this.saveErrors = {};
 
             if (this.problem !== null) {
@@ -580,6 +655,15 @@ export class RecordSaveQueue<V extends Values> {
         }
 
         if (this.refused && sameValues(this.local, this.refused)) {
+            this.settleWaiters(false);
+            this.publish();
+
+            return;
+        }
+
+        // Given up after repeated server errors: not sent again as it was,
+        // only once she changes something (or presses Try now).
+        if (this.abandoned && sameValues(this.local, this.abandoned)) {
             this.settleWaiters(false);
             this.publish();
 
@@ -675,6 +759,7 @@ export class RecordSaveQueue<V extends Values> {
             this.clearRetryTimer();
             this.retryAttempt = 0;
             this.uncertain = null;
+            this.serverErrors = 0;
         }
 
         switch (reply.kind) {
@@ -690,7 +775,9 @@ export class RecordSaveQueue<V extends Values> {
                     this.confirmed = request.payload;
                     this.saveErrors = {};
                     this.refused = null;
+                    this.abandoned = null;
                     this.forgetActionErrors(before, request.payload);
+                    this.learnFrom(request.payload, reply.record);
                 } else {
                     actionResult = {
                         ok: true,
@@ -720,8 +807,13 @@ export class RecordSaveQueue<V extends Values> {
                     this.saveErrors = reply.errors;
                     this.refused = request.payload;
                     this.problem = 'invalid';
+
+                    if (reply.record) {
+                        this.learnFrom(request.payload, reply.record);
+                    }
                 } else {
                     this.actionErrors = reply.errors;
+                    this.actionErrorBase = reply.record?.values ?? null;
                     actionResult = {
                         ok: false,
                         reason: 'invalid',
@@ -764,6 +856,28 @@ export class RecordSaveQueue<V extends Values> {
 
             case 'offline':
             case 'server-error':
+                this.serverErrors =
+                    reply.kind === 'offline'
+                        ? this.serverErrors
+                        : (wasUncertain ? this.serverErrors : 0) + 1;
+
+                if (this.serverErrors >= SERVER_ERROR_LIMIT) {
+                    // The server fails it every time: give it up, so it
+                    // stops holding back what she does next (see the top).
+                    this.clearRetryTimer();
+                    this.retryAttempt = 0;
+                    this.uncertain = null;
+                    this.serverErrors = 0;
+                    this.problem = 'stuck';
+
+                    if (request.kind === 'save' && request.payload) {
+                        this.abandoned = request.payload;
+                    }
+
+                    actionResult = { ok: false, reason: 'failed' };
+                    break;
+                }
+
                 // It may or may not have been applied: send it again, as it
                 // was, before anything newer.
                 this.uncertain = request;
@@ -792,6 +906,47 @@ export class RecordSaveQueue<V extends Values> {
         this.mirror();
         this.publish();
         this.pump();
+    }
+
+    /** What a stored save's answer says about the values it sent (afterSaved). */
+    private learnFrom(sent: V, stored: RecordState<V>): void {
+        const fill = this.options.afterSaved?.(sent, stored);
+
+        if (!fill) {
+            return;
+        }
+
+        this.confirmed = fill(this.confirmed);
+        this.local = fill(this.local);
+    }
+
+    /**
+     * A message about one row of a list, moved to where that row is now
+     * (by its id or key), or null when the row is gone. Other keys as they are.
+     */
+    private placeError(key: string, base: V | null): string | null {
+        const [field, position, ...rest] = key.split('.');
+        const before = base?.[field];
+        const now = this.local[field];
+
+        if (
+            rest.length === 0 ||
+            !/^\d+$/.test(position) ||
+            !Array.isArray(before) ||
+            !Array.isArray(now)
+        ) {
+            return key;
+        }
+
+        const identity = rowIdentity(before[Number(position)]);
+
+        if (identity === null) {
+            return key;
+        }
+
+        const at = now.findIndex((row) => rowIdentity(row) === identity);
+
+        return at < 0 ? null : [field, String(at), ...rest].join('.');
     }
 
     private adopt(record: RecordState<V>): void {
@@ -887,6 +1042,8 @@ export class RecordSaveQueue<V extends Values> {
             case 'offline':
             case 'server':
                 return 'offline';
+            case 'stuck':
+                return 'failed';
             case 'conflict':
                 return 'conflict';
             case 'invalid':
@@ -1003,11 +1160,23 @@ export class RecordSaveQueue<V extends Values> {
         const [status, detail] = this.describe(dirty);
         const errors: Record<string, string> = {};
 
-        for (const [key, messages] of Object.entries({
-            ...this.actionErrors,
-            ...this.saveErrors,
-        })) {
-            if (messages.length > 0) {
+        const placed: Array<[string | null, string[]]> = [
+            ...Object.entries(this.actionErrors).map(
+                ([key, messages]): [string | null, string[]] => [
+                    this.placeError(key, this.actionErrorBase),
+                    messages,
+                ],
+            ),
+            ...Object.entries(this.saveErrors).map(
+                ([key, messages]): [string | null, string[]] => [
+                    this.placeError(key, this.refused),
+                    messages,
+                ],
+            ),
+        ];
+
+        for (const [key, messages] of placed) {
+            if (key !== null && messages.length > 0) {
                 errors[key] = messages[0];
             }
         }
@@ -1037,6 +1206,11 @@ export class RecordSaveQueue<V extends Values> {
                 return ['unsaved', 'Trying again…'];
             case 'server':
                 return ['failed', 'Trying again…'];
+            case 'stuck':
+                return [
+                    'failed',
+                    'This change could not be saved. Tell the person who looks after the site.',
+                ];
             case 'signed-out':
                 return ['unsaved', 'You need to sign in again.'];
             case 'other-user':

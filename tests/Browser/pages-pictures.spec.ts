@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import type { ImageFile, StoredPhoto } from './artwork-support';
-import { drawnImage, heicFile } from './artwork-support';
+import { drawnImage, heicFile, holdUploads } from './artwork-support';
 import { signedInAs, test } from './auth';
 import { createPage, editUrl, storedPage, uniqueTitle } from './saving';
 import type { StoredPage } from './saving';
@@ -268,6 +268,18 @@ test('a picture removed from the text waits under Removed pictures and can be pu
 
     await page.getByRole('button', { name: 'Remove Picture 1' }).click();
     await expect(pictureRows(page)).toHaveCount(0);
+    // No picture left: the focus goes to Add a picture, and it is said.
+    const said = page.locator(
+        '[data-slot="page-pictures"] [aria-live="polite"]',
+    );
+    await expect(
+        page.locator('[data-slot="page-pictures"]').getByRole('button', {
+            name: 'Add a picture',
+        }),
+    ).toBeFocused();
+    await expect(said).toHaveText(
+        'Picture 1 removed from the text. It is under Removed pictures, where Put back returns it.',
+    );
     await expect(
         mainText(page).locator('[data-slot="rich-text-picture"]'),
     ).toHaveCount(0);
@@ -280,6 +292,13 @@ test('a picture removed from the text waits under Removed pictures and can be pu
     await page.getByRole('button', { name: 'Removed pictures (1)' }).click();
     await page.getByRole('button', { name: 'Put back A circle' }).click();
     await expect(pictureRows(page)).toHaveCount(1);
+    await expect(page.locator(':focus')).toHaveAttribute(
+        'id',
+        `picture-${id}-heading`,
+    );
+    await expect(said).toHaveText(
+        'Picture put back at the end of the text. It is picture 1.',
+    );
     await expect(
         mainText(page).locator('[data-slot="rich-text-picture"] img'),
     ).toBeVisible();
@@ -289,6 +308,40 @@ test('a picture removed from the text waits under Removed pictures and can be pu
     expect(row.body).toBe('<p>Some words.</p>' + figure(id));
     expect(row.photos[0].removed).toBe(false);
     expect(row.photos[0].alt_text).toBe('A circle');
+    expect(problems).toEqual([]);
+});
+
+test('leaving while a picture is still being sent asks first', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const created = await createPage(request, {
+        title: uniqueTitle(testInfo, 'Picture on its way'),
+        body: '<p>Some words.</p>',
+    });
+
+    await openPageEditor(page, created.id);
+    const uploads = await holdUploads(page);
+    await addPicture(page, await drawnImage(page, { seed: 906 }), 'A circle');
+    await expect.poll(uploads.held).toBe(1);
+
+    await page.getByRole('link', { name: 'All pages' }).click();
+    const leave = page.getByRole('alertdialog', {
+        name: 'A picture is still being sent.',
+    });
+    await expect(leave).toBeVisible();
+    await expect(leave).toContainText(
+        'If you leave now, it is not added to the page.',
+    );
+    await leave.getByRole('button', { name: 'Stay on this page' }).click();
+    await expect(page).toHaveURL(new RegExp(editUrl(created.id)));
+
+    uploads.release();
+    await waitUntilPrepared(page, 1);
+    await waitForSaved(page);
+    expect((await stored(request, created.id)).photos).toHaveLength(1);
     expect(problems).toEqual([]);
 });
 

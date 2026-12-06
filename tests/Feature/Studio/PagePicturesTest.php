@@ -469,6 +469,28 @@ class PagePicturesTest extends TestCase
 
     // ---- Showing the text: PageBodyRenderer ------------------------------
 
+    /**
+     * D-133: a page on the site changes only at Save. The former remove
+     * route is gone, so a picture cannot leave the page by a request of its
+     * own (independent review of 7773a05).
+     */
+    public function test_no_separate_request_can_withdraw_a_picture_from_a_page_on_the_site(): void
+    {
+        $page = Page::factory()->create(['title' => 'About']);
+        $photo = $this->upload($this->editor, $page);
+        $photo->forceFill(['alt_text' => 'The studio'])->save();
+        $page->refresh()->forceFill(['body' => '<p>Words</p>'.self::figure($photo->id)])->save();
+        $page->refresh()->publish();
+        $public = $this->publicFilesOf($photo);
+        $this->assertNotSame([], $public);
+
+        $this->actingAs($this->editor)
+            ->deleteJson("/studio/pages/{$page->id}/photos/{$photo->id}", ['lock_version' => $page->refresh()->lock_version]);
+
+        $this->assertFalse($photo->refresh()->trashed(), 'A picture left a page on the site without Save.');
+        $this->assertSame($public, $this->publicFilesOf($photo), 'A picture left a page on the site without Save.');
+    }
+
     public function test_the_site_shows_only_public_pictures_with_their_public_addresses(): void
     {
         [$page, $photo] = $this->publishedPageWithPicture();

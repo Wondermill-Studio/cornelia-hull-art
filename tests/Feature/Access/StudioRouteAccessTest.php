@@ -7,11 +7,14 @@ use App\Enums\UserRole;
 use App\Http\Middleware\EnsureCanUseStudio;
 use App\Http\Middleware\EnsureSecondFactor;
 use App\Http\Middleware\SignOutDisabledAccounts;
+use App\Models\Artwork;
 use App\Models\Invitation;
 use App\Models\Page;
+use App\Models\Photograph;
 use App\Models\Subject;
 use App\Models\TrustedDevice;
 use App\Models\User;
+use Database\Factories\PhotographFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +22,7 @@ use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Tests\TestCase;
@@ -78,6 +82,28 @@ class StudioRouteAccessTest extends TestCase
         'studio.people.enable' => ['person' => 'disabled person'],
         'studio.people.reset-two-factor' => ['person' => 'person'],
         'studio.people.set-up-link' => ['person' => 'person without a second factor'],
+        'studio.artwork.photos.index' => ['artwork' => 'artwork'],
+        'studio.artwork.photos.ticket' => ['artwork' => 'artwork'],
+        'studio.artwork.photos.order' => ['artwork' => 'artwork'],
+        'studio.artwork.photos.show' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
+        'studio.artwork.photos.describe' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
+        'studio.artwork.photos.remove' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
+        'studio.artwork.photos.restore' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
+        'studio.artwork.photos.replace' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
+        'studio.artwork.photos.try-again' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
+        'studio.artwork.photos.source' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
+        'studio.artwork.photos.size' => ['artwork' => 'artwork', 'photo' => 'artwork photo', 'size' => '=full'],
+        'studio.pages.photos.index' => ['page' => 'page'],
+        'studio.pages.photos.ticket' => ['page' => 'page'],
+        'studio.pages.photos.order' => ['page' => 'page'],
+        'studio.pages.photos.show' => ['page' => 'page', 'photo' => 'page photo'],
+        'studio.pages.photos.describe' => ['page' => 'page', 'photo' => 'page photo'],
+        'studio.pages.photos.remove' => ['page' => 'page', 'photo' => 'page photo'],
+        'studio.pages.photos.restore' => ['page' => 'page', 'photo' => 'page photo'],
+        'studio.pages.photos.replace' => ['page' => 'page', 'photo' => 'page photo'],
+        'studio.pages.photos.try-again' => ['page' => 'page', 'photo' => 'page photo'],
+        'studio.pages.photos.source' => ['page' => 'page', 'photo' => 'page photo'],
+        'studio.pages.photos.size' => ['page' => 'page', 'photo' => 'page photo', 'size' => '=full'],
     ];
 
     /** @var array<string, Model> */
@@ -113,9 +139,31 @@ class StudioRouteAccessTest extends TestCase
         'studio.site-settings.subjects.move' => ['direction' => 'down'],
         'studio.people.invitations.store' => ['name' => 'Invited By A Refused Request', 'email' => 'refused-invite@example.com', 'role' => 'editor'],
         'studio.people.role' => ['role' => 'administrator'],
+        'studio.artwork.photos.ticket' => ['upload_id' => '0b8f3d2a-6c1e-4f7a-9d55-2e4b7c9a1f30', 'file_name' => 'a.jpg', 'byte_size' => 1000],
+        'studio.artwork.photos.order' => ['lock_version' => 0, 'order' => []],
+        'studio.artwork.photos.describe' => ['lock_version' => 0, 'label' => 'Changed by a refused request', 'alt_text' => 'Changed'],
+        'studio.artwork.photos.remove' => ['lock_version' => 0],
+        'studio.artwork.photos.restore' => ['lock_version' => 0],
+        'studio.artwork.photos.replace' => ['lock_version' => 0, 'replacement_id' => 1],
+        'studio.pages.photos.ticket' => ['upload_id' => '0b8f3d2a-6c1e-4f7a-9d55-2e4b7c9a1f30', 'file_name' => 'a.jpg', 'byte_size' => 1000],
+        'studio.pages.photos.order' => ['lock_version' => 0, 'order' => []],
+        'studio.pages.photos.describe' => ['lock_version' => 0, 'label' => 'Changed by a refused request', 'alt_text' => 'Changed'],
+        'studio.pages.photos.remove' => ['lock_version' => 0],
+        'studio.pages.photos.restore' => ['lock_version' => 0],
+        'studio.pages.photos.replace' => ['lock_version' => 0, 'replacement_id' => 1],
     ];
 
     private const ROLES = ['owner', 'administrator', 'editor'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The photo routes touch the photo disks: never the real ones.
+        foreach (['originals', 'derivatives', 'public', 'temp'] as $disk) {
+            Storage::fake((string) config("photos.disks.{$disk}"));
+        }
+    }
 
     public function test_the_router_has_the_studio_routes_this_test_expects_to_find(): void
     {
@@ -133,7 +181,10 @@ class StudioRouteAccessTest extends TestCase
             'studio/account/trusted-devices/{device}', 'studio/people/invitations',
             'studio/people/invitations/{invitation}', 'studio/people/invitations/{invitation}/resend',
             'studio/people/{person}/role', 'studio/people/{person}/disable', 'studio/people/{person}/enable',
-            'studio/people/{person}/reset-two-factor', 'studio/people/{person}/set-up-link'] as $expected) {
+            'studio/people/{person}/reset-two-factor', 'studio/people/{person}/set-up-link',
+            'studio/artwork/{artwork}/photos', 'studio/artwork/{artwork}/photos/tickets',
+            'studio/artwork/{artwork}/photos/{photo}/source', 'studio/artwork/{artwork}/photos/{photo}/sizes/{size}',
+            'studio/pages/{page}/photos', 'studio/pages/{page}/photos/{photo}/restore'] as $expected) {
             $this->assertContains($expected, $uris);
         }
     }
@@ -393,7 +444,9 @@ class StudioRouteAccessTest extends TestCase
         $uri = '/'.$route->uri();
 
         foreach (self::PARAMETERS[$route->getName()] ?? [] as $name => $kind) {
-            $uri = str_replace(['{'.$name.'}', '{'.$name.'?}'], (string) $this->record($kind)->getKey(), $uri);
+            // A kind starting with "=" is the value itself (a photo size's name).
+            $value = str_starts_with($kind, '=') ? substr($kind, 1) : (string) $this->record($kind)->getKey();
+            $uri = str_replace(['{'.$name.'}', '{'.$name.'?}'], $value, $uri);
         }
 
         return $uri;
@@ -414,7 +467,42 @@ class StudioRouteAccessTest extends TestCase
             'person' => User::factory()->editor()->create(),
             'disabled person' => User::factory()->editor()->disabled()->create(),
             'person without a second factor' => User::factory()->editor()->withoutTwoFactor()->create(),
+            'artwork' => Artwork::factory()->create(),
+            'artwork photo' => $this->photoWithFiles(Photograph::factory()->ready()->for($this->record('artwork'))),
+            'page photo' => $this->photoWithFiles(Photograph::factory()->ready()->forPage($this->recordOf('page', Page::class))),
         };
+    }
+
+    /**
+     * @template T of Model
+     *
+     * @param  class-string<T>  $class
+     * @return T
+     */
+    private function recordOf(string $kind, string $class): Model
+    {
+        $record = $this->record($kind);
+        $this->assertInstanceOf($class, $record);
+
+        return $record;
+    }
+
+    /**
+     * A photograph whose source and sizes exist, on the faked photo disks,
+     * so the studio's download routes answer those allowed in.
+     *
+     * @param  PhotographFactory  $factory
+     */
+    private function photoWithFiles($factory): Photograph
+    {
+        $photo = $factory->create();
+        Storage::disk((string) config('photos.disks.originals'))->put($photo->source_path, 'not really a photograph');
+
+        foreach (['thumbnail', 'gallery', 'full'] as $size) {
+            Storage::disk((string) config('photos.disks.derivatives'))->put("{$photo->id}/{$size}.webp", 'not really a size');
+        }
+
+        return $photo;
     }
 
     /**
@@ -437,6 +525,8 @@ class StudioRouteAccessTest extends TestCase
             'invitations' => DB::table('invitations')->orderBy('id')->get()->toJson(),
             'set-up links' => DB::table('set_up_links')->orderBy('id')->get()->toJson(),
             'passkeys' => DB::table('passkeys')->orderBy('id')->get()->toJson(),
+            'artwork' => DB::table('artworks')->orderBy('id')->get()->toJson(),
+            'photographs' => DB::table('photographs')->orderBy('id')->get()->toJson(),
         ];
     }
 }

@@ -53,7 +53,7 @@ except for the owner's observations of the host.
 | 3   | Studio shell                        | Done, reviewed; screens looked at by the steward at laptop, tablet and phone widths                                           |
 | 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main` |
 | 5   | Save mechanism                      | Done, reviewed. Proven on a page's title and intro before any large form uses it                                              |
-| 6   | Photo pipeline                      | In progress locally (`D-123`)                                                                                                 |
+| 6   | Photo pipeline                      | Built locally (`D-123`, `D-125`); independent review under way. Nothing verified on the host                                  |
 | 7   | Artwork                             | Not started                                                                                                                   |
 | 8   | Prints                              | Not started                                                                                                                   |
 | 9   | Pages                               | Text half done, reviewed. Pictures in pages wait for package 6                                                                |

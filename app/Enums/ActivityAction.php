@@ -13,7 +13,9 @@ enum ActivityAction: string
     case Unpublished = 'unpublished';
     case Trashed = 'trashed';
     case Restored = 'restored';
+    case PhotoAdded = 'photo_added';
     case PhotoRemoved = 'photo_removed';
+    case PhotoRestored = 'photo_restored';
     case PhotoReplaced = 'photo_replaced';
     case SettingsChanged = 'settings_changed';
     case PersonInvited = 'person_invited';
@@ -48,7 +50,9 @@ enum ActivityAction: string
             self::Unpublished => 'Took off the site',
             self::Trashed => 'Moved to trash',
             self::Restored => 'Restored',
+            self::PhotoAdded => 'Added a photo',
             self::PhotoRemoved => 'Removed a photo',
+            self::PhotoRestored => 'Got a removed photo back',
             self::PhotoReplaced => 'Replaced a photo',
             self::SettingsChanged => 'Changed site settings',
             self::PersonInvited => 'Invited a person',

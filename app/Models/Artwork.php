@@ -5,10 +5,12 @@ namespace App\Models;
 use App\Casts\CleanRichText;
 use App\Enums\Availability;
 use App\Enums\ListingStatus;
+use App\Enums\StudioPermission;
 use App\Models\Concerns\HasLockVersion;
+use App\Models\Concerns\HasPhotographs;
 use App\Models\Concerns\HasStableSlug;
 use App\Models\Concerns\TrashesNeverDeletes;
-use App\Models\Contracts\LockVersioned;
+use App\Models\Contracts\HasPhotographs as PhotoOwner;
 use Carbon\CarbonInterface;
 use Database\Factories\ArtworkFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -61,16 +63,17 @@ use LogicException;
  * @property-read Category|null $category
  * @property-read Collection<int, Subject> $subjects
  * @property-read Collection<int, PrintOption> $printOptions
+ * @property-read Collection<int, Photograph> $photographs Not removed, in order.
  */
 #[Fillable([
     'category_id', 'title', 'summary', 'description', 'availability', 'year', 'medium',
     'support', 'dimensions', 'price_cents', 'is_featured', 'sort_order', 'private_note',
 ])]
 #[Hidden(['private_note'])]
-class Artwork extends Model implements LockVersioned
+class Artwork extends Model implements PhotoOwner
 {
     /** @use HasFactory<ArtworkFactory> */
-    use HasFactory, HasLockVersion, HasStableSlug, TrashesNeverDeletes;
+    use HasFactory, HasLockVersion, HasPhotographs, HasStableSlug, TrashesNeverDeletes;
 
     /**
      * @var array<string, mixed>
@@ -141,6 +144,23 @@ class Artwork extends Model implements LockVersioned
     public function printOptions(): HasMany
     {
         return $this->hasMany(PrintOption::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    // Photographs ----------------------------------------------------------
+
+    public function photoPermission(): StudioPermission
+    {
+        return StudioPermission::ManageArtwork;
+    }
+
+    public function isOnSite(): bool
+    {
+        return $this->status === ListingStatus::Published && ! $this->trashed();
+    }
+
+    public function photoOwnerKind(): string
+    {
+        return 'artwork';
     }
 
     // Scopes ---------------------------------------------------------------

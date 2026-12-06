@@ -5,11 +5,15 @@ namespace Tests\Feature\Catalog;
 use App\Models\Artwork;
 use App\Models\Exceptions\PermanentDeletionException;
 use App\Models\Page;
+use App\Models\Photograph;
 use App\Models\PrintOption;
 use App\Models\Subject;
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use LogicException;
 use Tests\TestCase;
 
@@ -163,5 +167,104 @@ class NoPermanentDeletionTest extends TestCase
 
         $this->assertCount(1, $artwork->fresh()->subjects);
         $this->assertDatabaseCount('print_options', 0);
+    }
+
+    public function test_a_photograph_cannot_be_force_deleted_removed_or_not(): void
+    {
+        $live = Photograph::factory()->create();
+        $removed = Photograph::factory()->removed()->create();
+
+        foreach ([$live, $removed] as $photo) {
+            foreach (['forceDelete', 'forceDeleteQuietly'] as $method) {
+                try {
+                    $photo->{$method}();
+                    $this->fail("{$method}() was allowed.");
+                } catch (PermanentDeletionException) {
+                    // expected
+                }
+            }
+
+            $this->assertDatabaseHas('photographs', ['id' => $photo->id]);
+        }
+    }
+
+    public function test_the_database_refuses_to_delete_a_listing_or_page_that_has_photographs(): void
+    {
+        $artwork = Artwork::factory()->create();
+        $page = Page::factory()->create();
+        Photograph::factory()->removed()->create(['artwork_id' => $artwork->id]);
+        Photograph::factory()->forPage($page)->create();
+
+        foreach (['artworks' => $artwork->id, 'pages' => $page->id] as $table => $id) {
+            try {
+                DB::table($table)->where('id', $id)->delete();
+                $this->fail("The database allowed deleting from {$table}.");
+            } catch (QueryException $e) {
+                $this->assertStringContainsString('foreign key constraint', strtolower($e->getMessage()));
+            }
+        }
+
+        $this->assertDatabaseCount('photographs', 2);
+    }
+
+    public function test_a_photograph_belongs_to_exactly_one_piece_or_page(): void
+    {
+        $artwork = Artwork::factory()->create();
+        $page = Page::factory()->create();
+
+        foreach ([['artwork_id' => $artwork->id, 'page_id' => $page->id], ['artwork_id' => null, 'page_id' => null]] as $owners) {
+            try {
+                Photograph::factory()->create($owners);
+                $this->fail('A photograph was saved with owners '.json_encode($owners).'.');
+            } catch (QueryException) {
+                // expected
+            }
+        }
+
+        $this->assertDatabaseCount('photographs', 0);
+    }
+
+    /**
+     * The sweep: every studio route that answers DELETE for a listing, a
+     * page or a photograph, called by the owner, leaves the row in place.
+     */
+    public function test_no_studio_route_permanently_deletes_a_listing_page_or_photograph(): void
+    {
+        foreach (['originals', 'derivatives', 'public', 'temp'] as $disk) {
+            Storage::fake((string) config("photos.disks.{$disk}"));
+        }
+
+        $owner = User::factory()->owner()->create();
+        $artwork = Artwork::factory()->create();
+        $page = Page::factory()->create();
+        $artworkPhoto = Photograph::factory()->create(['artwork_id' => $artwork->id]);
+        $pagePhoto = Photograph::factory()->forPage($page)->create();
+
+        $routes = collect(\Illuminate\Support\Facades\Route::getRoutes()->getRoutes())
+            ->filter(fn (Route $route) => in_array('DELETE', $route->methods(), true))
+            ->filter(fn (Route $route) => (bool) preg_match('#^studio/(artwork|pages)/#', $route->uri()))
+            // Photographs first: a page in the trash no longer answers for its photographs.
+            ->sortByDesc(fn (Route $route) => strlen($route->uri()));
+        $this->assertGreaterThanOrEqual(3, $routes->count());
+
+        foreach ($routes as $route) {
+            $url = '/'.strtr($route->uri(), [
+                '{artwork}' => (string) $artwork->id,
+                '{page}' => (string) $page->id,
+                '{photo}' => (string) (str_starts_with($route->uri(), 'studio/artwork') ? $artworkPhoto->id : $pagePhoto->id),
+            ]);
+            $this->assertStringNotContainsString('{', $url, "Add how to fill {$route->uri()}.");
+
+            $version = str_contains($url, '/photos/')
+                ? (int) (str_starts_with($url, '/studio/artwork') ? Artwork::query()->whereKey($artwork->id)->value('lock_version') : Page::query()->whereKey($page->id)->value('lock_version'))
+                : (int) Page::withTrashed()->whereKey($page->id)->value('lock_version');
+
+            $this->actingAs($owner)->deleteJson($url, ['lock_version' => $version]);
+        }
+
+        $this->assertSoftDeleted('photographs', ['id' => $artworkPhoto->id]);
+        $this->assertSoftDeleted('photographs', ['id' => $pagePhoto->id]);
+        $this->assertSoftDeleted('pages', ['id' => $page->id]);
+        $this->assertDatabaseHas('artworks', ['id' => $artwork->id]);
     }
 }

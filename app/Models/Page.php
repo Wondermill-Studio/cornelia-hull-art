@@ -4,13 +4,16 @@ namespace App\Models;
 
 use App\Casts\CleanRichText;
 use App\Enums\PageStatus;
+use App\Enums\StudioPermission;
 use App\Models\Concerns\HasLockVersion;
+use App\Models\Concerns\HasPhotographs;
 use App\Models\Concerns\HasStableSlug;
 use App\Models\Concerns\TrashesNeverDeletes;
-use App\Models\Contracts\LockVersioned;
+use App\Models\Contracts\HasPhotographs as PhotoOwner;
 use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -38,12 +41,13 @@ use LogicException;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
+ * @property-read Collection<int, Photograph> $photographs Not removed, in order.
  */
 #[Fillable(['title', 'intro', 'body', 'meta_description'])]
-class Page extends Model implements LockVersioned
+class Page extends Model implements PhotoOwner
 {
     /** @use HasFactory<PageFactory> */
-    use HasFactory, HasLockVersion, HasStableSlug, TrashesNeverDeletes;
+    use HasFactory, HasLockVersion, HasPhotographs, HasStableSlug, TrashesNeverDeletes;
 
     /**
      * WORK PACKAGE 6 TURNS PICTURES IN PAGES ON HERE, and only here.
@@ -84,6 +88,21 @@ class Page extends Model implements LockVersioned
                 throw new LogicException("The {$page->title} page is part of the site and cannot be moved to the trash.");
             }
         });
+    }
+
+    public function photoPermission(): StudioPermission
+    {
+        return StudioPermission::ManagePages;
+    }
+
+    public function isOnSite(): bool
+    {
+        return $this->status === PageStatus::Published && ! $this->trashed();
+    }
+
+    public function photoOwnerKind(): string
+    {
+        return 'page';
     }
 
     /**

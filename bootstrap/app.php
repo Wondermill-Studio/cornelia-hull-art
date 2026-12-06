@@ -15,6 +15,7 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession as LaravelStartSession;
 use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -23,6 +24,11 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // Photograph files arrive outside the `web` group, so without a
+        // session or its lock (routes/uploads.php).
+        then: function (): void {
+            Route::group([], __DIR__.'/../routes/uploads.php');
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // `submission` holds only an id the page chose, for the page to read

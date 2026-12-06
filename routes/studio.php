@@ -13,6 +13,7 @@ use App\Http\Controllers\Studio\HomeController;
 use App\Http\Controllers\Studio\InvitationController as StudioInvitationController;
 use App\Http\Controllers\Studio\PageController;
 use App\Http\Controllers\Studio\PeopleController;
+use App\Http\Controllers\Studio\PhotoController;
 use App\Http\Controllers\Studio\ReferenceController;
 use App\Http\Controllers\Studio\SecureAccountController;
 use App\Http\Controllers\Studio\SessionController;
@@ -75,6 +76,40 @@ Route::prefix('studio')
                 Route::delete('/', [PageController::class, 'moveToTrash'])->name('studio.pages.move-to-trash');
                 Route::post('restore', [PageController::class, 'restore'])->withTrashed()->name('studio.pages.restore');
             });
+
+        // Photographs of a piece and pictures of a page (work package 6):
+        // JSON for the studio's photo field, the two private file routes, and
+        // the upload ticket. The file itself goes to routes/uploads.php,
+        // outside the session. Each kind of record needs its own permission.
+        foreach ([
+            'artwork' => ['artwork', StudioPermission::ManageArtwork, 'studio.artwork.photos'],
+            'pages' => ['page', StudioPermission::ManagePages, 'studio.pages.photos'],
+        ] as $prefix => [$parameter, $permission, $name]) {
+            Route::prefix("{$prefix}/{{$parameter}}/photos")
+                ->middleware($needs($permission))
+                ->whereNumber($parameter)
+                ->group(function () use ($name) {
+                    Route::get('/', [PhotoController::class, 'index'])->name("{$name}.index");
+                    Route::post('tickets', [PhotoController::class, 'ticket'])
+                        ->middleware('throttle:photo-tickets')
+                        ->name("{$name}.ticket");
+                    Route::put('order', [PhotoController::class, 'order'])->name("{$name}.order");
+
+                    Route::prefix('{photo}')->whereNumber('photo')->group(function () use ($name) {
+                        Route::get('/', [PhotoController::class, 'show'])->name("{$name}.show");
+                        Route::put('/', [PhotoController::class, 'describe'])->name("{$name}.describe");
+                        // Removing is a soft delete; nothing here deletes for good (D-064).
+                        Route::delete('/', [PhotoController::class, 'remove'])->name("{$name}.remove");
+                        Route::post('restore', [PhotoController::class, 'restore'])->name("{$name}.restore");
+                        Route::post('replace', [PhotoController::class, 'replace'])->name("{$name}.replace");
+                        Route::post('try-again', [PhotoController::class, 'tryAgain'])->name("{$name}.try-again");
+                        Route::get('source', [PhotoController::class, 'source'])->name("{$name}.source");
+                        Route::get('sizes/{size}', [PhotoController::class, 'size'])
+                            ->where('size', '[a-z0-9-]+')
+                            ->name("{$name}.size");
+                    });
+                });
+        }
 
         // For an editor whose save was refused because she was signed out:
         // who is signed in now (JSON), and where "Sign in again" leads.

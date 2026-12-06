@@ -19,3 +19,9 @@ Schedule::command('model:prune', ['--model' => [TrustedDevice::class, SetUpLink:
 // Cache rows whose time is up (sign-in and email counts), which the database
 // store deletes only when the same key is read again.
 Schedule::command('studio:prune-cache')->daily();
+
+// The photo pipeline (work package 6, plan section 6). Each is safe to
+// repeat and never deletes or changes a source photograph.
+Schedule::command('photos:reconcile')->hourly()->withoutOverlapping();
+Schedule::command('photos:verify')->weekly()->withoutOverlapping();
+Schedule::command('photos:clean-temp')->daily()->withoutOverlapping();

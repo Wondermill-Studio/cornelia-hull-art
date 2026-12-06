@@ -36,6 +36,11 @@ class PublicBoundaryTest extends TestCase
 
     private Artwork $piece;
 
+    private Page $pictured;
+
+    /** @var array<string, string> what => address of a subject no public piece has */
+    private array $hiddenSubjects = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -101,9 +106,18 @@ class PublicBoundaryTest extends TestCase
         $trashed = Artwork::factory()->published()->create(['title' => 'TRASHEDTITLEMARKER', 'category_id' => $this->collection('stones')->id]);
         $this->photoOf($trashed);
         $trashed->delete();
-        Artwork::factory()->published()->create(['title' => 'NOPHOTOTITLEMARKER', 'category_id' => $this->collection('stones')->id]);
+        $noPhoto = Artwork::factory()->published()->create(['title' => 'NOPHOTOTITLEMARKER', 'category_id' => $this->collection('stones')->id]);
         $onlyStaged = Artwork::factory()->published()->create(['title' => 'ONLYSTAGEDTITLEMARKER', 'category_id' => $this->collection('stones')->id]);
         $this->photoOf($onlyStaged, attributes: ['state' => PhotoState::Staged]);
+
+        // Subjects only pieces that are not public have: not on the site.
+        foreach (['draft' => $draft, 'archived' => $archived, 'trashed' => $trashed, 'no photo' => $noPhoto, 'only staged' => $onlyStaged] as $what => $hidden) {
+            $marker = strtoupper(str_replace(' ', '', $what)).'SUBJECTMARKER';
+            $subject = Subject::query()->create(['name' => $marker, 'sort_order' => 60]);
+            $hidden->subjects()->attach($subject->id);
+            $this->markers["subject of a {$what} piece"] = $marker;
+            $this->hiddenSubjects["subject of a {$what} piece"] = '/gallery?subject='.$subject->slug;
+        }
 
         // Pages that are not on the site.
         Page::factory()->create(['title' => 'DRAFTPAGEMARKER', 'body' => '<p>DRAFTBODYMARKER</p>']);
@@ -113,9 +127,17 @@ class PublicBoundaryTest extends TestCase
         Page::query()->where('slug', 'about')->firstOrFail()->forceFill(['intro' => 'About intro', 'body' => '<p>About body.</p>', 'lock_version' => 987654])->save();
         Page::query()->where('slug', 'about')->firstOrFail()->publish();
 
+        // A page on the site with a picture in its text.
+        $this->pictured = Page::factory()->published()->create(['title' => 'Workshops', 'body' => '<p>Words</p>']);
+        $picture = Photograph::factory()->forPage($this->pictured)->ready()->create(['alt_text' => 'A placed fox', 'label' => null]);
+        $this->pictured->refresh()->forceFill(['body' => '<p>Words</p>'.self::figure($picture)])->saveQuietly();
+        app(PhotoPublisher::class)->sync($picture->refresh());
+
+        // A subject in the trash, still attached to the public piece.
         $trashedSubject = Subject::query()->create(['name' => 'TRASHEDSUBJECTMARKER', 'sort_order' => 9]);
         $this->piece->subjects()->attach($trashedSubject->id);
         $trashedSubject->delete();
+        $this->hiddenSubjects['subject in the trash'] = '/gallery?subject='.$trashedSubject->slug;
 
         app(SiteSettings::class)->set(SettingKey::ContactEmail, 'contact-marker@example.test');
 
@@ -176,8 +198,10 @@ class PublicBoundaryTest extends TestCase
             '/artwork/'.$this->piece->slug,
             '/about',
             '/contact',
+            '/'.$this->pictured->slug,
             '/artwork/draft-title-marker',
             '/no-such-page',
+            ...array_values($this->hiddenSubjects),
         ];
     }
 
@@ -240,13 +264,23 @@ class PublicBoundaryTest extends TestCase
 
         foreach ($this->publicAddresses() as $address) {
             $props = $this->get($address)->viewData('page')['props'];
+
+            if ($address === '/'.$this->pictured->slug) {
+                $this->assertSame('picture', $props['page']['body'][1]['type'] ?? null, 'The page with a picture shows it');
+            }
+
             $keys = [];
             array_walk_recursive($props, function ($value, $key) use (&$keys): void {
                 $keys[] = (string) $key;
             });
 
-            foreach (['id', 'artwork_id', 'category_id', 'created_at', 'updated_at', 'deleted_at', 'published_at', 'status_value', 'public_token', 'sizes_state', 'is_featured', 'is_system'] as $forbidden) {
+            foreach (['id', 'photo', 'artwork_id', 'category_id', 'subject_id', 'page_id', 'photo_id', 'user_id', 'uploaded_by', 'replaced_by_id', 'upload_id', 'last_save_id', 'save_id', 'lock_version', 'key', 'token', 'created_at', 'updated_at', 'deleted_at', 'published_at', 'status_value', 'public_token', 'sizes_state', 'is_featured', 'is_system'] as $forbidden) {
                 $this->assertNotContains($forbidden, $keys, "{$address} sends a model field: {$forbidden}");
+            }
+
+            // Nor anything else named like a record's number or a token.
+            foreach ($keys as $key) {
+                $this->assertDoesNotMatchRegularExpression('/(^|_)(id|ids|key|token)$|[a-z](Id|Ids|Key|Token)$/', $key, "{$address} sends a field named like a record number or a token: {$key}");
             }
         }
     }
@@ -322,22 +356,104 @@ class PublicBoundaryTest extends TestCase
         $this->get('/')->assertInertia(fn ($page) => $public ? $page->has('featured.pieces', 1) : $page->where('featured', null));
     }
 
+    /**
+     * What an address answers, with the address itself taken out (the page
+     * object names it, and whoever asked knows it already): the status, the
+     * headers that describe the answer, and the whole body.
+     *
+     * @return array{status: int, headers: array<string, string|null>, body: string}
+     */
+    private function answer(string $address): array
+    {
+        $response = $this->get($address);
+        $body = (string) $response->getContent();
+        // The page object, read and written back without its address.
+        $body = (string) preg_replace_callback('#(<script data-page="app" type="application/json">)(.*?)(</script>)#s', function (array $match): string {
+            $page = json_decode(html_entity_decode($match[2]), true, flags: JSON_THROW_ON_ERROR);
+            unset($page['url']);
+
+            return $match[1].json_encode($page, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES).$match[3];
+        }, $body, -1, $pages);
+
+        $this->assertSame(1, $pages, "{$address} has one page object");
+
+        return [
+            'status' => $response->getStatusCode(),
+            'headers' => [
+                'cache-control' => $response->headers->get('Cache-Control'),
+                'content-type' => $response->headers->get('Content-Type'),
+                'vary' => $response->headers->get('Vary'),
+            ],
+            'body' => $body,
+        ];
+    }
+
     public function test_drafts_hidden_trashed_and_unknown_addresses_look_the_same(): void
     {
-        $draft = Artwork::factory()->create(['category_id' => $this->collection('stones')->id]);
-        $archived = Artwork::factory()->archived()->create(['category_id' => $this->collection('stones')->id]);
-        $trashed = Artwork::factory()->published()->trashed()->create(['category_id' => $this->collection('stones')->id]);
+        $this->publicPiece(subjects: ['wildlife']);
+        $stones = ['category_id' => $this->collection('stones')->id];
+        $draft = Artwork::factory()->create($stones);
+        $this->photoOf($draft);
+        $archived = Artwork::factory()->archived()->create($stones);
         $this->photoOf($archived);
+        $trashed = Artwork::factory()->published()->create($stones);
+        $this->photoOf($trashed);
+        $trashed->delete();
+        $unpublished = Artwork::factory()->published()->create($stones);
+        $this->photoOf($unpublished);
+        $unpublished->unpublish();
+        $noPhoto = Artwork::factory()->published()->create($stones);
 
-        $answers = [];
+        $draftPage = Page::factory()->create(['title' => 'Workshops', 'body' => '<p>Soon</p>']);
+        $trashedPage = Page::factory()->published()->create(['title' => 'Old news']);
+        $trashedPageSlug = (string) $trashedPage->slug;
+        $trashedPage->delete();
+        $hiddenPage = Page::factory()->published()->create(['title' => 'Was there']);
+        $hiddenPage->unpublish();
 
-        foreach (['/artwork/'.Str::slug($draft->title), '/artwork/'.$archived->slug, '/artwork/'.$trashed->slug, '/artwork/never-existed', '/never-existed'] as $address) {
-            $response = $this->get($address)->assertNotFound();
-            $props = $response->viewData('page')['props'];
-            $answers[] = [$response->viewData('page')['component'], $props['meta'], $props['site']];
+        // A subject only a draft has, one in the trash on a public piece,
+        // and a collection with no public piece.
+        $draftSubject = Subject::query()->create(['name' => 'Commission', 'sort_order' => 50]);
+        $draft->subjects()->attach($draftSubject->id);
+        $trashedSubject = Subject::query()->create(['name' => 'Retired', 'sort_order' => 51]);
+        Artwork::query()->published()->firstOrFail()->subjects()->attach($trashedSubject->id);
+        $trashedSubject->delete();
+        $archived->update(['category_id' => $this->collection('painted-objects')->id]);
+
+        // The first answer of a test also preloads the fonts (Vite tells a
+        // process once; each real request is a process of its own).
+        $this->answer('/artwork/never-existed');
+        $unknown = $this->answer('/artwork/never-existed');
+        $unknownInGallery = $this->answer('/gallery?subject=never-existed');
+
+        foreach ([$unknown, $unknownInGallery] as $answer) {
+            $this->assertSame(404, $answer['status']);
+            $this->assertStringContainsString('"component":"site/not-found"', $answer['body']);
         }
 
-        $this->assertCount(1, array_unique(array_map('serialize', $answers)), 'Every "not found" is the same page.');
+        foreach ([
+            'draft piece' => '/artwork/'.Str::slug($draft->title),
+            'archived piece' => '/artwork/'.$archived->slug,
+            'trashed piece' => '/artwork/'.$trashed->slug,
+            'unpublished piece' => '/artwork/'.$unpublished->slug,
+            'piece with no photograph' => '/artwork/'.$noPhoto->refresh()->slug,
+            'unknown page' => '/never-existed',
+            'draft page' => '/'.Str::slug($draftPage->title),
+            'trashed page' => '/'.$trashedPageSlug,
+            'unpublished page' => '/'.$hiddenPage->slug,
+            'About, not written yet' => '/about',
+            'unknown subject' => '/gallery?subject=no-such-subject',
+            'subject of a draft only' => '/gallery?subject='.$draftSubject->slug,
+            'subject in the trash' => '/gallery?subject='.$trashedSubject->slug,
+            'unknown collection' => '/gallery?collection=never-existed',
+            'collection with no public piece' => '/gallery?collection=painted-objects',
+            'both' => '/gallery?collection=painted-objects&subject='.$draftSubject->slug,
+        ] as $what => $address) {
+            // The menu marks the section the address is in (the gallery's,
+            // or none), which whoever asked knows already.
+            $reference = str_starts_with($address, '/gallery') ? $unknownInGallery : $unknown;
+            $this->assertSame($reference, $this->answer($address), "The {$what} ({$address}) is not answered exactly as an unknown address.");
+        }
     }
 
     public function test_an_unpublished_or_trashed_page_is_not_found(): void
@@ -482,6 +598,78 @@ class PublicBoundaryTest extends TestCase
                 ['type' => 'text', 'html' => '<p>After</p>'],
             ])
         );
+    }
+
+    /**
+     * D-130 gives each public page a purpose-built list of fields: a
+     * picture in a page's text is given by its public address only, never
+     * by its photograph's number (from the independent review).
+     */
+    public function test_page_picture_blocks_carry_no_database_id(): void
+    {
+        $page = Page::factory()->published()->create(['title' => 'Workshops', 'body' => '<p>Words</p>']);
+        $photo = Photograph::factory()->forPage($page)->ready()->create(['alt_text' => 'A fox', 'label' => null]);
+        // A recognisable id, so the response can be searched for it.
+        DB::table('photographs')->where('id', $photo->id)->update(['id' => 987123]);
+        $photo = Photograph::query()->findOrFail(987123);
+        $page->refresh()->forceFill(['body' => '<p>Before</p><figure data-photo="987123"></figure>'])->saveQuietly();
+        app(PhotoPublisher::class)->sync($photo);
+
+        $response = $this->get('/'.$page->slug)->assertOk();
+        $block = $response->viewData('page')['props']['page']['body'][1] ?? null;
+
+        $this->assertSame('picture', $block['type'] ?? null, 'The picture is shown');
+        $this->assertArrayNotHasKey('photo', $block, 'A public picture block carries the photograph\'s database id.');
+        $this->assertStringNotContainsString('987123', (string) $response->getContent());
+    }
+
+    /**
+     * Rich text is cleaned when it is saved, and again on its way to a
+     * public page: text written past the model (a raw update, an import, a
+     * restored backup) is shown harmless, and with no image but the photo
+     * publisher's.
+     */
+    public function test_rich_text_written_past_the_model_is_shown_harmless(): void
+    {
+        $piece = $this->publicPiece();
+        $page = Page::factory()->published()->create(['title' => 'Workshops', 'body' => '<p>Words</p>']);
+        $other = Page::factory()->published()->create(['title' => 'Classes', 'body' => '<p>Words</p>']);
+        $foreign = Photograph::factory()->forPage($other)->ready()->create(['alt_text' => 'FOREIGNPICTUREMARKER']);
+        $other->refresh()->forceFill(['body' => self::figure($foreign)])->saveQuietly();
+        app(PhotoPublisher::class)->sync($foreign->refresh());
+        $hostile = '<p>Kept words</p><script>STEAL()</script>'
+            .'<p><img src="https://elsewhere.example/a.jpg" onerror="STEAL()">'
+            .'<a href="javascript:STEAL()">go</a> <a href="https://example.com/" onclick="STEAL()">ok</a></p>'
+            .'<iframe src="https://elsewhere.example/"></iframe>'
+            .self::figure($foreign);
+
+        DB::table('artworks')->where('id', $piece->id)->update(['description' => $hostile]);
+        DB::table('pages')->where('id', $page->id)->update(['body' => $hostile]);
+
+        foreach (['/artwork/'.$piece->slug, '/'.$page->slug] as $address) {
+            $response = $this->get($address)->assertOk()->assertSee('Kept words');
+            $props = $response->viewData('page')['props'];
+            if (isset($props['piece'])) {
+                $shown = (string) $props['piece']['description'];
+            } else {
+                // Text only: the other page's picture is not one of this page's.
+                $this->assertSame(['text'], array_values(array_unique(array_column($props['page']['body'], 'type'))));
+                $shown = implode('', array_column($props['page']['body'], 'html'));
+            }
+
+            $all = (string) $response->getContent()."\n".json_encode($props, JSON_UNESCAPED_SLASHES);
+
+            // The page's own markup has scripts, pictures and figures; the text has none.
+            foreach (['script', '<img', 'figure'] as $harm) {
+                $this->assertStringNotContainsString($harm, $shown, "{$harm} on {$address}");
+            }
+
+            foreach (['STEAL', '<script>', 'onerror', 'onclick', 'javascript:', 'iframe', 'elsewhere.example', 'data-photo', 'FOREIGNPICTUREMARKER', (string) $foreign->public_token] as $harm) {
+                $this->assertStringNotContainsString($harm, $all, "{$harm} on {$address}");
+            }
+
+            $this->assertStringContainsString('<a href="https://example.com/" rel="noopener noreferrer">ok</a>', $shown, $address);
+        }
     }
 
     public function test_public_images_are_addresses_on_the_public_disk_only(): void

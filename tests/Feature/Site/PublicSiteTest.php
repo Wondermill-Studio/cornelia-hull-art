@@ -3,8 +3,10 @@
 namespace Tests\Feature\Site;
 
 use App\Enums\SettingKey;
+use App\Enums\StudioPermission;
 use App\Models\Artwork;
 use App\Models\Page;
+use App\Models\Subject;
 use App\Models\User;
 use App\Site\PublicCatalog;
 use App\Support\SiteSettings;
@@ -179,12 +181,93 @@ class PublicSiteTest extends TestCase
     {
         $this->publicPiece();
 
-        foreach (['/gallery?collection=nope', '/gallery?subject=nope', '/gallery?page=0', '/gallery?page=2', '/gallery?page=x', '/gallery?collection[]=stones'] as $address) {
+        // painted-objects exists but has no public piece: not shown to exist.
+        foreach (['/gallery?collection=nope', '/gallery?subject=nope', '/gallery?collection=painted-objects', '/gallery?subject=landscapes', '/gallery?page=0', '/gallery?page=2', '/gallery?page=x', '/gallery?collection[]=stones'] as $address) {
             $this->get($address)->assertNotFound()->assertInertia(fn (Assert $page) => $page->component('site/not-found'));
         }
+    }
 
-        $this->get('/gallery?collection=painted-objects')->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->has('pieces', 0)->where('pagination.total', 0));
+    /**
+     * A subject no public piece has (made for, or used only by, unpublished
+     * work) answers as an unknown one, so its existence and name cannot be
+     * confirmed by guessing its address (from the independent review).
+     */
+    public function test_a_subject_used_only_by_unpublished_pieces_is_not_revealed(): void
+    {
+        $this->publicPiece();
+        $secret = Subject::query()->create(['name' => 'Secret Commission', 'sort_order' => 50]);
+        $draft = Artwork::factory()->create(['category_id' => $this->collection('stones')->id]);
+        $draft->subjects()->attach($secret->id);
+
+        $known = $this->get('/gallery?subject='.$secret->slug);
+        $unknown = $this->get('/gallery?subject=no-such-subject');
+
+        $this->assertSame($unknown->getStatusCode(), $known->getStatusCode(), 'A subject with no public piece answers differently from one that does not exist.');
+        $known->assertDontSee('Secret Commission');
+    }
+
+    public function test_subjects_and_collections_without_a_public_piece_are_never_listed_or_found(): void
+    {
+        $this->publicPiece(['title' => 'Stone heron'], 'stones', ['wildlife']);
+        $draft = Artwork::factory()->create(['category_id' => $this->collection('painted-objects')->id]);
+        $this->photoOf($draft);
+        $draft->subjects()->attach($this->subject('landscapes')->id);
+        $hidden = $this->publicPiece(['title' => 'Hidden hills'], 'paintings-and-drawings', ['whimsy']);
+        $hidden->archive();
+
+        $this->get('/gallery')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('filters.collections', [
+                ['value' => 'all', 'label' => 'All', 'count' => 1, 'href' => '/gallery'],
+                ['value' => 'stones', 'label' => 'Stones', 'count' => 1, 'href' => '/gallery?collection=stones'],
+            ])
+            ->where('filters.subjects', [
+                ['value' => 'all', 'label' => 'All subjects', 'count' => 1, 'href' => '/gallery'],
+                ['value' => 'wildlife', 'label' => 'Wildlife', 'count' => 1, 'href' => '/gallery?subject=wildlife'],
+            ])
+        );
+
+        foreach (['/gallery?collection=painted-objects', '/gallery?collection=paintings-and-drawings', '/gallery?subject=landscapes', '/gallery?subject=whimsy', '/gallery?collection=stones&subject=landscapes'] as $address) {
+            $this->get($address)->assertNotFound();
+        }
+    }
+
+    public function test_a_subject_in_the_trash_is_not_found_though_a_public_piece_still_has_it(): void
+    {
+        $piece = $this->publicPiece(['title' => 'Stone heron'], 'stones', ['wildlife']);
+        $retired = Subject::query()->create(['name' => 'Retired Subject', 'sort_order' => 50]);
+        $piece->subjects()->attach($retired->id);
+        $retired->delete();
+
+        $this->get('/gallery?subject='.$retired->slug)->assertNotFound()->assertDontSee('Retired Subject');
+        $this->get('/gallery')->assertOk()->assertDontSee('Retired Subject');
+        $this->get('/artwork/'.$piece->slug)->assertOk()->assertDontSee('Retired Subject');
+    }
+
+    /**
+     * Once chosen, a collection or subject with public pieces stays shown,
+     * with 0, when nothing matches the other filter too: it is listed under
+     * "All" already, so nothing new is told.
+     */
+    public function test_a_public_subject_with_nothing_in_the_chosen_collection_is_shown_with_none(): void
+    {
+        $this->publicPiece(['title' => 'Stone heron'], 'stones', ['wildlife']);
+        $this->publicPiece(['title' => 'Painted hills'], 'paintings-and-drawings', ['landscapes']);
+
+        $this->get('/gallery?collection=stones&subject=landscapes')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('pieces', 0)
+            ->where('pagination.total', 0)
+            ->where('filters.chosen', ['Stones', 'Landscapes'])
+            ->where('filters.subjects', [
+                ['value' => 'all', 'label' => 'All subjects', 'count' => 1, 'href' => '/gallery?collection=stones'],
+                ['value' => 'landscapes', 'label' => 'Landscapes', 'count' => 0, 'href' => '/gallery?collection=stones&subject=landscapes'],
+                ['value' => 'wildlife', 'label' => 'Wildlife', 'count' => 1, 'href' => '/gallery?collection=stones&subject=wildlife'],
+            ])
+            ->where('filters.collections', [
+                ['value' => 'all', 'label' => 'All', 'count' => 1, 'href' => '/gallery?subject=landscapes'],
+                ['value' => 'stones', 'label' => 'Stones', 'count' => 0, 'href' => '/gallery?collection=stones&subject=landscapes'],
+                ['value' => 'paintings-and-drawings', 'label' => 'Paintings and drawings', 'count' => 1, 'href' => '/gallery?collection=paintings-and-drawings&subject=landscapes'],
+            ])
+        );
     }
 
     public function test_a_hundred_and_fifty_pieces_are_paged_without_gaps_or_repeats(): void
@@ -371,11 +454,14 @@ class PublicSiteTest extends TestCase
         $this->publicPiece();
 
         foreach (['/', '/gallery', '/no-such-thing'] as $address) {
-            $this->actingAs($owner)->get($address)->assertInertia(fn (Assert $page) => $page
-                ->where('auth.user', null)
-                ->where('auth.role', null)
-                ->where('auth.permissions.useStudio', false)
+            $response = $this->actingAs($owner)->get($address)->assertInertia(fn (Assert $page) => $page
+                // Nobody, and nothing of the studio: no role, no permissions.
+                ->where('auth', ['user' => null])
             );
+
+            foreach (StudioPermission::cases() as $permission) {
+                $this->assertStringNotContainsString('"'.$permission->key().'"', (string) $response->getContent(), "{$address} names the studio's permission {$permission->key()}");
+            }
         }
 
         // The studio still knows her.

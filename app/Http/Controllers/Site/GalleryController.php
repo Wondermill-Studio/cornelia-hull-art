@@ -25,7 +25,7 @@ final class GalleryController extends Controller
 {
     public function __invoke(Request $request, PublicCatalog $catalog, PublicPresenter $presenter, PublicPage $page): Response
     {
-        $filters = GalleryFilters::fromRequest($request);
+        $filters = GalleryFilters::fromRequest($request, $catalog);
         $pieces = $catalog->gallery($filters->collection, $filters->subject, $filters->page);
 
         if ($filters->page > 1 && $filters->page > $pieces->lastPage()) {

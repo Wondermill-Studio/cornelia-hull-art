@@ -231,6 +231,9 @@ test('a picture added to a page on the site is not public until Save changes', a
         /\/storage\/photos\/[^/]+\/gallery\.webp$/,
     );
     expect(await page.content()).not.toContain('/studio/pages/');
+    // And names no record: the photograph's number stays on the server.
+    await expect(page.locator('main article .rich-text figure')).toHaveCount(1);
+    expect(await page.content()).not.toContain('data-photo');
     expect(
         await findCroppedArtwork(page, 'main article .rich-text figure img'),
     ).toEqual({ count: 1, found: [] });

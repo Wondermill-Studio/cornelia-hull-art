@@ -16,6 +16,7 @@ use App\Site\Views\PageView;
 use App\Site\Views\PieceCard;
 use App\Site\Views\PieceDetail;
 use App\Site\Views\PrintView;
+use App\Support\RichText;
 
 /**
  * Turns the public catalog's records into the views public pages are
@@ -202,7 +203,7 @@ final class PublicPresenter
         $blocks = $this->pageBody->forSite($page);
 
         foreach ($blocks as $block) {
-            if ($block['type'] !== 'text' || trim(strip_tags((string) $block['html'], '<img>')) !== '') {
+            if ($block['type'] !== 'text' || trim(strip_tags((string) $block['html'])) !== '') {
                 return $blocks;
             }
         }
@@ -276,13 +277,16 @@ final class PublicPresenter
     }
 
     /**
-     * Stored rich text (cleaned on write by its cast), or null when it has
-     * no words.
+     * A piece's description, cleaned again on the way out with the options
+     * its column's cast uses (App\Casts\CleanRichText: no pictures), so
+     * text written past the model (a raw update, an import, a restored
+     * backup) is made harmless too, and no image address reaches the page
+     * but PhotoPublisher's. Null when it has no words.
      */
     private static function richText(?string $html): ?string
     {
-        $html = trim((string) $html);
+        $html = trim(RichText::clean($html, pictures: false));
 
-        return trim(strip_tags($html, '<img>')) === '' ? null : $html;
+        return trim(strip_tags($html)) === '' ? null : $html;
     }
 }

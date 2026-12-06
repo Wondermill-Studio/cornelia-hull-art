@@ -58,19 +58,15 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * What a public page is told about who is looking: nothing.
+     * What a public page is told about who is looking: nothing. Not even the
+     * studio's roles or the names of its permissions; the public layout and
+     * its components read none of them.
      *
-     * @return array{user: null, role: null, roleLabel: null, permissions: array<string, false>}
+     * @return array{user: null}
      */
     private static function nobody(): array
     {
-        $permissions = [];
-
-        foreach (StudioPermission::cases() as $permission) {
-            $permissions[$permission->key()] = false;
-        }
-
-        return ['user' => null, 'role' => null, 'roleLabel' => null, 'permissions' => $permissions];
+        return ['user' => null];
     }
 
     /**

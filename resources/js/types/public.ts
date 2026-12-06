@@ -63,7 +63,7 @@ export type PieceDetail = {
     availability: string;
     status?: ArtworkStatus;
     summary?: string;
-    /** Rich text, sanitized on the server when it was stored. */
+    /** Rich text, sanitized on the server when stored and again when sent. */
     description?: string;
     collection?: PublicLink;
     subjects?: PublicLink[];
@@ -82,8 +82,8 @@ export type PublicPageContent = {
     intro?: string;
     /**
      * The main text as blocks of text and pictures
-     * (App\Pages\PageBodyRenderer::forSite()): text sanitized when it was
-     * stored, pictures by their public addresses only.
+     * (App\Pages\PageBodyRenderer::forSite()): text sanitized when stored
+     * and again when sent, pictures by their public addresses only.
      */
     body?: RichTextBlock[];
 };

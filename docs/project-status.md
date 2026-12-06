@@ -49,11 +49,15 @@ images, sitemap.
   public response; each state of piece and photograph is shown or "not
   found" as the rule says; the browser suite on three viewports, home in
   all three themes. The steward looked at the home page screenshots.
+- **Independent review of the boundary:** nine deliberate breakages of
+  the boundary were all caught. Two Low findings (a photograph's record
+  number on public pages; the subject filter confirming a hidden
+  subject) and two test gaps were fixed. Not reviewed: the public
+  JavaScript bundle's contents; the web server's caching of photo files.
 - **Not verified:** the pages without JavaScript (there is no server
   rendering on the test instance, and none on the host without Node, so
   in production the public pages need JavaScript; title and description
-  are in the first response); the host serving `public/storage`; an
-  independent review of the boundary.
+  are in the first response); the host serving `public/storage`.
 - **Known:** on a phone a very wide piece is drawn whole but small on
   the home page.
 

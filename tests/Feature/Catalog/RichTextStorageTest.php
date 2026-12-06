@@ -39,7 +39,7 @@ class RichTextStorageTest extends TestCase
 
         $stored = (string) DB::table('artworks')->where('id', $artwork->id)->value('description');
 
-        $this->assertSame(RichText::clean($html), $stored);
+        $this->assertSame(RichText::clean($html, pictures: false), $stored);
         $this->assertStringNotContainsString('<script', $stored);
         $this->assertStringNotContainsString('<iframe', $stored);
         $this->assertStringNotContainsString('<style', $stored);
@@ -75,10 +75,17 @@ class RichTextStorageTest extends TestCase
         $page = Page::create(['title' => 'x', 'body' => $html]);
 
         $this->assertSame('<p>Before</p><p></p><p>After</p>', DB::table('pages')->where('id', $page->id)->value('body'));
+    }
 
-        // Elsewhere pictures are kept, as before.
-        $artwork = Artwork::create(['title' => 'x', 'description' => $html]);
-        $this->assertStringContainsString('<img src="/storage/pictures/a.webp"', (string) $artwork->fresh()?->description);
+    public function test_an_artwork_description_keeps_no_pictures_by_address(): void
+    {
+        // Its editor offers no pictures, and every image the site shows comes
+        // from the photo publisher: an address in the text is never kept.
+        foreach (['/storage/pictures/a.webp', 'https://elsewhere.example/a.jpg'] as $address) {
+            $artwork = Artwork::create(['title' => 'x', 'description' => '<p>Before</p><p><img src="'.$address.'" alt="A stone" width="10" height="20"></p><p>After</p>']);
+
+            $this->assertSame('<p>Before</p><p></p><p>After</p>', DB::table('artworks')->where('id', $artwork->id)->value('description'), $address);
+        }
     }
 
     public function test_every_way_of_writing_goes_through_the_cast(): void

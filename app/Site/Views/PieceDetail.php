@@ -22,7 +22,7 @@ final class PieceDetail extends View
         /** available, on-hold or sold, for the badge; none when not for sale. */
         public readonly ?string $status = null,
         public readonly ?string $summary = null,
-        /** Rich text, cleaned when it was stored (App\Casts\CleanRichText). */
+        /** Rich text, cleaned when stored (App\Casts\CleanRichText) and again when shown. */
         public readonly ?string $description = null,
         public readonly ?LinkView $collection = null,
         public readonly array $subjects = [],

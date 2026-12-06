@@ -92,7 +92,9 @@ class Artwork extends Model implements PhotoOwner
     protected function casts(): array
     {
         return [
-            'description' => CleanRichText::class,
+            // No pictures by address: the editor offers none, and every
+            // image the site shows comes from the photo publisher.
+            'description' => CleanRichText::using(pictures: false),
             'status' => ListingStatus::class,
             'availability' => Availability::class,
             'price_cents' => 'integer',

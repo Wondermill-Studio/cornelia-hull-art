@@ -126,6 +126,32 @@ final class PublicCatalog
     }
 
     /**
+     * The collection at this address, if at least one public piece is in
+     * it; otherwise null, exactly as for an address that names nothing. A
+     * collection with only drafts, hidden or trashed pieces is not shown
+     * to exist.
+     */
+    public function collection(string $slug): ?Category
+    {
+        $collection = Category::query()->where('slug', $slug)->first();
+
+        return $collection !== null && $this->filtered($collection, null)->exists() ? $collection : null;
+    }
+
+    /**
+     * The subject at this address, if it is not in the trash and at least
+     * one public piece has it; otherwise null, exactly as for an address
+     * that names nothing. A subject made for (or used only by) unpublished
+     * work is not shown to exist.
+     */
+    public function subject(string $slug): ?Subject
+    {
+        $subject = Subject::query()->where('slug', $slug)->first();
+
+        return $subject !== null && $this->filtered(null, $subject)->exists() ? $subject : null;
+    }
+
+    /**
      * The collections in order, each with its number of public pieces,
      * within a subject if one is chosen.
      *

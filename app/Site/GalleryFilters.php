@@ -14,9 +14,16 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * Each pill is a link, so a filtered gallery can be shared, bookmarked and
  * gone back to, and works as a plain link.
  *
- * An address naming a collection or subject that does not exist (or a
- * subject in the trash), or a page that is not a whole number from 1, is
- * not found, like any other unknown address.
+ * An address naming a collection or subject that no public piece is in
+ * (one that does not exist, a subject in the trash, or one used only by
+ * drafts, hidden or trashed pieces: PublicCatalog::collection() and
+ * subject()), or a page that is not a whole number from 1, is not found,
+ * like any other unknown address: what is not on the site cannot be
+ * confirmed by guessing its address.
+ *
+ * Once chosen, a collection or subject stays shown (with 0) when nothing
+ * matches the other filter as well: it has public pieces, so that it exists
+ * is already public (it is listed under "All").
  *
  * Outside production a `?theme=` preview (Themes::forRequest) is kept in
  * the gallery's own links, so following a filter or loading more pieces
@@ -32,7 +39,7 @@ final readonly class GalleryFilters
         public ?string $preview = null,
     ) {}
 
-    public static function fromRequest(Request $request): self
+    public static function fromRequest(Request $request, PublicCatalog $catalog): self
     {
         $collection = self::slug($request->query('collection'));
         $subject = self::slug($request->query('subject'));
@@ -43,8 +50,8 @@ final readonly class GalleryFilters
         }
 
         return new self(
-            $collection === null ? null : (Category::query()->where('slug', $collection)->first() ?? throw new NotFoundHttpException),
-            $subject === null ? null : (Subject::query()->where('slug', $subject)->first() ?? throw new NotFoundHttpException),
+            $collection === null ? null : ($catalog->collection($collection) ?? throw new NotFoundHttpException),
+            $subject === null ? null : ($catalog->subject($subject) ?? throw new NotFoundHttpException),
             (int) $page,
             self::preview($request),
         );

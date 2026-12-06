@@ -6,6 +6,7 @@ use App\Models\Page;
 use App\Models\Photograph;
 use App\Photos\PhotoPublisher;
 use App\Support\PictureNodes;
+use App\Support\RichText;
 use Closure;
 
 /**
@@ -26,15 +27,22 @@ use Closure;
  *
  *     [
  *         ['type' => 'text', 'html' => '<p>Cleaned HTML…</p>'],
- *         ['type' => 'picture', 'photo' => 12, 'src' => '…/gallery.webp',
+ *         ['type' => 'picture', 'src' => '…/gallery.webp',
  *          'srcset' => '…/thumbnail.webp 480w, …/gallery.webp 1200w, …',
  *          'width' => 2400, 'height' => 1600, 'alt' => 'The stone…', 'caption' => null],
  *     ]
  *
+ * A picture block names no record: the photograph's number stays on the
+ * server, and the browser is given its addresses only.
+ *
  * `html` was cleaned when it was saved (App\Casts\CleanRichText) and is
- * shown as it is (RichTextContent). `width` and `height` are the largest
- * size's, for the picture's shape: shown no wider than that and no wider
- * than the text, whole, never cropped. `caption` is always null for now: the
+ * cleaned again here, with the column's own options, before it is shown as
+ * it is (RichTextContent): text written past the model (a raw update, an
+ * import, a restored backup) is made harmless too. Cleaning clean text
+ * changes nothing.
+ *
+ * `width` and `height` are the largest size's, for the picture's shape:
+ * shown no wider than that and no wider than the text, whole, never cropped. `caption` is always null for now: the
  * plan asks for none.
  *
  * In the browser: resources/js/components/rich-text/rich-text-blocks.tsx.
@@ -74,8 +82,13 @@ final class PageBodyRenderer
      */
     private function blocks(Page $page, Closure $address): array
     {
-        $pieces = PictureNodes::split($page->body);
-        $photos = Photograph::query()->of($page)->whereKey(PictureNodes::ids($page->body))->get()->keyBy('id');
+        // Cleaned as the column's cast cleans it (CleanRichText: no pictures
+        // by address, own photographs only), so a picture of another record
+        // goes with the cleaning. Removed ones are kept as numbers here only
+        // so the text is split where they were; picture() leaves them out.
+        $photos = Photograph::withTrashed()->of($page)->get()->keyBy('id');
+        $body = RichText::clean($page->body, pictures: false, photos: array_values(array_map(intval(...), $photos->keys()->all())));
+        $pieces = PictureNodes::split($body);
         $blocks = [];
 
         foreach ($pieces as $piece) {
@@ -134,7 +147,6 @@ final class PageBodyRenderer
 
         return [
             'type' => 'picture',
-            'photo' => $photo->id,
             'src' => ($made['gallery'] ?? $largest)['url'],
             'srcset' => implode(', ', $srcset),
             'width' => $largest['width'],

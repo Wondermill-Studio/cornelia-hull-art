@@ -71,7 +71,6 @@ export type RichTextBlock =
     | { type: 'text'; html: string }
     | {
           type: 'picture';
-          photo: number;
           src: string;
           srcset: string;
           width: number;

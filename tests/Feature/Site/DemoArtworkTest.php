@@ -14,6 +14,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\SubjectSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -34,17 +35,58 @@ class DemoArtworkTest extends TestCase
         }
     }
 
-    public function test_it_refuses_to_run_in_production(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function otherEnvironments(): array
+    {
+        return [
+            'production' => ['production'],
+            'staging' => ['staging'],
+            'prod' => ['prod'],
+            'capitalised' => ['Production'],
+            'local, misspelt' => ['locale'],
+            'empty' => [''],
+        ];
+    }
+
+    /**
+     * Only a development or test copy may have samples: an allowlist
+     * written in the command, so no name it does not know lets it run.
+     */
+    #[DataProvider('otherEnvironments')]
+    public function test_it_refuses_to_run_anywhere_but_a_development_or_test_copy(string $environment): void
     {
         $this->seed([CategorySeeder::class, SubjectSeeder::class]);
-        $this->app->detectEnvironment(fn () => 'production');
+        $this->app->detectEnvironment(fn () => $environment);
 
         $this->artisan('demo:artwork', ['--count' => 1])
-            ->expectsOutputToContain('never runs in production')
+            ->expectsOutputToContain('runs only on a development or test copy')
             ->assertFailed();
-        $this->artisan('demo:artwork', ['--remove' => true])->assertFailed();
+        $this->artisan('demo:artwork', ['--remove' => true])
+            ->expectsOutputToContain('runs only on a development or test copy')
+            ->assertFailed();
 
         $this->assertSame(0, Artwork::withTrashed()->count());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function allowedEnvironments(): array
+    {
+        return ['local' => ['local'], 'testing' => ['testing'], 'e2e' => ['e2e']];
+    }
+
+    #[DataProvider('allowedEnvironments')]
+    public function test_it_runs_on_a_development_or_test_copy(string $environment): void
+    {
+        $this->app->detectEnvironment(fn () => $environment);
+
+        // Nothing to remove, but past the check.
+        $this->artisan('demo:artwork', ['--remove' => true])
+            ->expectsOutputToContain('Moved 0 sample pieces to the trash')
+            ->assertSuccessful();
     }
 
     public function test_it_is_not_part_of_the_seeders(): void

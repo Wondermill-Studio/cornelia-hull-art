@@ -147,6 +147,10 @@ To be run when the account can be reached; each has an acceptable answer.
    quick for every address).
 8. **Deploy.** Never `cache:clear` or `optimize:clear` on the serving
    site.
+9. **ImageMagick policy.** `php -r 'echo Imagick::getResourceLimit(Imagick::RESOURCETYPE_TIME);'`
+   Acceptable: 0 or unlimited. If the host's policy sets a time limit, the
+   queue worker must be started afresh by cron for each run
+   (`queue:work --stop-when-empty`), never left running (`D-135`).
 
 ## 3. Sources
 

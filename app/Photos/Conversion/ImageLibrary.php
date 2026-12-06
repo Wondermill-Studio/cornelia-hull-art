@@ -8,13 +8,12 @@ use Imagick;
  * The one way into ImageMagick. Every image is made by open(), and the
  * resource limits are set by limit(), here and nowhere else.
  *
- * Why it matters: ImageMagick's time limit counts for the whole PHP process
- * from when it was last set, not per image. PhotoConverter sets it before
- * each conversion; any image made more than that many seconds later (a
- * long-running queue worker, a later test in the same run) would be
- * stopped as "time limit exceeded", which ends PHP. open() sets the same
- * limit again before each image, which starts the count afresh and changes
- * nothing else.
+ * No time limit is set. ImageMagick's time limit counts for the whole PHP
+ * process, from a moment that differs between its versions, not per image:
+ * in a long-running worker, or a long test run, it stops every later image
+ * as "time limit exceeded". A conversion is bounded instead by the pixel
+ * and memory limits here and by the job's own timeout
+ * (`photos.generation.timeout`).
  *
  * tests/Unit/Photos/ImageLibraryTest.php checks that no other file in app/ makes
  * an image or sets a limit, and that only PhotoConverter (which receives
@@ -23,12 +22,10 @@ use Imagick;
 final class ImageLibrary
 {
     /**
-     * A new, empty image, with ImageMagick's clock started afresh.
+     * A new, empty image.
      */
     public static function open(): Imagick
     {
-        self::restartClock();
-
         return new Imagick;
     }
 
@@ -48,7 +45,7 @@ final class ImageLibrary
 
         // Older builds of the extension lack these; the host's policy then
         // still bounds them.
-        foreach (['RESOURCETYPE_TIME' => $options->timeSeconds, 'RESOURCETYPE_WIDTH' => $options->widthPixels, 'RESOURCETYPE_HEIGHT' => $options->heightPixels] as $name => $value) {
+        foreach (['RESOURCETYPE_WIDTH' => $options->widthPixels, 'RESOURCETYPE_HEIGHT' => $options->heightPixels] as $name => $value) {
             if (defined(Imagick::class.'::'.$name)) {
                 $limits[(int) constant(Imagick::class.'::'.$name)] = $value;
             }
@@ -58,16 +55,6 @@ final class ImageLibrary
             if ($value > 0) {
                 Imagick::setResourceLimit($type, $value);
             }
-        }
-    }
-
-    /**
-     * Starts the time limit's count afresh by setting it to what it is.
-     */
-    public static function restartClock(): void
-    {
-        if (defined(Imagick::class.'::RESOURCETYPE_TIME')) {
-            Imagick::setResourceLimit(Imagick::RESOURCETYPE_TIME, Imagick::getResourceLimit(Imagick::RESOURCETYPE_TIME));
         }
     }
 }

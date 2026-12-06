@@ -5,6 +5,7 @@ namespace App\Actions\People;
 use App\Enums\ActivityAction;
 use App\Models\User;
 use App\Notifications\SetUpYourSignIn;
+use App\Security\MailAllowance;
 use App\Security\SetUpLinks;
 use App\Support\ActivityRecorder;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -36,6 +37,7 @@ final class SendSetUpLink
             return [$target, $link];
         });
 
+        MailAllowance::sentByStudio();
         $target->notify(new SetUpYourSignIn($link, now()->addHours(SetUpLinks::HOURS)));
 
         return $target;

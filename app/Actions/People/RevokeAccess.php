@@ -7,9 +7,11 @@ use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Security\TrustedDevices;
 use App\Support\ActivityRecorder;
+use App\Support\ReadCommittedTransaction;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
  * Ends every way a person is currently signed in and forgets every device
@@ -30,7 +32,19 @@ use Illuminate\Support\Str;
  *
  * - Database sessions: their rows are deleted. Sessions are stored in the
  *   database (config/session.php); with any other driver they cannot be
- *   listed, and SignOutDisabledAccounts is what ends a disabled person's.
+ *   listed, so it refuses to run (a LogicException) rather than appear to
+ *   have ended them. The one exception is the array driver of the PHP tests,
+ *   which keeps each test's session in memory and has nothing else to end.
+ *   Outside local development and the tests, the application does not
+ *   start with any driver but the database (App\Support\SecurityConfiguration).
+ * - It all happens in one transaction that first locks the person's row,
+ *   the lock every change to her sign-in takes (FactorEnrolment, the owner's
+ *   reset, turning off a second step). So a change waiting for that lock
+ *   sees the sessions as they are after this, and the order of locks is
+ *   always the person, then her sessions. That transaction, and every one
+ *   that calls this, runs at READ COMMITTED (App\Support\ReadCommittedTransaction):
+ *   at REPEATABLE READ, MariaDB 11.6 and later refuse the delete when one
+ *   of her sessions was saved after the transaction's first read.
  * - "Remember me": the remember token is replaced, so an old cookie no
  *   longer matches, on every device including this one. (The studio no
  *   longer issues remember-me cookies, but any made before still die here.)
@@ -53,32 +67,45 @@ final class RevokeAccess
         ?string $exceptSessionId = null,
         ?Authenticatable $actor = null,
     ): void {
-        $this->endSessions($user, $exceptSessionId);
+        ReadCommittedTransaction::run(function () use ($user, $reason, $exceptSessionId, $actor): void {
+            User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
-        $user->setRememberToken(Str::random(60));
-        $user->save();
+            $this->endSessions($user, $exceptSessionId);
 
-        $revoked = $this->trustedDevices->revokeAll($user);
+            $user->setRememberToken(Str::random(60));
+            $user->save();
 
-        if ($revoked > 0) {
-            ActivityRecorder::record(
-                ActivityAction::DeviceRevoked,
-                $user,
-                sprintf(
-                    '%s: %s, because %s',
-                    $user->name,
-                    $revoked === 1 ? 'its one trusted device' : "all {$revoked} trusted devices",
-                    $reason->label(),
-                ),
-                $actor,
-            );
-        }
+            $revoked = $this->trustedDevices->revokeAll($user);
+
+            if ($revoked > 0) {
+                ActivityRecorder::record(
+                    ActivityAction::DeviceRevoked,
+                    $user,
+                    sprintf(
+                        '%s: %s, because %s',
+                        $user->name,
+                        $revoked === 1 ? 'its one trusted device' : "all {$revoked} trusted devices",
+                        $reason->label(),
+                    ),
+                    $actor,
+                );
+            }
+        });
     }
 
     private function endSessions(User $user, ?string $exceptSessionId): void
     {
-        if (config('session.driver') !== 'database') {
+        $driver = config('session.driver');
+
+        if ($driver === 'array') {
             return;
+        }
+
+        if ($driver !== 'database') {
+            throw new LogicException(sprintf(
+                'Sessions can only be ended when they are stored in the database (session.driver is "%s").',
+                is_string($driver) ? $driver : gettype($driver),
+            ));
         }
 
         /** @var string|null $connection */

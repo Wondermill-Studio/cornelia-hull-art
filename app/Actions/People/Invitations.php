@@ -5,6 +5,7 @@ namespace App\Actions\People;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Security\LinkToken;
+use App\Support\PersonName;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -22,7 +23,17 @@ final class Invitations
 
     public static function normalizeName(string $name): string
     {
-        return trim((string) preg_replace('/\s+/u', ' ', strip_tags($name)));
+        return PersonName::normalize($name);
+    }
+
+    /**
+     * The answer when an invitation is acted on after it was accepted.
+     */
+    public static function alreadyJoined(Invitation $invitation): string
+    {
+        return __(':name has already joined the studio, so there is no invitation any more. To stop them signing in, turn their account off in the list of people.', [
+            'name' => $invitation->name,
+        ]);
     }
 
     public static function addressHasAccount(string $email): bool

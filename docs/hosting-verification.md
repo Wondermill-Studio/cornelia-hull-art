@@ -121,6 +121,33 @@ last (rows 8 and 9); whether a 60 megapixel sample converts within the
 limits (rows 4, 7 and 17); whether mail from the application arrives (row
 18); whether the password protection covers every address (row 14).
 
+### D. Added by the security reviews
+
+To be run when the account can be reached; each has an acceptable answer.
+
+1. **Database.** `SELECT VERSION(), @@innodb_snapshot_isolation,
+   @@transaction_isolation, @@log_bin, @@binlog_format;` Acceptable: the
+   binary log off, or in ROW or MIXED format. In STATEMENT format the
+   protection of `D-118` is skipped.
+2. **Lock store.** The cache store must be the database (or Redis or
+   Memcached) and the `cache_locks` table must exist. Take a lock in one
+   process and try it in a second: the second must be refused.
+3. **Workers and time limits.** The web server's own request time limit
+   and the plan's limit on PHP processes. Acceptable: room for two or
+   three waiting tabs beside public visitors.
+4. **Mail.** Time one message sent from the host (under three seconds),
+   and learn the real daily allowance, to set `D-116`'s ceiling.
+5. **Buffering.** Send a large file slowly and note when PHP starts.
+   Acceptable: only after the whole body has arrived.
+6. **"Try again" through the host.** On staging, hold a session lock and
+   send a request: the application's own 503 page and `Retry-After` must
+   arrive, not the host's error page.
+7. **Deferred work.** Whether work deferred until after the response
+   really runs after it is sent (keeps "Forgot your password?" equally
+   quick for every address).
+8. **Deploy.** Never `cache:clear` or `optimize:clear` on the serving
+   site.
+
 ## 3. Sources
 
 Hostinger help pages read on 5 December 2026, under

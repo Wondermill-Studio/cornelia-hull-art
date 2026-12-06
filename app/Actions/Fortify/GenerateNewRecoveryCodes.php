@@ -7,7 +7,7 @@ use App\Enums\ActivityAction;
 use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Support\ActivityRecorder;
-use Illuminate\Support\Facades\DB;
+use App\Support\ReadCommittedTransaction;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes as FortifyGenerateNewRecoveryCodes;
 
@@ -32,19 +32,34 @@ final class GenerateNewRecoveryCodes extends FortifyGenerateNewRecoveryCodes
      */
     public function __invoke($user)
     {
-        if (! $user instanceof User || ! $user->hasAuthenticatorApp()) {
+        if (! $user instanceof User) {
             throw ValidationException::withMessages([
                 'recovery_codes' => [__('Recovery codes come with the authenticator app. Set that up first.')],
             ]);
         }
 
-        DB::transaction(function () use ($user): void {
-            parent::__invoke($user);
+        // Decided and done on her row as it is now, under the lock every
+        // change to her second steps takes: the request's copy may predate
+        // the app being turned off in another tab.
+        $fresh = ReadCommittedTransaction::run(function () use ($user): User {
+            $fresh = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
-            ($this->revokeAccess)($user, RevocationReason::RecoveryCodesRegenerated, CurrentSession::id());
+            if (! $fresh->hasAuthenticatorApp()) {
+                throw ValidationException::withMessages([
+                    'recovery_codes' => [__('Recovery codes come with the authenticator app. Set that up first.')],
+                ]);
+            }
 
-            ActivityRecorder::record(ActivityAction::RecoveryCodesRegenerated, $user, $user->name, $user);
+            parent::__invoke($fresh);
+
+            ($this->revokeAccess)($fresh, RevocationReason::RecoveryCodesRegenerated, CurrentSession::id(), $fresh);
+
+            ActivityRecorder::record(ActivityAction::RecoveryCodesRegenerated, $fresh, $fresh->name, $fresh);
+
+            return $fresh;
         });
+
+        $user->setRawAttributes($fresh->getAttributes(), true);
 
         RecoveryCodes::allowShowingOnce();
     }

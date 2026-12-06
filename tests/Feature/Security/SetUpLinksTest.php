@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\CarriesStoredSession;
 use Tests\Support\ReadsStoredSessions;
 use Tests\Support\TwoFactorCodes;
 use Tests\TestCase;
@@ -40,7 +41,7 @@ use Tests\TestCase;
  */
 class SetUpLinksTest extends TestCase
 {
-    use ReadsStoredSessions, RefreshDatabase, TwoFactorCodes;
+    use CarriesStoredSession, ReadsStoredSessions, RefreshDatabase, TwoFactorCodes;
 
     // Without the link, the password alone is refused.
 
@@ -415,10 +416,11 @@ class SetUpLinksTest extends TestCase
         $this->get(route('studio.secure-account'))->assertOk();
 
         $this->postJson(route('two-factor.enable'))->assertOk();
-        $this->postJson(route('two-factor.confirm'), ['code' => $this->codeFor($user)])->assertOk();
+        $this->withStoredSession()->postJson(route('two-factor.confirm'), ['code' => $this->codeFor($user)])->assertOk();
 
         $this->assertDatabaseMissing('sessions', ['id' => 'another-session']);
-        $this->get(route('studio.home'))->assertOk();
+        // The browser now sends the renewed session's cookie.
+        $this->withStoredSession()->get(route('studio.home'))->assertOk();
         $this->assertSame(1, ActivityLogEntry::query()->where('action', ActivityAction::TwoFactorReset)->count());
     }
 

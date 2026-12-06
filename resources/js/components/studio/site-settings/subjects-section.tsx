@@ -27,7 +27,11 @@ import {
     store,
     update,
 } from '@/routes/studio/site-settings/subjects';
-import { NOT_CONFIRMED, submission } from '@/lib/submission';
+import {
+    ACTION_NOT_CONFIRMED,
+    NOT_CONFIRMED,
+    submission,
+} from '@/lib/submission';
 import type { SubjectRow } from '@/types';
 
 type Props = {
@@ -119,15 +123,26 @@ export function SubjectsSection({ subjects, removed, nameLimit }: Props) {
         );
     };
 
-    const bringBack = (subject: SubjectRow, then?: () => void) =>
+    const bringBack = (
+        subject: SubjectRow,
+        then?: () => void,
+        sent = submission(),
+    ) =>
         router.post(
             restore.url(subject.id),
             {},
             {
+                headers: sent.headers,
                 preserveScroll: true,
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
                 onSuccess: () => {
+                    if (!sent.confirmed()) {
+                        toast.error(ACTION_NOT_CONFIRMED);
+
+                        return;
+                    }
+
                     toast.success(
                         `“${subject.name}” is back in your subjects.`,
                     );
@@ -140,15 +155,23 @@ export function SubjectsSection({ subjects, removed, nameLimit }: Props) {
         subject: SubjectRow,
         index: number,
         direction: 'up' | 'down',
+        sent = submission(),
     ) =>
         router.post(
             move.url(subject.id),
             { direction },
             {
+                headers: sent.headers,
                 preserveScroll: true,
                 onStart: () => setBusy(true),
                 onFinish: () => setBusy(false),
                 onSuccess: () => {
+                    if (!sent.confirmed()) {
+                        toast.error(ACTION_NOT_CONFIRMED);
+
+                        return;
+                    }
+
                     const number = direction === 'up' ? index : index + 2;
 
                     setAnnouncement(
@@ -159,20 +182,23 @@ export function SubjectsSection({ subjects, removed, nameLimit }: Props) {
             },
         );
 
-    const remove = (subject: SubjectRow) =>
+    const remove = (subject: SubjectRow, sent = submission()) =>
         router.delete(destroy.url(subject.id), {
+            headers: sent.headers,
             preserveScroll: true,
             onStart: () => setBusy(true),
             onFinish: () => setBusy(false),
             onSuccess: () =>
-                showUndoMessage({
-                    message: `“${subject.name}” was removed from your subjects.${
-                        subject.pieces > 0
-                            ? ' The pieces that use it keep it, and it comes back if you undo this.'
-                            : ''
-                    }`,
-                    onUndo: () => bringBack(subject),
-                }),
+                sent.confirmed()
+                    ? showUndoMessage({
+                          message: `“${subject.name}” was removed from your subjects.${
+                              subject.pieces > 0
+                                  ? ' The pieces that use it keep it, and it comes back if you undo this.'
+                                  : ''
+                          }`,
+                          onUndo: () => bringBack(subject),
+                      })
+                    : toast.error(ACTION_NOT_CONFIRMED),
         });
 
     return (

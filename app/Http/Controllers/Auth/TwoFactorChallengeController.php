@@ -29,7 +29,8 @@ use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
  *   So is a wait older than ten minutes, or one whose password has changed
  *   or whose access was revoked since (PendingSignIn).
  * - Twenty wrong codes (app or recovery) a day per account pause signing in
- *   with a code (SignInLimits); each refused code counts.
+ *   with a code (SignInLimits); each try takes its turn before the code is
+ *   checked, each refused code counts, and a right one gives its turn back.
  * - No "remember me", whatever the request says.
  * - After a correct code from the authenticator app, and only then, the
  *   browser is trusted if she ticked "Trust this device for 90 days". A
@@ -66,7 +67,8 @@ final class TwoFactorChallengeController extends TwoFactorAuthenticatedSessionCo
             return redirect()->route('login');
         }
 
-        if (SignInLimits::codesPaused($user)) {
+        // The turn is taken before the code is checked (SignInLimits).
+        if (! SignInLimits::reserveCode($user)) {
             $field = $request->filled('recovery_code') ? 'recovery_code' : 'code';
 
             throw ValidationException::withMessages([
@@ -87,6 +89,8 @@ final class TwoFactorChallengeController extends TwoFactorAuthenticatedSessionCo
 
             return app(FailedTwoFactorLoginResponse::class)->toResponse($request);
         }
+
+        SignInLimits::codeSucceeded($user);
 
         event(new ValidTwoFactorAuthenticationCodeProvided($user));
 

@@ -27,14 +27,20 @@ use LogicException;
  * 1. Anything an earlier, unfinished sign-in left in the session (the person
  *    waiting for a code) is forgotten, and any "remember me" the request
  *    asks for is ignored: the studio issues no remember-me cookie.
- * 2. If the account has had twenty wrong passwords this hour (SignInLimits),
- *    the password is not even checked, unless this browser holds a trusted
- *    device of that account. Unknown addresses are limited the same way.
+ * 2. The account is looked up by the address (printable ASCII only), and
+ *    this try takes its turn under the account's limit of twenty wrong
+ *    passwords an hour (SignInLimits), before anything is checked. Unknown
+ *    addresses are limited the same way. If the turn is past the limit, the
+ *    account is paused and the password is not checked, unless this browser
+ *    holds a trusted device of that very account that still has some of its
+ *    own few tries during a pause: then that device's turn is taken too.
+ *    Otherwise the answer is "paused".
  * 3. The email and password are checked for one person, by Fortify's own
  *    validateCredentials() through the authenticateUsing callback
  *    (FortifyServiceProvider), which refuses a disabled account. A wrong
- *    password or disabled account stops here with the usual message, and
- *    counts towards that limit.
+ *    password or disabled account stops here with the usual message; its
+ *    turns stay counted, and a trusted device whose tries are used up is no
+ *    longer trusted. A right password gives its turns back.
  * 4. That person has an authenticator app:
  *    - and this browser's trusted-device cookie names an unexpired device of
  *      theirs: the code is skipped, and sign-in continues;
@@ -78,22 +84,30 @@ final class RedirectIfTwoFactorAuthenticatable extends FortifyRedirectIfTwoFacto
             ? User::query()->where('email', $email)->first()
             : null;
 
-        if (SignInLimits::passwordPaused($account, $email)
-            && ! ($account !== null && $this->trustedDevices->current($request, $account) !== null)) {
-            throw ValidationException::withMessages([
-                Fortify::username() => [__('Too many wrong passwords for this account, so signing in with a password is paused. Please try again in :wait, or sign in with a passkey.', [
-                    'wait' => WaitInWords::until(SignInLimits::passwordPausedUntil($account, $email)),
-                ])],
-            ]);
+        // The turn is taken before the password is checked (step 2).
+        $device = null;
+
+        if (! SignInLimits::reservePassword($account, $email)) {
+            $device = $account !== null ? $this->trustedDevices->current($request, $account) : null;
+
+            if ($device === null || ! SignInLimits::reserveDeviceWhilePaused($device)) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => [__('Too many wrong passwords for this account, so signing in with a password is paused. Please try again in :wait, or sign in with a passkey.', [
+                        'wait' => WaitInWords::until(SignInLimits::passwordPausedUntil($account, $email)),
+                    ])],
+                ]);
+            }
         }
 
         try {
             $user = $this->validateCredentials($request);
         } catch (ValidationException $exception) {
-            SignInLimits::passwordFailed($account, $email);
+            SignInLimits::passwordFailed($account, $email, $device);
 
             throw $exception;
         }
+
+        SignInLimits::passwordSucceeded($account, $email, $device);
 
         if (! $user instanceof User) {
             throw new LogicException('Sign-in found no person after checking the password.');

@@ -96,4 +96,23 @@ return [
 
     'trusted_device_days' => (int) env('TRUSTED_DEVICE_DAYS', 90),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Email sent in a day
+    |--------------------------------------------------------------------------
+    |
+    | The host's mailbox is documented as allowing about 100 messages a day
+    | for the whole site (not yet verified on the account). Emails that
+    | someone outside the studio can cause (password reset links, notices
+    | that signing in is paused) stop for the day once this many emails of
+    | any kind have been sent in it, so that invitations, set-up links and
+    | replies still go out. Mail the studio's own people send is counted
+    | but never held back. See App\Security\MailAllowance.
+    |
+    */
+
+    'mail' => [
+        'outsider_daily_limit' => (int) env('MAIL_OUTSIDER_DAILY_LIMIT', 40),
+    ],
+
 ];

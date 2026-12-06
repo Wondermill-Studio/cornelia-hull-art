@@ -6,6 +6,7 @@ use App\Enums\ActivityAction;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Notifications\InvitationToStudio;
+use App\Security\MailAllowance;
 use App\Support\ActivityRecorder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
@@ -33,9 +34,15 @@ final class ResendInvitation
 
             Gate::forUser($actor)->authorize('resendInvitation', [User::class, $invitation]);
 
+            if ($invitation->accepted_at !== null) {
+                throw ValidationException::withMessages([
+                    'invitation' => [Invitations::alreadyJoined($invitation)],
+                ]);
+            }
+
             if (! $invitation->isPending()) {
                 throw ValidationException::withMessages([
-                    'invitation' => [__('This invitation has already been accepted or cancelled.')],
+                    'invitation' => [__('This invitation was cancelled, so it was not sent again.')],
                 ]);
             }
 
@@ -63,6 +70,7 @@ final class ResendInvitation
             return [$invitation, $link, $actor];
         });
 
+        MailAllowance::sentByStudio();
         Notification::route('mail', $invitation->email)
             ->notify(new InvitationToStudio($link, $invitation->name, $inviter->name, $invitation->role, $invitation->expires_at));
 

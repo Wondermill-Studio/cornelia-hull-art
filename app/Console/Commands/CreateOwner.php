@@ -8,11 +8,12 @@ use App\Enums\ActivityAction;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Support\ActivityRecorder;
+use App\Support\PersonName;
+use App\Support\ReadCommittedTransaction;
 use App\Support\StudioRoles;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -53,7 +54,7 @@ class CreateOwner extends Command
         }
 
         $input = [
-            'name' => trim((string) $this->ask('Name')),
+            'name' => PersonName::normalize((string) $this->ask('Name')),
             'email' => Str::lower(trim((string) $this->ask('Email address'))),
             'password' => (string) $this->secret('Password'),
             'password_confirmation' => (string) $this->secret('Password again'),
@@ -74,7 +75,7 @@ class CreateOwner extends Command
             return self::FAILURE;
         }
 
-        $user = DB::transaction(function () use ($input): User {
+        $user = ReadCommittedTransaction::run(function () use ($input): User {
             $user = new User;
             $user->forceFill([
                 'name' => $input['name'],

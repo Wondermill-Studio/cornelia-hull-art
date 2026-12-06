@@ -38,6 +38,7 @@ enum ActivityAction: string
     case EmailChanged = 'email_changed';
     case WrongSignInCode = 'wrong_sign_in_code';
     case SignInPaused = 'sign_in_paused';
+    case EmailsHeldBack = 'emails_held_back';
 
     public function label(): string
     {
@@ -72,6 +73,7 @@ enum ActivityAction: string
             self::EmailChanged => 'Changed an email address',
             self::WrongSignInCode => 'Typed a wrong sign-in code',
             self::SignInPaused => 'Sign-in paused after too many tries',
+            self::EmailsHeldBack => 'Held back emails over the daily limit',
         };
     }
 }

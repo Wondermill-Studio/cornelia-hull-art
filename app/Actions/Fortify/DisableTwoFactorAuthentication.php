@@ -7,7 +7,7 @@ use App\Enums\ActivityAction;
 use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Support\ActivityRecorder;
-use Illuminate\Support\Facades\DB;
+use App\Support\ReadCommittedTransaction;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication as FortifyDisableTwoFactorAuthentication;
 
@@ -22,7 +22,8 @@ use Laravel\Fortify\Actions\DisableTwoFactorAuthentication as FortifyDisableTwoF
  *
  * Fortify also calls this to clear a set-up that was never confirmed with a
  * code (InteractsWithTwoFactorState). That removes no factor, so it is passed
- * straight through.
+ * straight through; whether that is the case is decided from the row read
+ * under the lock, never from the request's copy (security review A5).
  */
 final class DisableTwoFactorAuthentication extends FortifyDisableTwoFactorAuthentication
 {
@@ -35,26 +36,39 @@ final class DisableTwoFactorAuthentication extends FortifyDisableTwoFactorAuthen
      */
     public function __invoke($user)
     {
-        if (! $user instanceof User || ! $user->hasAuthenticatorApp()) {
+        if (! $user instanceof User) {
             parent::__invoke($user);
 
             return;
         }
 
-        DB::transaction(function () use ($user): void {
-            // One change to a person's second factors at a time, so two
-            // requests cannot each remove one of the last two.
-            User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+        // One change to a person's second factors at a time, so two requests
+        // cannot each remove one of the last two. What there is to turn off
+        // is read under the lock, and the change is made to that fresh row:
+        // the request's copy may predate a confirmation made meanwhile in
+        // another tab, and clearing it would clear that app.
+        $fresh = ReadCommittedTransaction::run(function () use ($user): User {
+            $fresh = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
-            if (! $user->passkeys()->exists()) {
+            if (! $fresh->hasAuthenticatorApp()) {
+                parent::__invoke($fresh);
+
+                return $fresh;
+            }
+
+            if (! $fresh->passkeys()->exists()) {
                 throw ValidationException::withMessages(['two_factor' => [self::ONLY_FACTOR]]);
             }
 
-            parent::__invoke($user);
+            parent::__invoke($fresh);
 
-            ($this->revokeAccess)($user, RevocationReason::TwoFactorTurnedOff, CurrentSession::id());
+            ($this->revokeAccess)($fresh, RevocationReason::TwoFactorTurnedOff, CurrentSession::id(), $fresh);
 
-            ActivityRecorder::record(ActivityAction::TwoFactorDisabled, $user, $user->name, $user);
+            ActivityRecorder::record(ActivityAction::TwoFactorDisabled, $fresh, $fresh->name, $fresh);
+
+            return $fresh;
         });
+
+        $user->setRawAttributes($fresh->getAttributes(), true);
     }
 }

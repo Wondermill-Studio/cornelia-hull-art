@@ -7,18 +7,22 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Tells a person, once, that too many wrong passwords or codes have paused
- * one way of signing in to her account (App\Security\SignInLimits). It
- * carries no link and no code.
+ * Tells a person, at most once a day for each kind (MailAllowance), that too
+ * many wrong passwords or codes have paused one way of signing in to her
+ * account, or that one of her trusted devices is no longer trusted because
+ * wrong passwords were typed on it during that pause
+ * (App\Security\SignInLimits). It carries no link and no code.
  */
 final class SignInPaused extends Notification
 {
     /**
-     * @param  'password'|'code'  $kind
+     * @param  'password'|'code'|'device'  $kind
+     * @param  string|null  $device  The device's label, for 'device'.
      */
     public function __construct(
         public readonly string $kind,
         public readonly CarbonInterface $until,
+        public readonly ?string $device = null,
     ) {}
 
     /**
@@ -32,6 +36,16 @@ final class SignInPaused extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $until = LinkExpiry::words($this->until);
+
+        if ($this->kind === 'device') {
+            return (new MailMessage)
+                ->subject(__('A computer or phone you trusted is no longer trusted'))
+                ->greeting(MailText::greeting($notifiable))
+                ->line(MailText::line('This email is from the studio of the :site website. Signing in to your studio account with your password is paused until :until, because the wrong password was typed many times. During the pause, wrong passwords were also typed on a computer or phone you had trusted (:device). To keep your account safe, it is no longer trusted.', ['site' => MailText::site(), 'until' => $until, 'device' => (string) $this->device]))
+                ->line(MailText::line('If that was you, nothing is lost: after the pause, sign in with your password and a code, and you can trust it again.'))
+                ->line(MailText::line('If it was not you, tell the person who looks after the site.'))
+                ->salutation(MailText::signOff());
+        }
 
         if ($this->kind === 'password') {
             return (new MailMessage)

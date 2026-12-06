@@ -159,12 +159,14 @@ class UserPolicy
      */
     public function resetTwoFactor(User $actor, User $target): Response
     {
-        if (! $this->managesPeople($actor) || ! $actor->isOwner()) {
-            return Response::deny('Only an owner can reset someone’s second step.');
+        if ($refusal = $this->ownerActsOnSomeoneElse($actor, $target)) {
+            return $refusal;
         }
 
-        if ($actor->is($target)) {
-            return Response::deny('Change your own second step under My account.');
+        // A reset emails a set-up link, which would work if the account were
+        // turned back on within its 72 hours.
+        if ($target->isDisabled()) {
+            return Response::deny('Turn this account back on first.');
         }
 
         return Response::allow();
@@ -178,10 +180,8 @@ class UserPolicy
      */
     public function sendSetUpLink(User $actor, User $target): Response
     {
-        $reset = $this->resetTwoFactor($actor, $target);
-
-        if ($reset->denied()) {
-            return $actor->is($target) ? $reset : Response::deny('Only an owner can send a set-up link.');
+        if ($refusal = $this->ownerActsOnSomeoneElse($actor, $target)) {
+            return $actor->is($target) ? $refusal : Response::deny('Only an owner can send a set-up link.');
         }
 
         if ($target->isDisabled()) {
@@ -205,6 +205,23 @@ class UserPolicy
         return $actor->is($target) && ! $actor->isDisabled()
             ? Response::allow()
             : Response::deny('Only the account holder can change their own account.');
+    }
+
+    /**
+     * Why this is not an owner acting on someone else, or null if it is: the
+     * owner-only abilities over another person's sign-in.
+     */
+    private function ownerActsOnSomeoneElse(User $actor, User $target): ?Response
+    {
+        if (! $this->managesPeople($actor) || ! $actor->isOwner()) {
+            return Response::deny('Only an owner can reset someone’s second step.');
+        }
+
+        if ($actor->is($target)) {
+            return Response::deny('Change your own second step under My account.');
+        }
+
+        return null;
     }
 
     private function managesPeople(User $actor): bool

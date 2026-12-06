@@ -8,6 +8,7 @@ use App\Enums\ActivityAction;
 use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Notifications\TwoFactorWasReset;
+use App\Security\MailAllowance;
 use App\Security\SetUpLinks;
 use App\Security\SignInLimits;
 use App\Support\ActivityRecorder;
@@ -86,6 +87,7 @@ final class ResetTwoFactor
 
         // After the transaction has committed, so no email is sent for a
         // reset that did not happen.
+        MailAllowance::sentByStudio();
         $target->notify(new TwoFactorWasReset($link, now()->addHours(SetUpLinks::HOURS)));
 
         return $target;

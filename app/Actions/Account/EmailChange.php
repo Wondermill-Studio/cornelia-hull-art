@@ -10,9 +10,11 @@ use App\Models\User;
 use App\Notifications\ConfirmNewEmailAddress;
 use App\Notifications\EmailAddressChanged;
 use App\Notifications\EmailChangeRequested;
+use App\Security\MailAllowance;
 use App\Support\ActivityRecorder;
+use App\Support\ReadCommittedTransaction;
+use App\Support\WaitInWords;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
@@ -41,8 +43,21 @@ final class EmailChange
 {
     public const LINK_MINUTES = 60;
 
+    /**
+     * @throws ValidationException after EMAIL_CHANGES_PER_DAY requests in a day
+     */
     public function request(User $user, string $email): void
     {
+        // Each request emails two addresses, one of them anyone's
+        // (MailAllowance).
+        if (! MailAllowance::forAccountHolder('email-change', $user, MailAllowance::EMAIL_CHANGES_PER_DAY, 2)) {
+            throw ValidationException::withMessages([
+                'email' => [__('You have asked to change your email address several times today, so no more links can be sent for now. Please try again in :wait.', [
+                    'wait' => WaitInWords::until(now()->addSeconds(MailAllowance::secondsUntilAccountHolderMayAgain('email-change', $user))),
+                ])],
+            ]);
+        }
+
         $user->forceFill([
             'pending_email' => $email,
             'pending_email_requested_at' => now(),
@@ -64,7 +79,7 @@ final class EmailChange
      */
     public function confirm(User $user, string $hash): string
     {
-        [$from, $to] = DB::transaction(function () use ($user, $hash): array {
+        [$from, $to] = ReadCommittedTransaction::run(function () use ($user, $hash): array {
             $fresh = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $pending = $fresh->pending_email;
 
@@ -107,6 +122,7 @@ final class EmailChange
         });
 
         // The old address hears of it too, once it is done.
+        MailAllowance::sentByStudio();
         Notification::route('mail', $from)->notify(new EmailAddressChanged($to));
 
         return $to;

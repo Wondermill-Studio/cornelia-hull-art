@@ -15,7 +15,7 @@ started or blocked, something is verified, or a defect is found.
 | Current phase      | 3, Studio and catalog: plan approved as amended on 5 December 2026 (`D-060`); in progress                             |
 | Working branch     | `phase-3-studio-and-catalog`                                                                                          |
 | `main`             | Phases 1 and 2; CI green                                                                                              |
-| Open pull requests | None                                                                                                                  |
+| Open pull requests | #10, draft                                                                                                            |
 | Next gate          | Phase 3 acceptance, which needs Cornelia's remote usability exercise (`D-079`)                                        |
 | Blocked on         | The photo pipeline and staging wait on the owner's [hosting checks](hosting-verification.md). Nothing else is blocked |
 
@@ -150,6 +150,46 @@ except for the owner's observations of the host.
   another tab at the exact moment between a refused save and its answer
   can still use the message up; the form then says it may not have been
   saved.
+- **Security remediation and its verification (checkpoint 4 closeout).**
+  A fresh People review, a verification of the fixes and a review of
+  session turns were each done by a reviewer who wrote none of the code,
+  with deliberate breakages and real parallel processes. Findings
+  corrected: a copied device cookie reopening password guessing
+  (`D-114`); limits that parallel requests could exceed (`D-115`);
+  no test on the passkey path of the first-factor rule; an enrolment
+  outliving a reset; the last second step removable by a race; mail an
+  outsider could exhaust (`D-116`); settings that failed open (`D-117`);
+  an owner's reset or turn-off made to fail by the session it ends
+  (`D-118`, found by the verifier); line breaks in names (`D-119`);
+  false confirmation of a cancelled invitation (`D-120`); a request able
+  to outlast its session turn; three subject actions shown as done
+  without confirmation. The owner-only rule (`D-105`) held on 210
+  combinations of actor, target and action through the real routes.
+- **Not verified, or accepted, after the remediation:**
+    - The last pass of small corrections (mail time limit, lock length,
+      the extra tests) was checked by the steward's test runs, not by a
+      further independent reviewer.
+    - `D-118` on MySQL 8 or older MariaDB, and its fallback under a
+      statement-format binary log, rest on reasoning.
+    - A request longer than its turn was derived from the code, never
+      reproduced. The mail limit bounds each step, not a whole send.
+    - An outsider who knows her address can use up her five reset links
+      for a day; an administrator re-sending invitations can fill the
+      site's daily count and hold back reset links. Not corrected.
+    - Sign-in answers faster for an unknown address than a known one.
+      Older than this work; not corrected.
+    - Wrong passwords at "Confirm it's you" and "Change password" do not
+      count toward the account's limit.
+    - `cache:clear` on a serving site wipes the limits and the
+      replaced-session markers; the deploy must not use it.
+- **Required of the photograph upload when it is built:** it must not
+  hold the session turn while a file is sent or processed (a session-less
+  route with a short-lived signed token, or a route that never writes
+  the session); work inside the request limited to storing the file,
+  all conversion queued; sent in pieces that can each be retried;
+  authorisation that survives a new session id; "uploaded" shown only
+  when the server confirms that file; limits checked against the web
+  server's own time limit.
 - Two preloaded font weights are unused on some pages (Instrument Sans
   600 on sign-in, Cormorant 600 on the Alpine dusk home).
 - **Plain-language review (`D-113`).** Every sign-in, security, People
@@ -519,7 +559,11 @@ before staging is planned.
 ## Pending owner decisions
 
 Decisions the steward made that the owner may wish to overrule are
-`D-086` to `D-104` in the register.
+`D-086` to `D-104` and `D-114` to `D-120` in the register. Of the last
+group, four carry a choice: the forty-a-day mail ceiling and whether
+studio mail counts toward it (`D-116`); deleting a used-up device rather
+than holding it (`D-114`); whether she is told when her reset links are
+used up; keeping names as typed (`D-119`).
 
 1. **Hosting checks.** Run the steps in
    [hosting-verification.md](hosting-verification.md#2-how-to-check) and

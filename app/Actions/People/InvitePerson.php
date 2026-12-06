@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Notifications\InvitationToStudio;
+use App\Security\MailAllowance;
 use App\Support\ActivityRecorder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
@@ -109,6 +110,7 @@ final class InvitePerson
 
         // After the transaction has committed, so no email is sent for an
         // invitation that does not exist.
+        MailAllowance::sentByStudio();
         Notification::route('mail', $invitation->email)
             ->notify(new InvitationToStudio($link, $invitation->name, $inviter->name, $invitation->role, $invitation->expires_at));
 

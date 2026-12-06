@@ -6,10 +6,10 @@ use App\Enums\ActivityAction;
 use App\Models\User;
 use App\Security\SetUpLinks;
 use App\Support\ActivityRecorder;
+use App\Support\ReadCommittedTransaction;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -53,7 +53,7 @@ class IssueSetUpLink extends Command
      */
     public static function printFor(Command $command, User $user): void
     {
-        $link = DB::transaction(function () use ($user): string {
+        $link = ReadCommittedTransaction::run(function () use ($user): string {
             $link = SetUpLinks::issue($user);
 
             ActivityRecorder::record(ActivityAction::SetUpLinkSent, $user, sprintf('%s: a set-up link was printed on the command line', $user->name), null);

@@ -4,9 +4,9 @@ namespace App\Actions\People;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Support\ReadCommittedTransaction;
 use App\Support\StudioRoles;
 use Closure;
-use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -17,6 +17,9 @@ use Spatie\Permission\Models\Role;
  * owners cannot each demote or disable the other and leave none.
  *
  * Proportionate to a site with two or three people: one lock, no deadlocks.
+ *
+ * At READ COMMITTED (App\Support\ReadCommittedTransaction), so the sessions
+ * it ends can be deleted however often their owner's requests save them.
  */
 final class PeopleLock
 {
@@ -30,7 +33,7 @@ final class PeopleLock
     {
         StudioRoles::ensure();
 
-        return DB::transaction(function () use ($callback) {
+        return ReadCommittedTransaction::run(function () use ($callback) {
             Role::query()
                 ->where('name', UserRole::Owner->value)
                 ->where('guard_name', StudioRoles::GUARD)

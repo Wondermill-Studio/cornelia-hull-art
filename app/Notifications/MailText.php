@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\User;
+use App\Support\PersonName;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -16,7 +17,11 @@ use Illuminate\Support\HtmlString;
  * HTML's special characters and Markdown's punctuation as numeric character
  * references. Markdown never reads a character reference as syntax, so the
  * value shows exactly as typed, in the HTML part and, once Laravel decodes
- * the references, in the plain-text part.
+ * the references, in the plain-text part. Before that, every run of white
+ * space in the value (line breaks, tabs, Unicode's separators such as
+ * U+2028) becomes one space: a line break, or spaces at the start of a
+ * line, are Markdown's block structure (a heading, a code block, a new
+ * paragraph), which no escaping of characters would undo.
  *
  * The line's own wording (the translation string) is ours and is trusted.
  * Use line() for any line, greeting or subject-free text that takes values;
@@ -70,7 +75,7 @@ final class MailText
         return (string) preg_replace_callback(
             self::SPECIAL,
             fn (array $match): string => '&#'.ord($match[0]).';',
-            $value,
+            (string) preg_replace(PersonName::WHITE_SPACE, ' ', $value),
         );
     }
 }

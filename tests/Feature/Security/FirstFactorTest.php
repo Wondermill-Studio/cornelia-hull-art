@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Security;
 
+use App\Actions\Fortify\ConfirmTwoFactorAuthentication;
 use App\Actions\Passkeys\StorePasskey;
 use App\Enums\RevocationReason;
 use App\Models\ActivityLogEntry;
@@ -12,7 +13,10 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Laravel\Passkeys\Actions\StorePasskey as PackageStorePasskey;
+use Tests\Support\CarriesStoredSession;
+use Tests\Support\FakesPasskeyRegistration;
 use Tests\Support\OpensSetUpLinks;
 use Tests\Support\TwoFactorCodes;
 use Tests\TestCase;
@@ -24,7 +28,7 @@ use Tests\TestCase;
  */
 class FirstFactorTest extends TestCase
 {
-    use OpensSetUpLinks, RefreshDatabase, TwoFactorCodes;
+    use CarriesStoredSession, FakesPasskeyRegistration, OpensSetUpLinks, RefreshDatabase, TwoFactorCodes;
 
     protected function setUp(): void
     {
@@ -63,7 +67,7 @@ class FirstFactorTest extends TestCase
         $this->flushSession();
         $this->actingAs($user->fresh() ?? $user)->withSession(['auth.password_confirmed_at' => time()]);
         $this->postJson(route('two-factor.enable'))->assertOk();
-        $this->postJson(route('two-factor.confirm'), ['code' => $this->codeFor($user)])->assertOk();
+        $this->withStoredSession()->postJson(route('two-factor.confirm'), ['code' => $this->codeFor($user)])->assertOk();
 
         // The attacker's session is gone, and an old remember-me cookie too.
         $this->assertDatabaseMissing('sessions', ['id' => $attackerSession]);
@@ -84,10 +88,11 @@ class FirstFactorTest extends TestCase
         $this->get(route('studio.secure-account'))->assertOk();
 
         $this->postJson(route('two-factor.enable'))->assertOk();
-        $this->postJson(route('two-factor.confirm'), ['code' => $this->codeFor($user)])->assertOk();
+        $this->withStoredSession()->postJson(route('two-factor.confirm'), ['code' => $this->codeFor($user)])->assertOk();
 
         $this->assertAuthenticatedAs($user);
-        $this->get(route('studio.home'))->assertOk();
+        // The browser now sends the renewed session's cookie.
+        $this->withStoredSession()->get(route('studio.home'))->assertOk();
         // The codes are still shown once, in the renewed session.
         $this->getJson(route('two-factor.recovery-codes'))->assertOk();
         $this->assertDatabaseMissing('sessions', ['id' => 'somewhere-else']);
@@ -108,32 +113,94 @@ class FirstFactorTest extends TestCase
 
         $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
         $this->postJson(route('two-factor.enable'))->assertOk();
-        $this->postJson(route('two-factor.confirm'), ['code' => $this->codeFor($user)])->assertOk();
+        $this->withStoredSession()->postJson(route('two-factor.confirm'), ['code' => $this->codeFor($user)])->assertOk();
 
         $this->assertDatabaseHas('sessions', ['id' => 'somewhere-else']);
         $this->assertSame(1, $user->trustedDevices()->count());
         $this->assertSame($token, $user->fresh()?->remember_token);
     }
 
-    public function test_a_first_passkey_revokes_like_a_first_app(): void
+    public function test_the_passkey_route_is_bound_to_the_studios_action(): void
     {
-        // The route's WebAuthn ceremony cannot run here; the binding and the
-        // enrolment it goes through can.
         $this->assertInstanceOf(StorePasskey::class, app(PackageStorePasskey::class));
+    }
 
+    /**
+     * Security review A3: the real route (POST /user/passkeys) and the
+     * studio's StorePasskey::__invoke(), with only the WebAuthn steps faked.
+     * Fails if adding a passkey does not go through FactorEnrolment.
+     */
+    public function test_a_first_passkey_through_the_route_revokes_like_a_first_app(): void
+    {
         $user = User::factory()->editor()->withoutTwoFactor()->create();
+        TrustedDevice::factory()->for($user)->create();
         $this->insertSession($user, 'somewhere-else');
         $token = $user->remember_token;
+        $this->passkeyRegistrationSucceeds('first-key');
 
-        app(FactorEnrolment::class)->add($user, fn () => $user->passkeys()->forceCreate(['name' => 'Key', 'credential_id' => 'c1', 'credential' => ['x' => 'y']]));
+        $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+        $session = $this->app['session']->driver();
+        $this->withStoredSession();
+        $before = $session->getId();
 
+        $this->postJson(route('passkey.store'), $this->passkeyRegistration('My laptop'))->assertSuccessful();
+
+        $this->assertSame(['My laptop'], $user->passkeys()->pluck('name')->all());
         $this->assertDatabaseMissing('sessions', ['id' => 'somewhere-else']);
+        $this->assertDatabaseMissing('sessions', ['id' => $before]);
+        $this->assertNotSame($before, $session->getId(), 'The first passkey did not renew the session id.');
+        $this->assertDatabaseHas('sessions', ['id' => $session->getId(), 'user_id' => $user->id]);
         $this->assertNotSame($token, $user->fresh()?->remember_token);
+        $this->assertSame(0, $user->trustedDevices()->count());
 
-        // The second passkey: nothing more.
+        // The second passkey, through the same route: nothing more.
         $this->insertSession($user, 'later');
-        app(FactorEnrolment::class)->add($user, fn () => $user->passkeys()->forceCreate(['name' => 'Key 2', 'credential_id' => 'c2', 'credential' => ['x' => 'y']]));
+        $device = TrustedDevice::factory()->for($user)->create();
+        $token = $user->fresh()?->remember_token;
+        $this->passkeyRegistrationSucceeds('second-key');
+        $this->withStoredSession();
+        $after = $session->getId();
+
+        $this->postJson(route('passkey.store'), $this->passkeyRegistration('Phone'))->assertSuccessful();
+
+        $this->assertSame(2, $user->passkeys()->count());
         $this->assertDatabaseHas('sessions', ['id' => 'later']);
+        $this->assertSame($after, $session->getId());
+        $this->assertSame($token, $user->fresh()?->remember_token);
+        $this->assertTrue($device->exists && TrustedDevice::query()->whereKey($device->id)->exists());
+    }
+
+    /**
+     * Security review A4: the app's code is checked against the secret
+     * stored now. Here the set-up was started again in another tab (a new
+     * secret) after this request loaded her; the code from the first
+     * secret, which her phone no longer matches, is refused.
+     */
+    public function test_the_apps_code_is_checked_against_the_secret_stored_now(): void
+    {
+        // Sessions do not matter here (see EnrolmentAfterResetTest for those).
+        config(['session.driver' => 'array']);
+        $user = User::factory()->editor()->withoutTwoFactor()->create();
+        $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+        $this->postJson(route('two-factor.enable'))->assertOk();
+        $stale = User::query()->findOrFail($user->id);
+        $staleCode = $this->codeFor($stale);
+
+        // Another tab starts the set-up again: a new secret.
+        $this->postJson(route('two-factor.enable'), ['force' => true])->assertOk();
+        $this->assertNotSame($stale->two_factor_secret, $user->fresh()?->two_factor_secret);
+
+        try {
+            app(ConfirmTwoFactorAuthentication::class)($stale, $staleCode);
+            $this->fail('A code for a secret that is no longer stored was accepted.');
+        } catch (ValidationException) {
+            // Refused.
+        }
+        $this->assertNull($user->fresh()?->two_factor_confirmed_at);
+
+        // The code for the secret stored now is accepted.
+        app(ConfirmTwoFactorAuthentication::class)($stale, $this->codeFor($user->fresh() ?? $user));
+        $this->assertTrue($user->fresh()?->hasAuthenticatorApp());
     }
 
     public function test_a_failed_enrolment_changes_nothing(): void
@@ -143,7 +210,7 @@ class FirstFactorTest extends TestCase
 
         $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
         $this->postJson(route('two-factor.enable'))->assertOk();
-        $this->postJson(route('two-factor.confirm'), ['code' => '000000'])->assertUnprocessable();
+        $this->withStoredSession()->postJson(route('two-factor.confirm'), ['code' => '000000'])->assertUnprocessable();
 
         $this->assertDatabaseHas('sessions', ['id' => 'somewhere-else']);
         $this->assertFalse($user->fresh()?->hasSecondFactor());
@@ -152,6 +219,7 @@ class FirstFactorTest extends TestCase
     public function test_the_first_factor_gives_this_session_a_new_id_and_a_later_one_does_not(): void
     {
         $user = User::factory()->editor()->withoutTwoFactor()->create();
+        $this->actingAs($user);
         $session = $this->startRequestSession(['marker' => 'kept']);
         $before = $session->getId();
 
@@ -166,7 +234,8 @@ class FirstFactorTest extends TestCase
     }
 
     /**
-     * A session on the current request, as StartSession would leave it.
+     * A stored session of the signed-in person on the current request, as
+     * StartSession would leave it.
      *
      * @param  array<string, mixed>  $data
      */
@@ -175,6 +244,7 @@ class FirstFactorTest extends TestCase
         $session = $this->app['session']->driver();
         $session->start();
         $session->put($data);
+        $session->save();
         $this->app['request']->setLaravelSession($session);
 
         return $session;

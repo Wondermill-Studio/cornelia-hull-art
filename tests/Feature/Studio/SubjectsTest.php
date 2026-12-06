@@ -3,6 +3,7 @@
 namespace Tests\Feature\Studio;
 
 use App\Enums\ActivityAction;
+use App\Http\Middleware\ConfirmSubmissions;
 use App\Models\ActivityLogEntry;
 use App\Models\Artwork;
 use App\Models\Subject;
@@ -10,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\SubjectSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -234,6 +236,36 @@ class SubjectsTest extends TestCase
         $this->post(self::BASE.'/'.$this->subject('Whimsy')->id.'/restore')->assertRedirect();
         $this->assertCount(3, $this->names());
         $this->assertSame(1, ActivityLogEntry::query()->count(), 'only the removal is logged: restoring a subject that is showing changes nothing');
+    }
+
+    public function test_moving_removing_and_bringing_back_confirm_what_was_done(): void
+    {
+        // The screen shows "moved", "was removed" and "is back" only when
+        // the answer confirms it (ConfirmSubmissions, D-111).
+        $wildlife = $this->subject('Wildlife');
+
+        foreach ([
+            ['post', self::BASE."/{$wildlife->id}/move", ['direction' => 'up']],
+            ['delete', self::BASE."/{$wildlife->id}", []],
+            ['post', self::BASE."/{$wildlife->id}/restore", []],
+        ] as [$method, $url, $data]) {
+            $id = (string) Str::uuid();
+
+            $response = $this->withHeader(ConfirmSubmissions::HEADER, $id)
+                ->from('/studio/site-settings')
+                ->{$method}($url, $data)
+                ->assertRedirect('/studio/site-settings')
+                ->assertSessionHasNoErrors();
+
+            $this->assertSame($id, $response->getCookie(ConfirmSubmissions::COOKIE, decrypt: false)?->getValue(), "{$method} {$url}");
+        }
+
+        // A refused move is not confirmed.
+        $this->withHeader(ConfirmSubmissions::HEADER, (string) Str::uuid())
+            ->from('/studio/site-settings')
+            ->post(self::BASE."/{$wildlife->id}/move", ['direction' => 'sideways'])
+            ->assertSessionHasErrors('direction')
+            ->assertCookieMissing(ConfirmSubmissions::COOKIE);
     }
 
     public function test_an_editor_cannot_change_subjects(): void

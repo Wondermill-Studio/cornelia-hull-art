@@ -11,6 +11,7 @@ use App\Actions\Fortify\RedirectIfTwoFactorAuthenticatable;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Passkeys\DeletePasskey;
 use App\Actions\Passkeys\StorePasskey;
+use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasskeyLoginController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RecoveryCodeController;
@@ -41,6 +42,7 @@ use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
 use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\NewPasswordController as FortifyNewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController as FortifyPasswordResetLinkController;
 use Laravel\Fortify\Http\Controllers\RecoveryCodeController as FortifyRecoveryCodeController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
@@ -54,6 +56,8 @@ use Laravel\Passkeys\Passkeys;
 
 class FortifyServiceProvider extends ServiceProvider
 {
+    public const PASSKEYS_PER_IP_PER_MINUTE = 60;
+
     /**
      * Register any application services.
      */
@@ -94,6 +98,7 @@ class FortifyServiceProvider extends ServiceProvider
      * | GET /user/two-factor-secret-key            | Auth\TwoFactorSecretKeyController            | only while setting up                                  |
      * | GET /user/two-factor-qr-code               | Auth\TwoFactorQrCodeController               | only while setting up                                  |
      * | POST /forgot-password                      | Auth\PasswordResetLinkController             | same answer always; limits; sent after the response    |
+     * | POST /reset-password                       | Auth\NewPasswordController                   | limits per network address and per email address       |
      * | POST /user/two-factor-authentication       | Fortify\EnableTwoFactorAuthentication        | never replaces a confirmed app                         |
      * | POST /user/confirmed-two-factor-authentication | Fortify\ConfirmTwoFactorAuthentication   | first factor: RevokeAccess; log; codes shown once      |
      * | DELETE /user/two-factor-authentication     | Fortify\DisableTwoFactorAuthentication       | not the last factor; RevokeAccess; log                 |
@@ -109,6 +114,7 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->bind(FortifyTwoFactorSecretKeyController::class, TwoFactorSecretKeyController::class);
         $this->app->bind(FortifyTwoFactorQrCodeController::class, TwoFactorQrCodeController::class);
         $this->app->bind(FortifyPasswordResetLinkController::class, PasswordResetLinkController::class);
+        $this->app->bind(FortifyNewPasswordController::class, NewPasswordController::class);
         $this->app->bind(FortifyEnableTwoFactorAuthentication::class, EnableTwoFactorAuthentication::class);
         $this->app->bind(FortifyConfirmTwoFactorAuthentication::class, ConfirmTwoFactorAuthentication::class);
         $this->app->bind(FortifyDisableTwoFactorAuthentication::class, DisableTwoFactorAuthentication::class);
@@ -202,10 +208,17 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('emailed-links', fn (Request $request) => Limit::perMinute(60)->by('emailed-links|'.$request->ip()));
         RateLimiter::for('accept-invitation', fn (Request $request) => Limit::perMinute(10)->by('accept-invitation|'.$request->ip()));
 
+        // Ten a minute per credential (or session) and IP, as the package
+        // suggests; the credential id is chosen by the browser, so also
+        // sixty a minute per IP whatever it sends (the browser tests, all
+        // from one address, stay well under it).
         RateLimiter::for('passkeys', function (Request $request) {
-            return Limit::perMinute(10)->by(
-                ($request->input('credential.id') ?: $request->session()->getId()).'|'.$request->ip(),
-            );
+            return [
+                Limit::perMinute(10)->by(
+                    ($request->input('credential.id') ?: $request->session()->getId()).'|'.$request->ip(),
+                ),
+                Limit::perMinute(self::PASSKEYS_PER_IP_PER_MINUTE)->by('passkeys-ip|'.$request->ip()),
+            ];
         });
     }
 

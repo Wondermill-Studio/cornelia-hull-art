@@ -245,9 +245,20 @@ return [
     | instance, the array store in PHP tests). The store must support
     | atomic locks.
     |
-    | A request holds the lock for at most block_lock_seconds and waits at
-    | most block_wait_seconds; one that cannot get it in time is answered
-    | "try again" (App\Http\Middleware\StartSession), never half done.
+    | A request waits at most block_wait_seconds (10) for its turn; one that
+    | cannot get it in time is answered "try again"
+    | (App\Http\Middleware\StartSession), never half done.
+    |
+    | The lock lasts block_lock_seconds (30) and is let go as soon as the
+    | request ends. If a request were still running when it expired, the next
+    | one would start alongside it, and the protection would be gone. Emails
+    | are sent during the request, so the slowest request is one that waits
+    | on the mail server: each step of talking to it may take up to
+    | mail.mailers.smtp.timeout (MAIL_TIMEOUT, 5 seconds; config/mail.php).
+    | 30 seconds covers that with room to spare. Outside local development
+    | and the PHP tests the application does not start unless the lock
+    | outlasts both the wait and the mail timeout by a margin
+    | (App\Support\SecurityConfiguration).
     |
     */
 
@@ -255,7 +266,7 @@ return [
 
     'block_store' => env('SESSION_BLOCK_STORE'),
 
-    'block_lock_seconds' => 10,
+    'block_lock_seconds' => (int) env('SESSION_BLOCK_LOCK_SECONDS', 30),
 
     'block_wait_seconds' => 10,
 

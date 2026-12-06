@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Tests\Support\CarriesStoredSession;
 use Tests\Support\TwoFactorCodes;
 use Tests\TestCase;
 
@@ -28,7 +29,7 @@ use Tests\TestCase;
  */
 class RevocationTest extends TestCase
 {
-    use RefreshDatabase, TwoFactorCodes;
+    use CarriesStoredSession, RefreshDatabase, TwoFactorCodes;
 
     private const THEIR_SESSIONS = ['laptop', 'phone'];
 
@@ -167,7 +168,7 @@ class RevocationTest extends TestCase
 
         $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
         $this->postJson(route('two-factor.enable'))->assertOk();
-        $this->postJson(route('two-factor.confirm'), ['code' => $this->codeFor($user)])->assertOk();
+        $this->withStoredSession()->postJson(route('two-factor.confirm'), ['code' => $this->codeFor($user)])->assertOk();
         $this->patch(route('profile.update'), ['name' => 'New name'])->assertSessionHasNoErrors();
 
         $this->assertSame(1, TrustedDevice::query()->count());
@@ -182,6 +183,35 @@ class RevocationTest extends TestCase
         app(RevokeAccess::class)($user, RevocationReason::PasswordChanged, 'keep');
 
         $this->assertSame(['keep'], DB::table('sessions')->pluck('id')->all());
+    }
+
+    /**
+     * Called on its own (a new password, a password reset by email), not
+     * inside a change that already holds the person's row, RevokeAccess
+     * takes that lock itself before it deletes her sessions: the lock every
+     * change to her sign-in takes, always before her sessions'. Without it, a
+     * first factor being added at the same moment (FactorEnrolment) could
+     * keep a session this ended. The order of the queries is what can be
+     * checked in one process.
+     */
+    public function test_on_its_own_revoke_access_locks_her_row_before_it_ends_her_sessions(): void
+    {
+        $user = User::factory()->editor()->create();
+        $this->insertSessions($user, ['laptop']);
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            $queries[] = strtolower($query->sql);
+        });
+
+        app(RevokeAccess::class)($user, RevocationReason::PasswordReset, actor: $user);
+
+        $lock = collect($queries)->search(fn (string $sql): bool => str_contains($sql, 'from `users`') && str_contains($sql, 'for update'));
+        $delete = collect($queries)->search(fn (string $sql): bool => str_starts_with($sql, 'delete from `sessions`'));
+
+        $this->assertIsInt($delete, 'Her sessions were not deleted.');
+        $this->assertIsInt($lock, 'Her row was not locked.');
+        $this->assertLessThan($delete, $lock, 'Her sessions were deleted before her row was locked.');
     }
 
     /**

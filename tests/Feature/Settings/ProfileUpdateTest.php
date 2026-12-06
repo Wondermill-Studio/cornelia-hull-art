@@ -49,6 +49,26 @@ class ProfileUpdateTest extends TestCase
         $this->assertNull($user->pending_email);
     }
 
+    /**
+     * Security review B2: a name is saved on one line, as invitees' names
+     * are (PersonName), since it goes into emails.
+     */
+    public function test_the_name_is_saved_on_one_line(): void
+    {
+        $user = User::factory()->editor()->create();
+
+        $this->actingAs($user)
+            ->patch(route('profile.update'), ['name' => "  Cornelia\n===\u{2028}<b>Hull</b>\u{200B}\t "])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Cornelia === <b>Hull</b>', $user->fresh()?->name);
+
+        // Nothing but white space and invisible characters is no name.
+        $this->actingAs($user)
+            ->patch(route('profile.update'), ['name' => "\n\u{2029}\u{202E}\t"])
+            ->assertSessionHasErrors('name');
+        $this->assertSame('Cornelia === <b>Hull</b>', $user->fresh()?->name);
+    }
+
     public function test_email_is_stored_in_lowercase_so_the_user_can_still_log_in()
     {
         $user = User::factory()->editor()->create();

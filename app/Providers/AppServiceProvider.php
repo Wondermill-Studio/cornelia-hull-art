@@ -5,9 +5,11 @@ namespace App\Providers;
 use App\Http\Middleware\ConfirmSubmissions;
 use App\Http\Middleware\StartSession;
 use App\Notifications\PasswordResetEmail;
+use App\Support\SecurityConfiguration;
 use App\Support\SiteAddress;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Events\ResponsePrepared;
 use Illuminate\Session\SessionManager;
@@ -39,6 +41,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Refuses to serve with a setting that would quietly turn a
+        // protection off; other artisan commands only warn, so the
+        // configuration can still be put right.
+        SecurityConfiguration::enforce(
+            (string) $this->app->environment(),
+            $this->app->make(ConfigRepository::class),
+            $this->app->make(CacheFactory::class),
+            console: $this->app->runningInConsole(),
+            worker: $this->app->runningConsoleCommand(SecurityConfiguration::WORKER_COMMANDS),
+            warn: function (string $message): void {
+                fwrite(STDERR, PHP_EOL.'ERROR: '.$message.PHP_EOL.PHP_EOL);
+            },
+        );
+
         $this->configureDefaults();
 
         // The router prepares a route's answer first when its controller

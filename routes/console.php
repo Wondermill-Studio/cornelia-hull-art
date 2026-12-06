@@ -15,3 +15,7 @@ Artisan::command('inspire', function () {
 // days are over, set-up links that have expired, and invitations a week after
 // their link expired (each model's prunable()).
 Schedule::command('model:prune', ['--model' => [TrustedDevice::class, SetUpLink::class, Invitation::class]])->daily();
+
+// Cache rows whose time is up (sign-in and email counts), which the database
+// store deletes only when the same key is read again.
+Schedule::command('studio:prune-cache')->daily();

@@ -430,6 +430,44 @@ class InvitationsTest extends TestCase
         $this->assertSame(1, ActivityLogEntry::query()->where('action', ActivityAction::InvitationCancelled)->count());
     }
 
+    /**
+     * Security review B1: an invitation accepted meanwhile is neither
+     * cancelled nor sent again, and the page is told why in words. One
+     * cancelled already is answered as done when cancelled again, and is
+     * not sent again.
+     */
+    public function test_an_accepted_or_cancelled_invitation_is_answered_in_words(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $accepted = Invitation::query()->whereKey(app(InvitePerson::class)($owner, 'Ada', 'ada@example.com', UserRole::Editor)->getKey())->sole();
+        $accepted->forceFill(['accepted_at' => now(), 'token_hash' => null])->save();
+        $joined = Invitations::alreadyJoined($accepted);
+        $this->assertStringContainsString('Ada has already joined the studio', $joined);
+
+        foreach ([CancelInvitation::class, ResendInvitation::class] as $action) {
+            try {
+                app($action)($owner, $accepted);
+                $this->fail("{$action} answered an accepted invitation as done.");
+            } catch (ValidationException $refused) {
+                $this->assertSame([$joined], $refused->errors()['invitation']);
+            }
+        }
+        $this->assertNull($accepted->fresh()?->cancelled_at);
+
+        $cancelled = app(InvitePerson::class)($owner, 'Bea', 'bea@example.com', UserRole::Editor);
+        app(CancelInvitation::class)($owner, $cancelled);
+        app(CancelInvitation::class)($owner, $cancelled);
+        $this->assertSame(1, ActivityLogEntry::query()->where('action', ActivityAction::InvitationCancelled)->count());
+
+        try {
+            app(ResendInvitation::class)($owner, $cancelled);
+            $this->fail('A cancelled invitation was sent again.');
+        } catch (ValidationException $refused) {
+            $this->assertSame(['This invitation was cancelled, so it was not sent again.'], $refused->errors()['invitation']);
+        }
+        Notification::assertSentOnDemandTimes(InvitationToStudio::class, 2);
+    }
+
     public function test_an_address_taken_meanwhile_kills_the_invitation(): void
     {
         $link = $this->invite();

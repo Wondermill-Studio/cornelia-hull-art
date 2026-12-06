@@ -559,11 +559,10 @@ before staging is planned.
 ## Pending owner decisions
 
 Decisions the steward made that the owner may wish to overrule are
-`D-086` to `D-104` and `D-114` to `D-120` in the register. Of the last
-group, four carry a choice: the forty-a-day mail ceiling and whether
-studio mail counts toward it (`D-116`); deleting a used-up device rather
-than holding it (`D-114`); whether she is told when her reset links are
-used up; keeping names as typed (`D-119`).
+`D-086` to `D-104` in the register. The owner accepted checkpoint 4 and
+approved `D-114` to `D-120` on 5 December 2026 (`D-122`). The residual
+limits listed under "Not verified, or accepted, after the remediation"
+are to be revisited on staging and in the Phase 6 deployment review.
 
 1. **Hosting checks.** Run the steps in
    [hosting-verification.md](hosting-verification.md#2-how-to-check) and

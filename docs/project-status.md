@@ -19,7 +19,10 @@ started or blocked, something is verified, or a defect is found.
 | Next gate          | Phase 3 acceptance, which needs Cornelia's remote usability exercise (`D-079`)                                        |
 | Blocked on         | The photo pipeline and staging wait on the owner's [hosting checks](hosting-verification.md). Nothing else is blocked |
 
-Do not merge Phase 3 or start Phase 4 until the owner says so.
+Do not merge Phase 3 without the owner's say. The hosting checks no
+longer block local work (`D-123`): they gate staging, production and any
+claim about the host. Phase 4's public pages may be built locally on a
+branch of their own (`D-124`).
 
 ## Phase progress
 
@@ -50,7 +53,7 @@ except for the owner's observations of the host.
 | 3   | Studio shell                        | Done, reviewed; screens looked at by the steward at laptop, tablet and phone widths                                           |
 | 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main` |
 | 5   | Save mechanism                      | Done, reviewed. Proven on a page's title and intro before any large form uses it                                              |
-| 6   | Photo pipeline                      | Not started; waits on package 0                                                                                               |
+| 6   | Photo pipeline                      | In progress locally (`D-123`)                                                                                                 |
 | 7   | Artwork                             | Not started                                                                                                                   |
 | 8   | Prints                              | Not started                                                                                                                   |
 | 9   | Pages                               | Text half done, reviewed. Pictures in pages wait for package 6                                                                |

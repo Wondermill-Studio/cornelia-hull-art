@@ -678,6 +678,13 @@ into Doppler or the host's control panel by the owner's hand.
 
 ## 12. Work packages
 
+> **Amended 5 December 2026 (`D-123`).** Package 0 no longer comes before
+> packages 6 to 9 and 15. They are built against the local containers,
+> with every assumption about the host recorded in
+> [hosting-verification.md](../hosting-verification.md) and kept
+> configurable. Package 0 still gates package 14 and final acceptance of
+> anything that depends on the host.
+
 Each is bounded enough to delegate and review on its own. All land on one
 branch, `phase-3-studio-and-catalog`, and end in one pull request.
 

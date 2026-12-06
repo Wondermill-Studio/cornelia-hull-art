@@ -507,9 +507,9 @@ class PagePicturesTest extends TestCase
         $public = app(PhotoPublisher::class);
         $sizes = (array) $photo->sizes;
 
+        // Exactly these fields: no record number (no `photo`, no `id`).
         $this->assertSame([
             'type' => 'picture',
-            'photo' => $photo->id,
             'src' => $public->url($photo, 'gallery'),
             'srcset' => $public->url($photo, 'thumbnail').' '.$sizes['thumbnail']['width'].'w, '
                 .$public->url($photo, 'gallery').' '.$sizes['gallery']['width'].'w'
@@ -543,6 +543,32 @@ class PagePicturesTest extends TestCase
         $this->assertSame([['type' => 'text', 'html' => '<p>Words</p>']], $renderer->forSite($page->refresh()));
     }
 
+    public function test_text_written_past_the_model_is_cleaned_again_when_shown(): void
+    {
+        [$page, $photo] = $this->publishedPageWithPicture();
+        [, $foreign] = $this->publishedPageWithPicture('Another page\'s picture');
+        // Straight to the table, past the cast: an import, a restored backup.
+        DB::table('pages')->where('id', $page->id)->update(['body' => '<p>Words</p><script>steal()</script>'
+            .'<p><img src="x" onerror="steal()">Hi <a href="javascript:steal()">go</a></p>'
+            .'<figure data-photo="'.$foreign->id.'"></figure>'
+            .self::figure($photo->id)
+            .'<blockquote><figure data-photo="'.$photo->id.'" onmouseover="steal()"><img src="https://evil.test/a.jpg"></figure></blockquote>'
+            .'<p>End</p>']);
+
+        $renderer = app(PageBodyRenderer::class);
+
+        foreach (['site' => $renderer->forSite($page->refresh()), 'studio' => $renderer->forStudio($page)] as $where => $blocks) {
+            $this->assertSame(['text', 'picture', 'text'], array_column($blocks, 'type'), $where);
+            $this->assertSame('<p>Words</p><p>Hi <a rel="noopener noreferrer">go</a></p>', $blocks[0]['html'], $where);
+            $this->assertSame('<blockquote></blockquote><p>End</p>', $blocks[2]['html'], $where);
+            $shown = json_encode($blocks, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+
+            foreach (['script', 'steal', 'onerror', 'onmouseover', 'javascript:', 'evil.test', 'figure', (string) $foreign->public_token] as $harm) {
+                $this->assertStringNotContainsString($harm, $shown, "{$where}: {$harm}");
+            }
+        }
+    }
+
     public function test_the_studio_shows_pictures_through_its_private_routes_only(): void
     {
         $page = Page::factory()->create();
@@ -553,6 +579,7 @@ class PagePicturesTest extends TestCase
 
         $blocks = app(PageBodyRenderer::class)->forStudio($page->refresh());
         $this->assertSame('picture', $blocks[1]['type']);
+        $this->assertSame(['type', 'src', 'srcset', 'width', 'height', 'alt', 'caption'], array_keys($blocks[1]), 'The preview names no record either.');
         $this->assertStringContainsString("/studio/pages/{$page->id}/photos/{$photo->id}/sizes/", (string) $blocks[1]['srcset']);
         $this->assertStringNotContainsString($photo->refresh()->public_token, json_encode($blocks, JSON_THROW_ON_ERROR));
         $this->assertSame([], $this->publicFiles());

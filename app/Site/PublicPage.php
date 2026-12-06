@@ -4,6 +4,7 @@ namespace App\Site;
 
 use App\Models\Page;
 use App\Site\Views\LinkView;
+use App\Support\ReservedPaths;
 use Inertia\Inertia;
 use Inertia\Response;
 

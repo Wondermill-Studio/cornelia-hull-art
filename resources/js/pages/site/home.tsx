@@ -86,14 +86,20 @@ export default function Home({
                                     View the piece
                                 </MoreLink>
                             </div>
+                            {/*
+                             * Side by side from tablets up, as on the boards.
+                             * On a phone a column is about a third of 300px,
+                             * where a wide piece would be a sliver: there
+                             * the pieces stand one above the other, each the
+                             * full width, still whole and at its own shape.
+                             */}
                             <ul
                                 className={cn(
-                                    'grid items-end gap-4 sm:gap-7 lg:col-span-8',
-                                    featured.pieces.length === 1
-                                        ? 'grid-cols-1'
-                                        : featured.pieces.length === 2
-                                          ? 'grid-cols-2'
-                                          : 'grid-cols-3',
+                                    'grid grid-cols-1 items-end gap-6 sm:gap-7 lg:col-span-8',
+                                    featured.pieces.length === 2
+                                        ? 'sm:grid-cols-2'
+                                        : featured.pieces.length > 2 &&
+                                              'sm:grid-cols-3',
                                 )}
                             >
                                 {featured.pieces.map((piece, index) => (
@@ -108,14 +114,14 @@ export default function Home({
                                             <ArtworkImage
                                                 image={{
                                                     ...piece.image,
-                                                    sizes: '(min-width: 1024px) 22vw, 30vw',
+                                                    sizes: '(min-width: 1024px) 22vw, (min-width: 640px) 30vw, 90vw',
                                                 }}
                                                 loading={
                                                     index === 0
                                                         ? 'eager'
                                                         : 'lazy'
                                                 }
-                                                maxHeight="28rem"
+                                                maxHeight="min(28rem, 70svh)"
                                             />
                                         </SiteLink>
                                     </li>

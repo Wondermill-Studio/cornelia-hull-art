@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Site\PublicCatalog;
 use App\Site\PublicPage;
 use App\Site\PublicPresenter;
-use App\Site\ReservedPaths;
+use App\Support\ReservedPaths;
 use Illuminate\Http\Request;
 use Inertia\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -18,7 +18,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * that no other route answers, so it can never stand in front of the
  * studio, signing in, the styleguide, uploads or stored files. A page is
  * found only by a one-part address that is not reserved
- * (App\Site\ReservedPaths); everything else that reaches it is not found,
+ * (App\Support\ReservedPaths); everything else that reaches it is not found,
  * on the themed not-found page.
  *
  * Contact shows its words only: the form comes later (Phase 4 plan,

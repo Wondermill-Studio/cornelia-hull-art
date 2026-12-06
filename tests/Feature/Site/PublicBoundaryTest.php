@@ -10,6 +10,7 @@ use App\Models\Photograph;
 use App\Models\PrintOption;
 use App\Models\Subject;
 use App\Models\User;
+use App\Photos\PhotoPublisher;
 use App\Support\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -356,6 +357,131 @@ class PublicBoundaryTest extends TestCase
         // About and Contact are drafts with no words until she writes them.
         $this->get('/about')->assertNotFound();
         $this->get('/contact')->assertNotFound();
+    }
+
+    private static function figure(Photograph $photo): string
+    {
+        return '<figure data-photo="'.$photo->id.'"></figure>';
+    }
+
+    /**
+     * A published page whose saved text places a live picture, a staged one
+     * and one removed after the text was saved, with a fourth picture
+     * uploaded and never placed (D-133).
+     *
+     * @return array{page: Page, placed: Photograph, hidden: array<string, Photograph>}
+     */
+    private function pageWithPictures(): array
+    {
+        $page = Page::factory()->published()->create(['title' => 'Workshops', 'body' => '<p>Words</p>']);
+        $make = fn (string $alt, bool $staged = false) => Photograph::factory()->forPage($page)->ready()
+            ->create(['alt_text' => $alt, 'label' => null, 'state' => $staged ? PhotoState::Staged : PhotoState::Live]);
+
+        $placed = $make('A placed fox');
+        $staged = $make('STAGEDPAGEPICTUREMARKER', staged: true);
+        $removed = $make('REMOVEDPAGEPICTUREMARKER');
+        $unplaced = $make('UNPLACEDPAGEPICTUREMARKER');
+
+        // As if saved outside the editor: the text places all but one.
+        $page->refresh()->forceFill([
+            'body' => '<p>Before</p>'.self::figure($placed).'<p>Between</p>'.self::figure($staged).self::figure($removed).'<p>After</p>',
+        ])->saveQuietly();
+        $removed->delete();
+
+        return ['page' => $page->refresh(), 'placed' => $placed->refresh(), 'hidden' => [
+            'staged' => $staged->refresh(),
+            'removed' => $removed->refresh(),
+            'unplaced' => $unplaced->refresh(),
+        ]];
+    }
+
+    public function test_a_published_pages_placed_picture_appears_by_its_public_address_only(): void
+    {
+        ['page' => $page, 'placed' => $placed] = $this->pageWithPictures();
+
+        $response = $this->get('/'.$page->slug)->assertOk()->assertInertia(fn ($inertia) => $inertia
+            ->component('site/page')
+            ->where('page.body.0', ['type' => 'text', 'html' => '<p>Before</p>'])
+            ->where('page.body.1.type', 'picture')
+            ->where('page.body.1.alt', 'A placed fox')
+            ->where('page.body.1.width', 2400)
+            ->where('page.body.1.height', 1600)
+            ->where('page.body.2', ['type' => 'text', 'html' => '<p>Between</p>'])
+            ->where('page.body.3', ['type' => 'text', 'html' => '<p>After</p>'])
+            ->missing('page.body.4')
+        );
+
+        $picture = $response->viewData('page')['props']['page']['body'][1];
+        $prefix = '/storage/'.PhotoPublisher::directory().'/'.$placed->public_token.'/';
+
+        $this->assertStringContainsString($prefix.'gallery.webp', $picture['src']);
+
+        foreach (explode(', ', $picture['srcset']) as $candidate) {
+            $this->assertStringContainsString($prefix, $candidate);
+        }
+
+        $body = (string) $response->getContent()."\n".json_encode($response->viewData('page'), JSON_UNESCAPED_SLASHES);
+        $this->assertStringNotContainsString('/studio', $body);
+        $this->assertDoesNotMatchRegularExpression('#/sizes/(thumbnail|gallery|full)#', $body);
+        $this->assertStringNotContainsString($placed->source_path, $body);
+    }
+
+    public function test_a_staged_removed_or_unplaced_picture_never_appears_on_the_site(): void
+    {
+        ['page' => $page, 'hidden' => $hidden] = $this->pageWithPictures();
+        // About places the same kinds of picture; the home page's teaser
+        // shows its words only.
+        $about = Page::query()->where('slug', 'about')->firstOrFail();
+        $aboutPicture = Photograph::factory()->forPage($about)->ready()->create(['alt_text' => 'ABOUTPICTUREMARKER']);
+        $about->refresh()->forceFill(['intro' => 'About intro', 'body' => self::figure($aboutPicture).'<p>About words.</p>'])->save();
+        $about->refresh()->publish();
+
+        foreach (['/', '/'.$page->slug, '/about', '/gallery', '/no-such-page'] as $address) {
+            $response = $this->get($address);
+            $body = (string) $response->getContent()."\n".json_encode($response->viewData('page'), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+            foreach ($hidden as $what => $photo) {
+                $this->assertStringNotContainsString((string) $photo->public_token, $body, "The {$what} picture's address appears on {$address}");
+                $this->assertStringNotContainsString((string) $photo->alt_text, $body, "The {$what} picture's description appears on {$address}");
+                $this->assertStringNotContainsString('data-photo="'.$photo->id.'"', $body, "The {$what} picture appears on {$address}");
+            }
+        }
+
+        // The teaser is text: no picture, no markup.
+        $home = $this->get('/')->assertInertia(fn ($inertia) => $inertia
+            ->where('about.quote', 'About intro')
+            ->where('about.text', 'About words.')
+        );
+        $homeBody = (string) $home->getContent()."\n".json_encode($home->viewData('page'), JSON_UNESCAPED_SLASHES);
+        $this->assertStringNotContainsString((string) $aboutPicture->refresh()->public_token, $homeBody);
+        $this->assertStringNotContainsString('ABOUTPICTUREMARKER', $homeBody);
+        $this->assertStringNotContainsString('figure', (string) json_encode($home->viewData('page')['props']));
+
+        // On the About page itself, the picture is shown.
+        $this->get('/about')->assertInertia(fn ($inertia) => $inertia
+            ->where('page.body.0.type', 'picture')
+            ->where('page.body.0.alt', 'ABOUTPICTUREMARKER')
+        );
+    }
+
+    public function test_a_page_with_only_hidden_pictures_shows_its_words_only_and_a_draft_page_shows_none(): void
+    {
+        ['page' => $page, 'placed' => $placed] = $this->pageWithPictures();
+
+        $page->unpublish();
+        $response = $this->get('/'.$page->slug)->assertNotFound();
+        $this->assertStringNotContainsString((string) $placed->public_token, (string) $response->getContent());
+
+        $page->refresh()->publish();
+        $placed->delete();
+
+        $this->get('/'.$page->slug)->assertOk()->assertInertia(fn ($inertia) => $inertia
+            ->where('page.body', [
+                ['type' => 'text', 'html' => '<p>Before</p>'],
+                ['type' => 'text', 'html' => '<p>Between</p>'],
+                ['type' => 'text', 'html' => '<p>After</p>'],
+            ])
+        );
     }
 
     public function test_public_images_are_addresses_on_the_public_disk_only(): void

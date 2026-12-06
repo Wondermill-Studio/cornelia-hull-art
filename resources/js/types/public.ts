@@ -3,6 +3,7 @@
  * App\Site\PublicPage). A field that is not known is left out, never sent
  * empty, so every optional field here may be missing.
  */
+import type { RichTextBlock } from '@/components/rich-text/types';
 import type { ArtworkImageData, ArtworkStatus, SiteNavLink } from './site';
 
 /** A published photograph of a piece (App\Site\Views\ImageView). */
@@ -79,8 +80,12 @@ export type PublicPageContent = {
     slug: string;
     title: string;
     intro?: string;
-    /** Rich text, sanitized on the server when it was stored. */
-    body?: string;
+    /**
+     * The main text as blocks of text and pictures
+     * (App\Pages\PageBodyRenderer::forSite()): text sanitized when it was
+     * stored, pictures by their public addresses only.
+     */
+    body?: RichTextBlock[];
 };
 
 /** One gallery filter pill: a real address with its count. */

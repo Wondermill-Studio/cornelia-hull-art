@@ -7,11 +7,8 @@ use App\Models\Artwork;
 use App\Models\Page;
 use App\Models\User;
 use App\Site\PublicCatalog;
-use App\Site\ReservedPaths;
 use App\Support\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\Route as RouteDefinition;
-use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\Site\MakesPublicPieces;
 use Tests\TestCase;
@@ -340,26 +337,6 @@ class PublicSiteTest extends TestCase
         $this->get('/studio')->assertRedirect();
         $this->get('/login')->assertOk()->assertDontSee('Squatter');
         $this->get('/styleguide')->assertOk()->assertDontSee('Squatter');
-    }
-
-    public function test_every_route_of_the_application_is_reserved_from_pages(): void
-    {
-        $unreserved = [];
-
-        /** @var RouteDefinition $route */
-        foreach (Route::getRoutes() as $route) {
-            if ($route->isFallback || ! in_array('GET', $route->methods(), true)) {
-                continue;
-            }
-
-            $first = explode('/', trim($route->uri(), '/'))[0];
-
-            if ($first !== '' && ! ReservedPaths::isReserved($first)) {
-                $unreserved[] = $route->uri();
-            }
-        }
-
-        $this->assertSame([], $unreserved, 'Add the first part of these routes to App\Site\ReservedPaths.');
     }
 
     public function test_unknown_addresses_get_the_themed_not_found_page(): void

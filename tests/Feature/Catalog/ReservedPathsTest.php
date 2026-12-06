@@ -52,6 +52,19 @@ class ReservedPathsTest extends TestCase
         $this->assertFalse(ReservedPaths::contains('my-studio'));
     }
 
+    public function test_the_public_site_serves_a_page_only_from_an_address_that_could_be_one(): void
+    {
+        foreach (['about', 'contact', 'studio-2', 'my-studio', 'workshops-2027'] as $path) {
+            $this->assertTrue(ReservedPaths::couldBePage($path), $path);
+        }
+
+        // Reserved, files and folders the web server serves, and addresses
+        // not in the form a page's address takes.
+        foreach (['studio', 'gallery', 'artwork', 'storage', 'themes', 'placeholders', 'fonts', 'favicon.svg', 'index.php', 'About', 'about/more', '-about', 'about-', 'a--b', ''] as $path) {
+            $this->assertFalse(ReservedPaths::couldBePage($path), $path);
+        }
+    }
+
     public function test_a_page_titled_like_a_site_address_gets_a_numbered_address(): void
     {
         $this->assertSame('studio-2', Page::create(['title' => 'Studio'])->publish()->slug);

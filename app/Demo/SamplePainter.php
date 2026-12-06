@@ -2,9 +2,7 @@
 
 namespace App\Demo;
 
-use Imagick;
-use ImagickDraw;
-use ImagickPixel;
+use App\Photos\Conversion\ImageLibrary;
 use RuntimeException;
 
 /**
@@ -36,38 +34,27 @@ final class SamplePainter
      */
     public function paint(string $reference, int $width, int $height, string $format): string
     {
-        // ImageMagick's time limit (set by PhotoConverter for each
-        // conversion) counts from when it was last set, for the whole
-        // process: setting it again here, to the same value, starts the
-        // count afresh, as PhotoConverter does. Without this, painting in a
-        // process that converted a photograph over a minute ago (the test
-        // suite, a long run of samples) ends the process.
-        $seconds = (int) config('photos.conversion.time_seconds');
-
-        if ($seconds > 0 && defined(Imagick::class.'::RESOURCETYPE_TIME')) {
-            Imagick::setResourceLimit(Imagick::RESOURCETYPE_TIME, $seconds);
-        }
-
         mt_srand(crc32($reference));
         $palette = self::PALETTES[mt_rand(0, count(self::PALETTES) - 1)];
 
-        $image = new Imagick;
-        $image->newImage($width, $height, new ImagickPixel($palette['ground']));
+        // Through the one way into ImageMagick, which sets no time limit.
+        $image = ImageLibrary::open();
+        $image->newImage($width, $height, $palette['ground']);
 
-        $draw = new ImagickDraw;
+        $draw = ImageLibrary::drawing();
         $short = min($width, $height);
 
         // A soft band, a large "stone" and a few smaller shapes.
-        $draw->setFillColor(new ImagickPixel($palette['paints'][2]));
+        $draw->setFillColor($palette['paints'][2]);
         $draw->setFillOpacity(0.55);
         $draw->rectangle(0, (int) ($height * 0.62), $width, $height);
 
         $draw->setFillOpacity(1);
-        $draw->setFillColor(new ImagickPixel($palette['paints'][0]));
+        $draw->setFillColor($palette['paints'][0]);
         $draw->ellipse($width / 2, $height / 2, $width * 0.36, $height * 0.3, 0, 360);
 
         for ($i = 0; $i < 5; $i++) {
-            $draw->setFillColor(new ImagickPixel($palette['paints'][mt_rand(1, 3)]));
+            $draw->setFillColor($palette['paints'][mt_rand(1, 3)]);
             $radius = max(2, (int) ($short * mt_rand(4, 14) / 100));
             $x = mt_rand($radius, max($radius, $width - $radius));
             $y = mt_rand($radius, max($radius, $height - $radius));
@@ -85,7 +72,7 @@ final class SamplePainter
 
         // A frame along the edges: a picture cut short would lose it.
         $draw->setFillOpacity(0);
-        $draw->setStrokeColor(new ImagickPixel($palette['paints'][3]));
+        $draw->setStrokeColor($palette['paints'][3]);
         $draw->setStrokeWidth(max(2, (int) ($short / 60)));
         $draw->rectangle(1, 1, $width - 2, $height - 2);
 

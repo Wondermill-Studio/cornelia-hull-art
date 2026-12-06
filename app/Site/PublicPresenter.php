@@ -8,6 +8,7 @@ use App\Models\Page;
 use App\Models\Photograph;
 use App\Models\PrintOption;
 use App\Models\Subject;
+use App\Pages\PageBodyRenderer;
 use App\Photos\PhotoPublisher;
 use App\Site\Views\ImageView;
 use App\Site\Views\LinkView;
@@ -25,11 +26,15 @@ use App\Site\Views\PrintView;
  * shown (config site.show_prices).
  *
  * Every image address comes from PhotoPublisher::url(); a photograph it
- * gives no address for is not shown.
+ * gives no address for is not shown. A page's main text, pictures and
+ * all, comes from PageBodyRenderer::forSite(), which asks the same.
  */
 final class PublicPresenter
 {
-    public function __construct(private readonly PhotoPublisher $publisher) {}
+    public function __construct(
+        private readonly PhotoPublisher $publisher,
+        private readonly PageBodyRenderer $pageBody,
+    ) {}
 
     public static function showsPrices(): bool
     {
@@ -181,8 +186,28 @@ final class PublicPresenter
             slug: (string) $page->slug,
             title: $page->title,
             intro: self::text($page->intro),
-            body: self::richText($page->body),
+            body: $this->bodyBlocks($page),
         );
+    }
+
+    /**
+     * A page's main text through the one function that shows it on the site
+     * (PageBodyRenderer::forSite(), D-133), or null when it has neither
+     * words nor a public picture.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private function bodyBlocks(Page $page): ?array
+    {
+        $blocks = $this->pageBody->forSite($page);
+
+        foreach ($blocks as $block) {
+            if ($block['type'] !== 'text' || trim(strip_tags((string) $block['html'], '<img>')) !== '') {
+                return $blocks;
+            }
+        }
+
+        return null;
     }
 
     public static function pieceHref(string $slug): string

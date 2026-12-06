@@ -6,8 +6,16 @@ namespace App\Support;
  * The first parts of the site's own addresses, which a page's address must
  * never take: a page is served at `/{slug}`, so a page called "Studio" or
  * "Login" would otherwise hide the studio or the sign-in page, or be hidden
- * by them. Page::uniqueSlugFor() passes over these and adds a number
- * instead ("studio-2"), as it does for an address another page has.
+ * by them. The one list, used both ways:
+ *
+ * - Page::uniqueSlugFor() passes over these and adds a number instead
+ *   ("studio-2"), as it does for an address another page has (contains()).
+ * - The public site's fallback route (App\Http\Controllers\Site\
+ *   PageController), which no request for a real route reaches, serves a
+ *   page only from an address that could be one (couldBePage()). So a page
+ *   whose address is one of these, stored before the list had it, is never
+ *   served or linked, even where no route answers that exact address
+ *   (/artwork without a piece, /storage without a file).
  *
  * Pieces are served under `/artwork/{slug}`, their own folder, so their
  * addresses cannot collide with these and are not checked.
@@ -15,36 +23,50 @@ namespace App\Support;
  * `about` and `contact` are not here: they are her own pages' addresses.
  * tests/Feature/Catalog/ReservedPathsTest.php checks that the first part of
  * every address the application answers is in the list, so it cannot fall
- * behind the routes.
+ * behind the routes. Folders and files the web server serves from public/
+ * (themes, placeholders, fonts, icons) and names that common packages
+ * would take are listed by hand.
  */
 final class ReservedPaths
 {
+    /** @var list<string> */
     public const LIST = [
         '.well-known',
         '_inertia',
         'account',
         'api',
+        'apple-touch-icon.png',
         'artwork',
         'assets',
         'build',
         'e2e',
         'email',
         'favicon.ico',
+        'favicon.svg',
+        'fonts',
         'forgot-password',
         'gallery',
+        'horizon',
+        'index.php',
         'invitation',
         'link',
+        'livewire',
         'login',
         'logout',
         'passkeys',
+        'placeholders',
+        'pulse',
         'register',
         'reset-password',
         'robots.txt',
+        'sanctum',
         'set-up',
         'sitemap.xml',
         'storage',
         'studio',
         'styleguide',
+        'telescope',
+        'themes',
         'two-factor-challenge',
         'up',
         'uploads',
@@ -54,5 +76,15 @@ final class ReservedPaths
     public static function contains(string $slug): bool
     {
         return in_array(mb_strtolower(trim($slug, " \t\n\r\0\x0B/")), self::LIST, true);
+    }
+
+    /**
+     * Whether an address could be one of her pages: one part, in the form
+     * a page's address takes (lower-case words joined by hyphens), and not
+     * reserved.
+     */
+    public static function couldBePage(string $path): bool
+    {
+        return preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $path) === 1 && ! self::contains($path);
     }
 }

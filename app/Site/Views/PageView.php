@@ -12,7 +12,13 @@ final class PageView extends View
         public readonly string $slug,
         public readonly string $title,
         public readonly ?string $intro = null,
-        /** Rich text, cleaned when it was stored (App\Casts\CleanRichText). */
-        public readonly ?string $body = null,
+        /**
+         * The main text as blocks of text and pictures, from
+         * App\Pages\PageBodyRenderer::forSite() only: its pictures are those
+         * PhotoPublisher publishes, each by its public address.
+         *
+         * @var list<array<string, mixed>>|null
+         */
+        public readonly ?array $body = null,
     ) {}
 }

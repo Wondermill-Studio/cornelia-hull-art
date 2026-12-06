@@ -3,6 +3,7 @@
 namespace App\Photos\Conversion;
 
 use Imagick;
+use ImagickDraw;
 
 /**
  * The one way into ImageMagick. Every image is made by open(), and the
@@ -27,6 +28,15 @@ final class ImageLibrary
     public static function open(): Imagick
     {
         return new Imagick;
+    }
+
+    /**
+     * A new, empty set of drawing instructions, for an image from open().
+     * Only the sample pictures of `demo:artwork` draw (App\Demo\SamplePainter).
+     */
+    public static function drawing(): ImagickDraw
+    {
+        return new ImagickDraw;
     }
 
     /**

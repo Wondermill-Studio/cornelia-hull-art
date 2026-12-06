@@ -1,12 +1,13 @@
-import { RichTextContent } from '@/components/rich-text/rich-text-content';
+import { RichTextBlocks } from '@/components/rich-text/rich-text-blocks';
 import PublicLayout from '@/layouts/public-layout';
 import type { PublicPageContent, PublicPageProps } from '@/types';
 
 type PageProps = PublicPageProps & { page: PublicPageContent };
 
 /**
- * One of her published pages (About, Contact, or her own), from its stored
- * rich text. Contact shows its words only; there is no form yet.
+ * One of her published pages (About, Contact, or her own): its main text
+ * with its pictures, as App\Pages\PageBodyRenderer::forSite() gives it.
+ * Contact shows its words only; there is no form yet.
  */
 export default function Page({ site, meta, page }: PageProps) {
     return (
@@ -24,7 +25,10 @@ export default function Page({ site, meta, page }: PageProps) {
                     </p>
                 )}
                 {page.body && (
-                    <RichTextContent html={page.body} className="max-w-prose" />
+                    <RichTextBlocks
+                        blocks={page.body}
+                        className="max-w-prose"
+                    />
                 )}
             </article>
         </PublicLayout>

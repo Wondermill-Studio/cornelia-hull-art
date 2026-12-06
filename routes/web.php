@@ -25,5 +25,5 @@ require __DIR__.'/studio.php';
 // Her pages (/about, /contact, /{slug}) and the themed "not found" for every
 // other address. A fallback route is matched only after every other route,
 // whatever the order they were registered in, so it never stands in front
-// of the studio, signing in, uploads or stored files (App\Site\ReservedPaths).
+// of the studio, signing in, uploads or stored files (App\Support\ReservedPaths).
 Route::fallback(PageController::class)->middleware('themed')->name('page');

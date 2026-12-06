@@ -6,7 +6,6 @@ use App\Actions\Photos\StagedPhotos;
 use App\Enums\ActivityAction;
 use App\Enums\Availability;
 use App\Enums\ListingStatus;
-use App\Enums\PhotoState;
 use App\Http\Controllers\Controller;
 use App\Models\Artwork;
 use App\Models\Category;
@@ -213,25 +212,7 @@ class ArtworkController extends Controller
             $request,
             $artwork,
             $this->form,
-            function (Artwork $artwork, int $version) use ($staged): void {
-                $waiting = Photograph::query()->of($artwork)->where('state', PhotoState::Staged)->exists()
-                    || Photograph::query()->of($artwork)->whereNotNull('replaced_by_id')->exists();
-
-                if (! $waiting) {
-                    return;
-                }
-
-                $staged->discard($artwork);
-
-                // As PhotoOwnerChange does: the version and time only, under
-                // the row lock the transition already holds.
-                $artwork->newQuery()->whereKey($artwork->getKey())->update([
-                    'lock_version' => DB::raw('`lock_version` + 1'),
-                    'updated_at' => now(),
-                ]);
-                $artwork->setAttribute('lock_version', $version + 1);
-                $artwork->syncOriginalAttribute('lock_version');
-            },
+            fn (Artwork $artwork, int $version) => $staged->discardWaiting($artwork, $version),
         );
     }
 

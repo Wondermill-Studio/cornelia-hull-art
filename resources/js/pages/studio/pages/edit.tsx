@@ -1,11 +1,15 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, ChevronDown, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { RICH_TEXT_PRESETS } from '@/components/rich-text/features';
 import { LazyRichTextEditor } from '@/components/rich-text/lazy-rich-text-editor';
-import { RichTextContent } from '@/components/rich-text/rich-text-content';
-import type { RichTextFeature } from '@/components/rich-text/types';
+import { RichTextBlocks } from '@/components/rich-text/rich-text-blocks';
+import type {
+    RichTextBlock,
+    RichTextFeature,
+    RichTextPictures,
+} from '@/components/rich-text/types';
 import {
     ActionBar,
     Field,
@@ -19,6 +23,12 @@ import {
     RecordSaverDialogs,
     SaveProblemNotice,
 } from '@/components/studio/record-saver-dialogs';
+import { usePagePictures } from '@/components/studio/pages/page-pictures';
+import type { PageValues } from '@/components/studio/pages/page-pictures';
+import {
+    AddPictureDialog,
+    PicturesField,
+} from '@/components/studio/pages/pictures-field';
 import { Button } from '@/components/ui/button';
 import {
     Collapsible,
@@ -31,6 +41,7 @@ import type { ActionResult } from '@/lib/saving/save-queue';
 import type { RecordState } from '@/lib/saving/transport';
 import { cn } from '@/lib/utils';
 import {
+    discard as discardWaiting,
     index,
     moveToTrash,
     publish,
@@ -38,14 +49,6 @@ import {
     save,
     unpublish,
 } from '@/routes/studio/pages';
-
-type PageValues = {
-    title: string;
-    intro: string;
-    /** Rich text (HTML). */
-    body: string;
-    meta_description: string;
-};
 
 type Props = {
     page: RecordState<PageValues> & { id: number; isSystem: boolean };
@@ -55,9 +58,10 @@ type Props = {
         intro: number;
         body: number;
         metaDescription: number;
+        /** What a picture shows, at most this many characters. */
+        altText: number;
+        photoBytes: number;
     };
-    /** Page::PICTURES_IN_BODY: whether the main text may hold pictures. */
-    pictures: boolean;
 };
 
 /** Where each field's message leads. */
@@ -66,18 +70,19 @@ const FIELD_IDS: Record<keyof PageValues, string> = {
     intro: 'page-intro',
     body: 'page-body',
     meta_description: 'page-meta-description',
+    pictures: 'page-pictures',
+    removed_pictures: 'page-pictures',
 };
 
 /**
- * The main text's formatting. Until the photo pipeline (work package 6)
- * stores pictures, the Picture control is left out altogether: the server
- * drops pictures from a page's main text (Page::PICTURES_IN_BODY), so the
- * editor must not offer or keep them. Package 6 turns `pictures` on there
- * and adds `onImageUpload` to the editor below.
+ * The main text's formatting. Pictures are the page's own photographs,
+ * placed by number (`picture`), never pictures by address (`image`): the
+ * server keeps only those (App\Support\PictureNodes).
  */
-const TEXT_ONLY: readonly RichTextFeature[] = RICH_TEXT_PRESETS.default.filter(
-    (feature) => feature !== 'image',
-);
+const MAIN_TEXT: readonly RichTextFeature[] = [
+    ...RICH_TEXT_PRESETS.default.filter((feature) => feature !== 'image'),
+    'picture',
+];
 
 const TEXTAREA_CLASS = cn(
     'w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none placeholder:text-muted-foreground',
@@ -116,13 +121,21 @@ function refusal(result: ActionResult, fallback: string): string {
  * their own, never a side effect of saving. "How it will look" shows what is
  * saved, through the same renderer the site uses.
  */
-export default function EditPage({ page, limits, pictures }: Props) {
+export default function EditPage({ page, limits }: Props) {
+    const { auth } = usePage().props;
     const saver = useRecordSaver<PageValues>({
         record: { type: 'page', id: page.id },
         noun: 'page',
         initial: page,
         saveUrl: save.url(page.id),
         modeFor: (record) => (record.status === 'draft' ? 'auto' : 'manual'),
+        // Leaving with changes discarded drops pictures added meanwhile too.
+        discardUrl: discardWaiting.url(page.id),
+    });
+    const pictures = usePagePictures({
+        saver,
+        pageId: page.id,
+        userId: auth.user.id,
     });
     const [message, setMessage] = useState<string | null>(null);
     const [working, setWorking] = useState(false);
@@ -160,9 +173,32 @@ export default function EditPage({ page, limits, pictures }: Props) {
         });
     };
 
-    const fieldErrors = (Object.keys(FIELD_IDS) as Array<keyof PageValues>)
+    /** Each message: the field, its words, where it leads. */
+    const fieldErrors: Array<[string, string, string]> = (
+        Object.keys(FIELD_IDS) as Array<keyof PageValues>
+    )
         .filter((field) => errors[field])
-        .map((field) => [field, errors[field]] as const);
+        .map((field) => [field, errors[field] as string, FIELD_IDS[field]]);
+
+    // Each picture's own message leads to its description.
+    values.pictures.forEach((picture, index) => {
+        const text = errors[`pictures.${index}.alt_text`];
+
+        if (text) {
+            fieldErrors.push([
+                `pictures.${index}`,
+                `Picture ${index + 1}: ${text}`,
+                `picture-${picture.id}-alt`,
+            ]);
+        }
+    });
+
+    const focusId = (id: string) =>
+        window.requestAnimationFrame(() => {
+            const element = document.getElementById(id);
+            element?.focus({ preventScroll: true });
+            element?.scrollIntoView({ block: 'center' });
+        });
 
     const run = async (url: string, fallback: string) => {
         setWorking(true);
@@ -192,11 +228,27 @@ export default function EditPage({ page, limits, pictures }: Props) {
         }
     };
 
-    const discard = () => {
+    /** Back to what is on the site, here and there: added pictures go too. */
+    const discard = async () => {
         const discarded = saver.discard();
         setMessage(null);
+        pictures.uploads.forgetFinishedUploads();
+        const result = await saver.action(discardWaiting.url(page.id));
+
+        if (!result.ok) {
+            setMessage(
+                refusal(
+                    result,
+                    'Your changes were put back here, but pictures you added may still be waiting.',
+                ),
+            );
+
+            return;
+        }
+
         showUndoMessage({
-            message: 'Your changes were discarded.',
+            message:
+                'Your changes were discarded. The page on the site is as it was.',
             undoLabel: 'Bring them back',
             onUndo: () => saver.setValues(discarded),
         });
@@ -326,10 +378,17 @@ export default function EditPage({ page, limits, pictures }: Props) {
 
                     <MainTextField
                         value={values.body}
-                        onChange={(html) => saver.set('body', html)}
+                        onChange={pictures.setBody}
                         error={errors.body}
                         maxLength={limits.body}
+                        pictures={pictures.editorPictures}
+                    />
+
+                    <PicturesField
+                        saver={saver}
                         pictures={pictures}
+                        onSite={onSite}
+                        altMax={limits.altText}
                     />
 
                     <Collapsible open={showMore} onOpenChange={setMoreOpen}>
@@ -395,13 +454,20 @@ export default function EditPage({ page, limits, pictures }: Props) {
                         </p>
                         {fieldErrors.length > 0 && (
                             <ul className="list-disc space-y-1 pl-6 text-base">
-                                {fieldErrors.map(([field, text]) => (
+                                {fieldErrors.map(([field, text, id]) => (
                                     <li key={field}>
                                         <a
-                                            href={`#${FIELD_IDS[field]}`}
+                                            href={`#${id}`}
                                             onClick={(event) => {
                                                 event.preventDefault();
-                                                focusField(field);
+
+                                                if (field in FIELD_IDS) {
+                                                    focusField(
+                                                        field as keyof PageValues,
+                                                    );
+                                                } else {
+                                                    focusId(id);
+                                                }
                                             }}
                                             className="rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                                         >
@@ -432,7 +498,7 @@ export default function EditPage({ page, limits, pictures }: Props) {
                                 variant="outline"
                                 size="lg"
                                 disabled={!saver.canDiscard}
-                                onClick={discard}
+                                onClick={() => void discard()}
                             >
                                 Discard changes
                             </Button>
@@ -457,10 +523,12 @@ export default function EditPage({ page, limits, pictures }: Props) {
                 </ActionBar>
             </form>
 
+            <AddPictureDialog pictures={pictures} altMax={limits.altText} />
+
             <Preview
                 title={title}
                 intro={stored.intro}
-                body={stored.body}
+                blocks={(record as { preview?: RichTextBlock[] }).preview ?? []}
                 note={
                     onSite
                         ? saver.dirty
@@ -534,7 +602,7 @@ function MainTextField({
     onChange: (html: string) => void;
     error?: string;
     maxLength: number;
-    pictures: boolean;
+    pictures: RichTextPictures;
 }) {
     const id = FIELD_IDS.body;
 
@@ -555,7 +623,7 @@ function MainTextField({
             </p>
             <p id={`${id}-hint`} className="text-base text-muted-foreground">
                 The rest of the page. Use the buttons above the text for
-                headings, bold, lists, quotes and links.
+                headings, bold, lists, quotes, links and pictures.
             </p>
             {error && (
                 <p
@@ -569,7 +637,8 @@ function MainTextField({
                 id={id}
                 value={value}
                 onChange={onChange}
-                features={pictures ? 'default' : TEXT_ONLY}
+                features={MAIN_TEXT}
+                pictures={pictures}
                 maxLength={maxLength}
                 minHeight="20rem"
                 aria-labelledby={`${id}-label`}
@@ -583,19 +652,21 @@ function MainTextField({
 }
 
 /**
- * "How it will look": the saved page through RichTextContent, the read-only
- * renderer the public site uses. Only stored text, which the server has
+ * "How it will look": the saved page through RichTextBlocks, the read-only
+ * renderer the public site uses, from the blocks the server made of the
+ * stored text (App\Pages\PageBodyRenderer::forStudio: its pictures through
+ * the studio's private addresses). Only stored text, which the server has
  * cleaned, is ever shown here.
  */
 function Preview({
     title,
     intro,
-    body,
+    blocks,
     note,
 }: {
     title: string;
     intro: string;
-    body: string;
+    blocks: RichTextBlock[];
     note: string;
 }) {
     return (
@@ -614,9 +685,9 @@ function Preview({
                 {intro && (
                     <p className="mt-4 text-lg whitespace-pre-line">{intro}</p>
                 )}
-                {body ? (
-                    <RichTextContent
-                        html={body}
+                {blocks.length > 0 ? (
+                    <RichTextBlocks
+                        blocks={blocks}
                         className="mt-6"
                         data-slot="page-preview-body"
                     />

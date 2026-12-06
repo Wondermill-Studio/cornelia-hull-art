@@ -1,0 +1,392 @@
+import type { Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+import type { ImageFile, StoredPhoto } from './artwork-support';
+import { drawnImage, heicFile } from './artwork-support';
+import { signedInAs, test } from './auth';
+import { createPage, editUrl, storedPage, uniqueTitle } from './saving';
+import type { StoredPage } from './saving';
+import { settle, watchForProblems } from './support';
+
+/**
+ * Pictures in a page's main text (work package 9): added with the editor's
+ * Picture button, sent through the photo pipeline, placed in the text by
+ * number, described below it; on a draft they save themselves, on a page on
+ * the site they are private until Save changes; taken out, they wait under
+ * Removed pictures and can be put back. The e2e instance has a queue worker,
+ * so the sizes are really made.
+ *
+ * Each test makes its own page under a name of its own; every image is drawn
+ * on the spot (artwork-support.ts).
+ */
+test.use({ storageState: signedInAs('editor') });
+test.describe.configure({ timeout: 120_000 });
+
+type PageWithPhotos = StoredPage & { photos: StoredPhoto[] };
+
+function desktopOnly(projectName: string): void {
+    test.skip(projectName !== 'desktop', 'behaviour, not layout');
+}
+
+async function stored(
+    request: Parameters<typeof storedPage>[0],
+    id: number,
+): Promise<PageWithPhotos> {
+    return (await storedPage(request, id)) as PageWithPhotos;
+}
+
+function mainText(page: Page) {
+    return page.getByRole('textbox', { name: 'Main text' });
+}
+
+function pictureRows(page: Page) {
+    return page.locator('[data-slot="page-picture"]');
+}
+
+function saveState(page: Page) {
+    return page.locator('[data-slot="save-state"]');
+}
+
+async function openPageEditor(page: Page, id: number): Promise<void> {
+    await page.goto(editUrl(id));
+    await expect(
+        page.getByRole('toolbar', { name: 'Text formatting' }),
+    ).toBeVisible();
+}
+
+async function waitForSaved(page: Page): Promise<void> {
+    await expect(saveState(page)).toHaveAttribute('data-status', 'saved', {
+        timeout: 20_000,
+    });
+}
+
+/** Picture, above the text; the file and what it shows; Add the picture. */
+async function addPicture(
+    page: Page,
+    file: ImageFile,
+    alt: string,
+): Promise<void> {
+    await mainText(page).click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page
+        .getByRole('toolbar', { name: 'Text formatting' })
+        .getByRole('button', { name: 'Picture', exact: true })
+        .click();
+    const dialog = page.getByRole('dialog', { name: 'Add a picture' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('The picture', { exact: true }).setInputFiles(file);
+    await dialog
+        .getByRole('textbox', { name: 'What the picture shows' })
+        .fill(alt);
+    await dialog.getByRole('button', { name: 'Add the picture' }).click();
+    await expect(dialog).toHaveCount(0);
+}
+
+/** Every picture listed has arrived and has its sizes. */
+async function waitUntilPrepared(page: Page, count: number): Promise<void> {
+    await expect(pictureRows(page)).toHaveCount(count, { timeout: 30_000 });
+    await expect(page.locator('[data-slot="upload-tile"]')).toHaveCount(0);
+    await expect(page.locator('[data-slot="photo-preparing"]')).toHaveCount(0, {
+        timeout: 60_000,
+    });
+}
+
+function figure(id: number): string {
+    return `<figure data-photo="${id}"></figure>`;
+}
+
+test('a picture added to a draft is in the text, saves itself and is there after a reload', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const created = await createPage(request, {
+        title: uniqueTitle(testInfo, 'Draft with a picture'),
+        body: '<p>Before the picture.</p>',
+    });
+
+    await openPageEditor(page, created.id);
+    await addPicture(
+        page,
+        await drawnImage(page, { seed: 901, width: 360, height: 480 }),
+        'A drawn circle on green',
+    );
+    await waitUntilPrepared(page, 1);
+
+    // In the text, whole, at its own shape (taller than wide).
+    const placed = mainText(page).locator('[data-slot="rich-text-picture"]');
+    await expect(placed).toHaveCount(1);
+    const image = placed.locator('img');
+    await expect(image).toBeVisible();
+    const box = await image.boundingBox();
+    expect(box && box.height > box.width).toBe(true);
+    expect(
+        await image.evaluate(
+            (element: HTMLImageElement) =>
+                Math.abs(
+                    element.naturalWidth / element.naturalHeight -
+                        element.clientWidth / element.clientHeight,
+                ) < 0.02,
+        ),
+        'shown at its own proportions',
+    ).toBe(true);
+
+    await waitForSaved(page);
+    let row = await stored(request, created.id);
+    expect(row.photos).toHaveLength(1);
+    const photo = row.photos[0];
+    expect(photo.state).toBe('live');
+    expect(photo.alt_text).toBe('A drawn circle on green');
+    expect(row.body).toBe('<p>Before the picture.</p>' + figure(photo.id));
+    // Stored by number: no address of any kind.
+    expect(row.body).not.toMatch(/src|https?:|\/\/|storage|studio/);
+
+    // A draft is not on the site, and nor is its picture.
+    expect(
+        (await request.get(photo.public_thumbnail)).status(),
+    ).toBeGreaterThanOrEqual(400);
+
+    await page.reload();
+    await expect(
+        mainText(page).locator('[data-slot="rich-text-picture"] img'),
+    ).toBeVisible();
+    await expect(pictureRows(page)).toHaveCount(1);
+    await expect(
+        pictureRows(page).getByRole('textbox', {
+            name: 'What the picture shows',
+        }),
+    ).toHaveValue('A drawn circle on green');
+    // How it will look: the picture through the studio's own address.
+    await expect(
+        page.locator('[data-slot="page-preview-body"] figure img'),
+    ).toHaveAttribute('src', /\/studio\/pages\/\d+\/photos\/\d+\/sizes\//);
+
+    row = await stored(request, created.id);
+    expect(row.body).toBe('<p>Before the picture.</p>' + figure(photo.id));
+    expect(problems).toEqual([]);
+});
+
+test('a picture added to a page on the site is not public until Save changes', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const created = await createPage(request, {
+        title: uniqueTitle(testInfo, 'On the site with a picture'),
+        body: '<p>Words on the site.</p>',
+        status: 'published',
+    });
+
+    await openPageEditor(page, created.id);
+    await addPicture(
+        page,
+        await drawnImage(page, { seed: 902 }),
+        'A drawn circle on blue',
+    );
+    await waitUntilPrepared(page, 1);
+    await expect(pictureRows(page).first()).toContainText(
+        'Not on the site until you save',
+    );
+    await expect(saveState(page)).toHaveAttribute('data-status', 'unsaved');
+
+    let row = await stored(request, created.id);
+    expect(row.photos).toHaveLength(1);
+    expect(row.photos[0].state).toBe('staged');
+    expect(row.body).toBe('<p>Words on the site.</p>');
+    const address = row.photos[0].public_thumbnail;
+    // Not there (the web server answers 403 or 404 for a missing file).
+    expect((await request.get(address)).status()).toBeGreaterThanOrEqual(400);
+
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await waitForSaved(page);
+    await expect(pictureRows(page).first()).not.toContainText(
+        'Not on the site until you save',
+    );
+
+    row = await stored(request, created.id);
+    expect(row.photos[0].state).toBe('live');
+    expect(row.photos[0].alt_text).toBe('A drawn circle on blue');
+    expect(row.body).toBe(
+        '<p>Words on the site.</p>' + figure(row.photos[0].id),
+    );
+    expect((await request.get(address)).status()).toBe(200);
+    expect(problems).toEqual([]);
+});
+
+test('Discard changes on a page on the site lets a new picture go', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const created = await createPage(request, {
+        title: uniqueTitle(testInfo, 'Discard a picture'),
+        body: '<p>Words on the site.</p>',
+        status: 'published',
+    });
+
+    await openPageEditor(page, created.id);
+    await addPicture(page, await drawnImage(page, { seed: 903 }), 'A circle');
+    await waitUntilPrepared(page, 1);
+    await page.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(pictureRows(page)).toHaveCount(0);
+    await expect(
+        mainText(page).locator('[data-slot="rich-text-picture"]'),
+    ).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: 'Removed pictures (1)' }),
+    ).toBeVisible();
+
+    await expect
+        .poll(
+            async () => (await stored(request, created.id)).photos[0]?.removed,
+        )
+        .toBe(true);
+    expect((await stored(request, created.id)).body).toBe(
+        '<p>Words on the site.</p>',
+    );
+    expect(problems).toEqual([]);
+});
+
+test('a picture removed from the text waits under Removed pictures and can be put back', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const created = await createPage(request, {
+        title: uniqueTitle(testInfo, 'Remove a picture'),
+        body: '<p>Some words.</p>',
+    });
+
+    await openPageEditor(page, created.id);
+    await addPicture(page, await drawnImage(page, { seed: 904 }), 'A circle');
+    await waitUntilPrepared(page, 1);
+    await waitForSaved(page);
+    const id = (await stored(request, created.id)).photos[0].id;
+
+    await page.getByRole('button', { name: 'Remove Picture 1' }).click();
+    await expect(pictureRows(page)).toHaveCount(0);
+    await expect(
+        mainText(page).locator('[data-slot="rich-text-picture"]'),
+    ).toHaveCount(0);
+    await waitForSaved(page);
+
+    let row = await stored(request, created.id);
+    expect(row.body).toBe('<p>Some words.</p>');
+    expect(row.photos[0].removed).toBe(true);
+
+    await page.getByRole('button', { name: 'Removed pictures (1)' }).click();
+    await page.getByRole('button', { name: 'Put back A circle' }).click();
+    await expect(pictureRows(page)).toHaveCount(1);
+    await expect(
+        mainText(page).locator('[data-slot="rich-text-picture"] img'),
+    ).toBeVisible();
+    await waitForSaved(page);
+
+    row = await stored(request, created.id);
+    expect(row.body).toBe('<p>Some words.</p>' + figure(id));
+    expect(row.photos[0].removed).toBe(false);
+    expect(row.photos[0].alt_text).toBe('A circle');
+    expect(problems).toEqual([]);
+});
+
+test('a HEIC picture is refused with advice, and nothing goes into the text', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page, {
+        expected: [
+            { status: 415, path: '/uploads/photos' },
+            { status: 422, path: '/uploads/photos' },
+        ],
+    });
+    const created = await createPage(request, {
+        title: uniqueTitle(testInfo, 'HEIC picture'),
+        body: '<p>Some words.</p>',
+    });
+
+    await openPageEditor(page, created.id);
+    await addPicture(page, heicFile(), 'A photo from a phone');
+    const tile = page.locator('[data-slot="upload-tile"]');
+    await expect(tile).toHaveAttribute('data-status', 'refused', {
+        timeout: 20_000,
+    });
+    await expect(tile.getByRole('alert')).toContainText('This is a HEIC photo');
+    await expect(tile.getByRole('alert')).toContainText('Most compatible');
+    await expect(
+        mainText(page).locator('[data-slot="rich-text-picture"]'),
+    ).toHaveCount(0);
+
+    await tile.getByRole('button', { name: 'OK' }).click();
+    await expect(tile).toHaveCount(0);
+
+    const row = await stored(request, created.id);
+    expect(row.photos).toHaveLength(0);
+    expect(row.body).toBe('<p>Some words.</p>');
+    expect(problems).toEqual([]);
+});
+
+test('the page editor with a picture fits the screen', async ({
+    page,
+    request,
+}, testInfo) => {
+    const problems = watchForProblems(page);
+    const created = await createPage(request, {
+        title: uniqueTitle(testInfo, 'Picture fit'),
+        body: '<h2>Workshops</h2><p>Paint a stone with me.</p>',
+    });
+
+    await openPageEditor(page, created.id);
+    await addPicture(
+        page,
+        await drawnImage(page, { seed: 905, width: 1200, height: 800 }),
+        'A drawn circle, wide',
+    );
+    await waitUntilPrepared(page, 1);
+    await waitForSaved(page);
+    await page.reload();
+    await expect(
+        mainText(page).locator('[data-slot="rich-text-picture"] img'),
+    ).toBeVisible();
+    await settle(page);
+
+    const overflow = await page.evaluate(
+        () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+    );
+    expect(overflow, 'no horizontal overflow').toBeLessThanOrEqual(0);
+
+    // The picture is never wider than the writing area, and whole.
+    const image = mainText(page).locator('[data-slot="rich-text-picture"] img');
+    const fits = await image.evaluate((element: HTMLImageElement) => {
+        const area = element.closest('[role="textbox"]') as HTMLElement;
+
+        return {
+            inside:
+                element.getBoundingClientRect().width <=
+                area.getBoundingClientRect().width,
+            proportions: Math.abs(
+                element.naturalWidth / element.naturalHeight -
+                    element.clientWidth / element.clientHeight,
+            ),
+        };
+    });
+    expect(fits.inside).toBe(true);
+    expect(fits.proportions).toBeLessThan(0.02);
+
+    await page.screenshot({
+        path: testInfo.outputPath(`page-pictures-${testInfo.project.name}.png`),
+        fullPage: true,
+    });
+    await pictureRows(page).first().scrollIntoViewIfNeeded();
+    await page.screenshot({
+        path: testInfo.outputPath(
+            `page-pictures-list-${testInfo.project.name}.png`,
+        ),
+    });
+    expect(problems).toEqual([]);
+});

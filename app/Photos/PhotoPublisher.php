@@ -6,6 +6,7 @@ use App\Models\Artwork;
 use App\Models\Contracts\HasPhotographs;
 use App\Models\Page;
 use App\Models\Photograph;
+use App\Support\PictureNodes;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -21,10 +22,11 @@ use RuntimeException;
  *
  * A photograph is public exactly when all of these hold: its piece (or page)
  * is on the site and not in the trash; the photograph is live, neither
- * staged nor removed; and its sizes exist (plan section 6). Then copies of
- * its sizes sit on the public disk at `{public_directory}/{token}/{size}.webp`,
- * where `token` is a random 128-bit name stored on the photograph. Otherwise
- * no file of it is there.
+ * staged nor removed; its sizes exist (plan section 6); and, for a page's
+ * picture, the page's saved main text places it (App\Support\PictureNodes).
+ * Then copies of its sizes sit on the public disk at
+ * `{public_directory}/{token}/{size}.webp`, where `token` is a random
+ * 128-bit name stored on the photograph. Otherwise no file of it is there.
  *
  * sync() brings one photograph into line with that rule, under a lock on
  * its row and from a fresh read, so two changes landing at once (the sizes
@@ -107,7 +109,13 @@ final class PhotoPublisher
 
         $owner = $photo->owner();
 
-        return $owner !== null && $owner->isOnSite();
+        if ($owner === null || ! $owner->isOnSite()) {
+            return false;
+        }
+
+        // A page shows only the pictures its saved text places: one added
+        // and never placed, or taken out, is never public.
+        return ! $owner instanceof Page || in_array($photo->id, PictureNodes::ids($owner->body), true);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Tests\Unit\Photos;
 
 use App\Photos\Color\IccProfile;
+use App\Photos\Conversion\ImageLibrary;
 use Imagick;
 use ImagickPixel;
 use PHPUnit\Framework\TestCase;
@@ -93,7 +94,7 @@ class IccProfileTest extends TestCase
      */
     private function patch(array $rgb): Imagick
     {
-        $image = new Imagick;
+        $image = ImageLibrary::open();
         $image->newImage(4, 4, new ImagickPixel(sprintf('rgb(%d,%d,%d)', ...$rgb)));
         $image->setImageFormat('png');
 

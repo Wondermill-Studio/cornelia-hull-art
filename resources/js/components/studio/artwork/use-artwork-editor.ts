@@ -1,12 +1,12 @@
 import { router, usePage } from '@inertiajs/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { usePhotoUploads } from '@/components/studio/photos/use-photo-uploads';
+import type { UploadTask as Task } from '@/components/studio/photos/use-photo-uploads';
 import { showUndoMessage } from '@/components/studio/undo-message';
 import { useRecordSaver } from '@/hooks/use-record-saver';
-import type { StudioPhoto, UploadResult } from '@/lib/photos/upload';
-import { uploadPhoto } from '@/lib/photos/upload';
+import type { StudioPhoto } from '@/lib/photos/upload';
 import type { ActionResult } from '@/lib/saving/save-queue';
-import { USER_HEADER, xsrfToken } from '@/lib/saving/transport';
 import { ACTION_NOT_CONFIRMED, submission } from '@/lib/submission';
 import {
     archive,
@@ -48,21 +48,7 @@ function takeHandedOffFiles(): File[] {
 }
 
 /** One file on its way to the piece. */
-export type UploadTask = {
-    key: string;
-    file: File;
-    /** The browser's own picture of the file, shown at once. */
-    preview: string | null;
-    /** Kept across retries, so the server never stores it twice. */
-    uploadId: string | null;
-    /** For Replace: the photograph this one takes the place of. */
-    replaces: number | null;
-    status: 'waiting' | 'sending' | 'refused' | 'failed' | 'cancelled';
-    /** 0 to 1. */
-    progress: number;
-    /** In her words; for a refusal, the server's. */
-    message: string | null;
-};
+export type UploadTask = Task;
 
 export type DuplicateQuestion = { photoId: number; question: string };
 
@@ -73,32 +59,6 @@ export type Missing = {
     field: ArtworkField;
     targetId: string;
 };
-
-const SIZES_IN_PROGRESS = ['pending', 'regenerating'];
-
-function rank(photo: StudioPhoto): number {
-    return SIZES_IN_PROGRESS.includes(photo.sizes_state) ? 0 : 1;
-}
-
-function newKey(): string {
-    return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
-
-/** Headers for the studio's own JSON requests (the photo routes). */
-function studioHeaders(userId: number): Record<string, string> {
-    const headers: Record<string, string> = {
-        Accept: 'application/json',
-        'X-Requested-With': 'XMLHttpRequest',
-        [USER_HEADER]: String(userId),
-    };
-    const token = xsrfToken();
-
-    if (token) {
-        headers['X-XSRF-TOKEN'] = token;
-    }
-
-    return headers;
-}
 
 function refusal(result: ActionResult, fallback: string): string {
     if (result.ok) {
@@ -118,29 +78,6 @@ function refusal(result: ActionResult, fallback: string): string {
             return 'Your latest changes are not saved yet, so nothing else was done.';
         default:
             return fallback;
-    }
-}
-
-function uploadMessage(result: UploadResult): string {
-    switch (result.kind) {
-        case 'refused':
-        case 'not-allowed':
-            return (
-                result.message ||
-                'The studio did not take this photo. Try another copy of it.'
-            );
-        case 'signed-out':
-            return 'You were signed out, so this photo was not added. Sign in again, then press Try again.';
-        case 'other-user':
-            return 'Someone else is signed in on this computer now, so this photo was not added.';
-        case 'cancelled':
-            return 'You stopped sending this photo.';
-        case 'mismatch':
-            return 'This photo did not arrive as it was sent. Press Try again.';
-        case 'failed':
-            return 'This photo has not arrived yet: the studio could not be reached. Press Try again.';
-        default:
-            return '';
     }
 }
 
@@ -172,210 +109,75 @@ export function useArtworkEditor(piece: PieceProps) {
     const status = record.status;
     const onSite = status === 'published';
 
-    // ---- Photographs: what the server says about each -----------------
+    // ---- Photographs: uploads, and what the server says about each -----
 
-    const [fresh, setFresh] = useState<Record<number, StudioPhoto>>({});
-    const [previews, setPreviews] = useState<Record<number, string>>({});
-    const previewsRef = useRef<string[]>([]);
-
-    const known = useMemo(() => {
-        const map = new Map<number, StudioPhoto>();
-        const details = record.photo_details;
-
-        for (const photo of [
-            ...(details?.removed ?? []),
-            ...(details?.photos ?? []),
-        ]) {
-            map.set(photo.id, photo);
-        }
-
-        for (const photo of Object.values(fresh)) {
-            const stored = map.get(photo.id);
-
-            if (!stored || rank(photo) > rank(stored)) {
-                map.set(photo.id, {
-                    ...photo,
-                    // Where it stands comes from the stored record.
-                    standing: stored?.standing ?? photo.standing,
-                });
-            }
-        }
-
-        return map;
-    }, [record.photo_details, fresh]);
-
-    const detailOf = useCallback(
-        (id: number): StudioPhoto | null => known.get(id) ?? null,
-        [known],
-    );
-
-    // ---- Uploads ---------------------------------------------------------
-
-    const [uploads, setUploads] = useState<UploadTask[]>([]);
-    const controllers = useRef(new Map<string, AbortController>());
     const [duplicate, setDuplicate] = useState<DuplicateQuestion | null>(null);
 
-    const updateTask = (key: string, change: Partial<UploadTask>) =>
-        setUploads((tasks) =>
-            tasks.map((task) =>
-                task.key === key ? { ...task, ...change } : task,
-            ),
-        );
-
-    const addFiles = useCallback(
-        (files: File[], replaces: number | null = null) => {
-            const tasks = files.map<UploadTask>((file) => {
-                const preview = URL.createObjectURL(file);
-                previewsRef.current.push(preview);
-
-                return {
-                    key: newKey(),
-                    file,
-                    preview,
-                    uploadId: null,
-                    replaces,
-                    status: 'waiting',
-                    progress: 0,
-                    message: null,
-                };
-            });
-
-            setUploads((current) => [...current, ...tasks]);
-        },
-        [],
-    );
-
-    const joinPiece = useCallback(
-        (photo: StudioPhoto, task: UploadTask) => {
-            setFresh((current) => ({ ...current, [photo.id]: photo }));
-
-            if (task.preview) {
-                setPreviews((current) => ({
-                    ...current,
-                    [photo.id]: task.preview as string,
-                }));
+    /** A photograph that arrived joins the list, or takes the place it replaces. */
+    const joinPiece = (photo: StudioPhoto, task: UploadTask) => {
+        saver.setValues((current) => {
+            if (current.photos.some((item) => item.id === photo.id)) {
+                return current;
             }
 
-            saver.setValues((current) => {
-                if (current.photos.some((item) => item.id === photo.id)) {
-                    return current;
-                }
+            const replacing =
+                task.replaces !== null
+                    ? current.photos.findIndex(
+                          (item) => item.id === task.replaces,
+                      )
+                    : -1;
 
-                const replacing =
-                    task.replaces !== null
-                        ? current.photos.findIndex(
-                              (item) => item.id === task.replaces,
-                          )
-                        : -1;
+            if (replacing >= 0) {
+                const old = current.photos[replacing];
+                const photos = [...current.photos];
+                photos[replacing] = {
+                    id: photo.id,
+                    label: old.label,
+                    alt_text: old.alt_text,
+                    replaces: old.id,
+                };
 
-                if (replacing >= 0) {
-                    const old = current.photos[replacing];
-                    const photos = [...current.photos];
-                    photos[replacing] = {
+                return { ...current, photos };
+            }
+
+            return {
+                ...current,
+                photos: [
+                    ...current.photos,
+                    {
                         id: photo.id,
-                        label: old.label,
-                        alt_text: old.alt_text,
-                        replaces: old.id,
-                    };
-
-                    return { ...current, photos };
-                }
-
-                return {
-                    ...current,
-                    photos: [
-                        ...current.photos,
-                        {
-                            id: photo.id,
-                            label: photo.label ?? '',
-                            alt_text: photo.alt_text ?? '',
-                            replaces: null,
-                        },
-                    ],
-                };
-            });
-        },
-        [saver],
-    );
-
-    const sending = uploads.find((task) => task.status === 'sending');
-    const next = uploads.find((task) => task.status === 'waiting');
-
-    // One file at a time, in the order chosen.
-    useEffect(() => {
-        if (sending || !next) {
-            return;
-        }
-
-        const task = next;
-        const controller = new AbortController();
-        controllers.current.set(task.key, controller);
-        updateTask(task.key, { status: 'sending', progress: 0, message: null });
-
-        void uploadPhoto({
-            photosUrl: photosIndex.url(piece.id),
-            userId,
-            file: task.file,
-            uploadId: task.uploadId ?? undefined,
-            signal: controller.signal,
-            onProgress: ({ sent, total }) =>
-                updateTask(task.key, {
-                    progress: total > 0 ? sent / total : 0,
-                }),
-        }).then((result) => {
-            controllers.current.delete(task.key);
-
-            if (result.kind === 'stored') {
-                setUploads((tasks) =>
-                    tasks.filter((other) => other.key !== task.key),
-                );
-                joinPiece(result.photo, task);
-
-                if (!result.replayed && result.duplicates.length > 0) {
-                    setDuplicate({
-                        photoId: result.photo.id,
-                        question:
-                            result.duplicateQuestion ??
-                            'This piece already has this photo. Keep both?',
-                    });
-                }
-
-                return;
-            }
-
-            updateTask(task.key, {
-                uploadId: result.uploadId,
-                status:
-                    result.kind === 'refused' || result.kind === 'not-allowed'
-                        ? 'refused'
-                        : result.kind === 'cancelled'
-                          ? 'cancelled'
-                          : 'failed',
-                message: uploadMessage(result),
-            });
+                        label: photo.label ?? '',
+                        alt_text: photo.alt_text ?? '',
+                        replaces: null,
+                    },
+                ],
+            };
         });
-        // Starts the next file whenever the one before has finished.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sending?.key, next?.key]);
-
-    const cancelUpload = (key: string) => {
-        const controller = controllers.current.get(key);
-
-        if (controller) {
-            controller.abort();
-        } else {
-            updateTask(key, {
-                status: 'cancelled',
-                message: uploadMessage({ kind: 'cancelled' }),
-            });
-        }
     };
 
-    const retryUpload = (key: string) =>
-        updateTask(key, { status: 'waiting', message: null, progress: 0 });
+    const photos = usePhotoUploads<null>({
+        photosUrl: photosIndex.url(piece.id),
+        userId,
+        noun: 'photo',
+        details: record.photo_details,
+        watching: values.photos.map((item) => item.id),
+        tryAgainUrl: (id) => tryAgain.url({ artwork: piece.id, photo: id }),
+        onStored: (photo, task, result) => {
+            joinPiece(photo, task);
 
-    const dismissUpload = (key: string) =>
-        setUploads((tasks) => tasks.filter((task) => task.key !== key));
+            if (!result.replayed && result.duplicates.length > 0) {
+                setDuplicate({
+                    photoId: photo.id,
+                    question:
+                        result.duplicateQuestion ??
+                        'This piece already has this photo. Keep both?',
+                });
+            }
+        },
+    });
+
+    const { known, detailOf, previews, uploads, addFiles, busyUploads } =
+        photos;
 
     // Files chosen before the piece existed (the wizard's first step).
     useEffect(() => {
@@ -385,124 +187,6 @@ export function useArtworkEditor(piece: PieceProps) {
             addFiles(files);
         }
     }, [addFiles]);
-
-    useEffect(
-        () => () => {
-            controllers.current.forEach((controller) => controller.abort());
-            previewsRef.current.forEach((url) => URL.revokeObjectURL(url));
-        },
-        [],
-    );
-
-    // ---- Sizes being made: ask until they are ready --------------------
-
-    const preparing = useMemo(() => {
-        const ids = new Set<number>([
-            ...values.photos.map((item) => item.id),
-            ...(record.photo_details?.photos ?? []).map((photo) => photo.id),
-        ]);
-
-        return [...ids].filter((id) => {
-            const photo = known.get(id);
-
-            return (
-                photo !== undefined &&
-                photo.standing !== 'removed' &&
-                SIZES_IN_PROGRESS.includes(photo.sizes_state)
-            );
-        });
-    }, [values.photos, record.photo_details, known]);
-
-    const preparingKey = preparing.join(',');
-
-    useEffect(() => {
-        if (preparingKey === '') {
-            return;
-        }
-
-        let stopped = false;
-        let delay = 1500;
-        let timer = 0;
-
-        const ask = async () => {
-            for (const id of preparingKey.split(',').map(Number)) {
-                const photo = known.get(id);
-
-                if (!photo || stopped) {
-                    continue;
-                }
-
-                try {
-                    const response = await fetch(photo.status_url, {
-                        headers: studioHeaders(userId),
-                        credentials: 'same-origin',
-                        redirect: 'manual',
-                        cache: 'no-store',
-                    });
-
-                    if (response.ok) {
-                        const body = (await response.json()) as {
-                            photo?: StudioPhoto;
-                        };
-
-                        if (body.photo && !stopped) {
-                            const answer = body.photo;
-                            setFresh((current) => ({
-                                ...current,
-                                [answer.id]: answer,
-                            }));
-                        }
-                    }
-                } catch {
-                    // Asked again on the next round.
-                }
-            }
-
-            if (!stopped) {
-                delay = Math.min(delay * 1.5, 8000);
-                timer = window.setTimeout(() => void ask(), delay);
-            }
-        };
-
-        timer = window.setTimeout(() => void ask(), delay);
-
-        return () => {
-            stopped = true;
-            window.clearTimeout(timer);
-        };
-        // Restarted only when the set of photos being prepared changes.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [preparingKey]);
-
-    const tryAgainSizes = async (id: number) => {
-        try {
-            const response = await fetch(
-                tryAgain.url({ artwork: piece.id, photo: id }),
-                {
-                    method: 'POST',
-                    headers: studioHeaders(userId),
-                    credentials: 'same-origin',
-                    redirect: 'manual',
-                },
-            );
-            const body = (await response.json().catch(() => null)) as {
-                photo?: StudioPhoto;
-                message?: string;
-            } | null;
-
-            if (response.ok && body?.photo) {
-                const answer = body.photo;
-                setFresh((current) => ({ ...current, [answer.id]: answer }));
-                toast.success('The photo is being prepared again.');
-            } else {
-                toast.error(
-                    body?.message ?? 'That did not work. Please try again.',
-                );
-            }
-        } catch {
-            toast.error('The studio could not be reached. Please try again.');
-        }
-    };
 
     // ---- Arranging photographs -------------------------------------------
 
@@ -665,10 +349,6 @@ export function useArtworkEditor(piece: PieceProps) {
 
     // ---- What is missing before it can go on the site ------------------
 
-    const busyUploads = uploads.filter(
-        (task) => task.status === 'waiting' || task.status === 'sending',
-    ).length;
-
     const missing: Missing[] = [];
 
     if (busyUploads > 0) {
@@ -820,12 +500,7 @@ export function useArtworkEditor(piece: PieceProps) {
     const discardChanges = async () => {
         const discarded = saver.discard();
         setMessage(null);
-        setUploads((tasks) =>
-            tasks.filter(
-                (task) =>
-                    task.status === 'sending' || task.status === 'waiting',
-            ),
-        );
+        photos.forgetFinishedUploads();
         const result = await saver.action(discard.url(piece.id));
 
         if (!result.ok) {
@@ -932,10 +607,11 @@ export function useArtworkEditor(piece: PieceProps) {
         previews,
         uploads,
         addFiles,
-        cancelUpload,
-        retryUpload,
-        dismissUpload,
-        tryAgainSizes,
+        uploadControls: photos.controls,
+        cancelUpload: photos.cancelUpload,
+        retryUpload: photos.retryUpload,
+        dismissUpload: photos.dismissUpload,
+        tryAgainSizes: photos.tryAgainSizes,
         duplicate,
         answerDuplicate: (keepBoth: boolean) => {
             if (duplicate && !keepBoth) {

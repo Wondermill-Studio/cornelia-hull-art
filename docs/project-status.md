@@ -56,7 +56,7 @@ except for the owner's observations of the host.
 | 6   | Photo pipeline                      | Built locally and independently reviewed; findings fixed (`D-125` to `D-128`). Nothing verified on the host                   |
 | 7   | Artwork                             | Built: list, editor, wizard, drafts, staged edits, trash (`D-129`). Browser-tested; independent review still to come          |
 | 8   | Prints                              | Built inside Selling, with package 7                                                                                          |
-| 9   | Pages                               | Text half done, reviewed. Pictures in pages wait for package 6                                                                |
+| 9   | Pages                               | Done, including pictures in the text (`D-133`). The pictures half is not yet independently reviewed                           |
 | 10  | Site settings                       | Done, reviewed                                                                                                                |
 | 11  | People                              | Built, independently reviewed, findings fixed (D-102 to D-104)                                                                |
 | 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101)                                                                |
@@ -213,6 +213,13 @@ except for the owner's observations of the host.
   "Discard" on leaving always reaches the server (if not, the photographs
   show next time as added but not saved). Browser tests add pieces to the
   shared instance, so specs find seeded pieces by name.
+- **Pictures in pages.** In the browser: a picture added to a draft
+  survives a reload; on a page on the site its public address answers
+  only after Save. **Not verified:** dragging a picture within the text;
+  Replace in the browser; a screen reader on the picture. **Known:**
+  leaving while a picture is still sending leaves it on the page but not
+  in the text, listed as such; a page picture added twice is not
+  questioned as a duplicate.
 - Two preloaded font weights are unused on some pages (Instrument Sans
   600 on sign-in, Cormorant 600 on the Alpine dusk home).
 - **Plain-language review (`D-113`).** Every sign-in, security, People

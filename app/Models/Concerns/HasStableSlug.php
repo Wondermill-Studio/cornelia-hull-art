@@ -10,7 +10,8 @@ use LogicException;
  * A public address that is made once and never changes, so no link ever breaks.
  *
  * - uniqueSlugFor() makes a slug from a title and keeps it unique, counting
- *   trashed rows too (the database index does).
+ *   trashed rows too (the database index does), and passes over addresses
+ *   the model reserves (slugIsReserved()).
  * - A slug that has a value cannot be changed afterwards.
  * - By default a missing slug is filled in when the row is created. A model
  *   that makes its slug later (Artwork, on first publication) returns false
@@ -54,11 +55,20 @@ trait HasStableSlug
 
         $slug = $base;
 
-        for ($suffix = 2; in_array($slug, $taken, true); $suffix++) {
+        for ($suffix = 2; in_array($slug, $taken, true) || static::slugIsReserved($slug); $suffix++) {
             $slug = "{$base}-{$suffix}";
         }
 
         return $slug;
+    }
+
+    /**
+     * Whether an address is kept for something else, so a number is added
+     * instead, as for an address another row has (pages: App\Support\ReservedPaths).
+     */
+    protected static function slugIsReserved(string $slug): bool
+    {
+        return false;
     }
 
     /**

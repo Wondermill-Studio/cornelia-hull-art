@@ -26,29 +26,57 @@ final class RichText
     private static array $sanitizers = [];
 
     /**
-     * @param  bool  $pictures  Whether `img` is kept. Off for text that has
-     *                          no pictures yet (page bodies until the photo
-     *                          pipeline; see Page::PICTURES_IN_BODY).
+     * @param  bool  $pictures  Whether `img` is kept (pictures by address,
+     *                          for text that has no photographs of its own).
+     * @param  list<int>|null  $photos  Pictures placed by photograph number
+     *                                  (PictureNodes): the numbers this text
+     *                                  may place; any other is removed. Null:
+     *                                  none are kept (the default).
      */
-    public static function clean(?string $html, bool $pictures = true): string
+    public static function clean(?string $html, bool $pictures = true, ?array $photos = null): string
     {
         if ($html === null || trim($html) === '') {
             return '';
         }
 
-        return self::sanitizer($pictures)->sanitize($html);
+        if ($photos === null) {
+            return self::sanitizer($pictures, false)->sanitize($html);
+        }
+
+        return PictureNodes::keep(self::sanitizer($pictures, true)->sanitize($html), $photos);
     }
 
-    private static function sanitizer(bool $pictures): HtmlSanitizerInterface
+    /**
+     * The photographs a text asks to place (PictureNodes), read the way
+     * clean() reads them, before deciding whether it may.
+     *
+     * @return list<int>
+     */
+    public static function photoIds(?string $html): array
     {
-        $key = $pictures ? 'pictures' : 'text';
+        if ($html === null || ! str_contains(strtolower($html), '<figure')) {
+            return [];
+        }
 
-        return self::$sanitizers[$key] ??= new HtmlSanitizer(self::config($pictures));
+        return PictureNodes::ids(PictureNodes::keep(self::sanitizer(false, true)->sanitize($html), null));
     }
 
-    private static function config(bool $pictures): HtmlSanitizerConfig
+    private static function sanitizer(bool $pictures, bool $photos): HtmlSanitizerInterface
+    {
+        $key = ($pictures ? 'pictures' : 'text').($photos ? '+photos' : '');
+
+        return self::$sanitizers[$key] ??= new HtmlSanitizer(self::config($pictures, $photos));
+    }
+
+    private static function config(bool $pictures, bool $photos): HtmlSanitizerConfig
     {
         $config = self::textConfig();
+
+        if ($photos) {
+            // Only the photograph's number; PictureNodes::keep() checks the
+            // rest (one empty figure, at the top level, of an allowed number).
+            $config = $config->allowElement('figure', ['data-photo']);
+        }
 
         return $pictures
             ? $config

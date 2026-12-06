@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Photos;
 
+use App\Photos\Conversion\ImageLibrary;
 use Imagick;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Photos\SyntheticPhotos;
@@ -10,7 +11,7 @@ use Tests\Support\Photos\SyntheticPhotos;
  * The sample photographs can still be drawn long after the converter last
  * set ImageMagick's time limit in the same process (the limit counts from
  * when it was set, for the whole process), as happens late in a full test
- * run. Without the restart in SyntheticPhotos this ends PHP with
+ * run. Without the restart in ImageLibrary::open() this ends PHP with
  * "time limit exceeded".
  */
 class SyntheticPhotosTest extends TestCase
@@ -28,7 +29,7 @@ class SyntheticPhotosTest extends TestCase
             // As PhotoConverter::applyLimits() leaves it, but shorter, and
             // then a conversion: the count starts with the first image.
             Imagick::setResourceLimit(Imagick::RESOURCETYPE_TIME, 1);
-            $converted = new Imagick;
+            $converted = ImageLibrary::open();
             $converted->newImage(8, 8, 'white');
             $converted->resizeImage(4, 4, Imagick::FILTER_LANCZOS, 1);
             $converted->clear();

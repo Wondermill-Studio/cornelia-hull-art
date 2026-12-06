@@ -94,9 +94,9 @@ return [
      * resource limits, which are separate from PHP's memory_limit). Beyond
      * `memory_bytes` ImageMagick moves pixels to memory-mapped files, then
      * to disk, up to `disk_bytes`. A limit above the host's ImageMagick
-     * policy is lowered to the policy. `time_seconds` must stay below the
-     * job's timeout (below), so the library gives up with a reason before
-     * the worker kills the job without one. `area_pixels`, `width_pixels`
+     * policy is lowered to the policy. No time limit is given to the
+     * library: its clock runs for the whole process, not per image. The
+     * job's timeout (below) bounds a conversion. `area_pixels`, `width_pixels`
      * and `height_pixels` bound the image the library will hold, whatever
      * the file's header claimed: beyond the width or height it refuses
      * ("too big"); beyond the area it moves pixels out of memory.
@@ -108,7 +108,6 @@ return [
         'memory_bytes' => (int) env('PHOTOS_CONVERSION_MEMORY_BYTES', 256 * 1024 * 1024),
         'map_bytes' => (int) env('PHOTOS_CONVERSION_MAP_BYTES', 512 * 1024 * 1024),
         'disk_bytes' => (int) env('PHOTOS_CONVERSION_DISK_BYTES', 1024 * 1024 * 1024),
-        'time_seconds' => (int) env('PHOTOS_CONVERSION_TIME_SECONDS', 60),
         'threads' => (int) env('PHOTOS_CONVERSION_THREADS', 1),
     ],
 

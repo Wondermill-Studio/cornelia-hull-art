@@ -35,6 +35,20 @@ final class SyntheticPhotos
         }
     }
 
+    /**
+     * ImageMagick's time limit counts from when it was last set, for the
+     * whole process. PhotoConverter sets it before each conversion; a
+     * sample drawn here long after the last conversion in a test run would
+     * otherwise be stopped as over time, which ends the run. Setting the
+     * same limit again starts the count afresh and changes nothing else.
+     */
+    private static function restartImageMagickClock(): void
+    {
+        if (defined(Imagick::class.'::RESOURCETYPE_TIME')) {
+            Imagick::setResourceLimit(Imagick::RESOURCETYPE_TIME, Imagick::getResourceLimit(Imagick::RESOURCETYPE_TIME));
+        }
+    }
+
     public function cleanUp(): void
     {
         foreach (glob($this->directory.'/*') ?: [] as $file) {
@@ -47,6 +61,7 @@ final class SyntheticPhotos
     /** An upright picture of the given size, as an Imagick image. */
     public function picture(int $width, int $height, string $ground = 'white'): Imagick
     {
+        self::restartImageMagickClock();
         $image = new Imagick;
         $image->newImage($width, $height, new ImagickPixel($ground));
         $block = max(1, intdiv(min($width, $height), 4));
@@ -135,6 +150,7 @@ final class SyntheticPhotos
      */
     public function jpegWithProfile(string $profile, array $rgb = self::PATCH, int $width = 300, int $height = 200): string
     {
+        self::restartImageMagickClock();
         $image = new Imagick;
         $image->newImage($width, $height, new ImagickPixel(sprintf('rgb(%d,%d,%d)', ...$rgb)));
         $image->profileImage('icc', $profile);

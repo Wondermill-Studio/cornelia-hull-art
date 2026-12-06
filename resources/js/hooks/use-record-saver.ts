@@ -52,6 +52,12 @@ export type RecordSaverOptions<V extends Values> = {
     initial: RecordState<V>;
     saveUrl: string;
     modeFor: (record: RecordState<V>) => SaveMode;
+    /**
+     * Where the server forgets what the editor held back for Save, if
+     * anything (a piece's staged photographs). When she leaves with
+     * "Discard changes", this is asked too, as an action of the queue.
+     */
+    discardUrl?: string;
 };
 
 export type RecordSaver<V extends Values> = SaverSnapshot<V> & {
@@ -118,7 +124,7 @@ export function useRecordSaver<V extends Values>(
 
     useReconnect(queue);
 
-    const leave = useLeaveGuard(queue);
+    const leave = useLeaveGuard(queue, options.discardUrl);
 
     // Names who is expected back, so the tab can tell when someone else
     // signed in there instead (pages/auth/signed-in-again.tsx).
@@ -229,7 +235,10 @@ function useReconnect<V extends Values>(queue: Queue<V>): void {
  * Forward between studio screens, and closing or reloading the tab (there
  * only the browser's own question can be asked).
  */
-function useLeaveGuard<V extends Values>(queue: Queue<V>): LeaveRequest | null {
+function useLeaveGuard<V extends Values>(
+    queue: Queue<V>,
+    discardUrl?: string,
+): LeaveRequest | null {
     const [request, setRequest] = useState<LeaveRequest | null>(null);
 
     useEffect(() => {
@@ -268,6 +277,13 @@ function useLeaveGuard<V extends Values>(queue: Queue<V>): LeaveRequest | null {
                     kind: 'discard',
                     leave: () => {
                         queue.discard();
+
+                        if (discardUrl) {
+                            // Sent before the screen is left; its answer
+                            // is not waited for.
+                            void queue.action(discardUrl);
+                        }
+
                         go();
                     },
                     stay,
@@ -341,7 +357,7 @@ function useLeaveGuard<V extends Values>(queue: Queue<V>): LeaveRequest | null {
             offHistory();
             window.removeEventListener('beforeunload', onBeforeUnload);
         };
-    }, [queue]);
+    }, [queue, discardUrl]);
 
     return request;
 }

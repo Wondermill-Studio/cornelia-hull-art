@@ -82,6 +82,15 @@ class StudioRouteAccessTest extends TestCase
         'studio.people.enable' => ['person' => 'disabled person'],
         'studio.people.reset-two-factor' => ['person' => 'person'],
         'studio.people.set-up-link' => ['person' => 'person without a second factor'],
+        'studio.artwork.edit' => ['artwork' => 'artwork'],
+        'studio.artwork.wizard' => ['artwork' => 'artwork'],
+        'studio.artwork.save' => ['artwork' => 'artwork'],
+        'studio.artwork.publish' => ['artwork' => 'artwork'],
+        'studio.artwork.unpublish' => ['artwork' => 'artwork'],
+        'studio.artwork.archive' => ['artwork' => 'artwork'],
+        'studio.artwork.discard' => ['artwork' => 'artwork'],
+        'studio.artwork.move-to-trash' => ['artwork' => 'artwork'],
+        'studio.artwork.restore' => ['artwork' => 'trashed artwork'],
         'studio.artwork.photos.index' => ['artwork' => 'artwork'],
         'studio.artwork.photos.ticket' => ['artwork' => 'artwork'],
         'studio.artwork.photos.order' => ['artwork' => 'artwork'],
@@ -139,6 +148,22 @@ class StudioRouteAccessTest extends TestCase
         'studio.site-settings.subjects.move' => ['direction' => 'down'],
         'studio.people.invitations.store' => ['name' => 'Invited By A Refused Request', 'email' => 'refused-invite@example.com', 'role' => 'editor'],
         'studio.people.role' => ['role' => 'administrator'],
+        'studio.artwork.store' => ['step' => 'about'],
+        'studio.artwork.save' => [
+            'save_id' => '7d6a3c1e-2b4f-4e8a-9c11-3f5e7a9b0d22',
+            'lock_version' => 0,
+            'values' => [
+                'photos' => [], 'removed_photos' => [], 'title' => 'Changed by a refused request',
+                'category_id' => null, 'subjects' => [], 'summary' => 'Changed', 'year' => '', 'medium' => '',
+                'support' => '', 'dimensions' => '', 'description' => '', 'availability' => 'not_for_sale',
+                'price' => '', 'prints' => [['id' => null, 'label' => 'A4', 'price' => '45', 'stock' => '']],
+                'is_featured' => true, 'private_note' => 'Changed',
+            ],
+        ],
+        'studio.artwork.publish' => ['lock_version' => 0],
+        'studio.artwork.unpublish' => ['lock_version' => 0],
+        'studio.artwork.archive' => ['lock_version' => 0],
+        'studio.artwork.discard' => ['lock_version' => 0],
         'studio.artwork.photos.ticket' => ['upload_id' => '0b8f3d2a-6c1e-4f7a-9d55-2e4b7c9a1f30', 'file_name' => 'a.jpg', 'byte_size' => 1000],
         'studio.artwork.photos.order' => ['lock_version' => 0, 'order' => []],
         'studio.artwork.photos.describe' => ['lock_version' => 0, 'label' => 'Changed by a refused request', 'alt_text' => 'Changed'],
@@ -184,7 +209,10 @@ class StudioRouteAccessTest extends TestCase
             'studio/people/{person}/reset-two-factor', 'studio/people/{person}/set-up-link',
             'studio/artwork/{artwork}/photos', 'studio/artwork/{artwork}/photos/tickets',
             'studio/artwork/{artwork}/photos/{photo}/source', 'studio/artwork/{artwork}/photos/{photo}/sizes/{size}',
-            'studio/pages/{page}/photos', 'studio/pages/{page}/photos/{photo}/restore'] as $expected) {
+            'studio/pages/{page}/photos', 'studio/pages/{page}/photos/{photo}/restore',
+            'studio/artwork/add', 'studio/artwork/{artwork}', 'studio/artwork/{artwork}/edit', 'studio/artwork/{artwork}/add',
+            'studio/artwork/{artwork}/publish', 'studio/artwork/{artwork}/unpublish', 'studio/artwork/{artwork}/archive',
+            'studio/artwork/{artwork}/discard', 'studio/artwork/{artwork}/restore'] as $expected) {
             $this->assertContains($expected, $uris);
         }
     }
@@ -468,6 +496,7 @@ class StudioRouteAccessTest extends TestCase
             'disabled person' => User::factory()->editor()->disabled()->create(),
             'person without a second factor' => User::factory()->editor()->withoutTwoFactor()->create(),
             'artwork' => Artwork::factory()->create(),
+            'trashed artwork' => Artwork::factory()->trashed()->create(),
             'artwork photo' => $this->photoWithFiles(Photograph::factory()->ready()->for($this->record('artwork'))),
             'page photo' => $this->photoWithFiles(Photograph::factory()->ready()->forPage($this->recordOf('page', Page::class))),
         };
@@ -527,6 +556,8 @@ class StudioRouteAccessTest extends TestCase
             'passkeys' => DB::table('passkeys')->orderBy('id')->get()->toJson(),
             'artwork' => DB::table('artworks')->orderBy('id')->get()->toJson(),
             'photographs' => DB::table('photographs')->orderBy('id')->get()->toJson(),
+            'prints' => DB::table('print_options')->orderBy('id')->get()->toJson(),
+            'artwork subjects' => DB::table('artwork_subject')->orderBy('artwork_id')->get()->toJson(),
         ];
     }
 }

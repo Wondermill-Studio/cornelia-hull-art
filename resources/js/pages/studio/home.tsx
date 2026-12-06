@@ -7,7 +7,11 @@ import {
     ItemListRow,
     PageHeader,
 } from '@/components/studio';
-import { index as artworkIndex } from '@/routes/studio/artwork';
+import {
+    create as addPiece,
+    edit as editPiece,
+    index as artworkIndex,
+} from '@/routes/studio/artwork';
 import { about as editAbout } from '@/routes/studio/pages';
 import type { ArtworkSummary, StudioPermissions } from '@/types';
 
@@ -35,7 +39,7 @@ const actions: HomeAction[] = [
         description: 'Photograph and describe a new piece.',
         icon: Plus,
         permission: 'manageArtwork',
-        href: null, // Work package 7: the new-piece wizard's address.
+        href: addPiece().url,
     },
     {
         label: 'Edit my About page',
@@ -121,9 +125,9 @@ function NeedsAttention({ drafts }: { drafts: NonNullable<Props['drafts']> }) {
                     </p>
                     <ItemList label="Drafts">
                         {drafts.recent.map((piece) => (
-                            // Work package 7: give each row href={…edit address}.
                             <ItemListRow
                                 key={piece.id}
+                                href={editPiece.url(piece.id)}
                                 title={piece.title}
                                 placeholderTitle={!piece.hasTitle}
                                 meta={

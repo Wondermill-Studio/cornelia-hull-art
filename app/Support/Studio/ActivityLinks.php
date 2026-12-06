@@ -3,6 +3,7 @@
 namespace App\Support\Studio;
 
 use App\Models\ActivityLogEntry;
+use App\Models\Artwork;
 use App\Models\Page;
 use App\Models\Subject;
 use Closure;
@@ -15,10 +16,9 @@ use Illuminate\Support\Collection;
  * the entries whose item still has one. Several entries are answered with one
  * query per kind of item.
  *
- * To link another kind of item (the artwork edit screen, in work package 7),
- * add one line to screens(): the item's kind as ActivityRecorder writes it
- * (the model's class name), the items that have a screen, and how to make the
- * address from an item's number.
+ * To link another kind of item, add one line to screens(): the item's kind
+ * as ActivityRecorder writes it (the model's class name), the items that
+ * have a screen, and how to make the address from an item's number.
  */
 final class ActivityLinks
 {
@@ -28,6 +28,8 @@ final class ActivityLinks
     private static function screens(): array
     {
         return [
+            // A piece in the trash has no editor until it is restored.
+            'Artwork' => [fn () => Artwork::query(), fn (int $id): string => route('studio.artwork.edit', $id)],
             // A page in the trash has no editor until it is restored.
             'Page' => [fn () => Page::query(), fn (int $id): string => route('studio.pages.edit', $id)],
             // Subjects are managed on the Site settings screen, removed ones too.

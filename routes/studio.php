@@ -49,9 +49,33 @@ Route::prefix('studio')
             ->middleware($needs(StudioPermission::UseStudio))
             ->name('studio.home');
 
-        Route::get('artwork', [ArtworkController::class, 'index'])
+        // Pieces (work packages 7 and 8). "Add a piece" opens the wizard
+        // with no piece; the draft is made at her first step (store).
+        Route::prefix('artwork')
             ->middleware($needs(StudioPermission::ManageArtwork))
-            ->name('studio.artwork.index');
+            ->group(function () {
+                Route::get('/', [ArtworkController::class, 'index'])->name('studio.artwork.index');
+                Route::get('add', [ArtworkController::class, 'create'])->name('studio.artwork.create');
+                Route::post('/', [ArtworkController::class, 'store'])->name('studio.artwork.store');
+            });
+
+        // One piece. save, publish, unpublish, archive and discard answer the
+        // editor's save queue in JSON (App\Saving\RecordSaver), not as
+        // Inertia visits. Nothing here deletes a piece for good (D-064).
+        Route::prefix('artwork/{artwork}')
+            ->middleware($needs(StudioPermission::ManageArtwork))
+            ->whereNumber('artwork')
+            ->group(function () {
+                Route::get('edit', [ArtworkController::class, 'edit'])->name('studio.artwork.edit');
+                Route::get('add', [ArtworkController::class, 'wizard'])->name('studio.artwork.wizard');
+                Route::put('/', [ArtworkController::class, 'save'])->name('studio.artwork.save');
+                Route::post('publish', [ArtworkController::class, 'publish'])->name('studio.artwork.publish');
+                Route::post('unpublish', [ArtworkController::class, 'unpublish'])->name('studio.artwork.unpublish');
+                Route::post('archive', [ArtworkController::class, 'archive'])->name('studio.artwork.archive');
+                Route::post('discard', [ArtworkController::class, 'discard'])->name('studio.artwork.discard');
+                Route::delete('/', [ArtworkController::class, 'moveToTrash'])->name('studio.artwork.move-to-trash');
+                Route::post('restore', [ArtworkController::class, 'restore'])->withTrashed()->name('studio.artwork.restore');
+            });
 
         Route::prefix('pages')
             ->middleware($needs(StudioPermission::ManagePages))

@@ -54,8 +54,8 @@ except for the owner's observations of the host.
 | 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main` |
 | 5   | Save mechanism                      | Done, reviewed. Proven on a page's title and intro before any large form uses it                                              |
 | 6   | Photo pipeline                      | Built locally and independently reviewed; findings fixed (`D-125` to `D-128`). Nothing verified on the host                   |
-| 7   | Artwork                             | Not started                                                                                                                   |
-| 8   | Prints                              | Not started                                                                                                                   |
+| 7   | Artwork                             | Built: list, editor, wizard, drafts, staged edits, trash (`D-129`). Browser-tested; independent review still to come          |
+| 8   | Prints                              | Built inside Selling, with package 7                                                                                          |
 | 9   | Pages                               | Text half done, reviewed. Pictures in pages wait for package 6                                                                |
 | 10  | Site settings                       | Done, reviewed                                                                                                                |
 | 11  | People                              | Built, independently reviewed, findings fixed (D-102 to D-104)                                                                |
@@ -203,6 +203,16 @@ except for the owner's observations of the host.
   tests; a progressive 60-megapixel JPEG's memory use inside the upload
   request. Behind a proxy all uploads would share one rate limit until
   trusted proxies are configured.
+- **Artwork and prints (packages 7 and 8).** The wizard was run in the
+  browser from two photographs to a published piece whose public
+  address answers; a staged photograph on a published piece was shown to
+  stay private until Save. **Not verified for artwork:** the conflict,
+  offline and recovery states (the shared mechanism, tested on Pages
+  only); reordering by dragging (keyboard path tested); Replace on a
+  published piece and the duplicate question in the browser; whether
+  "Discard" on leaving always reaches the server (if not, the photographs
+  show next time as added but not saved). Browser tests add pieces to the
+  shared instance, so specs find seeded pieces by name.
 - Two preloaded font weights are unused on some pages (Instrument Sans
   600 on sign-in, Cormorant 600 on the Alpine dusk home).
 - **Plain-language review (`D-113`).** Every sign-in, security, People

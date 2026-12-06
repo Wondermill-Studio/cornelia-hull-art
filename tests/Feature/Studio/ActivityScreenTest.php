@@ -4,6 +4,7 @@ namespace Tests\Feature\Studio;
 
 use App\Enums\ActivityAction;
 use App\Models\ActivityLogEntry;
+use App\Models\Artwork;
 use App\Models\Page;
 use App\Models\Subject;
 use App\Models\User;
@@ -104,7 +105,7 @@ class ActivityScreenTest extends TestCase
         $this->entry(['summary' => 'Trashed page', 'subject_type' => 'Page', 'subject_id' => $trashed->id, 'created_at' => now()->subMinutes(4)]);
         $this->entry(['summary' => 'Missing page', 'subject_type' => 'Page', 'subject_id' => 99999, 'created_at' => now()->subMinutes(3)]);
         $this->entry(['summary' => 'Subject', 'subject_type' => 'Subject', 'subject_id' => $subject->id, 'created_at' => now()->subMinutes(2)]);
-        $this->entry(['summary' => 'Unknown kind', 'subject_type' => 'Artwork', 'subject_id' => 1, 'created_at' => now()->subMinute()]);
+        $this->entry(['summary' => 'Unknown kind', 'subject_type' => 'Commission', 'subject_id' => 1, 'created_at' => now()->subMinute()]);
         $this->entry(['summary' => 'No item', 'created_at' => now()]);
 
         $this->get('/studio/activity')->assertInertia(fn (Assert $inertia) => $inertia
@@ -113,6 +114,19 @@ class ActivityScreenTest extends TestCase
             ->where('entries.3.url', null)
             ->where('entries.2.url', route('studio.site-settings'))
             ->where('entries.1.url', null)
+            ->where('entries.0.url', null)
+        );
+    }
+
+    public function test_an_artwork_entry_links_to_the_piece_while_it_is_out_of_the_trash(): void
+    {
+        $piece = Artwork::factory()->create();
+        $trashed = Artwork::factory()->trashed()->create();
+        $this->entry(['summary' => 'Piece', 'subject_type' => 'Artwork', 'subject_id' => $piece->id, 'created_at' => now()->subMinute()]);
+        $this->entry(['summary' => 'Trashed piece', 'subject_type' => 'Artwork', 'subject_id' => $trashed->id, 'created_at' => now()]);
+
+        $this->get('/studio/activity')->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('entries.1.url', route('studio.artwork.edit', $piece))
             ->where('entries.0.url', null)
         );
     }

@@ -3,11 +3,16 @@
 namespace App\Testing;
 
 use App\Enums\ActivityAction;
+use App\Enums\ListingStatus;
 use App\Enums\PageStatus;
 use App\Enums\UserRole;
+use App\Models\Artwork;
+use App\Models\Category;
 use App\Models\Page;
+use App\Models\Photograph;
 use App\Models\TrustedDevice;
 use App\Models\User;
+use App\Photos\PhotoPublisher;
 use App\Security\SetUpLinks;
 use App\Security\TrustedDevices;
 use App\Support\ActivityRecorder;
@@ -47,6 +52,8 @@ final class BrowserFixturesController
             Route::post('pages', [self::class, 'createPage']);
             Route::get('pages/{id}', [self::class, 'showPage'])->whereNumber('id');
             Route::patch('pages/{id}', [self::class, 'changePage'])->whereNumber('id');
+            Route::post('artwork', [self::class, 'createArtwork']);
+            Route::get('artwork/{id}', [self::class, 'showArtwork'])->whereNumber('id');
             Route::delete('settings', [self::class, 'resetSettings']);
             Route::post('activity', [self::class, 'addActivity']);
             Route::post('people', [self::class, 'createPerson']);
@@ -144,6 +151,57 @@ final class BrowserFixturesController
         $page->fill($request->only(['title', 'intro', 'body', 'meta_description']))->save();
 
         return $this->row($id);
+    }
+
+    /**
+     * A piece with the given title, in the first collection, as a draft or
+     * on the site. One made on the site has no photographs: Artwork::publish()
+     * does not ask, and a test adds them through the editor.
+     */
+    public function createArtwork(Request $request): JsonResponse
+    {
+        $artwork = Artwork::query()->create([
+            'title' => $request->string('title', 'Browser test piece')->toString(),
+            'category_id' => Category::query()->orderBy('sort_order')->orderBy('id')->value('id'),
+        ]);
+
+        if ($request->input('status') === ListingStatus::Published->value) {
+            $artwork->publish();
+        }
+
+        return $this->showArtwork($artwork->id, 201);
+    }
+
+    /**
+     * The piece's row as stored (without the private note), its
+     * photographs, removed ones included, each with the address its small
+     * size has, or would have, on the public site, and its prints.
+     */
+    public function showArtwork(int $id, int $status = 200): JsonResponse
+    {
+        $row = DB::table('artworks')->where('id', $id)->first();
+
+        abort_if($row === null, 404);
+
+        $publisher = app(PhotoPublisher::class);
+        $photos = Photograph::withTrashed()->where('artwork_id', $id)->orderBy('position')->orderBy('id')->get()
+            ->map(fn (Photograph $photo) => [
+                'id' => $photo->id,
+                'state' => $photo->state->value,
+                'position' => $photo->position,
+                'label' => $photo->label,
+                'alt_text' => $photo->alt_text,
+                'sizes_state' => $photo->sizes_state->value,
+                'removed' => $photo->trashed(),
+                'public_thumbnail' => $publisher->disk()->url($publisher->publicPath($photo->public_token, 'thumbnail')),
+            ])->values()->all();
+
+        return new JsonResponse([
+            ...collect((array) $row)->except('private_note')->all(),
+            'photos' => $photos,
+            'prints' => DB::table('print_options')->where('artwork_id', $id)->orderBy('sort_order')
+                ->get(['id', 'label', 'price_cents', 'stock', 'sort_order'])->all(),
+        ], $status);
     }
 
     /**

@@ -14,6 +14,21 @@ export type ArtworkSummary = {
     changedAt: string | null;
 };
 
+/** One row of the Artwork list (ArtworkSummary::forList). */
+export type ArtworkListRow = ArtworkSummary & {
+    /** The collection, as one piece of it is called: "Stone". */
+    collection: string | null;
+    /** "Available" or "Sold"; null when not for sale. */
+    availability: string | null;
+    /** "$120", when a price is recorded. */
+    price: string | null;
+    /** The cover's small size, at the studio's private address. */
+    cover: { url: string; width: number; height: number } | null;
+    trashed: boolean;
+    trashedAgo: string | null;
+    trashedAt: string | null;
+};
+
 /** One page in the studio's list of pages. */
 export type PageSummary = {
     id: number;

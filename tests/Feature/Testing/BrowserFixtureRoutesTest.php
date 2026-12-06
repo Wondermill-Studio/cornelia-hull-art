@@ -31,6 +31,8 @@ class BrowserFixtureRoutesTest extends TestCase
         $this->postJson('/e2e/fixtures/pages', ['title' => 'X'])->assertNotFound();
         $this->getJson("/e2e/fixtures/pages/{$page->id}")->assertNotFound();
         $this->patchJson("/e2e/fixtures/pages/{$page->id}", ['title' => 'X'])->assertNotFound();
+        $this->postJson('/e2e/fixtures/artwork', ['title' => 'X'])->assertNotFound();
+        $this->getJson('/e2e/fixtures/artwork/1')->assertNotFound();
         $this->deleteJson('/e2e/fixtures/settings')->assertNotFound();
         $this->postJson('/e2e/fixtures/activity', ['count' => 3])->assertNotFound();
         $this->assertSame(0, ActivityLogEntry::query()->count());

@@ -11,6 +11,8 @@ enum ActivityAction: string
     case Created = 'created';
     case Published = 'published';
     case Unpublished = 'unpublished';
+    case Hidden = 'hidden';
+    case Changed = 'changed';
     case Trashed = 'trashed';
     case Restored = 'restored';
     case PhotoAdded = 'photo_added';
@@ -48,6 +50,8 @@ enum ActivityAction: string
             self::Created => 'Created',
             self::Published => 'Put on the site',
             self::Unpublished => 'Took off the site',
+            self::Hidden => 'Hid from the site',
+            self::Changed => 'Saved changes on the site',
             self::Trashed => 'Moved to trash',
             self::Restored => 'Restored',
             self::PhotoAdded => 'Added a photo',

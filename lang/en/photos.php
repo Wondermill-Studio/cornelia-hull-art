@@ -39,6 +39,14 @@ return [
         'other' => "This photo couldn't be prepared. The photo you added is kept safe. Try again.",
     ],
 
+    // New sizes could not be made; the photo keeps the ones it had.
+    'kept' => [
+        'unreadable' => "New sizes of this photo couldn't be made: the file could not be read. It keeps the sizes it had, which are still in use. Try again, or add another copy of it.",
+        'too_big' => "New sizes of this photo couldn't be made: it needs more memory than the site has. It keeps the sizes it had, which are still in use. Try again later.",
+        'missing' => "New sizes of this photo couldn't be made: its file is missing. It keeps the sizes it had, which are still in use. Ask the person who looks after the site.",
+        'other' => "New sizes of this photo couldn't be made. It keeps the sizes it had, which are still in use. Try again.",
+    ],
+
     'duplicate' => 'This piece already has this photo. Keep both?',
 
     'refusals' => [

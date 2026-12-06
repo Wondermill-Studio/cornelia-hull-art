@@ -364,16 +364,45 @@ class PhotoActionsTest extends TestCase
     {
         $photo = $this->upload($this->editor, $this->piece);
         $before = $this->sourceChecksum($photo);
+        $sizes = $photo->sizes;
 
         // A source that cannot be read: generation fails at once, permanently.
         $broken = Photograph::query()->findOrFail($photo->id);
         $broken->forceFill(['mime_type' => 'image/png'])->save();
         $this->artisan('photos:regenerate', ['--photo' => [$photo->id]])->assertSuccessful();
 
+        // It had sizes, so it keeps them, and the studio says why and offers Try again.
         $photo->refresh();
-        $this->assertSame(SizesState::Failed, $photo->sizes_state);
-        $this->assertSame('unreadable', $photo->sizes_error);
+        $this->assertSame([SizesState::Ready, 'unreadable', $sizes], [$photo->sizes_state, $photo->sizes_error, $photo->sizes]);
+        $this->actingAs($this->editor)->getJson($this->url("/{$photo->id}"))
+            ->assertJsonPath('photo.sizes_message', __('photos.kept.unreadable'));
+        $this->actingAs($this->editor)->postJson($this->url("/{$photo->id}/try-again"))->assertOk();
+
+        // Without sizes to keep, it is marked failed.
+        $this->derivativesDisk()->deleteDirectory((string) $photo->id);
+        $this->artisan('photos:regenerate', ['--photo' => [$photo->id]])->assertSuccessful();
+        $photo->refresh();
+        $this->assertSame([SizesState::Failed, 'unreadable'], [$photo->sizes_state, $photo->sizes_error]);
+
         $this->assertSame($before, $this->sourceChecksum($photo));
         $this->assertTrue(Storage::disk('originals')->exists($photo->source_path));
+    }
+
+    /**
+     * TrashesNeverDeletes refuses the model's forceDelete(), and its query
+     * builder refuses the builder's (independent review of 6a83d6a).
+     */
+    public function test_no_way_of_force_deleting_a_photograph_row(): void
+    {
+        $photo = $this->upload($this->editor, Artwork::factory()->create());
+
+        try {
+            Photograph::query()->whereKey($photo->id)->forceDelete();
+            $this->fail('The query builder force-deleted a photograph row.');
+        } catch (PermanentDeletionException) {
+            // Refused: as it should be.
+        }
+
+        $this->assertNotNull(Photograph::withTrashed()->find($photo->id), 'The query builder deleted a photograph row for good.');
     }
 }

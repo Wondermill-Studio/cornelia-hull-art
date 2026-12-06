@@ -1,6 +1,10 @@
+# No folder listings, whatever modules the host has (the public photo
+# folders must not be listable).
+Options -Indexes
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
-        Options -MultiViews -Indexes
+        Options -MultiViews
     </IfModule>
 
     RewriteEngine On

@@ -210,7 +210,7 @@ was checked against the existing catalog
 | `trusted_devices`             | User, hashed token, label, last used, expiry                                                                                                                                                                               |
 | `activity_log`                | User, action, subject, time                                                                                                                                                                                                |
 | `artwork_holds`               | Artwork, order, expiry                                                                                                                                                                                                     |
-| `media` (library)             | Every photo: owner, collection, label, alt text, generated sizes                                                                                                                                                           |
+| `photographs`                 | Every photo: owner, label, alt text, generated sizes (`D-125`)                                                                                                                                                             |
 | `spins`                       | 3D viewers. After launch.                                                                                                                                                                                                  |
 
 Auctions would later add `auctions` and `bids` beside `artworks`; nothing
@@ -303,7 +303,7 @@ production host runs continuously. More in
 | Typed routes | Laravel Wayfinder                                                |
 | Sign-in      | Laravel Fortify: password, TOTP, recovery codes, passkeys        |
 | Permissions  | spatie/laravel-permission                                        |
-| Images       | spatie/laravel-medialibrary with an image optimizer              |
+| Images       | The application's own photograph storage and Imagick (`D-125`)   |
 | Rich text    | Tiptap editor; symfony/html-sanitizer on save                    |
 | Payments     | stripe/stripe-php behind our own `PaymentGateway` interface      |
 | Quality      | Pint, Larastan level 7, PHPUnit, oxlint/oxfmt, `tsc`, Playwright |

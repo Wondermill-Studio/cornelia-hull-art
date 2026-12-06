@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * The publication boundary of D-076 and D-081: the one place that decides
@@ -37,6 +39,16 @@ use Illuminate\Support\Facades\Storage;
  * piece put back on the site). The public copies are plain files, served
  * by the web server with long cache lifetimes (its configuration, not
  * ours); copies already downloaded or cached cannot be recalled.
+ *
+ * New sizes of a photograph that is public (photos:regenerate) replace its
+ * public copies in place, each in one step, at the same address: an address
+ * changes only when the photograph leaves the site. A browser that cached
+ * an old copy may show it until its cache lifetime ends.
+ *
+ * Nothing here deletes before PhotoDisks has checked that the disks are
+ * kept apart, and nothing follows a link: a link where a photograph's
+ * folder should be is removed itself, never what it points to, and nothing
+ * is written through it.
  */
 final class PhotoPublisher
 {
@@ -126,21 +138,21 @@ final class PhotoPublisher
     }
 
     /**
-     * Withdraws the photograph's public copies (drawing a new token) and then
-     * publishes it again if it should be public: for new sizes, so that
-     * browsers holding the old files in their cache fetch the new ones.
+     * After new sizes were made: if the photograph should be public, every
+     * public copy is replaced by the new size, in place and at the same
+     * address; otherwise it is withdrawn.
      */
-    public function republish(Photograph $photo): void
+    public function refresh(Photograph $photo): void
     {
-        $this->syncId($photo->id, renew: true);
+        $this->syncId($photo->id, refresh: true);
     }
 
     /**
      * @return array{published: bool, restored: bool, withdrawn: bool}
      */
-    public function syncId(int $id, bool $renew = false): array
+    public function syncId(int $id, bool $refresh = false): array
     {
-        return DB::transaction(function () use ($id, $renew): array {
+        return DB::transaction(function () use ($id, $refresh): array {
             $photo = Photograph::withTrashed()->with(['artwork', 'page'])->lockForUpdate()->find($id);
             $outcome = ['published' => false, 'restored' => false, 'withdrawn' => false];
 
@@ -150,13 +162,11 @@ final class PhotoPublisher
 
             $should = $this->shouldBePublic($photo);
 
-            if ($renew || ! $should) {
-                $outcome['withdrawn'] = $this->withdraw($photo);
-            }
-
             if ($should) {
-                $outcome['restored'] = $this->publish($photo);
+                $outcome['restored'] = $this->publish($photo, $refresh);
                 $outcome['published'] = true;
+            } else {
+                $outcome['withdrawn'] = $this->withdraw($photo);
             }
 
             return $outcome;
@@ -167,15 +177,23 @@ final class PhotoPublisher
      * Every folder that should be there and nothing else: removes what
      * should not be public, restores what is missing. For photos:reconcile.
      *
+     * Refuses to start unless the disks are kept apart (PhotoDisks). A
+     * folder that looks unexpected is checked again against its photograph,
+     * under the lock on its row, just before it is deleted: it may have
+     * been published since the pass over the photographs.
+     *
      * @return array{removed: list<string>, restored: list<int>, public: int}
+     *
+     * @throws RuntimeException if the disks are not kept apart
      */
     public function reconcile(): array
     {
-        $disk = $this->disk();
+        PhotoDisks::assertSeparate();
+
         $expected = [];
         $restored = [];
 
-        foreach (Photograph::withTrashed()->pluck('id') as $id) {
+        foreach (Photograph::withTrashed()->orderBy('id')->pluck('id') as $id) {
             $outcome = $this->syncId((int) $id);
 
             if ($outcome['restored']) {
@@ -188,17 +206,28 @@ final class PhotoPublisher
         }
 
         $removed = [];
+        $root = $this->disk()->path(self::directory());
+        $entries = is_dir($root) ? (scandir($root) ?: []) : [];
 
-        foreach ($disk->directories(self::directory()) as $folder) {
-            if (! isset($expected[basename($folder)])) {
-                $disk->deleteDirectory($folder);
-                $removed[] = $folder;
+        foreach ($entries as $name) {
+            if ($name === '.' || $name === '..' || isset($expected[$name])) {
+                continue;
             }
-        }
 
-        foreach ($disk->files(self::directory()) as $file) {
-            $disk->delete($file);
-            $removed[] = $file;
+            $path = self::directory().'/'.$name;
+
+            if (is_dir($root.'/'.$name) && ! is_link($root.'/'.$name)) {
+                if ($this->removeUnexpectedFolder($name)) {
+                    $removed[] = $path;
+                }
+
+                continue;
+            }
+
+            // A loose file, or a link: removed itself, never what it points to.
+            if (@unlink($root.'/'.$name)) {
+                $removed[] = $path;
+            }
         }
 
         return ['removed' => $removed, 'restored' => $restored, 'public' => count($expected)];
@@ -210,14 +239,21 @@ final class PhotoPublisher
     }
 
     /**
-     * Copies each size that is missing or different. Returns whether
-     * anything had to be copied.
+     * Copies each size that is missing or different, or every size when
+     * $refresh (new sizes were made). Each copy is written beside the old
+     * one and renamed over it, so a visitor gets the old file or the new
+     * one, never half of one. Returns whether anything had to be copied.
      */
-    private function publish(Photograph $photo): bool
+    private function publish(Photograph $photo, bool $refresh = false): bool
     {
         $disk = $this->disk();
         $names = DerivativeStore::names();
+        $folder = self::directory().'/'.$photo->public_token;
         $copied = false;
+
+        if (! $this->plainFolder($folder)) {
+            return false;
+        }
 
         foreach ($names as $name) {
             $target = $this->publicPath($photo->public_token, $name);
@@ -232,32 +268,38 @@ final class PhotoPublisher
                 continue;
             }
 
-            if ($disk->exists($target) && $disk->size($target) === $this->derivatives->disk()->size($source)) {
+            if (! $refresh && $disk->exists($target) && $disk->size($target) === $this->derivatives->disk()->size($source)) {
                 continue;
             }
 
+            $partial = $target.'.partial-'.Str::lower(Str::random(8));
             $stream = $this->derivatives->disk()->readStream($source);
 
             try {
-                if (! $disk->writeStream($target, $stream)) {
-                    Log::warning('A public copy of a photograph could not be written.', ['photograph' => $photo->id, 'size' => $name]);
-                }
+                $written = $disk->writeStream($partial, $stream) && $disk->move($partial, $target);
             } finally {
                 if (is_resource($stream)) {
                     fclose($stream);
                 }
             }
 
+            if (! $written) {
+                Log::warning('A public copy of a photograph could not be written.', ['photograph' => $photo->id, 'size' => $name]);
+                $disk->delete($partial);
+            }
+
             $copied = true;
         }
 
-        // Sizes no longer in configuration.
-        $folder = self::directory().'/'.$photo->public_token;
+        // Sizes no longer in configuration, and anything else.
+        $strays = array_filter(
+            $disk->files($folder),
+            fn (string $file): bool => ! str_ends_with($file, '.webp') || ! in_array(basename($file, '.webp'), $names, true),
+        );
 
-        foreach ($disk->files($folder) as $file) {
-            if (! in_array(basename($file, '.webp'), $names, true) || ! str_ends_with($file, '.webp')) {
-                $disk->delete($file);
-            }
+        if ($strays !== []) {
+            PhotoDisks::assertSeparate();
+            $disk->delete(array_values($strays));
         }
 
         return $copied;
@@ -269,14 +311,14 @@ final class PhotoPublisher
      */
     private function withdraw(Photograph $photo): bool
     {
-        $disk = $this->disk();
         $folder = self::directory().'/'.$photo->public_token;
+        $path = $this->disk()->path($folder);
 
-        if (! $disk->directoryExists($folder)) {
+        if (! is_link($path) && ! is_dir($path)) {
             return false;
         }
 
-        if (! $disk->deleteDirectory($folder)) {
+        if (! $this->deleteFolder($folder)) {
             Log::error('The public copies of a photograph could not be withdrawn.', ['photograph' => $photo->id]);
 
             return false;
@@ -284,6 +326,79 @@ final class PhotoPublisher
 
         $photo->public_token = Photograph::newToken();
         $photo->saveQuietly();
+
+        return true;
+    }
+
+    /**
+     * For reconcile: deletes a folder no photograph should have, unless,
+     * checked again under the lock on its photograph's row, it now should.
+     */
+    private function removeUnexpectedFolder(string $token): bool
+    {
+        return DB::transaction(function () use ($token): bool {
+            $photo = Photograph::withTrashed()->with(['artwork', 'page'])->where('public_token', $token)->lockForUpdate()->first();
+
+            if ($photo !== null && $this->shouldBePublic($photo)) {
+                return false;
+            }
+
+            return $this->deleteFolder(self::directory().'/'.$token);
+        });
+    }
+
+    /**
+     * Deletes one photograph's folder on the public disk, after PhotoDisks
+     * has checked the disks. A link there is removed itself, never followed;
+     * a folder whose real path is not inside the public photo folder is left
+     * alone. Inside the folder, a link is removed, not followed (Flysystem's
+     * local adapter does not descend into links).
+     */
+    private function deleteFolder(string $folder): bool
+    {
+        PhotoDisks::assertSeparate();
+
+        $disk = $this->disk();
+        $path = $disk->path($folder);
+
+        if (is_link($path)) {
+            Log::error('A link was found where a photograph\'s public folder should be. The link was removed; what it points to was not touched.', ['folder' => $folder]);
+
+            return @unlink($path);
+        }
+
+        $root = PhotoDisks::real($disk->path(self::directory()));
+        $real = PhotoDisks::real($path);
+
+        if ($real === $root || ! PhotoDisks::within($real, $root)) {
+            Log::error('A public photo folder lies outside the public photo folder; it was left alone.', ['folder' => $folder]);
+
+            return false;
+        }
+
+        return $disk->deleteDirectory($folder);
+    }
+
+    /**
+     * Makes sure a photograph's folder is a plain folder inside the public
+     * photo folder before anything is written into it: a link there is
+     * removed (never followed).
+     */
+    private function plainFolder(string $folder): bool
+    {
+        $path = $this->disk()->path($folder);
+
+        if (is_link($path) && ! $this->deleteFolder($folder)) {
+            return false;
+        }
+
+        $root = PhotoDisks::real($this->disk()->path(self::directory()));
+
+        if (! PhotoDisks::within(PhotoDisks::real($path), $root)) {
+            Log::error('A public photo folder lies outside the public photo folder; nothing was written.', ['folder' => $folder]);
+
+            return false;
+        }
 
         return true;
     }

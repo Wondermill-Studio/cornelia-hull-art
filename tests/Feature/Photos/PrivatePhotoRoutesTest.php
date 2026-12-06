@@ -4,6 +4,7 @@ namespace Tests\Feature\Photos;
 
 use App\Models\Artwork;
 use App\Models\Page;
+use App\Models\Photograph;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\Photos\WorksWithPhotos;
@@ -49,6 +50,19 @@ class PrivatePhotoRoutesTest extends TestCase
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         $this->assertStringStartsWith('attachment;', (string) $response->headers->get('Content-Disposition'));
         $this->assertStringContainsString("filename*=utf-8''Hare%2C%20front%20%22final%22.JPG", (string) $response->headers->get('Content-Disposition'));
+        $this->assertSame(file_get_contents($path), $response->streamedContent());
+    }
+
+    public function test_the_download_says_the_length_of_the_file_it_sends(): void
+    {
+        $path = $this->samples->jpeg();
+        $photo = $this->upload($this->editor, $this->piece, $path);
+        // Were the record ever to disagree with the file (photos:verify reports it).
+        Photograph::query()->whereKey($photo->id)->update(['byte_size' => 12]);
+
+        $response = $this->actingAs($this->editor)->get("/studio/artwork/{$this->piece->id}/photos/{$photo->id}/source");
+
+        $response->assertOk()->assertHeader('Content-Length', (string) filesize($path));
         $this->assertSame(file_get_contents($path), $response->streamedContent());
     }
 

@@ -23,7 +23,8 @@ final class PhotoPresenter
         $parameters = [$routes['parameter'] => $owner->getKey(), 'photo' => $photo->id];
         $sizes = [];
 
-        if ($photo->sizes_state === SizesState::Ready) {
+        // Ready, or regenerating: the sizes it has serve until new ones replace them.
+        if ($photo->hasSizes()) {
             foreach ((array) $photo->sizes as $name => $size) {
                 $sizes[$name] = [
                     'width' => $size['width'],
@@ -45,9 +46,11 @@ final class PhotoPresenter
             'byte_size' => $photo->byte_size,
             'checksum_sha256' => $photo->checksum_sha256,
             'sizes_state' => $photo->sizes_state->value,
-            'sizes_message' => $photo->sizes_state === SizesState::Failed
-                ? (string) __('photos.failed.'.($photo->sizes_error ?? 'other'))
-                : null,
+            'sizes_message' => match (true) {
+                $photo->sizes_state === SizesState::Failed => (string) __('photos.failed.'.($photo->sizes_error ?? 'other')),
+                $photo->sizes_error !== null && $photo->hasSizes() => (string) __('photos.kept.'.$photo->sizes_error),
+                default => null,
+            },
             'sizes' => $sizes,
             'replaced_by_id' => $photo->replaced_by_id,
             'upload_id' => $photo->upload_id,

@@ -11,6 +11,7 @@ use App\Photos\SourceStore;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /**
  * Checks the photo disks against the photographs (plan section 6). Safe to
@@ -41,7 +42,7 @@ class ReconcilePhotos extends Command
         ));
 
         foreach ($public['removed'] as $path) {
-            $this->line("  removed from the public disk: {$path}");
+            $this->line('  removed from the public disk: '.OutputFormatter::escape($path));
         }
 
         $known = [];
@@ -57,8 +58,9 @@ class ReconcilePhotos extends Command
                 continue;
             }
 
-            $stale = $photo->sizes_state === SizesState::Pending && $photo->updated_at?->lt(now()->subHour());
-            $lost = $photo->sizes_state === SizesState::Ready && ! $derivatives->complete($photo);
+            $waiting = in_array($photo->sizes_state, [SizesState::Pending, SizesState::Regenerating], true);
+            $stale = $waiting && $photo->updated_at?->lt(now()->subHour());
+            $lost = $photo->hasSizes() && ! $derivatives->complete($photo);
 
             if ($stale || $lost) {
                 GeneratePhotoSizes::queueFor($photo);
@@ -69,13 +71,13 @@ class ReconcilePhotos extends Command
         $this->line("Sizes asked for again: {$asked}.");
 
         foreach ($missingSources as $photo) {
-            $this->error("Photograph {$photo->id} ({$photo->original_name}): its source file is missing from the originals disk.");
+            $this->error('Photograph '.$photo->id.' ('.OutputFormatter::escape($photo->original_name).'): its source file is missing from the originals disk.');
         }
 
         $unexplained = array_values(array_filter($sources->allPaths(), fn (string $path) => ! isset($known[$path]) && ! str_starts_with(basename($path), '.')));
 
         foreach ($unexplained as $path) {
-            $this->warn("On the originals disk but in no photograph (left alone; for a person to look at): {$path}");
+            $this->warn('On the originals disk but in no photograph (left alone; for a person to look at): '.OutputFormatter::escape($path));
         }
 
         return $missingSources === [] && $unexplained === [] ? self::SUCCESS : self::FAILURE;

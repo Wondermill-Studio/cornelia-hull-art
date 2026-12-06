@@ -18,4 +18,12 @@ final class PermanentDeletionException extends LogicException
             (string) $model->getKey(),
         ));
     }
+
+    public static function forQuery(Model $model): self
+    {
+        return new self(sprintf(
+            '%s records cannot be permanently deleted. Move them to the trash instead; removal is always recoverable.',
+            class_basename($model),
+        ));
+    }
 }

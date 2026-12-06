@@ -78,6 +78,15 @@ return [
          * JPEG is always checked in the request, cheaply, at 1/8 scale.
          */
         'decode_check_max_pixels' => (int) env('PHOTOS_DECODE_CHECK_MAX_PIXELS', 30_000_000),
+
+        /*
+         * Storing and recording one upload run under a lock on its upload
+         * id, so two sendings of it at once keep one source. The lock lasts
+         * at most `lock_seconds`; a second sending waits up to
+         * `lock_wait_seconds` for it, then is asked to try again.
+         */
+        'lock_seconds' => (int) env('PHOTOS_UPLOAD_LOCK_SECONDS', 300),
+        'lock_wait_seconds' => (int) env('PHOTOS_UPLOAD_LOCK_WAIT_SECONDS', 30),
     ],
 
     /*
@@ -87,9 +96,15 @@ return [
      * to disk, up to `disk_bytes`. A limit above the host's ImageMagick
      * policy is lowered to the policy. `time_seconds` must stay below the
      * job's timeout (below), so the library gives up with a reason before
-     * the worker kills the job without one.
+     * the worker kills the job without one. `area_pixels`, `width_pixels`
+     * and `height_pixels` bound the image the library will hold, whatever
+     * the file's header claimed: beyond the width or height it refuses
+     * ("too big"); beyond the area it moves pixels out of memory.
      */
     'conversion' => [
+        'area_pixels' => (int) env('PHOTOS_CONVERSION_AREA_PIXELS', env('PHOTOS_MAX_PIXELS', 60_000_000)),
+        'width_pixels' => (int) env('PHOTOS_CONVERSION_WIDTH_PIXELS', env('PHOTOS_MAX_SIDE', 16_000)),
+        'height_pixels' => (int) env('PHOTOS_CONVERSION_HEIGHT_PIXELS', env('PHOTOS_MAX_SIDE', 16_000)),
         'memory_bytes' => (int) env('PHOTOS_CONVERSION_MEMORY_BYTES', 256 * 1024 * 1024),
         'map_bytes' => (int) env('PHOTOS_CONVERSION_MAP_BYTES', 512 * 1024 * 1024),
         'disk_bytes' => (int) env('PHOTOS_CONVERSION_DISK_BYTES', 1024 * 1024 * 1024),

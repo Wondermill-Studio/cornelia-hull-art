@@ -271,6 +271,42 @@ class PhotoConverterTest extends TestCase
         }
     }
 
+    public function test_the_library_is_held_to_the_configured_width_height_and_area(): void
+    {
+        $limits = [
+            'RESOURCETYPE_AREA' => 'photos.conversion.area_pixels',
+            'RESOURCETYPE_WIDTH' => 'photos.conversion.width_pixels',
+            'RESOURCETYPE_HEIGHT' => 'photos.conversion.height_pixels',
+        ];
+        $source = $this->samples->png(800, 600);
+        $configured = config('photos.conversion');
+
+        try {
+            config(['photos.conversion.area_pixels' => 1_000_000, 'photos.conversion.width_pixels' => 700, 'photos.conversion.height_pixels' => 5000]);
+
+            foreach (['convert', 'assertDecodes'] as $method) {
+                try {
+                    $method === 'convert'
+                        ? $this->converter()->convert($source, FileSniffer::PNG, $this->out)
+                        : $this->converter()->assertDecodes($source, FileSniffer::PNG);
+                    $this->fail("{$method}() read an image wider than the configured width.");
+                } catch (ConversionFailed $failed) {
+                    $this->assertSame('too_big', $failed->reason, $method);
+                }
+
+                foreach ($limits as $constant => $setting) {
+                    $this->assertSame((int) config($setting), (int) Imagick::getResourceLimit((int) constant(Imagick::class.'::'.$constant)), "{$method}: {$constant}");
+                }
+            }
+
+            $this->assertSame([], glob($this->out.'/*.webp'));
+        } finally {
+            // The limits are the process's: put the configured ones back.
+            config(['photos.conversion' => $configured]);
+            $this->converter()->assertDecodes($this->samples->png(10, 10), FileSniffer::PNG);
+        }
+    }
+
     public function test_the_polyglot_tail_does_not_reach_the_sizes(): void
     {
         $this->converter()->convert($this->samples->polyglot(), FileSniffer::JPEG, $this->out);

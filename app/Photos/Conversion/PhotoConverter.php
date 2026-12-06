@@ -133,6 +133,7 @@ class PhotoConverter
     private function applyLimits(): void
     {
         $limits = [
+            Imagick::RESOURCETYPE_AREA => $this->options->areaPixels,
             Imagick::RESOURCETYPE_MEMORY => $this->options->memoryBytes,
             Imagick::RESOURCETYPE_MAP => $this->options->mapBytes,
             Imagick::RESOURCETYPE_DISK => $this->options->diskBytes,
@@ -141,6 +142,14 @@ class PhotoConverter
 
         if (defined(Imagick::class.'::RESOURCETYPE_TIME')) {
             $limits[Imagick::RESOURCETYPE_TIME] = $this->options->timeSeconds;
+        }
+
+        // Older builds of the extension lack these two; the host's policy
+        // then still bounds them.
+        foreach (['RESOURCETYPE_WIDTH' => $this->options->widthPixels, 'RESOURCETYPE_HEIGHT' => $this->options->heightPixels] as $name => $value) {
+            if (defined(Imagick::class.'::'.$name)) {
+                $limits[(int) constant(Imagick::class.'::'.$name)] = $value;
+            }
         }
 
         foreach ($limits as $type => $value) {
@@ -158,11 +167,18 @@ class PhotoConverter
     private function read(string $path, string $kind, int $bound): Imagick
     {
         $coder = self::CODERS[$kind] ?? throw new ConversionFailed('unreadable');
+        $size = @getimagesize($path);
+
+        // Beyond the configured width or height ImageMagick refuses to read
+        // it, saying only that it failed: say why, before it tries.
+        if (is_array($size) && (($this->options->widthPixels > 0 && $size[0] > $this->options->widthPixels)
+            || ($this->options->heightPixels > 0 && $size[1] > $this->options->heightPixels))) {
+            throw new ConversionFailed('too_big');
+        }
+
         $image = new Imagick;
 
         if ($kind === FileSniffer::JPEG && $bound > 0) {
-            $size = @getimagesize($path);
-
             if (is_array($size) && $size[0] > 0 && $size[1] > 0) {
                 $factor = 1;
 

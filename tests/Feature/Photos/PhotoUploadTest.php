@@ -308,6 +308,56 @@ class PhotoUploadTest extends TestCase
         $this->assertSame(1, ActivityLogEntry::query()->where('action', ActivityAction::PhotoAdded)->count());
     }
 
+    public function test_a_used_upload_id_is_not_answered_with_another_pieces_photograph(): void
+    {
+        $path = $this->samples->jpeg();
+        $first = $this->ticketFor($this->editor, $this->draft);
+        $this->sendFile($first['ticket'], $path)->assertCreated();
+
+        // The same id and the same file, but a ticket for another piece.
+        $other = Artwork::factory()->create();
+        $ticket = $this->ticketFor($this->editor, $other, $first['upload_id']);
+
+        $this->sendFile($ticket['ticket'], $path)
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'ticket_used')
+            ->assertJsonMissingPath('photo');
+
+        $this->assertSame(0, Photograph::withTrashed()->where('artwork_id', $other->id)->count());
+        $this->assertSame(1, Photograph::withTrashed()->count());
+    }
+
+    public function test_a_second_sending_of_an_upload_still_being_received_stores_nothing(): void
+    {
+        config(['photos.upload.lock_wait_seconds' => 0]);
+        Sleep::fake();
+        $ticket = $this->ticketFor($this->editor, $this->draft);
+
+        // The first sending holds the upload's lock while it stores the file.
+        $first = Cache::lock('photo-upload:'.$ticket['upload_id'], 60);
+        $this->assertTrue($first->get());
+
+        $this->sendFile($ticket['ticket'], $this->samples->jpeg())
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'not_sent');
+
+        $this->assertSame([], $this->originals()->allFiles(), 'A second source was stored beside the first sending.');
+        $this->assertSame(0, Photograph::withTrashed()->count());
+
+        // Once the first is done, sending again is answered as usual.
+        $first->release();
+        $this->sendFile($ticket['ticket'], $this->samples->jpeg())->assertCreated();
+        $this->assertCount(1, $this->originals()->allFiles());
+    }
+
+    public function test_the_uploaded_name_is_kept_without_controls_or_invisible_characters(): void
+    {
+        $name = "Hare\u{0085}\u{009B}31m front\u{202E}gpj.exe\u{200B}\u{2028}\u{2066}.jpg";
+        $photo = $this->upload($this->editor, $this->draft, null, $name);
+
+        $this->assertSame('Hare31m frontgpj.exe.jpg', $photo->original_name);
+    }
+
     public function test_a_different_file_under_a_used_upload_id_is_refused(): void
     {
         $ticket = $this->ticketFor($this->editor, $this->draft);

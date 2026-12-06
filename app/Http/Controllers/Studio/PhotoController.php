@@ -169,7 +169,8 @@ class PhotoController extends Controller
     }
 
     /**
-     * "Try again" after the sizes could not be made. Changes nothing she
+     * "Try again" after the sizes could not be made, or after new sizes
+     * could not be made and the earlier ones were kept. Changes nothing she
      * arranged, so it needs no version.
      */
     public function tryAgain(Request $request): JsonResponse
@@ -181,7 +182,7 @@ class PhotoController extends Controller
         $owner = $this->owner($request);
         $photo = $this->photo($request, $owner);
 
-        if ($photo->sizes_state !== SizesState::Failed) {
+        if ($photo->sizes_state !== SizesState::Failed && $photo->sizes_error === null) {
             return $this->json(['outcome' => 'invalid', 'message' => (string) __('photos.refusals.not_failed'), 'errors' => []], 422);
         }
 
@@ -202,7 +203,13 @@ class PhotoController extends Controller
             return $this->json(['message' => 'The source photograph is missing.'], 404);
         }
 
-        return $this->file($stream, $photo->mime_type, $photo->byte_size, HeaderUtils::makeDisposition(
+        // The length of the file being sent, not the one recorded at upload:
+        // were they ever to differ, a wrong length would cut the download
+        // short or leave it hanging. (photos:verify reports the difference.)
+        $stat = fstat($stream);
+        $length = is_array($stat) ? (int) $stat['size'] : $sources->disk()->size($photo->source_path);
+
+        return $this->file($stream, $photo->mime_type, $length, HeaderUtils::makeDisposition(
             HeaderUtils::DISPOSITION_ATTACHMENT,
             $photo->original_name,
             Str::ascii($photo->original_name) !== '' ? (string) preg_replace('/[^\x20-\x7E]|[\/\\\\%"]/', '_', Str::ascii($photo->original_name)) : 'photo.'.$photo->sourceExtension(),

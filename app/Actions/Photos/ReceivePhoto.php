@@ -15,9 +15,12 @@ use App\Photos\Upload\JpegStructure;
 use App\Photos\Upload\TicketClaims;
 use App\Photos\Upload\UploadRefused;
 use App\Support\ActivityRecorder;
+use App\Support\PersonName;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 
@@ -39,7 +42,9 @@ use Illuminate\Support\Number;
  *
  * Idempotent on the upload id: sending the same upload again (the answer
  * was lost) finds the photograph made the first time and answers with it,
- * if it is the same file; a different file under that id is refused.
+ * if it is the same file for the same piece; anything else under that id is
+ * refused. Storing and recording run under a lock on the upload id, so two
+ * sendings of one upload at once store one source, not two.
  * The same file already on this piece is reported, not refused, so the
  * studio can ask her whether to keep both.
  */
@@ -94,9 +99,23 @@ final class ReceivePhoto
         $this->checkPixels($header);
         $this->checkDecodes($path, $kind, $header);
 
-        $sourcePath = $this->sources->add($path, $kind === FileSniffer::JPEG ? 'jpg' : $kind, $checksum);
+        $lock = Cache::lock('photo-upload:'.$claims->uploadId, max(30, (int) config('photos.upload.lock_seconds', 300)));
 
-        return $this->record($claims, $file, $sourcePath, (string) $sniffed->mimeType, $bytes, $checksum, $header);
+        try {
+            return $lock->block(max(0, (int) config('photos.upload.lock_wait_seconds', 30)), function () use ($claims, $file, $path, $kind, $sniffed, $bytes, $checksum, $header): ReceivedPhoto {
+                // The same upload, sent again while this one waited for the lock.
+                if ($existing = $this->alreadyReceived($claims, $checksum)) {
+                    return $existing;
+                }
+
+                $sourcePath = $this->sources->add($path, $kind === FileSniffer::JPEG ? 'jpg' : $kind, $checksum);
+
+                return $this->record($claims, $file, $sourcePath, (string) $sniffed->mimeType, $bytes, $checksum, $header);
+            });
+        } catch (LockTimeoutException) {
+            // Still being received from an earlier sending: ask again later.
+            throw new UploadRefused('not_sent', 409);
+        }
     }
 
     private function alreadyReceived(TicketClaims $claims, string $checksum): ?ReceivedPhoto
@@ -193,9 +212,9 @@ final class ReceivePhoto
                 return $photo;
             });
         } catch (UniqueConstraintViolationException) {
-            // The same upload, sent twice at once: the other one recorded it.
-            // The file this one stored stays on the originals disk, unused,
-            // and photos:reconcile reports it.
+            // The same upload, sent twice at once, past the lock (it expired):
+            // the other one recorded it. The file this one stored stays on
+            // the originals disk, unused, and photos:reconcile reports it.
             return $this->alreadyReceived($claims, $checksum) ?? throw new UploadRefused('not_sent', 409);
         }
 
@@ -220,13 +239,16 @@ final class ReceivePhoto
     }
 
     /**
-     * The name as she knows it: the last part only, no control characters,
-     * at most 255 characters.
+     * The name as she knows it: the last part only, at most 255 characters,
+     * without control characters (C0 and C1), line and paragraph
+     * separators, or invisible format characters such as the controls that
+     * reverse the direction of text (as PersonName), which could make the
+     * name read as something else in the studio or a command's output.
      */
     private function cleanName(string $name): string
     {
         $name = basename(str_replace('\\', '/', $name));
-        $name = (string) preg_replace('/[\x00-\x1F\x7F]/u', '', $name);
+        $name = (string) preg_replace(['/[\p{Cc}\p{Zl}\p{Zp}]+/u', PersonName::FORMAT], '', $name);
 
         return mb_substr($name !== '' ? $name : 'photo', 0, 255);
     }

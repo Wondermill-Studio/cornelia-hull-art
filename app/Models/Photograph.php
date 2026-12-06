@@ -44,11 +44,11 @@ use Illuminate\Support\Str;
  * @property string|null $source_ref
  * @property SizesState $sizes_state
  * @property array<string, array{width: int, height: int, bytes: int}>|null $sizes
- * @property string|null $sizes_error Plain words, for the studio.
+ * @property string|null $sizes_error Why the sizes could not be made (a reason key): with state failed, there are none; with state ready, new ones could not be made and the earlier ones were kept.
  * @property int $sizes_attempts
  * @property Carbon|null $sizes_generated_at
  * @property string $public_token
- * @property int|null $replaced_by_id
+ * @property int|null $replaced_by_id Removed: the photo that replaced it. Live, on a piece on the site: the replacement waiting for her Save (ReplacePhoto).
  * @property string|null $upload_id
  * @property int|null $uploaded_by
  * @property Carbon|null $created_at
@@ -156,9 +156,15 @@ class Photograph extends Model
         return $this->state === PhotoState::Live && ! $this->trashed();
     }
 
+    /**
+     * Whether it has sizes to show: made (ready), or made before and being
+     * made again (regenerating), when the earlier ones serve until the new
+     * ones replace them.
+     */
     public function hasSizes(): bool
     {
-        return $this->sizes_state === SizesState::Ready && is_array($this->sizes) && $this->sizes !== [];
+        return in_array($this->sizes_state, [SizesState::Ready, SizesState::Regenerating], true)
+            && is_array($this->sizes) && $this->sizes !== [];
     }
 
     /** live, staged or removed: what the studio shows. */

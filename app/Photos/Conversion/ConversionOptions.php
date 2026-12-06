@@ -22,6 +22,9 @@ final readonly class ConversionOptions
         public int $timeSeconds,
         public int $threads,
         public string $srgbProfile,
+        public int $areaPixels = 0,
+        public int $widthPixels = 0,
+        public int $heightPixels = 0,
     ) {}
 
     public static function fromConfig(): self
@@ -38,6 +41,9 @@ final readonly class ConversionOptions
             timeSeconds: (int) config('photos.conversion.time_seconds'),
             threads: max(1, (int) config('photos.conversion.threads', 1)),
             srgbProfile: IccProfile::srgb(),
+            areaPixels: (int) config('photos.conversion.area_pixels'),
+            widthPixels: (int) config('photos.conversion.width_pixels'),
+            heightPixels: (int) config('photos.conversion.height_pixels'),
         );
     }
 

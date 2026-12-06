@@ -76,6 +76,37 @@ class NoPermanentDeletionTest extends TestCase
         $this->assertSoftDeleted('pages', ['id' => $page->id]);
     }
 
+    public function test_no_query_builder_path_deletes_a_row_for_good(): void
+    {
+        $artwork = Artwork::factory()->create();
+        $page = Page::factory()->create();
+        $attempts = [
+            'forceDelete()' => fn (string $model, int $id) => $model::query()->whereKey($id)->forceDelete(),
+            'withTrashed()->forceDelete()' => fn (string $model, int $id) => $model::withTrashed()->whereKey($id)->forceDelete(),
+            'newModelQuery()->delete()' => fn (string $model, int $id) => (new $model)->newModelQuery()->whereKey($id)->delete(),
+            'newQueryWithoutScopes()->delete()' => fn (string $model, int $id) => (new $model)->newQueryWithoutScopes()->whereKey($id)->delete(),
+            'truncate()' => fn (string $model, int $id) => $model::query()->truncate(),
+            'forceDestroy()' => fn (string $model, int $id) => $model::forceDestroy($id),
+        ];
+
+        foreach ([Artwork::class => $artwork->id, Page::class => $page->id] as $model => $id) {
+            foreach ($attempts as $name => $attempt) {
+                try {
+                    $attempt($model, $id);
+                    $this->fail("{$name} was allowed on ".class_basename($model).'.');
+                } catch (PermanentDeletionException) {
+                    // expected
+                }
+
+                $this->assertNotNull($model::withTrashed()->find($id), "{$name} deleted a ".class_basename($model).' for good.');
+            }
+
+            // delete() on a builder, the trash included, only trashes.
+            $model::withTrashed()->whereKey($id)->delete();
+            $this->assertNotNull($model::onlyTrashed()->find($id));
+        }
+    }
+
     public function test_a_system_page_cannot_even_be_trashed(): void
     {
         $page = Page::factory()->system('about')->create();

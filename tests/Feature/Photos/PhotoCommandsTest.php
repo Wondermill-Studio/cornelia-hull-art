@@ -6,10 +6,14 @@ use App\Enums\SizesState;
 use App\Models\Artwork;
 use App\Models\Photograph;
 use App\Models\User;
+use App\Photos\PhotoDisks;
 use App\Photos\SourceStore;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Photos\WorksWithPhotos;
 use Tests\TestCase;
 
@@ -124,8 +128,8 @@ class PhotoCommandsTest extends TestCase
             ->assertSuccessful();
 
         $this->assertTrue($this->derivativesDisk()->exists("{$a->id}/thumbnail.webp"));
-        // A public photograph gets a new address for its new files.
-        $this->assertNotSame($tokenBefore, $a->refresh()->public_token);
+        // A public photograph keeps its address; its copies are replaced in place.
+        $this->assertSame($tokenBefore, $a->refresh()->public_token);
         $this->assertCount(3, $this->publicFilesOf($a));
 
         $sizes = $a->sizes;
@@ -133,6 +137,7 @@ class PhotoCommandsTest extends TestCase
         $this->artisan('photos:regenerate', ['--all' => true])->assertSuccessful();
 
         $this->assertSame($sizes, $a->refresh()->sizes);
+        $this->assertSame($tokenBefore, $a->public_token, 'photos:regenerate --all changed a public address.');
         $this->assertSame(SizesState::Ready, $b->refresh()->sizes_state);
         $this->assertCount(3, $this->publicFiles());
     }
@@ -184,10 +189,142 @@ class PhotoCommandsTest extends TestCase
             $this->artisan('photos:clean-temp')->run();
             $this->fail('It ran with the temp disk on the originals disk.');
         } catch (\RuntimeException $refused) {
-            $this->assertStringContainsString('overlaps the originals disk', $refused->getMessage());
+            $this->assertStringContainsString('The originals disk (photos.disks.originals) and the temp disk (photos.disks.temp) overlap', $refused->getMessage());
         }
 
         $this->assertTrue($this->originals()->exists($photo->source_path));
+    }
+
+    /**
+     * With the originals root inside the public photo folder (one wrong
+     * PHOTOS_ORIGINALS_ROOT), photos:reconcile must not delete sources
+     * (independent review of 6a83d6a). It refuses to run.
+     */
+    public function test_reconcile_never_deletes_a_source_whatever_the_disk_roots(): void
+    {
+        config(['filesystems.disks.originals.root' => $this->publicDisk()->path('photos')]);
+        Storage::forgetDisk('originals');
+
+        $photo = $this->upload($this->editor, Artwork::factory()->create());
+        $this->assertTrue($this->originals()->exists($photo->source_path));
+
+        try {
+            $this->artisan('photos:reconcile')->run();
+            $this->fail('photos:reconcile ran with the originals inside the public photo folder.');
+        } catch (\RuntimeException $refused) {
+            $this->assertStringContainsString('the public photo folder (photos.public_directory) overlap', $refused->getMessage());
+        }
+
+        $this->assertTrue($this->originals()->exists($photo->source_path), 'photos:reconcile deleted a source photograph.');
+    }
+
+    /**
+     * @return array<string, array{string, mixed, string}>
+     */
+    public static function overlappingDisks(): array
+    {
+        return [
+            'derivatives are the originals' => ['filesystems.disks.derivatives.root', 'originals', ''],
+            'temp inside the originals' => ['filesystems.disks.photo-temp.root', 'originals', 'scratch'],
+            'originals inside the public disk' => ['filesystems.disks.originals.root', 'public', 'kept'],
+            'public disk inside the derivatives' => ['filesystems.disks.public.root', 'derivatives', 'web'],
+            'originals contain the public disk' => ['filesystems.disks.originals.root', 'public', '..'],
+        ];
+    }
+
+    #[DataProvider('overlappingDisks')]
+    public function test_every_deleter_refuses_when_two_disks_overlap(string $setting, string $other, string $below): void
+    {
+        $roots = ['originals' => $this->originals(), 'public' => $this->publicDisk(), 'derivatives' => $this->derivativesDisk()];
+        $base = rtrim($roots[$other]->path(''), '/');
+        $root = $below === '..' ? dirname($base) : ($below === '' ? $base : $base.'/'.$below);
+        @mkdir($root, 0777, true);
+        config([$setting => $root]);
+        // Only the disk moved: the others stay the test run's own.
+        Storage::forgetDisk(explode('.', $setting)[2]);
+
+        $this->assertNotSame([], PhotoDisks::problems());
+
+        foreach (['photos:reconcile', 'photos:clean-temp'] as $command) {
+            try {
+                $this->artisan($command)->run();
+                $this->fail("{$command} ran with overlapping disks.");
+            } catch (\RuntimeException $refused) {
+                $this->assertStringContainsString('not kept apart', $refused->getMessage());
+            }
+        }
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function unsafePhotoFolders(): array
+    {
+        return ['empty' => [''], 'only a slash' => ['/'], 'dot' => ['.'], 'dot dot' => ['..'], 'absolute' => ['/var/www'], 'climbing' => ['photos/../..'], 'a dot part' => ['a/./b'], 'not text' => [null]];
+    }
+
+    #[DataProvider('unsafePhotoFolders')]
+    public function test_an_unsafe_public_photo_folder_is_refused_and_nothing_on_the_public_disk_is_swept(mixed $directory): void
+    {
+        $this->publicDisk()->put('other/keep.txt', 'not ours');
+        $this->publicDisk()->put('index.html', 'not ours either');
+        config(['photos.public_directory' => $directory]);
+
+        try {
+            $this->artisan('photos:reconcile')->run();
+            $this->fail('photos:reconcile ran with an unsafe public photo folder.');
+        } catch (\RuntimeException $refused) {
+            $this->assertStringContainsString('photos.public_directory must be a folder name', $refused->getMessage());
+        }
+
+        $this->assertTrue($this->publicDisk()->exists('other/keep.txt'));
+        $this->assertTrue($this->publicDisk()->exists('index.html'));
+    }
+
+    public function test_reconcile_spares_a_folder_published_while_it_ran(): void
+    {
+        // Comes first in reconcile's pass, while its piece is a draft.
+        $draft = Artwork::factory()->create();
+        $late = $this->upload($this->editor, $draft);
+        $photo = $this->upload($this->editor, $this->piece);
+        $this->piece->publish();
+
+        // Her piece goes on the site while reconcile works on the next
+        // photograph: as it takes that one's row lock.
+        $published = false;
+        DB::listen(function (QueryExecuted $query) use (&$published, $photo, $draft): void {
+            if (! $published && str_contains($query->sql, 'for update') && str_contains($query->sql, '`photographs`') && $query->bindings === [$photo->id]) {
+                $published = true;
+                $draft->refresh()->publish();
+            }
+        });
+
+        $this->artisan('photos:reconcile')->assertSuccessful();
+
+        $this->assertTrue($published);
+        $this->assertCount(3, $this->publicFilesOf($late), 'Reconcile deleted the folder of a photograph published while it ran.');
+        $this->assertCount(3, $this->publicFilesOf($photo));
+    }
+
+    /**
+     * photos:verify and photos:reconcile print original_name, which the
+     * uploader chose: a name holding console formatter tags is printed as
+     * it is, not interpreted (independent review of 6a83d6a).
+     */
+    public function test_the_commands_print_the_uploaded_name_as_it_is(): void
+    {
+        $name = '<fg=black;bg=black>IMG_0001.jpg';
+        $photo = $this->upload($this->editor, Artwork::factory()->create(), null, $name);
+        $this->assertSame($name, $photo->original_name);
+        Storage::disk('originals')->move($photo->source_path, 'moved/'.basename($photo->source_path));
+
+        $this->artisan('photos:verify')
+            ->expectsOutputToContain($name)
+            ->assertFailed();
+
+        $this->artisan('photos:reconcile')
+            ->expectsOutputToContain($name)
+            ->assertFailed();
     }
 
     public function test_the_commands_are_scheduled(): void
@@ -213,12 +350,12 @@ class PhotoCommandsTest extends TestCase
             $code = (string) file_get_contents($file->getPathname());
             $relative = str_replace(base_path().'/', '', $file->getPathname());
 
-            if (str_contains($code, 'photos.disks.originals') && ! in_array($relative, ['app/Photos/SourceStore.php', 'app/Console/Commands/CleanPhotoTemp.php'], true)) {
+            if (str_contains($code, 'photos.disks.originals') && $relative !== 'app/Photos/SourceStore.php') {
                 $offenders[] = $relative;
             }
         }
 
-        $this->assertSame([], $offenders, 'Only SourceStore opens the originals disk (and the clean-up, only to check it stays away).');
+        $this->assertSame([], $offenders, 'Only SourceStore opens the originals disk (and PhotoDisks, only to check it stays apart).');
 
         $store = new \ReflectionClass(SourceStore::class);
         $methods = array_map(fn (\ReflectionMethod $m) => $m->getName(), $store->getMethods(\ReflectionMethod::IS_PUBLIC));

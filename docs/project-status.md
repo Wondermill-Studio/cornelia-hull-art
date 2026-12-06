@@ -53,7 +53,7 @@ except for the owner's observations of the host.
 | 3   | Studio shell                        | Done, reviewed; screens looked at by the steward at laptop, tablet and phone widths                                           |
 | 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main` |
 | 5   | Save mechanism                      | Done, reviewed. Proven on a page's title and intro before any large form uses it                                              |
-| 6   | Photo pipeline                      | Built locally (`D-123`, `D-125`); independent review under way. Nothing verified on the host                                  |
+| 6   | Photo pipeline                      | Built locally and independently reviewed; findings fixed (`D-125` to `D-128`). Nothing verified on the host                   |
 | 7   | Artwork                             | Not started                                                                                                                   |
 | 8   | Prints                              | Not started                                                                                                                   |
 | 9   | Pages                               | Text half done, reviewed. Pictures in pages wait for package 6                                                                |
@@ -193,6 +193,16 @@ except for the owner's observations of the host.
   authorisation that survives a new session id; "uploaded" shown only
   when the server confirms that file; limits checked against the web
   server's own time limit.
+- **Photo pipeline (package 6) and its review.** A separate reviewer
+  found no way to forge or misuse an upload ticket, and two Medium and
+  six Low defects elsewhere, all fixed with tests that fail without the
+  fix (`D-128`). **Not verified:** anything on the host (image library,
+  upload size, memory, cron, queue, the web server's own body limit on
+  the upload address, folder listings off); the browser side of the
+  upload until the artwork editor uses it; colour accuracy beyond the
+  tests; a progressive 60-megapixel JPEG's memory use inside the upload
+  request. Behind a proxy all uploads would share one rate limit until
+  trusted proxies are configured.
 - Two preloaded font weights are unused on some pages (Instrument Sans
   600 on sign-in, Cormorant 600 on the Alpine dusk home).
 - **Plain-language review (`D-113`).** Every sign-in, security, People
@@ -274,7 +284,7 @@ Everything below, from Phases 1 and 2.
   scheduler, MariaDB, Mailpit. See [development.md](development.md).
 - Doppler wiring; CI (lint and static analysis, tests on MariaDB,
   production build); issue and pull request templates; CODEOWNERS.
-- Dependencies for later phases installed but not wired: media library,
+- Dependencies for later phases installed but not wired:
   permissions, Stripe, HTML sanitizer, Tiptap.
 
 ### Added in Phase 2

@@ -10,7 +10,8 @@ use Illuminate\Support\Str;
 /**
  * The generated web sizes, on the private `derivatives` disk, as
  * `{photograph id}/{size name}.webp`. Regenerable at will from the source,
- * so they may be replaced, and stray ones deleted, freely.
+ * so they may be replaced, and stray ones deleted, freely: once PhotoDisks
+ * has checked that this disk is kept apart from the others.
  */
 final class DerivativeStore
 {
@@ -95,6 +96,7 @@ final class DerivativeStore
 
     public function deleteFolder(string $folder): void
     {
+        PhotoDisks::assertSeparate();
         $this->disk()->deleteDirectory($folder);
     }
 
@@ -108,6 +110,7 @@ final class DerivativeStore
 
     public function deleteFile(string $path): void
     {
+        PhotoDisks::assertSeparate();
         $this->disk()->delete($path);
     }
 }

@@ -7,6 +7,7 @@ use App\Photos\SourceStore;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /**
  * Reads every source photograph and compares it with the checksum taken
@@ -36,10 +37,10 @@ class VerifyPhotos extends Command
 
             if ($actual === null) {
                 $problems++;
-                $this->error("Photograph {$photo->id} ({$photo->original_name}): the source file is missing.");
+                $this->error('Photograph '.$photo->id.' ('.OutputFormatter::escape($photo->original_name).'): the source file is missing.');
             } elseif (! hash_equals($photo->checksum_sha256, $actual)) {
                 $problems++;
-                $this->error("Photograph {$photo->id} ({$photo->original_name}): the source file has changed since it was uploaded.");
+                $this->error('Photograph '.$photo->id.' ('.OutputFormatter::escape($photo->original_name).'): the source file has changed since it was uploaded.');
             }
         }
 

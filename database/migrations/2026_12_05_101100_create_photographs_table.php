@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\Schema;
  * - Removing a photograph is a soft delete (`deleted_at`); it is shown under
  *   "Removed photos" and can be restored. `state` is live or staged (a
  *   photograph added to a piece on the site, held until Save; D-082).
- * - `replaced_by_id`: on a removed photograph, the one that replaced it.
+ * - `replaced_by_id`: on a removed photograph, the one that replaced it; on
+ *   a live one of a piece on the site, the replacement waiting for her Save.
  * - `upload_id`: the client's id for the upload that made it, unique, so a
  *   retried upload never makes a second photograph.
  * - `public_token`: the random folder name of its public copies; a new one
@@ -50,7 +51,7 @@ return new class extends Migration
             // Stable identifier in an outside catalog, for the Phase 6 import (D-084).
             $table->string('source_ref')->nullable()->unique();
 
-            // The generated sizes: pending, ready or failed, and their true pixel sizes.
+            // The generated sizes: pending, regenerating, ready or failed, and their true pixel sizes.
             $table->string('sizes_state', 20)->default('pending');
             $table->json('sizes')->nullable();
             $table->string('sizes_error')->nullable();

@@ -10,6 +10,7 @@ use Illuminate\Contracts\Cache\Store;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -133,6 +134,29 @@ class SecurityConfigurationTest extends TestCase
         $problems = $this->problems($environment);
 
         $this->assertNotEmpty(array_filter($problems, fn (string $p): bool => str_contains($p, $named)), "Not named: {$named}\n".implode("\n", $problems));
+    }
+
+    public function test_photo_disks_that_overlap_stop_the_application(): void
+    {
+        $this->production();
+        Storage::fake('public');
+        $this->assertSame([], $this->problems());
+
+        // The originals inside the public disk: served, and swept by reconcile.
+        config(['filesystems.disks.originals.root' => Storage::disk('public')->path('originals')]);
+        Storage::forgetDisk('originals');
+        $problems = $this->problems('staging');
+        $this->assertNotEmpty(array_filter($problems, fn (string $p): bool => str_contains($p, 'photos.disks.originals')), implode("\n", $problems));
+        $this->assertSame([], $this->problems('local'));
+
+        // An empty photo folder would hand the whole public disk to reconcile.
+        config(['filesystems.disks.originals.root' => storage_path('app/photo-originals')]);
+        Storage::forgetDisk('originals');
+        config(['photos.public_directory' => '']);
+        $this->assertNotEmpty(array_filter($this->problems('e2e'), fn (string $p): bool => str_contains($p, 'photos.public_directory')));
+
+        $this->expectException(RuntimeException::class);
+        SecurityConfiguration::enforce('production', app('config'), app('cache'), console: false, worker: false, warn: fn () => null);
     }
 
     public function test_the_shipped_lock_and_mail_timeout_leave_a_margin(): void

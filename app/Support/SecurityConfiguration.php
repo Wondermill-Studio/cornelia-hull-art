@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Photos\PhotoDisks;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\FailoverStore;
 use Illuminate\Cache\NullStore;
@@ -36,6 +37,10 @@ use Throwable;
  *   longer than session.block_wait_seconds, and at least
  *   LOCK_MARGIN_SECONDS longer than the timeout of every SMTP mailer, which
  *   must be set (emails are sent during the request; config/session.php).
+ * - The photo disks are kept apart (App\Photos\PhotoDisks): the originals,
+ *   derivatives, temp and public disks and the public photo folder are
+ *   local, and none is, contains, or lies inside another. Otherwise
+ *   withdrawing or reconciling public photographs could delete a source.
  *
  * In production also:
  *
@@ -108,6 +113,7 @@ final class SecurityConfiguration
         }
 
         array_push($problems, ...self::lockTimingProblems($config));
+        array_push($problems, ...PhotoDisks::problems());
 
         if ($environment !== 'production') {
             return $problems;

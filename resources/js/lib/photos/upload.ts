@@ -40,16 +40,27 @@ export type StudioPhoto = {
     original_name: string;
     byte_size: number;
     checksum_sha256: string;
-    sizes_state: 'pending' | 'ready' | 'failed';
-    /** Her words for why the sizes could not be made, when they failed. */
+    /**
+     * pending: preparing for the first time; regenerating: new sizes on the
+     * way, the current ones still in use; ready; failed: none could be made.
+     */
+    sizes_state: 'pending' | 'regenerating' | 'ready' | 'failed';
+    /**
+     * Her words for why the sizes could not be made, when they failed, or
+     * why new ones could not be made (ready, earlier sizes kept).
+     */
     sizes_message: string | null;
-    /** Private studio addresses of the made sizes. Empty until ready. */
+    /** Private studio addresses of the sizes. Empty until first made. */
     sizes: Partial<
         Record<
             'thumbnail' | 'gallery' | 'full',
             { width: number; height: number; url: string }
         >
     >;
+    /**
+     * On a removed photo, the one that replaced it; on a live photo of a
+     * piece on the site, the replacement that takes its place at Save.
+     */
     replaced_by_id: number | null;
     upload_id: string | null;
     source_url: string;

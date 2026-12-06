@@ -9,14 +9,17 @@ use App\Photos\PhotoSizes;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /**
  * Makes the web sizes again (plan section 6) for one photograph, one piece,
  * one page, or everything; after changing the sizes in config/photos.php,
  * for instance. Reads the sources only. Safe to run repeatedly: a size is
- * replaced in one step, and a photograph that was public gets a new
- * address so browsers fetch the new files. Removed photographs are
- * included, so one restored later is ready at once.
+ * replaced in one step, and a photograph that is public stays public at
+ * the same address throughout, its public copies replaced in place by the
+ * new sizes (PhotoPublisher). If new sizes cannot be made, a photograph
+ * keeps the ones it had. Removed photographs are included, so one restored
+ * later is ready at once.
  *
  * Queued by default; --now makes them here and now, one after another.
  */
@@ -64,8 +67,8 @@ class RegeneratePhotos extends Command
                 $sizes->generate($photo);
             } catch (ConversionFailed $exception) {
                 $failed++;
-                $sizes->markFailed($photo, $exception->reason);
-                $this->error("Photograph {$photo->id}: ".__('photos.failed.'.$exception->reason));
+                $kept = $sizes->markFailed($photo, $exception->reason);
+                $this->error("Photograph {$photo->id}: ".OutputFormatter::escape((string) __('photos.'.($kept ? 'kept' : 'failed').'.'.$photo->sizes_error)));
             }
         }
 

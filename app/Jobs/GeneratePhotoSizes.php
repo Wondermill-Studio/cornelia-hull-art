@@ -19,7 +19,8 @@ use Throwable;
  *
  * Tried a bounded number of times with a pause between; a file that cannot
  * be read is not tried again. When it gives up, the photograph is marked
- * failed, with the reason in her words and "Try again" in the studio. The
+ * failed, with the reason in her words and "Try again" in the studio; one
+ * that already had sizes keeps them instead (PhotoSizes::markFailed). The
  * source is untouched either way. Two jobs for one photograph never run at
  * once; a second one asked for while the first runs is dropped, as the
  * first is already making the same sizes.
@@ -43,7 +44,8 @@ final class GeneratePhotoSizes implements ShouldQueue
 
     /**
      * Asks for the sizes of a photograph once the current transaction has
-     * committed, and shows it as "Preparing…" meanwhile.
+     * committed, and shows it as "Preparing…" meanwhile, or as regenerating
+     * if it has sizes already (it keeps them until the new ones are made).
      */
     public static function queueFor(Photograph $photo): void
     {

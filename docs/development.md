@@ -188,6 +188,21 @@ everything.
 
 All under <http://corneliahull.localhost:8000>.
 
+### Sample artwork
+
+There is no real artwork in the repository. To see the public site and
+the studio with something in them:
+
+```sh
+make shell
+php artisan demo:artwork            # 24 sample pieces, painted in code
+php artisan demo:artwork --remove   # moves them to the trash again
+```
+
+It is not part of `make seed`, refuses to run in production and touches
+only the pieces it made. `SITE_SHOW_PRICES=true` shows prices on the
+public site; they are hidden by default (`D-131`).
+
 ### What works and what does not yet
 
 Usable now: signing in with a password and a code, a trusted device or a

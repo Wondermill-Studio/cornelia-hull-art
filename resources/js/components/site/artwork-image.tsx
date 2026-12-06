@@ -4,12 +4,20 @@ import type { ArtworkImageData } from '@/types';
 type ArtworkImageProps = {
     image: ArtworkImageData;
     /**
-     * `width` (default): fill the container's width, height follows.
+     * `width` (default): fill the container's width, height follows, but
+     * never wider than the image's own width (its `width`), so a small
+     * piece is never enlarged; it is then centred.
      * `contain`: as large as fits inside a sized box, centred by the box.
      * Either way the whole piece shows at its own aspect ratio; artwork is
      * never cropped.
      */
     fit?: 'width' | 'contain';
+    /**
+     * With `fit="width"`: also no taller than this CSS length (e.g.
+     * `70svh`). The width is worked out from the image's proportions, so
+     * the box is exactly the image's shape before and after it loads.
+     */
+    maxHeight?: string;
     /** `lazy` by default; use `eager` for an image in the first screen. */
     loading?: 'lazy' | 'eager';
     className?: string;
@@ -22,9 +30,12 @@ type ArtworkImageProps = {
 export function ArtworkImage({
     image,
     fit = 'width',
+    maxHeight,
     loading = 'lazy',
     className,
 }: ArtworkImageProps) {
+    const bounded = fit === 'width' && maxHeight !== undefined;
+
     return (
         <img
             src={image.src}
@@ -35,10 +46,17 @@ export function ArtworkImage({
             alt={image.alt}
             loading={loading}
             decoding="async"
+            style={
+                bounded
+                    ? {
+                          width: `min(100%, ${image.width}px, calc(${maxHeight} * ${image.width / image.height}))`,
+                      }
+                    : undefined
+            }
             className={cn(
                 'block',
                 fit === 'width'
-                    ? 'h-auto w-full'
+                    ? 'mx-auto h-auto max-w-full'
                     : 'h-auto max-h-full w-auto max-w-full',
                 className,
             )}

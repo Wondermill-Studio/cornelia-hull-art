@@ -40,6 +40,12 @@ async function signOut(page: Page): Promise<void> {
         .getByRole('button', { name: 'Sign out' })
         .click();
     await expect(page).not.toHaveURL(/\/studio/);
+    // Signing out lands on the public home page, which the studio's pages
+    // load in full (its asset version names the site's theme): let it and
+    // its scenery finish loading before going on, so nothing is cut short.
+    // (The browser-testing instance has no dev server holding a connection
+    // open, so the network does go quiet.)
+    await page.waitForLoadState('networkidle');
 }
 
 async function trustedDevicesOf(
@@ -196,7 +202,11 @@ test.describe('journeys', () => {
         context,
         request,
     }) => {
-        const problems = watchForProblems(page);
+        // Signing out goes to the public home page: Inertia is told to load
+        // it in full (409), as for any visit between the studio and the site.
+        const problems = watchForProblems(page, {
+            expected: [{ status: 409, path: '/' }],
+        });
         const cdp = await context.newCDPSession(page);
         await cdp.send('WebAuthn.enable');
         await cdp.send('WebAuthn.addVirtualAuthenticator', {

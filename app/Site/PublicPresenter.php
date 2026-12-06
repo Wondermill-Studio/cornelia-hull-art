@@ -1,0 +1,263 @@
+<?php
+
+namespace App\Site;
+
+use App\Enums\Availability;
+use App\Models\Artwork;
+use App\Models\Page;
+use App\Models\Photograph;
+use App\Models\PrintOption;
+use App\Models\Subject;
+use App\Photos\PhotoPublisher;
+use App\Site\Views\ImageView;
+use App\Site\Views\LinkView;
+use App\Site\Views\PageView;
+use App\Site\Views\PieceCard;
+use App\Site\Views\PieceDetail;
+use App\Site\Views\PrintView;
+
+/**
+ * Turns the public catalog's records into the views public pages are
+ * given (App\Site\Views): the only place that decides which fields of a
+ * piece, a photograph or a page leave the server. Never the private note,
+ * source references, file names, checksums, who uploaded what, lock
+ * versions, curation order or record ids; a price only when prices are
+ * shown (config site.show_prices).
+ *
+ * Every image address comes from PhotoPublisher::url(); a photograph it
+ * gives no address for is not shown.
+ */
+final class PublicPresenter
+{
+    public function __construct(private readonly PhotoPublisher $publisher) {}
+
+    public static function showsPrices(): bool
+    {
+        return (bool) config('site.show_prices', false);
+    }
+
+    /**
+     * The image of one public photograph, or null if PhotoPublisher does not
+     * publish it.
+     */
+    public function image(Photograph $photo, Artwork $piece): ?ImageView
+    {
+        /** @var array<string, mixed> $sizes */
+        $sizes = is_array($photo->sizes) ? $photo->sizes : [];
+        $candidates = [];
+
+        foreach ($sizes as $name => $size) {
+            $width = is_array($size) && is_int($size['width'] ?? null) ? $size['width'] : 0;
+            $height = is_array($size) && is_int($size['height'] ?? null) ? $size['height'] : 0;
+            $url = $width > 0 && $height > 0 ? $this->publisher->url($photo, (string) $name) : null;
+
+            if ($url !== null) {
+                $candidates[] = ['url' => $url, 'width' => $width, 'height' => $height];
+            }
+        }
+
+        if ($candidates === []) {
+            return null;
+        }
+
+        // Smallest first; a small photograph's sizes can all be the same
+        // width (they are never enlarged), so each width is offered once.
+        usort($candidates, fn (array $a, array $b) => $a['width'] <=> $b['width']);
+        $byWidth = [];
+
+        foreach ($candidates as $candidate) {
+            $byWidth[$candidate['width']] ??= $candidate;
+        }
+
+        $largest = end($candidates);
+        // The middle size for browsers that ignore srcset; the largest one
+        // gives the true size, so it is never shown larger than it is.
+        $default = $candidates[intdiv(count($candidates), 2)];
+        $label = trim((string) $photo->label);
+        $alt = trim((string) $photo->alt_text);
+
+        return new ImageView(
+            src: $default['url'],
+            srcSet: implode(', ', array_map(fn (array $c) => $c['url'].' '.$c['width'].'w', $byWidth)),
+            width: $largest['width'],
+            height: $largest['height'],
+            alt: $alt !== '' ? $alt : ($label !== '' ? "{$piece->title}, {$label}" : $piece->title),
+            label: $label !== '' ? $label : null,
+            fullSrc: $largest['url'],
+        );
+    }
+
+    /**
+     * The piece's published photographs, in her order.
+     *
+     * @return list<ImageView>
+     */
+    public function images(Artwork $piece): array
+    {
+        $images = [];
+
+        foreach ($piece->photographs as $photo) {
+            if (($image = $this->image($photo, $piece)) !== null) {
+                $images[] = $image;
+            }
+        }
+
+        return $images;
+    }
+
+    public function card(Artwork $piece): ?PieceCard
+    {
+        $cover = $this->images($piece)[0] ?? null;
+
+        if ($cover === null || $piece->slug === null) {
+            return null;
+        }
+
+        return new PieceCard(
+            slug: $piece->slug,
+            href: self::pieceHref($piece->slug),
+            title: $piece->title,
+            image: $cover,
+            medium: self::text($piece->medium),
+            year: self::text($piece->year),
+            status: self::status($piece->availability),
+            price: $this->price($piece),
+            summary: self::text($piece->summary),
+        );
+    }
+
+    /**
+     * @param  iterable<Artwork>  $pieces
+     * @return list<PieceCard>
+     */
+    public function cards(iterable $pieces): array
+    {
+        $cards = [];
+
+        foreach ($pieces as $piece) {
+            if (($card = $this->card($piece)) !== null) {
+                $cards[] = $card;
+            }
+        }
+
+        return $cards;
+    }
+
+    public function detail(Artwork $piece): PieceDetail
+    {
+        $collection = $piece->category;
+
+        return new PieceDetail(
+            slug: (string) $piece->slug,
+            title: $piece->title,
+            views: $this->images($piece),
+            availability: $piece->availability->label(),
+            status: self::status($piece->availability),
+            summary: self::text($piece->summary),
+            description: self::richText($piece->description),
+            collection: $collection !== null ? new LinkView($collection->name, GalleryFilters::href($collection->slug, null)) : null,
+            subjects: array_values($piece->subjects
+                ->map(fn (Subject $subject) => new LinkView($subject->name, GalleryFilters::href(null, $subject->slug)))
+                ->all()),
+            year: self::text($piece->year),
+            medium: self::text($piece->medium),
+            support: self::text($piece->support),
+            dimensions: self::text($piece->dimensions),
+            price: $this->price($piece),
+            prints: array_values($piece->printOptions
+                ->filter(fn (PrintOption $print) => $print->is_active && trim($print->label) !== '')
+                ->map(fn (PrintOption $print) => new PrintView(
+                    label: trim($print->label),
+                    price: self::showsPrices() ? self::money($print->price_cents) : null,
+                    soldOut: $print->stock === 0 ? true : null,
+                ))
+                ->all()),
+        );
+    }
+
+    public function page(Page $page): PageView
+    {
+        return new PageView(
+            slug: (string) $page->slug,
+            title: $page->title,
+            intro: self::text($page->intro),
+            body: self::richText($page->body),
+        );
+    }
+
+    public static function pieceHref(string $slug): string
+    {
+        return route('artwork.show', ['slug' => $slug], absolute: false);
+    }
+
+    public static function pageHref(string $slug): string
+    {
+        return '/'.$slug;
+    }
+
+    /**
+     * A plain-text description for search engines and link previews: the
+     * first words of the text, at most 160 characters.
+     */
+    public static function description(?string $text): ?string
+    {
+        $plain = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace('<', ' <', (string) $text)), ENT_QUOTES | ENT_HTML5)));
+
+        if ($plain === '') {
+            return null;
+        }
+
+        return mb_strlen($plain) <= 160 ? $plain : rtrim(mb_substr($plain, 0, 157)).'…';
+    }
+
+    /**
+     * Whole dollars when there are no cents: "$120", "$1,200.50".
+     */
+    public static function money(?int $cents): ?string
+    {
+        if ($cents === null) {
+            return null;
+        }
+
+        $decimals = $cents % 100 === 0 ? 0 : 2;
+
+        return '$'.number_format($cents / 100, $decimals);
+    }
+
+    private function price(Artwork $piece): ?string
+    {
+        if (! self::showsPrices() || ! in_array($piece->availability, [Availability::Available, Availability::OnHold], true)) {
+            return null;
+        }
+
+        return self::money($piece->price_cents);
+    }
+
+    private static function status(Availability $availability): ?string
+    {
+        return match ($availability) {
+            Availability::Available => 'available',
+            Availability::OnHold => 'on-hold',
+            Availability::Sold => 'sold',
+            Availability::NotForSale => null,
+        };
+    }
+
+    private static function text(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * Stored rich text (cleaned on write by its cast), or null when it has
+     * no words.
+     */
+    private static function richText(?string $html): ?string
+    {
+        $html = trim((string) $html);
+
+        return trim(strip_tags($html, '<img>')) === '' ? null : $html;
+    }
+}

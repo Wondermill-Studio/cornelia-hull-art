@@ -148,3 +148,91 @@ export async function settle(page: Page): Promise<void> {
         );
     });
 }
+
+/** Scrolls through the page so lazy images load, then waits for them. */
+export async function loadEverything(page: Page): Promise<void> {
+    await page.evaluate(async () => {
+        for (let y = 0; y < document.body.scrollHeight; y += 400) {
+            window.scrollTo(0, y);
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        window.scrollTo(0, 0);
+    });
+    // Images that are not rendered (a hidden face) are never fetched.
+    await page.waitForFunction(() =>
+        Array.from(document.images)
+            .filter((image) => image.getClientRects().length > 0)
+            .every((image) => image.complete),
+    );
+}
+
+/**
+ * Artwork images matching the selector that are cropped, distorted, clipped
+ * by an ancestor or missing their size. Scenery (/themes/) is left out: it
+ * may be cropped.
+ */
+export async function findCroppedArtwork(
+    page: Page,
+    selector: string,
+): Promise<{ count: number; found: string[] }> {
+    return page.evaluate((selector) => {
+        const found: string[] = [];
+        const artwork = Array.from(
+            document.querySelectorAll<HTMLImageElement>(selector),
+        ).filter(
+            (image) =>
+                !image.src.includes('/themes/') &&
+                image.getClientRects().length > 0,
+        );
+
+        for (const image of artwork) {
+            const box = image.getBoundingClientRect();
+            const name = image.src.split('/').pop();
+            const natural = image.naturalWidth / image.naturalHeight;
+            const declared =
+                Number(image.getAttribute('width')) /
+                Number(image.getAttribute('height'));
+            const shown = box.width / box.height;
+
+            if (!image.getAttribute('width')) {
+                found.push(`${name}: no width and height`);
+            }
+            // naturalWidth and naturalHeight of a picture chosen from a
+            // srcset are its size at the density chosen, in whole pixels,
+            // so a small one's proportions are only that exact.
+            const rounding =
+                1 / Math.min(image.naturalWidth, image.naturalHeight);
+            if (Math.abs(declared - natural) / natural > 0.01 + rounding) {
+                found.push(`${name}: declared size is not the file's`);
+            }
+            if (Math.abs(shown - natural) / natural > 0.015 + rounding) {
+                found.push(`${name}: shown at ${shown}, is ${natural}`);
+            }
+            if (['cover', 'none'].includes(getComputedStyle(image).objectFit)) {
+                found.push(`${name}: object-fit crops`);
+            }
+
+            // No ancestor that clips may cut it off.
+            for (
+                let parent = image.parentElement;
+                parent;
+                parent = parent.parentElement
+            ) {
+                if (getComputedStyle(parent).overflow === 'visible') {
+                    continue;
+                }
+                const clip = parent.getBoundingClientRect();
+                if (
+                    box.left < clip.left - 0.5 ||
+                    box.right > clip.right + 0.5 ||
+                    box.top < clip.top - 0.5 ||
+                    box.bottom > clip.bottom + 0.5
+                ) {
+                    found.push(`${name}: clipped by ${parent.tagName}`);
+                }
+            }
+        }
+
+        return { count: artwork.length, found };
+    }, selector);
+}

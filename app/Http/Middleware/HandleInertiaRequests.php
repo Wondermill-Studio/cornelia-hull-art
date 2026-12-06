@@ -48,9 +48,29 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'auth' => $this->auth($request),
+            // Resolved when the page is rendered, after the route's own
+            // middleware: by then a public page is known by its theme. The
+            // public site is given no one's account, role or permissions,
+            // even when someone signed in to the studio is looking at it.
+            'auth' => fn (): array => ApplySiteTheme::themeOf($request) !== null ? self::nobody() : $this->auth($request),
             'theme' => fn (): array => (ApplySiteTheme::themeOf($request) ?? app(Themes::class)->forRequest($request))->toInertia(),
         ];
+    }
+
+    /**
+     * What a public page is told about who is looking: nothing.
+     *
+     * @return array{user: null, role: null, roleLabel: null, permissions: array<string, false>}
+     */
+    private static function nobody(): array
+    {
+        $permissions = [];
+
+        foreach (StudioPermission::cases() as $permission) {
+            $permissions[$permission->key()] = false;
+        }
+
+        return ['user' => null, 'role' => null, 'roleLabel' => null, 'permissions' => $permissions];
     }
 
     /**

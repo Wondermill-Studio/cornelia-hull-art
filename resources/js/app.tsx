@@ -15,11 +15,16 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 installHistoryGuard();
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    // Public pages send their whole title, with the site's name
+    // (App\Site\PublicPage); the studio's get the app name added here.
+    title: (title, page) =>
+        page.component.startsWith('site/') && title
+            ? title
+            : title
+              ? `${title} - ${appName}`
+              : appName,
     layout: (name) => {
         switch (true) {
-            case name === 'welcome':
-                return null;
             case name.startsWith('site/'):
                 return ThemedLayout;
             case name.startsWith('auth/'):

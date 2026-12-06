@@ -1,5 +1,6 @@
 import { signedInAs, test } from './auth';
-import { settle, themed, themes } from './support';
+import { loadSamples } from './public-samples';
+import { loadEverything, settle, themed, themes } from './support';
 
 /**
  * Not a test of behaviour: writes a full-page screenshot of each styleguide
@@ -10,6 +11,38 @@ const pages = [
     { name: 'styleguide', path: '/styleguide' },
     { name: 'home', path: '/styleguide/home' },
 ];
+
+/**
+ * The public pages with the sample pieces of `demo:artwork`, named
+ * `public-{page}--{theme}--{viewport}.png`.
+ */
+const publicPages = [
+    { name: 'home', path: '/' },
+    { name: 'gallery', path: '/gallery' },
+    { name: 'artwork', path: '/artwork/heron-at-first-light' },
+    { name: 'not-found', path: '/artwork/not-here' },
+];
+
+test.describe('public', () => {
+    test.beforeAll(async ({ request }) => {
+        test.setTimeout(360_000);
+        await loadSamples(request);
+    });
+
+    for (const { name, path } of publicPages) {
+        for (const theme of themes) {
+            test(`public ${name} ${theme}`, async ({ page }, testInfo) => {
+                await page.goto(themed(path, theme));
+                await settle(page);
+                await loadEverything(page);
+                await page.screenshot({
+                    path: `storage/app/browser/screenshots/public-${name}--${theme}--${testInfo.project.name}.png`,
+                    fullPage: true,
+                });
+            });
+        }
+    }
+});
 
 for (const { name, path } of pages) {
     for (const theme of themes) {

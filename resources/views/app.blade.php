@@ -63,8 +63,17 @@
 
         @viteReactRefresh
         @vite(array_filter(['resources/css/app.css', $siteTheme?->stylesheet(), 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"]))
+        {{--
+            Public pages give their title and description as the `meta`
+            prop (App\Site\PublicPage), so they are in the first response
+            even where pages are not rendered on the server. The page's
+            <Head> takes them over once it runs (head-key "description").
+        --}}
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ data_get($page, 'props.meta.title') ?: config('app.name', 'Laravel') }}</title>
+            @if (is_string($description = data_get($page, 'props.meta.description')) && $description !== '')
+                <meta name="description" content="{{ $description }}" data-inertia="description">
+            @endif
         </x-inertia::head>
     </head>
     <body @class(['antialiased', 'font-body' => $siteTheme, 'font-sans' => ! $siteTheme])>

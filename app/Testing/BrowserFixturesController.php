@@ -2,6 +2,7 @@
 
 namespace App\Testing;
 
+use App\Demo\SampleArtwork;
 use App\Enums\ActivityAction;
 use App\Enums\ListingStatus;
 use App\Enums\PageStatus;
@@ -23,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
@@ -53,6 +55,8 @@ final class BrowserFixturesController
             Route::get('pages/{id}', [self::class, 'showPage'])->whereNumber('id');
             Route::patch('pages/{id}', [self::class, 'changePage'])->whereNumber('id');
             Route::post('artwork', [self::class, 'createArtwork']);
+            // The sample pieces of demo:artwork, for the public pages' tests.
+            Route::post('demo-artwork', [self::class, 'loadDemoArtwork']);
             Route::get('artwork/{id}', [self::class, 'showArtwork'])->whereNumber('id');
             Route::delete('settings', [self::class, 'resetSettings']);
             Route::post('activity', [self::class, 'addActivity']);
@@ -202,6 +206,39 @@ final class BrowserFixturesController
             'prints' => DB::table('print_options')->where('artwork_id', $id)->orderBy('sort_order')
                 ->get(['id', 'label', 'price_cents', 'stock', 'sort_order'])->all(),
         ], $status);
+    }
+
+    /**
+     * Makes (or restores) the sample pieces of `demo:artwork`, through the
+     * real storage and conversion code, and lists every sample as stored:
+     * its state, its address and each photograph with the pixel size of its
+     * largest size, for the public pages' browser tests to check against.
+     * Making them takes the best part of a minute the first time; again,
+     * it only checks they are as they should be.
+     */
+    public function loadDemoArtwork(Request $request): JsonResponse
+    {
+        $lock = Cache::lock('e2e-demo-artwork', 600);
+
+        $lock->block(300, fn () => app(SampleArtwork::class)->load(max(1, min(200, $request->integer('count', SampleArtwork::DEFINED)))));
+
+        $pieces = Artwork::withTrashed()->where('source_ref', 'like', SampleArtwork::MARK.'%')->orderBy('source_ref')->get()
+            ->map(fn (Artwork $piece) => [
+                'title' => $piece->title,
+                'slug' => $piece->slug,
+                'status' => $piece->status->value,
+                'trashed' => $piece->trashed(),
+                'featured' => $piece->is_featured,
+                'photos' => Photograph::withTrashed()->where('artwork_id', $piece->id)->orderBy('position')->orderBy('id')->get()
+                    ->map(fn (Photograph $photo) => [
+                        'label' => $photo->label,
+                        'state' => $photo->state->value,
+                        'removed' => $photo->trashed(),
+                        'largest' => collect((array) $photo->sizes)->sortByDesc('width')->first(),
+                    ])->values()->all(),
+            ])->values()->all();
+
+        return new JsonResponse(['pieces' => $pieces]);
     }
 
     /**

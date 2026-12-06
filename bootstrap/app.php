@@ -8,6 +8,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Http\Middleware\StartSession;
 use App\Http\Responses\PasswordResetFailure;
+use App\Site\ThemedNotFound;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,6 +19,8 @@ use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -71,6 +74,24 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return null;
+        });
+
+        // "Not found" on the public site is a themed page, the same for an
+        // address that never existed and for a draft, hidden or trashed
+        // piece or page (Phase 4 plan, section 3). Only on themed routes
+        // (the public pages and the fallback), only for pages, not files.
+        $exceptions->render(function (NotFoundHttpException $exception, Request $request) {
+            return ThemedNotFound::render($request);
+        });
+
+        // Her pages are served by a GET fallback route (routes/web.php),
+        // which matches every address; any other method at an address that
+        // only the fallback matches is still "not found" (404), as it was
+        // before there was a fallback, not "method not allowed" (405).
+        $exceptions->map(function (MethodNotAllowedHttpException $exception) {
+            return ThemedNotFound::onlyTheFallbackMatches(request())
+                ? new NotFoundHttpException($exception->getMessage(), $exception)
+                : $exception;
         });
 
         // A save sent after the session expired fails the form-token check

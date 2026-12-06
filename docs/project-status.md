@@ -36,6 +36,27 @@ branch of their own (`D-124`).
 | 6. Launch             | Not started                                           |
 | After launch          | Not started                                           |
 
+## Phase 4 progress
+
+On branch `phase-4-public-site`, made from the Phase 3 branch
+([plan](plans/phase-4-public-site.md), `D-124`). Built: home, gallery with
+collection and subject filters, artwork pages with view selector and
+zoom, her pages, themed "not found", sample artwork command (`D-130` to
+`D-132`). Not started: contact and inquiries, scene transition, share
+images, sitemap.
+
+- **Verified:** a marker planted in every private field appears in no
+  public response; each state of piece and photograph is shown or "not
+  found" as the rule says; the browser suite on three viewports, home in
+  all three themes. The steward looked at the home page screenshots.
+- **Not verified:** the pages without JavaScript (there is no server
+  rendering on the test instance, and none on the host without Node, so
+  in production the public pages need JavaScript; title and description
+  are in the first response); the host serving `public/storage`; an
+  independent review of the boundary.
+- **Known:** on a phone a very wide piece is drawn whole but small on
+  the home page.
+
 ## Phase 3 progress
 
 Work packages are defined in the

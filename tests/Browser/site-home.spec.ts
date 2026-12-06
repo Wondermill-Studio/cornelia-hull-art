@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { themed, themes } from './support';
+import { findCroppedArtwork, loadEverything, themed, themes } from './support';
 
 /**
  * The sample home page (/styleguide/home) as a stand-in for the public
@@ -17,89 +17,6 @@ async function fontsReady(page: Page): Promise<void> {
     await page.evaluate(async () => {
         await document.fonts.ready;
     });
-}
-
-/** Scrolls through the page so lazy images load, then waits for them. */
-async function loadEverything(page: Page): Promise<void> {
-    await page.evaluate(async () => {
-        for (let y = 0; y < document.body.scrollHeight; y += 400) {
-            window.scrollTo(0, y);
-            await new Promise((resolve) => requestAnimationFrame(resolve));
-        }
-        window.scrollTo(0, 0);
-    });
-    // Images that are not rendered (a hidden face) are never fetched.
-    await page.waitForFunction(() =>
-        Array.from(document.images)
-            .filter((image) => image.getClientRects().length > 0)
-            .every((image) => image.complete),
-    );
-}
-
-/**
- * Artwork images matching the selector that are cropped, distorted, clipped
- * by an ancestor or missing their size. Scenery (/themes/) is left out: it
- * may be cropped.
- */
-async function findCroppedArtwork(
-    page: Page,
-    selector: string,
-): Promise<{ count: number; found: string[] }> {
-    return page.evaluate((selector) => {
-        const found: string[] = [];
-        const artwork = Array.from(
-            document.querySelectorAll<HTMLImageElement>(selector),
-        ).filter(
-            (image) =>
-                !image.src.includes('/themes/') &&
-                image.getClientRects().length > 0,
-        );
-
-        for (const image of artwork) {
-            const box = image.getBoundingClientRect();
-            const name = image.src.split('/').pop();
-            const natural = image.naturalWidth / image.naturalHeight;
-            const declared =
-                Number(image.getAttribute('width')) /
-                Number(image.getAttribute('height'));
-            const shown = box.width / box.height;
-
-            if (!image.getAttribute('width')) {
-                found.push(`${name}: no width and height`);
-            }
-            if (Math.abs(declared - natural) / natural > 0.01) {
-                found.push(`${name}: declared size is not the file's`);
-            }
-            if (Math.abs(shown - natural) / natural > 0.015) {
-                found.push(`${name}: shown at ${shown}, is ${natural}`);
-            }
-            if (['cover', 'none'].includes(getComputedStyle(image).objectFit)) {
-                found.push(`${name}: object-fit crops`);
-            }
-
-            // No ancestor that clips may cut it off.
-            for (
-                let parent = image.parentElement;
-                parent;
-                parent = parent.parentElement
-            ) {
-                if (getComputedStyle(parent).overflow === 'visible') {
-                    continue;
-                }
-                const clip = parent.getBoundingClientRect();
-                if (
-                    box.left < clip.left - 0.5 ||
-                    box.right > clip.right + 0.5 ||
-                    box.top < clip.top - 0.5 ||
-                    box.bottom > clip.bottom + 0.5
-                ) {
-                    found.push(`${name}: clipped by ${parent.tagName}`);
-                }
-            }
-        }
-
-        return { count: artwork.length, found };
-    }, selector);
 }
 
 for (const theme of themes) {

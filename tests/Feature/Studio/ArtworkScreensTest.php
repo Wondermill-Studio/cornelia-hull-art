@@ -148,6 +148,29 @@ class ArtworkScreensTest extends TestCase
         $this->get("/studio/artwork/{$piece->id}/add?step=nowhere")->assertInertia(fn (Assert $page) => $page->where('step', 'photos'));
     }
 
+    /**
+     * A double click on the wizard's first step, or the same request sent
+     * again after its answer was lost, opens the draft the first one made
+     * (independent review of 7773a05).
+     */
+    public function test_the_same_first_step_sent_twice_makes_one_draft(): void
+    {
+        $startId = '3f2a9c1e-7b4d-4e8a-9c11-5d6e7f8a9b0c';
+
+        $first = $this->actingAs($this->editor)->post('/studio/artwork', ['step' => 'photos', 'start_id' => $startId]);
+        $second = $this->post('/studio/artwork', ['step' => 'photos', 'start_id' => strtoupper($startId)]);
+
+        $piece = Artwork::query()->sole();
+        $first->assertRedirect("/studio/artwork/{$piece->id}/add?step=photos");
+        $second->assertRedirect("/studio/artwork/{$piece->id}/add?step=photos");
+        $this->assertSame(1, DB::table('activity_log')->where('action', ActivityAction::Created->value)->count());
+
+        // Another start is another piece.
+        $this->post('/studio/artwork', ['step' => 'photos', 'start_id' => '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d']);
+        $this->post('/studio/artwork', ['step' => 'photos']);
+        $this->assertSame(3, Artwork::query()->count());
+    }
+
     public function test_the_wizard_sends_a_piece_on_the_site_to_the_editor(): void
     {
         $piece = Artwork::factory()->published()->create();

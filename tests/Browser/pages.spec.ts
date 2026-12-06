@@ -200,8 +200,8 @@ test.describe('the persistence round trip', () => {
 
             await openPageEditor(page, created.id);
             const editor = mainText(page);
-            // Pictures wait for the photo pipeline: no Picture button at all.
-            await expect(editor.button('Picture')).toHaveCount(0);
+            // Pictures are the page's own photographs (pages-pictures.spec.ts).
+            await expect(editor.button('Picture')).toHaveCount(1);
 
             // Write it as she would, with the toolbar and the keyboard.
             await editor.textbox.click();
@@ -323,6 +323,8 @@ test.describe('the persistence round trip', () => {
                     intro: before.intro ?? '',
                     body: before.body ?? '',
                     meta_description: before.meta_description ?? '',
+                    pictures: [],
+                    removed_pictures: [],
                 },
             );
             expect(answer.status).toBe(200);
@@ -348,6 +350,8 @@ test.describe('the persistence round trip', () => {
             title: stored.title,
             intro: '',
             meta_description: '',
+            pictures: [],
+            removed_pictures: [],
         };
 
         const tooLong = await sendSave(page, created.id, stored.lock_version, {

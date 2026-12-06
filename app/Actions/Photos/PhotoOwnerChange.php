@@ -19,7 +19,10 @@ use Illuminate\Support\Facades\DB;
  * piece changed rather than overwriting it.
  *
  * Inside the artwork editor's own save (work package 7), the actions'
- * apply() methods are called directly instead, under the save's lock.
+ * apply() methods are called directly instead, under the save's lock. That
+ * is the only way the studio changes a photograph: no route calls the
+ * actions on their own, so a piece or page on the site changes only at its
+ * Save (D-129, D-133). This class serves the actions' own tests.
  */
 final class PhotoOwnerChange
 {

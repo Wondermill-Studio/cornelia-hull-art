@@ -1,10 +1,12 @@
 import { router, usePage } from '@inertiajs/react';
+import type { RefObject } from 'react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { addHistoryGuard } from '@/lib/saving/history-guard';
 import { recoveryKey } from '@/lib/saving/recovery';
 import type { RecordKey } from '@/lib/saving/recovery';
 import type {
     ActionResult,
+    QueueOptions,
     RecordSaveQueue as Queue,
     SaveMode,
     SaverSnapshot,
@@ -40,10 +42,24 @@ import { session, signedInAgain } from '@/routes/studio';
  */
 
 export type LeaveRequest = {
-    /** discard: published changes would be lost. unsaved: a draft could not be saved first. */
-    kind: 'discard' | 'unsaved';
+    /**
+     * discard: published changes would be lost. unsaved: a draft could not
+     * be saved first. uploading: files are still on their way, and leaving
+     * stops them.
+     */
+    kind: 'discard' | 'unsaved' | 'uploading';
+    /** For `uploading`: how many files are still on their way. */
+    count?: number;
     leave: () => void;
     stay: () => void;
+};
+
+/** Files on their way to the record, which leaving would stop. */
+export type PendingUploads = {
+    /** How many are waiting or being sent now; kept current by the editor. */
+    count: RefObject<number>;
+    /** What one is called: photo, picture. */
+    noun: string;
 };
 
 export type RecordSaverOptions<V extends Values> = {
@@ -58,6 +74,10 @@ export type RecordSaverOptions<V extends Values> = {
      * "Discard changes", this is asked too, as an action of the queue.
      */
     discardUrl?: string;
+    /** Files on their way: leaving is not "settled" while any are. */
+    uploads?: PendingUploads;
+    /** See QueueOptions.afterSaved. */
+    afterSaved?: QueueOptions<V>['afterSaved'];
 };
 
 export type RecordSaver<V extends Values> = SaverSnapshot<V> & {
@@ -86,6 +106,8 @@ export type RecordSaver<V extends Values> = SaverSnapshot<V> & {
     signInUrl: string;
     leave: LeaveRequest | null;
     noun: string;
+    /** What a file on its way is called (photo, picture), if any are sent. */
+    uploadNoun: string | null;
 };
 
 /** Signing in again in another tab says so on this channel. */
@@ -107,6 +129,7 @@ export function useRecordSaver<V extends Values>(
                 userId,
                 recoveryKey: recoveryKey(userId, options.record),
                 noun: options.noun,
+                afterSaved: options.afterSaved,
             }),
     );
 
@@ -124,7 +147,11 @@ export function useRecordSaver<V extends Values>(
 
     useReconnect(queue);
 
-    const leave = useLeaveGuard(queue, options.discardUrl);
+    const leave = useLeaveGuard(
+        queue,
+        options.discardUrl,
+        options.uploads?.count,
+    );
 
     // Names who is expected back, so the tab can tell when someone else
     // signed in there instead (pages/auth/signed-in-again.tsx).
@@ -150,7 +177,8 @@ export function useRecordSaver<V extends Values>(
         canRetry:
             snapshot.problem === 'offline' ||
             snapshot.problem === 'server' ||
-            snapshot.problem === 'failed',
+            snapshot.problem === 'failed' ||
+            snapshot.problem === 'stuck',
         action: queue.action,
         showLatest: queue.showLatest,
         keepMine: queue.keepMine,
@@ -175,6 +203,7 @@ export function useRecordSaver<V extends Values>(
         signInUrl,
         leave,
         noun: options.noun,
+        uploadNoun: options.uploads?.noun ?? null,
     };
 }
 
@@ -227,6 +256,8 @@ function useReconnect<V extends Values>(queue: Queue<V>): void {
 /**
  * Asks before she leaves with changes that are not stored (plan section 7):
  *
+ * - files still on their way (photos, pictures): leaving would stop them,
+ *   so she is asked first, whatever the mode; then as below;
  * - manual mode (published) with changes: "Discard changes" or stay;
  * - auto mode (draft): saves first and goes on; if that cannot be done now,
  *   she is told, and recovery data stays.
@@ -238,6 +269,7 @@ function useReconnect<V extends Values>(queue: Queue<V>): void {
 function useLeaveGuard<V extends Values>(
     queue: Queue<V>,
     discardUrl?: string,
+    uploads?: RefObject<number>,
 ): LeaveRequest | null {
     const [request, setRequest] = useState<LeaveRequest | null>(null);
 
@@ -264,13 +296,30 @@ function useLeaveGuard<V extends Values>(
             }
         });
 
-        const attempt = (proceed: () => void) => {
+        const sending = () => uploads?.current ?? 0;
+        const settled = () => queue.isSettled() && sending() === 0;
+
+        const attempt = (proceed: () => void, uploadsAsked = false) => {
             const go = () => {
                 letThrough = true;
                 setRequest(null);
                 proceed();
             };
             const stay = () => setRequest(null);
+
+            if (!uploadsAsked && sending() > 0) {
+                setRequest({
+                    kind: 'uploading',
+                    count: sending(),
+                    leave: () => {
+                        setRequest(null);
+                        attempt(proceed, true);
+                    },
+                    stay,
+                });
+
+                return;
+            }
 
             if (queue.getMode() === 'manual' && queue.isDirty()) {
                 setRequest({
@@ -304,7 +353,7 @@ function useLeaveGuard<V extends Values>(
         const offBefore = router.on('before', (event) => {
             const visit = event.detail.visit;
 
-            if (letThrough || visit.prefetch || queue.isSettled()) {
+            if (letThrough || visit.prefetch || settled()) {
                 return;
             }
 
@@ -326,7 +375,7 @@ function useLeaveGuard<V extends Values>(
         // is not swapped before she answers. The browser has already moved
         // to the other entry: put this screen's entry back on top.
         const offHistory = addHistoryGuard(() => {
-            if (letThrough || queue.isSettled()) {
+            if (letThrough || settled()) {
                 return false;
             }
 
@@ -337,7 +386,7 @@ function useLeaveGuard<V extends Values>(
         });
 
         const onBeforeUnload = (event: BeforeUnloadEvent) => {
-            if (letThrough || queue.isSettled()) {
+            if (letThrough || settled()) {
                 return;
             }
 
@@ -357,7 +406,7 @@ function useLeaveGuard<V extends Values>(
             offHistory();
             window.removeEventListener('beforeunload', onBeforeUnload);
         };
-    }, [queue, discardUrl]);
+    }, [queue, discardUrl, uploads]);
 
     return request;
 }

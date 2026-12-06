@@ -92,6 +92,11 @@ class PublicationBoundaryTest extends TestCase
         $photo = $this->upload($this->editor, $owner);
         $this->assertSame(SizesState::Ready, $photo->sizes_state);
 
+        // A page's picture is placed in its main text.
+        if ($owner instanceof Page) {
+            $owner->forceFill(['body' => "<p>Words</p><figure data-photo=\"{$photo->id}\"></figure>"])->save();
+        }
+
         match ($photoState) {
             'staged, ready' => $photo->forceFill(['state' => PhotoState::Staged])->save(),
             'removed, ready' => $photo->delete(),
@@ -488,6 +493,7 @@ class PublicationBoundaryTest extends TestCase
         $page->publish();
         $kept = $this->upload($this->editor, $page);
         $dropped = $this->upload($this->editor, $page);
+        $page->forceFill(['body' => "<figure data-photo=\"{$kept->id}\"></figure><figure data-photo=\"{$dropped->id}\"></figure>"])->save();
         $this->assertSame([], $this->publicFiles());
 
         DB::transaction(function () use ($page, $kept): void {

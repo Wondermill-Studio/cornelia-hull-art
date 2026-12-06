@@ -18,6 +18,8 @@ import type {
     WizardStep,
 } from '@/components/studio/artwork/types';
 import {
+    forgetHandedOffFiles,
+    handedOffTo,
     handOffFiles,
     useArtworkEditor,
 } from '@/components/studio/artwork/use-artwork-editor';
@@ -28,6 +30,7 @@ import {
     SaveProblemNotice,
 } from '@/components/studio/record-saver-dialogs';
 import { Button } from '@/components/ui/button';
+import { newSaveId } from '@/lib/saving/transport';
 import { cn } from '@/lib/utils';
 import { edit, index, store, wizard } from '@/routes/studio/artwork';
 
@@ -139,22 +142,51 @@ function WizardHeading({ title, step }: { title: string; step: WizardStep }) {
 function WizardStart() {
     const chooser = useRef<HTMLInputElement>(null);
     const [starting, setStarting] = useState(false);
+    // Set at the first click, before React shows it: a second click in the
+    // same moment finds it set and makes nothing.
+    const started = useRef(false);
+    // Names the draft for the server: the same start sent again opens it
+    // rather than making a second (ArtworkController::store).
+    const [startId] = useState(newSaveId);
     const [over, setOver] = useState(false);
 
     const begin = (step: WizardStep, files: File[] = []) => {
-        if (starting) {
+        if (started.current) {
             return;
         }
 
+        started.current = true;
+        setStarting(true);
         handOffFiles(files);
+        let arrived = false;
+
         router.post(
             store.url(),
-            { step },
+            { step, start_id: startId },
             {
                 replace: true,
-                onStart: () => setStarting(true),
-                onFinish: () => setStarting(false),
-                onError: () => handOffFiles([]),
+                onSuccess: (page) => {
+                    const piece = (
+                        page.props as { piece?: { id?: number } | null }
+                    ).piece;
+
+                    if (
+                        page.component === 'studio/artwork/wizard' &&
+                        piece?.id
+                    ) {
+                        arrived = true;
+                        handedOffTo(piece.id);
+                    }
+                },
+                onFinish: () => {
+                    // Anywhere but the new piece: the files are forgotten,
+                    // never sent to another piece later.
+                    if (!arrived) {
+                        forgetHandedOffFiles();
+                        started.current = false;
+                        setStarting(false);
+                    }
+                },
             },
         );
     };

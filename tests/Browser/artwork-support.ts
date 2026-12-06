@@ -221,3 +221,32 @@ export function idFromUrl(url: string): number {
 
     return Number(match?.[1]);
 }
+
+/**
+ * Holds every photo upload (the file itself, POST /uploads/photos) until
+ * release() is called, as a slow connection would. held() says how many
+ * are waiting.
+ */
+export async function holdUploads(
+    page: Page,
+): Promise<{ release: () => void; held: () => number }> {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    let held = 0;
+
+    await page.route(/\/uploads\/photos(\?|$)/, async (route) => {
+        if (route.request().method() !== 'POST') {
+            await route.continue();
+
+            return;
+        }
+
+        held++;
+        await released;
+        await route.continue();
+    });
+
+    return { release: () => release(), held: () => held };
+}

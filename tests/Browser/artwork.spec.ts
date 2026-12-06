@@ -8,6 +8,7 @@ import {
     drawnImage,
     editUrl,
     heicFile,
+    holdUploads,
     idFromUrl,
     photosInOrder,
     photoTiles,
@@ -103,7 +104,7 @@ test('the wizard adds a piece with two photographs and puts it on the site', asy
     await page.getByRole('textbox', { name: /^Made with/ }).fill('Acrylic');
 
     await page.getByRole('button', { name: 'Next: Selling' }).click();
-    await page.getByRole('radio', { name: 'Available' }).check();
+    await page.getByRole('radio', { name: 'Available', exact: true }).check();
     await page.getByRole('textbox', { name: /^Price/ }).fill('120');
 
     await page.getByRole('button', { name: 'Next: Check and finish' }).click();
@@ -258,6 +259,220 @@ test('Discard changes on a piece on the site lets a new photo go', async ({
     expect(problems).toEqual([]);
 });
 
+test('leaving while a photo is still being sent asks first, and staying lets it arrive', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const piece = await createPiece(request, {
+        title: uniqueTitle(testInfo, 'Sending fox'),
+    });
+
+    await openPiece(page, piece.id);
+    const uploads = await holdUploads(page);
+    await chooser(page).setInputFiles([await drawnImage(page, { seed: 271 })]);
+    await expect.poll(uploads.held).toBe(1);
+
+    // A link: asked first, and staying keeps it on its way.
+    await page.getByRole('link', { name: 'All pieces' }).click();
+    const leave = page.getByRole('alertdialog', {
+        name: 'A photo is still being sent.',
+    });
+    await expect(leave).toBeVisible();
+    await expect(leave).toContainText(
+        'If you leave now, it is not added to the piece.',
+    );
+    await leave.getByRole('button', { name: 'Stay on this page' }).click();
+    await expect(page).toHaveURL(new RegExp(editUrl(piece.id)));
+
+    // Closing the tab: the browser asks its own question.
+    const asked = page.waitForEvent('dialog');
+    await page.close({ runBeforeUnload: true });
+    const question = await asked;
+    expect(question.type()).toBe('beforeunload');
+    await question.dismiss();
+
+    uploads.release();
+    await expect(photoTiles(page)).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.locator('[data-slot="upload-tile"]')).toHaveCount(0, {
+        timeout: 30_000,
+    });
+    await waitForSaved(page);
+    expect(photosInOrder(await storedPiece(request, piece.id))).toHaveLength(1);
+
+    // Nothing on its way now: the link goes at once.
+    await page.getByRole('link', { name: 'All pieces' }).click();
+    await expect(page).toHaveURL(/\/studio\/artwork$/);
+    expect(problems).toEqual([]);
+});
+
+test('the wizard: a double click starts one piece, Save as a draft waits for a photo on its way, and a price is checked as the server checks it', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const expected: { status: number; path: string }[] = [];
+    const problems = watchForProblems(page, { expected });
+    let starts = 0;
+    page.on('request', (sent) => {
+        if (
+            sent.method() === 'POST' &&
+            new URL(sent.url()).pathname === '/studio/artwork'
+        ) {
+            starts++;
+        }
+    });
+
+    await page.goto('/studio/artwork/add');
+    // A double click: the second comes 20 ms after the first, while the
+    // first is on its way (without the guard, 0 to 60 ms made two).
+    await page
+        .getByRole('button', { name: 'Next: What it is' })
+        .evaluate(async (button: HTMLButtonElement) => {
+            button.click();
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            button.click();
+        });
+    await expect(page).toHaveURL(/\/studio\/artwork\/\d+\/add\?step=about/);
+    const id = idFromUrl(page.url());
+    // The price with a decimal comma is refused by the draft's save.
+    expected.push({ status: 422, path: `/studio/artwork/${id}` });
+    await page.waitForLoadState('networkidle');
+    expect(starts).toBe(1);
+
+    await page
+        .getByRole('textbox', { name: /^Title/ })
+        .fill(uniqueTitle(testInfo, 'Wizard fox'));
+
+    // A photo on its way when she chooses Save as a draft.
+    const step = (name: string) =>
+        page
+            .getByRole('navigation', { name: 'Steps' })
+            .getByRole('button', { name, exact: true });
+    await step('Photos').click();
+    const uploads = await holdUploads(page);
+    await chooser(page).setInputFiles([await drawnImage(page, { seed: 281 })]);
+    await expect.poll(uploads.held).toBe(1);
+    await step('Check and finish').click();
+    await page.getByRole('button', { name: 'Save as a draft' }).click();
+    const leave = page.getByRole('alertdialog', {
+        name: 'A photo is still being sent.',
+    });
+    await expect(leave).toBeVisible();
+    await leave.getByRole('button', { name: 'Stay on this page' }).click();
+    await expect(page).toHaveURL(new RegExp(`/studio/artwork/${id}/add`));
+    uploads.release();
+    await expect
+        .poll(
+            async () => photosInOrder(await storedPiece(request, id)).length,
+            { timeout: 30_000 },
+        )
+        .toBe(1);
+
+    // Available, with a decimal comma: missing, in the server's words.
+    await step('Selling').click();
+    await page.getByRole('radio', { name: 'Available', exact: true }).check();
+    await page.getByRole('textbox', { name: /^Price/ }).fill('12,50');
+    await step('Check and finish').click();
+    const missing = page.locator('[data-slot="missing-list"]');
+    await expect(missing).toContainText(
+        'Use a point before the cents, such as 12.50.',
+    );
+    expect((await storedPiece(request, id)).price_cents).toBeNull();
+
+    await step('Selling').click();
+    await page.getByRole('textbox', { name: /^Price/ }).fill('12.50');
+    await step('Check and finish').click();
+    await expect(missing).not.toContainText('price', { ignoreCase: true });
+    await expect
+        .poll(async () => (await storedPiece(request, id)).price_cents)
+        .toBe(1250);
+
+    await page.getByRole('button', { name: 'Save as a draft' }).click();
+    await expect(page).toHaveURL(/\/studio\/artwork$/);
+    expect(starts).toBe(1);
+    expect(problems).toEqual([]);
+});
+
+test('photos chosen for a start that did not get through are never sent to another piece', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const title = uniqueTitle(testInfo, 'Other fox');
+    const other = await createPiece(request, { title });
+    // The start never reaches the studio.
+    let refused = false;
+    await page.route(
+        (url) => url.pathname === '/studio/artwork',
+        async (route) => {
+            if (route.request().method() === 'POST' && !refused) {
+                refused = true;
+                await route.abort('failed');
+
+                return;
+            }
+
+            await route.continue();
+        },
+    );
+
+    await page.goto('/studio/artwork/add');
+    await chooser(page).setInputFiles([await drawnImage(page, { seed: 291 })]);
+    await expect.poll(() => refused).toBe(true);
+    await expect(
+        page.getByRole('button', { name: 'Next: What it is' }),
+    ).toBeEnabled();
+
+    // She gives up and opens another piece, without leaving the studio.
+    await page.getByRole('link', { name: 'All pieces' }).click();
+    await page.getByLabel('Find a piece by its title').fill(title);
+    await page.getByRole('button', { name: 'Find', exact: true }).click();
+    await page.getByRole('link', { name: title }).click();
+    await expect(page).toHaveURL(new RegExp(editUrl(other.id)));
+    await expect(
+        page.getByRole('heading', { level: 2, name: 'Photos' }),
+    ).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-slot="upload-tile"]')).toHaveCount(0);
+    await expect(photoTiles(page)).toHaveCount(0);
+    expect((await storedPiece(request, other.id)).photos).toHaveLength(0);
+});
+
+test('Discard changes that the studio could not carry out keeps her changes and says so', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const piece = await createPiece(request, {
+        title: uniqueTitle(testInfo, 'Kept fox'),
+        status: 'published',
+    });
+    const problems = watchForProblems(page, {
+        expected: [
+            { status: 500, path: `/studio/artwork/${piece.id}/discard` },
+        ],
+    });
+
+    await openPiece(page, piece.id);
+    const discardUrl = new RegExp(`/studio/artwork/${piece.id}/discard$`);
+    await page.route(discardUrl, (route) =>
+        route.fulfill({ status: 500, body: 'Server error' }),
+    );
+    const title = page.getByRole('textbox', { name: /^Title/ });
+    await title.fill('A title she typed');
+    await page.getByRole('button', { name: 'Discard changes' }).click();
+
+    await expect(page.locator('[data-slot="artwork-message"]')).toContainText(
+        'Your changes were not discarded: the studio could not be reached. They are still here, as you left them.',
+    );
+    await expect(title).toHaveValue('A title she typed');
+    expect((await storedPiece(request, piece.id)).title).toBe(piece.title);
+    await page.unroute(discardUrl);
+    expect(problems).toEqual([]);
+});
+
 test('a HEIC photo is refused with advice, and the other fields still save', async ({
     page,
     request,
@@ -332,9 +547,19 @@ test('photos are reordered by keyboard, removed and restored', async ({
         ),
     ).toEqual([second, third, first]);
 
-    // Remove the cover; it waits under Removed photos.
+    // Remove the cover; it waits under Removed photos. The focus goes to
+    // the photo now in its place, and it is said.
     await page.getByRole('button', { name: 'Remove: photo 1' }).click();
     expect(await tileOrder(page)).toEqual([third, first]);
+    await expect(page.locator(':focus')).toHaveAttribute(
+        'id',
+        `photo-${third}-remove`,
+    );
+    await expect(
+        page.locator('[data-field="photos"] [aria-live="polite"]'),
+    ).toHaveText(
+        'Photo 1 removed. It is under Removed photos, where Restore puts it back.',
+    );
     await waitForSaved(page);
     expect(
         (await storedPiece(request, piece.id)).photos.find(
@@ -348,6 +573,14 @@ test('photos are reordered by keyboard, removed and restored', async ({
         .getByRole('button', { name: /^Restore/ })
         .click();
     expect(await tileOrder(page)).toEqual([third, first, second]);
+    // The focus goes to the photo restored, and it is said.
+    await expect(page.locator(':focus')).toHaveAttribute(
+        'id',
+        `photo-${second}-heading`,
+    );
+    await expect(
+        page.locator('[data-field="photos"] [aria-live="polite"]'),
+    ).toHaveText('Photo restored. It is photo 3 in the list.');
     await waitForSaved(page);
     const stored = await storedPiece(request, piece.id);
     expect(stored.photos.every((photo) => !photo.removed)).toBe(true);
@@ -464,6 +697,89 @@ test('prints are added, reordered, corrected and removed', async ({
     await waitForSaved(page);
     stored = await storedPiece(request, piece.id);
     expect(stored.prints.map((row) => row.label)).toEqual(['A4']);
+    expect(problems).toEqual([]);
+});
+
+test('a new print keeps its number when renamed straight after it was saved, and a message stays with its print when it moves', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const piece = await createPiece(request, {
+        title: uniqueTitle(testInfo, 'Numbered prints fox'),
+    });
+    // The draft's save of a price that is not a number is refused (422).
+    const problems = watchForProblems(page, {
+        expected: [{ status: 422, path: `/studio/artwork/${piece.id}` }],
+    });
+
+    await openPiece(page, piece.id);
+    await page
+        .getByRole('button', { name: 'Offer prints of this piece' })
+        .click();
+    const adding = page.locator('[data-slot="print-new"]');
+    const addPrint = async (size: string, price: string) => {
+        await adding.getByRole('textbox', { name: /^Size/ }).fill(size);
+        await adding
+            .getByRole('textbox', { name: /^Price in dollars/ })
+            .fill(price);
+        await adding.getByRole('button', { name: 'Add this print' }).click();
+        await waitForSaved(page);
+    };
+    await addPrint('A4', '45');
+    const [a4] = (await storedPiece(request, piece.id)).prints;
+
+    // Renamed at once: the same print, not a new one in its place.
+    const rows = page.locator('[data-slot="print-row"]');
+    await rows.nth(0).getByRole('textbox', { name: /^Size/ }).fill('A4 large');
+    await waitForSaved(page);
+    let stored = await storedPiece(request, piece.id);
+    expect(stored.prints.map((row) => [row.id, row.label])).toEqual([
+        [a4.id, 'A4 large'],
+    ]);
+
+    await page.getByRole('button', { name: 'Add another print' }).click();
+    await addPrint('A3', '60');
+    await rows
+        .nth(1)
+        .getByRole('textbox', { name: /^Price in dollars/ })
+        .fill('fifty');
+    await expect(rows.nth(1)).toContainText(
+        'The price must be a number, such as 120.',
+        { timeout: 20_000 },
+    );
+
+    // Its print moves up before the next answer comes: the message moves
+    // with it, never onto the other print.
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const saves = new RegExp(`/studio/artwork/${piece.id}$`);
+    await page.route(saves, async (route) => {
+        await released;
+        await route.continue();
+    });
+    await page.getByRole('button', { name: 'Move up: A3' }).click();
+    await expect(rows.nth(0)).toContainText(
+        'The price must be a number, such as 120.',
+    );
+    await expect(rows.nth(1)).not.toContainText('The price must be');
+    release();
+    await page.unroute(saves);
+
+    await rows
+        .nth(0)
+        .getByRole('textbox', { name: /^Price in dollars/ })
+        .fill('50');
+    await waitForSaved(page);
+    stored = await storedPiece(request, piece.id);
+    expect(
+        stored.prints.map((row) => [row.id, row.label, row.price_cents]),
+    ).toEqual([
+        [stored.prints[0].id, 'A3', 5000],
+        [a4.id, 'A4 large', 4500],
+    ]);
     expect(problems).toEqual([]);
 });
 

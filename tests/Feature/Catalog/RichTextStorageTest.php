@@ -59,17 +59,18 @@ class RichTextStorageTest extends TestCase
 
         $stored = (string) DB::table('pages')->where('id', $page->id)->value('body');
 
-        $this->assertSame(RichText::clean($html, pictures: Page::PICTURES_IN_BODY), $stored);
+        // A new page has no photographs of its own, so no picture can stay.
+        $this->assertSame(RichText::clean($html, pictures: false, photos: []), $stored);
         $this->assertStringNotContainsString('<script', $stored);
         $this->assertStringNotContainsString('javascript:', $stored);
         $this->assertStringNotContainsString('onerror', $stored);
         $this->assertStringNotContainsString('data:', $stored);
     }
 
-    public function test_a_page_body_keeps_no_pictures_until_pictures_in_pages_are_turned_on(): void
+    public function test_a_page_body_keeps_no_pictures_by_address(): void
     {
-        $this->assertFalse(Page::PICTURES_IN_BODY, 'Work package 6 turns this on, and changes this test.');
-
+        // A page's pictures are its own photographs, placed by number
+        // (tests/Feature/Studio/PagePicturesTest.php); never an address.
         $html = '<p>Before</p><p><img src="/storage/pictures/a.webp" alt="A stone" width="10" height="20"></p><p>After</p>';
         $page = Page::create(['title' => 'x', 'body' => $html]);
 

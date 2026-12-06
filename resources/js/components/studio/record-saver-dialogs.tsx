@@ -40,6 +40,8 @@ export function RecordSaverDialogs<V extends Values>({
     const { noun } = saver;
     const offer = saver.recoveryOffer;
     const leave = saver.leave;
+    const file = saver.uploadNoun ?? 'file';
+    const words = leaveWords(leave, noun, file);
 
     return (
         <>
@@ -99,22 +101,11 @@ export function RecordSaverDialogs<V extends Values>({
 
             <DecisionDialog
                 open={leave !== null}
-                title={
-                    leave?.kind === 'discard'
-                        ? 'Leave without saving your changes?'
-                        : "Your latest changes aren't saved yet."
-                }
-                description={
-                    leave?.kind === 'discard'
-                        ? `The ${noun} on the site stays exactly as it was.`
-                        : `They are kept in this browser, and you will be offered them when you open this ${noun} again.`
-                }
+                title={words.title}
+                description={words.description}
                 choices={[
                     {
-                        label:
-                            leave?.kind === 'discard'
-                                ? 'Discard changes'
-                                : 'Leave anyway',
+                        label: words.leave,
                         onChoose: () => leave?.leave(),
                         tone:
                             leave?.kind === 'discard' ? 'destructive' : 'quiet',
@@ -131,6 +122,36 @@ export function RecordSaverDialogs<V extends Values>({
     );
 }
 
+function leaveWords(
+    leave: RecordSaver<Values>['leave'],
+    noun: string,
+    file: string,
+): { title: string; description: string; leave: string } {
+    switch (leave?.kind) {
+        case 'discard':
+            return {
+                title: 'Leave without saving your changes?',
+                description: `The ${noun} on the site stays exactly as it was.`,
+                leave: 'Discard changes',
+            };
+        case 'uploading':
+            return {
+                title:
+                    (leave.count ?? 1) === 1
+                        ? `A ${file} is still being sent.`
+                        : `${leave.count} ${file}s are still being sent.`,
+                description: `If you leave now, ${(leave.count ?? 1) === 1 ? `it is not added to the ${noun}` : `they are not added to the ${noun}`}. Stay on this page until ${(leave.count ?? 1) === 1 ? 'it has' : 'they have'} arrived.`,
+                leave: `Leave without ${(leave.count ?? 1) === 1 ? 'it' : 'them'}`,
+            };
+        default:
+            return {
+                title: "Your latest changes aren't saved yet.",
+                description: `They are kept in this browser, and you will be offered them when you open this ${noun} again.`,
+                leave: 'Leave anyway',
+            };
+    }
+}
+
 /**
  * Says plainly why nothing can be saved for now, when she has to do
  * something about it: signed out, or someone else signed in. Typing goes on
@@ -145,6 +166,10 @@ export function SaveProblemNotice<V extends Values>({
 }: {
     saver: RecordSaver<V>;
 }) {
+    if (saver.problem === 'stuck') {
+        return <NotSavedNotice saver={saver} />;
+    }
+
     if (saver.problem !== 'signed-out' && saver.problem !== 'other-user') {
         return null;
     }
@@ -224,6 +249,53 @@ export function SaveProblemNotice<V extends Values>({
                         </Button>
                     </div>
                 )}
+            </div>
+        </div>
+    );
+}
+
+/**
+ * A change the studio failed to store, again and again: it stopped trying,
+ * so her other changes are not held back. What she typed stays in the
+ * window and in this browser; the person who looks after the site should
+ * hear of it. Her next change is sent as usual; Try again sends this one.
+ */
+function NotSavedNotice<V extends Values>({
+    saver,
+}: {
+    saver: RecordSaver<V>;
+}) {
+    return (
+        <div
+            role="alert"
+            data-slot="save-problem"
+            data-problem="stuck"
+            className="mb-8 flex flex-wrap items-start gap-4 rounded-xl border-2 border-destructive bg-card p-5 text-card-foreground"
+        >
+            <CircleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-6 shrink-0 text-destructive-foreground"
+            />
+            <div className="min-w-0 flex-1 space-y-2">
+                <p className="text-lg font-semibold">
+                    This change could not be saved.
+                </p>
+                <p className="text-base">
+                    The studio tried several times and could not store it. What
+                    you typed is safe in this window and in this browser. Please
+                    tell the person who looks after the site. You can keep
+                    working: your next change is saved as usual.
+                </p>
+                <div className="flex flex-wrap gap-3 pt-1 [&_[data-slot=button]]:text-base">
+                    <Button
+                        type="button"
+                        size="lg"
+                        variant="outline"
+                        onClick={saver.retryNow}
+                    >
+                        Try again
+                    </Button>
+                </div>
             </div>
         </div>
     );

@@ -51,7 +51,7 @@ class PagesTest extends TestCase
         return $this->putJson("/studio/pages/{$page->id}", [
             'save_id' => (string) Str::uuid(),
             'lock_version' => $lockVersion ?? $page->lock_version,
-            'values' => [...(new PageForm)->values($page), ...$changes],
+            'values' => [...app(PageForm::class)->values($page), ...$changes],
         ]);
     }
 
@@ -171,7 +171,7 @@ class PagesTest extends TestCase
         $this->save($page, ['title' => 'New title', 'body' => $over])
             ->assertStatus(422)
             ->assertJsonPath('errors.body.0', 'Keep the main text to 20,000 characters or fewer.')
-            ->assertJsonPath('saved_fields', ['title', 'intro', 'meta_description'])
+            ->assertJsonPath('saved_fields', ['title', 'intro', 'meta_description', 'pictures', 'removed_pictures'])
             ->assertJsonPath('unsaved_fields', ['body']);
 
         $this->assertSame($atLimit, $this->row($page)['body']);

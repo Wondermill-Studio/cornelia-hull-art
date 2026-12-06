@@ -103,7 +103,7 @@ class RecordSaverTest extends TestCase
 
             public function rules(Model $record, ValidationLevel $level): array
             {
-                return (new PageForm)->rules($record, $level);
+                return app(PageForm::class)->rules($record, $level);
             }
 
             public function levelFor(Model $record): ValidationLevel

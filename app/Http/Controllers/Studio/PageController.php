@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Studio;
 
+use App\Actions\Photos\StagedPhotos;
 use App\Enums\ActivityAction;
 use App\Http\Controllers\Controller;
 use App\Models\Page;
@@ -20,7 +21,7 @@ use Inertia\Response;
  * The studio's pages (work packages 5 and 9): the list and its Trash, adding
  * a page, the editor, moving a page to the trash and getting it back.
  *
- * save(), publish() and unpublish() answer the editor's save queue in JSON
+ * save(), publish(), unpublish() and discard() answer the editor's save queue in JSON
  * (App\Saving\RecordSaver); they are not Inertia visits. The others are.
  *
  * Nothing here deletes a page for good (D-064). The system pages (About,
@@ -112,8 +113,9 @@ class PageController extends Controller
                 'intro' => PageForm::INTRO_MAX,
                 'body' => PageForm::BODY_MAX,
                 'metaDescription' => PageForm::META_DESCRIPTION_MAX,
+                'altText' => (int) config('photos.alt_text_max', 1000),
+                'photoBytes' => (int) config('photos.upload.max_bytes'),
             ],
-            'pictures' => Page::PICTURES_IN_BODY,
         ]);
     }
 
@@ -132,6 +134,22 @@ class PageController extends Controller
             requires: ValidationLevel::Publish,
             action: ActivityAction::Published,
             refusal: "The page can't go on the site yet.",
+        );
+    }
+
+    /**
+     * "Discard changes" on a page on the site: the editor has already put the
+     * stored text back; here the pictures she added since the last Save
+     * (staged, private) become removed pictures, still recoverable. The
+     * public page is not touched.
+     */
+    public function discard(Request $request, Page $page, StagedPhotos $staged): JsonResponse
+    {
+        return $this->saver->transition(
+            $request,
+            $page,
+            $this->form,
+            fn (Page $page, int $version) => $staged->discardWaiting($page, $version),
         );
     }
 

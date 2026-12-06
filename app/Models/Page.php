@@ -10,6 +10,7 @@ use App\Models\Concerns\HasPhotographs;
 use App\Models\Concerns\HasStableSlug;
 use App\Models\Concerns\TrashesNeverDeletes;
 use App\Models\Contracts\HasPhotographs as PhotoOwner;
+use App\Support\ReservedPaths;
 use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,9 +21,13 @@ use Illuminate\Support\Carbon;
 use LogicException;
 
 /**
- * A page of words (and, from work package 6, pictures). A new page gets its
- * address (`slug`) when it is first put on the site, made from its title
- * then, and the address never changes afterwards, even when the page is taken
+ * A page of words and pictures. Pictures are its own photographs, placed in
+ * the main text by number (App\Support\PictureNodes); a photograph the
+ * saved text no longer places is a removed one (App\Saving\PageForm), and
+ * only one the saved text places can be public (PhotoPublisher).
+ *
+ * A new page gets its address (`slug`) when it is first put on the site,
+ * made from its title then, and the address never changes afterwards, even when the page is taken
  * off the site and put back. Until then it has none, so an untitled draft
  * never takes an address it will not keep. The system pages (About, Contact)
  * are made with fixed addresses and cannot be trashed. Public code reads
@@ -50,16 +55,6 @@ class Page extends Model implements PhotoOwner
     use HasFactory, HasLockVersion, HasPhotographs, HasStableSlug, TrashesNeverDeletes;
 
     /**
-     * WORK PACKAGE 6 TURNS PICTURES IN PAGES ON HERE, and only here.
-     *
-     * While false, the body's sanitizer drops pictures (the cast below) and
-     * the page editor has no Picture button (PageController::edit passes it
-     * on). To turn pictures on: set this to true and give the editor an
-     * upload handler (onImageUpload in resources/js/pages/studio/pages/edit.tsx).
-     */
-    public const PICTURES_IN_BODY = false;
-
-    /**
      * @var array<string, mixed>
      */
     protected $attributes = [
@@ -74,7 +69,9 @@ class Page extends Model implements PhotoOwner
     protected function casts(): array
     {
         return [
-            'body' => CleanRichText::using(pictures: self::PICTURES_IN_BODY),
+            // Pictures only by photograph number, and only its own
+            // (App\Support\PictureNodes); never by address.
+            'body' => CleanRichText::using(pictures: false, ownPhotos: true),
             'status' => PageStatus::class,
             'is_system' => 'boolean',
             'lock_version' => 'integer',
@@ -141,6 +138,15 @@ class Page extends Model implements PhotoOwner
         $this->status = PageStatus::Draft;
 
         return $this->persist($ifVersion);
+    }
+
+    /**
+     * A page is served at `/{slug}`, beside the site's own addresses: a page
+     * called "Studio" becomes `studio-2`, never `studio`.
+     */
+    protected static function slugIsReserved(string $slug): bool
+    {
+        return ReservedPaths::contains($slug);
     }
 
     /**

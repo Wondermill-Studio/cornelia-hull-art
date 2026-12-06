@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Field } from '@/components/studio';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { cents, priceProblem } from '@/lib/price';
 import { FIELD_IDS } from './sections';
 import { TOUCH } from './photos-field';
 import type { ArtworkLimits, PrintRow } from './types';
@@ -12,9 +13,20 @@ const NOT_A_PRICE = 'The price must be a number, such as 45.';
 const NOT_A_NUMBER =
     'How many there are must be a whole number, such as 10, or left empty for no limit.';
 
-/** The same check the server makes (App\Saving\ArtworkForm::cents). */
-export function isPrice(text: string): boolean {
-    return /^\d{1,7}(\.\d{1,2})?$/.test(text.replace(/[\s,$ ]/g, ''));
+/** A new row's own key until the server gives it a number (save-queue.ts). */
+function newRowKey(): string {
+    return `print-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+}
+
+/**
+ * A size as the database compares sizes: without case or accents, so
+ * "Petite" and "Petité" are the same size (App\Rules\DistinctInColumn).
+ */
+function sameSize(a: string, b: string): boolean {
+    const plain = (text: string) =>
+        text.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+    return plain(a) === plain(b);
 }
 
 type Draft = { label: string; price: string; stock: string };
@@ -66,19 +78,19 @@ export function PrintsField({
         if (label === '') {
             errors.label =
                 'Say what this print is, such as “A4” or “Small, 20 x 25 cm”.';
-        } else if (
-            prints.some(
-                (row) => row.label.trim().toLowerCase() === label.toLowerCase(),
-            )
-        ) {
+        } else if (prints.some((row) => sameSize(row.label, label))) {
             errors.label =
                 'There is already a print of this size. Give it a different one.';
         }
 
+        const priceError = priceProblem(draft.price, NOT_A_PRICE);
+
         if (draft.price.trim() === '') {
             errors.price = 'Give this print a price.';
-        } else if (!isPrice(draft.price)) {
-            errors.price = NOT_A_PRICE;
+        } else if (priceError) {
+            errors.price = priceError;
+        } else if (cents(draft.price) === 0) {
+            errors.price = 'Give this print a price above 0.';
         }
 
         if (
@@ -98,6 +110,7 @@ export function PrintsField({
             ...rows,
             {
                 id: null,
+                key: newRowKey(),
                 label,
                 price: draft.price.trim(),
                 stock: draft.stock.trim(),
@@ -144,7 +157,7 @@ export function PrintsField({
 
                         return (
                             <li
-                                key={row.id ?? `new-${index}`}
+                                key={row.key ?? row.id ?? `new-${index}`}
                                 data-slot="print-row"
                                 aria-label={name}
                                 className="grid gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground"

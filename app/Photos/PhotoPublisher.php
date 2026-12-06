@@ -6,6 +6,8 @@ use App\Models\Artwork;
 use App\Models\Contracts\HasPhotographs;
 use App\Models\Page;
 use App\Models\Photograph;
+use App\Support\PictureNodes;
+use Closure;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +15,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Throwable;
 
 /**
  * The publication boundary of D-076 and D-081: the one place that decides
@@ -21,10 +24,11 @@ use RuntimeException;
  *
  * A photograph is public exactly when all of these hold: its piece (or page)
  * is on the site and not in the trash; the photograph is live, neither
- * staged nor removed; and its sizes exist (plan section 6). Then copies of
- * its sizes sit on the public disk at `{public_directory}/{token}/{size}.webp`,
- * where `token` is a random 128-bit name stored on the photograph. Otherwise
- * no file of it is there.
+ * staged nor removed; its sizes exist (plan section 6); and, for a page's
+ * picture, the page's saved main text places it (App\Support\PictureNodes).
+ * Then copies of its sizes sit on the public disk at
+ * `{public_directory}/{token}/{size}.webp`, where `token` is a random
+ * 128-bit name stored on the photograph. Otherwise no file of it is there.
  *
  * sync() brings one photograph into line with that rule, under a lock on
  * its row and from a fresh read, so two changes landing at once (the sizes
@@ -78,7 +82,7 @@ final class PhotoPublisher
         $isArtwork = $owner instanceof Artwork;
         $id = (int) $owner->getKey();
 
-        DB::afterCommit(function () use ($isArtwork, $id): void {
+        DB::afterCommit(fn () => self::safely(function () use ($isArtwork, $id): void {
             $fresh = $isArtwork
                 ? Artwork::withTrashed()->whereKey($id)->first()
                 : Page::withTrashed()->whereKey($id)->first();
@@ -86,7 +90,7 @@ final class PhotoPublisher
             if ($fresh !== null) {
                 app(self::class)->syncOwner($fresh);
             }
-        });
+        }));
     }
 
     /**
@@ -96,7 +100,22 @@ final class PhotoPublisher
     {
         $id = $photo->id;
 
-        DB::afterCommit(fn () => app(self::class)->syncId($id));
+        DB::afterCommit(fn () => self::safely(fn () => app(self::class)->syncId($id)));
+    }
+
+    /**
+     * Runs a sync after the change that asked for it was committed. That
+     * change is stored whatever happens here, so a failure (a disk that
+     * cannot be written) is reported rather than turning the answer into an
+     * error; photos:reconcile, every hour, brings the copies into line.
+     */
+    private static function safely(Closure $sync): void
+    {
+        try {
+            $sync();
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     public function shouldBePublic(Photograph $photo): bool
@@ -107,7 +126,13 @@ final class PhotoPublisher
 
         $owner = $photo->owner();
 
-        return $owner !== null && $owner->isOnSite();
+        if ($owner === null || ! $owner->isOnSite()) {
+            return false;
+        }
+
+        // A page shows only the pictures its saved text places: one added
+        // and never placed, or taken out, is never public.
+        return ! $owner instanceof Page || in_array($photo->id, PictureNodes::ids($owner->body), true);
     }
 
     /**

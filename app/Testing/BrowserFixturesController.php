@@ -187,18 +187,7 @@ final class BrowserFixturesController
 
         abort_if($row === null, 404);
 
-        $publisher = app(PhotoPublisher::class);
-        $photos = Photograph::withTrashed()->where('artwork_id', $id)->orderBy('position')->orderBy('id')->get()
-            ->map(fn (Photograph $photo) => [
-                'id' => $photo->id,
-                'state' => $photo->state->value,
-                'position' => $photo->position,
-                'label' => $photo->label,
-                'alt_text' => $photo->alt_text,
-                'sizes_state' => $photo->sizes_state->value,
-                'removed' => $photo->trashed(),
-                'public_thumbnail' => $publisher->disk()->url($publisher->publicPath($photo->public_token, 'thumbnail')),
-            ])->values()->all();
+        $photos = $this->photosOf('artwork_id', $id);
 
         return new JsonResponse([
             ...collect((array) $row)->except('private_note')->all(),
@@ -355,12 +344,37 @@ final class BrowserFixturesController
         );
     }
 
+    /**
+     * The page's row as stored, and its pictures, removed ones included,
+     * each with the address its small size has, or would have, on the
+     * public site.
+     */
     private function row(int $id, int $status = 200): JsonResponse
     {
         $row = DB::table('pages')->where('id', $id)->first();
 
         abort_if($row === null, 404);
 
-        return new JsonResponse((array) $row, $status);
+        return new JsonResponse([...(array) $row, 'photos' => $this->photosOf('page_id', $id)], $status);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function photosOf(string $column, int $id): array
+    {
+        $publisher = app(PhotoPublisher::class);
+
+        return array_values(Photograph::withTrashed()->where($column, $id)->orderBy('position')->orderBy('id')->get()
+            ->map(fn (Photograph $photo) => [
+                'id' => $photo->id,
+                'state' => $photo->state->value,
+                'position' => $photo->position,
+                'label' => $photo->label,
+                'alt_text' => $photo->alt_text,
+                'sizes_state' => $photo->sizes_state->value,
+                'removed' => $photo->trashed(),
+                'public_thumbnail' => $publisher->disk()->url($publisher->publicPath($photo->public_token, 'thumbnail')),
+            ])->all());
     }
 }

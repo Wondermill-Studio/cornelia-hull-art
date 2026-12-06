@@ -13,14 +13,23 @@ use App\Models\PrintOption;
 use App\Models\Subject;
 use App\Models\User;
 use App\Saving\ArtworkForm;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use League\Flysystem\Config;
+use League\Flysystem\Filesystem;
+use League\Flysystem\Local\LocalFilesystemAdapter;
+use League\Flysystem\UnableToWriteFile;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\Photos\WorksWithPhotos;
 use Tests\TestCase;
+use Throwable;
 
 /**
  * The save contract as the artwork editor and wizard use it (work packages
@@ -503,6 +512,318 @@ class ArtworkSaveTest extends TestCase
             ['id' => $elsewhere->id, 'label' => 'Stolen', 'price' => '1', 'stock' => ''],
         ]]))->assertStatus(422)->assertJsonPath('errors', fn (array $errors) => isset($errors['prints.0.id']));
         $this->assertNotSame('Stolen', $elsewhere->refresh()->label);
+    }
+
+    /**
+     * Two print sizes the validator would call different but the unique
+     * index (artwork_id, label) calls the same, by its accent- and
+     * case-insensitive collation: refused in words beside the second, and
+     * in a draft the rest of the same save is still stored (independent
+     * review of 7773a05).
+     */
+    public function test_print_sizes_the_database_calls_the_same_are_refused_in_words_and_the_rest_is_saved(): void
+    {
+        $piece = Artwork::factory()->create(['title' => 'Prints', 'availability' => Availability::NotForSale]);
+
+        $this->saveAs($this->editor, $piece, $this->values($piece, [
+            'summary' => 'Typed in the same autosave',
+            'prints' => [
+                ['id' => null, 'label' => 'Petite', 'price' => '10', 'stock' => ''],
+                ['id' => null, 'label' => 'Grande', 'price' => '30', 'stock' => ''],
+                ['id' => null, 'label' => ' PETITÉ ', 'price' => '20', 'stock' => ''],
+            ],
+        ]))
+            ->assertStatus(422)
+            ->assertJsonPath('errors', fn (array $errors) => array_keys($errors) === ['prints.2.label']
+                && $errors['prints.2.label'][0] === 'Two prints have the same size. Give each a different one.')
+            ->assertJsonPath('unsaved_fields', ['prints']);
+
+        $this->assertSame('Typed in the same autosave', $piece->refresh()->summary);
+        $this->assertSame(0, PrintOption::query()->where('artwork_id', $piece->id)->count());
+
+        // A size already stored, renamed to one the database calls the same
+        // as a new row's: refused too, and nothing is half written.
+        $kept = PrintOption::factory()->for($piece)->create(['label' => 'Medium', 'price_cents' => 2000, 'sort_order' => 0]);
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['prints' => [
+            ['id' => $kept->id, 'label' => 'Médium', 'price' => '20', 'stock' => ''],
+            ['id' => null, 'label' => 'medium', 'price' => '25', 'stock' => ''],
+        ]]))->assertStatus(422)->assertJsonPath('errors', fn (array $errors) => isset($errors['prints.1.label']));
+        $this->assertSame(['Medium'], PrintOption::query()->where('artwork_id', $piece->id)->pluck('label')->all());
+
+        // Different sizes go through.
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['prints' => [
+            ['id' => $kept->id, 'label' => 'Médium', 'price' => '20', 'stock' => ''],
+            ['id' => null, 'label' => 'Petite', 'price' => '10', 'stock' => ''],
+        ]]))->assertOk();
+        $this->assertSame(['Médium', 'Petite'], PrintOption::query()->where('artwork_id', $piece->id)->orderBy('sort_order')->pluck('label')->all());
+    }
+
+    /**
+     * Two print sizes the validator would call different but the database's
+     * accent- and case-insensitive unique index calls the same: the whole
+     * save answers in words, never with a server error, and the draft's
+     * other fields are kept (independent review of 7773a05).
+     */
+    public function test_print_labels_that_differ_only_by_an_accent_are_refused_in_words_not_with_a_server_error(): void
+    {
+        $piece = Artwork::factory()->create(['title' => 'Prints', 'availability' => Availability::NotForSale]);
+        $values = app(ArtworkForm::class)->values($piece);
+        $values['prints'] = [
+            ['id' => null, 'label' => 'Petite', 'price' => '10', 'stock' => ''],
+            ['id' => null, 'label' => 'Petité', 'price' => '20', 'stock' => ''],
+        ];
+        $values['summary'] = 'A summary she typed in the same autosave';
+
+        $response = $this->saveAs($this->editor, $piece, $values);
+
+        $this->assertNotSame(500, $response->status(), 'The whole autosave failed with a server error.');
+        $this->assertSame('A summary she typed in the same autosave', $piece->refresh()->summary, 'Valid draft fields were lost.');
+    }
+
+    /**
+     * A new row (no number yet) with the size a stored print had, listed
+     * before that print, which she renamed: the new row is a new print, and
+     * the renamed one keeps its number (the guard in ArtworkForm::applyPrints).
+     */
+    public function test_a_new_print_with_an_old_size_listed_before_the_renamed_print_is_a_new_print(): void
+    {
+        $piece = Artwork::factory()->create();
+        $a4 = PrintOption::factory()->for($piece)->create(['label' => 'A4', 'price_cents' => 4500, 'sort_order' => 0]);
+
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['prints' => [
+            ['id' => null, 'label' => 'A4', 'price' => '50', 'stock' => ''],
+            ['id' => $a4->id, 'label' => 'A3', 'price' => '45', 'stock' => ''],
+        ]]))
+            ->assertOk()
+            ->assertJsonPath('record.values.prints.1', ['id' => $a4->id, 'label' => 'A3', 'price' => '45', 'stock' => '']);
+
+        $prints = PrintOption::query()->where('artwork_id', $piece->id)->orderBy('sort_order')->get();
+        $this->assertSame([['A4', 5000], ['A3', 4500]], $prints->map(fn (PrintOption $row) => [$row->label, $row->price_cents])->all());
+        $this->assertNotSame($a4->id, $prints[0]->id);
+        $this->assertSame($a4->id, $prints[1]->id);
+    }
+
+    /**
+     * Every save answers with the prints as stored, each with its number,
+     * so the editor can give a new row its number at once.
+     */
+    public function test_a_save_answers_with_the_number_of_each_new_print(): void
+    {
+        $piece = Artwork::factory()->create();
+
+        $response = $this->saveAs($this->editor, $piece, $this->values($piece, ['prints' => [
+            ['id' => null, 'label' => 'A4', 'price' => '45', 'stock' => ''],
+        ]]))->assertOk();
+
+        $this->assertSame(
+            PrintOption::query()->where('artwork_id', $piece->id)->value('id'),
+            $response->json('record.values.prints.0.id'),
+        );
+    }
+
+    /**
+     * A photograph both listed and named in `removed_photos` (she restored
+     * it before the save that removed it went): listed wins. On a piece on
+     * the site it stays public at the same address, never withdrawn and put
+     * back.
+     */
+    public function test_a_photo_both_listed_and_removed_stays_and_keeps_its_public_address(): void
+    {
+        $piece = $this->readyPiece();
+        $piece->publish();
+        $cover = $piece->photographs()->firstOrFail();
+        $public = $this->publicFilesOf($cover);
+        $this->assertNotSame([], $public);
+        $removedBefore = $this->activityCount(ActivityAction::PhotoRemoved);
+
+        $this->saveAs($this->editor, $piece, $this->values($piece, [
+            'summary' => 'Changed with the same save',
+            'removed_photos' => [$cover->id],
+        ]))->assertOk();
+
+        $this->assertFalse($cover->refresh()->trashed());
+        $this->assertSame($public, $this->publicFilesOf($cover), 'Its public address changed.');
+        $this->assertSame($removedBefore, $this->activityCount(ActivityAction::PhotoRemoved), 'It was removed and put back.');
+        $this->assertSame('Changed with the same save', $piece->refresh()->summary);
+    }
+
+    /**
+     * What she may type as a price, and what each is read as, or the words
+     * it is refused with (independent review of 7773a05: "12,50" was read
+     * as 1250 dollars).
+     *
+     * @return array<string, array{0: string, 1: int|string}>
+     */
+    public static function prices(): array
+    {
+        $notAPrice = 'The price must be a number, such as 120.';
+        $comma = 'Use a point before the cents, such as 12.50.';
+        $limit = 'The price must be 1,000,000 or less.';
+
+        return [
+            'whole dollars' => ['120', 12000],
+            'cents' => ['120.5', 12050],
+            'two figures of cents' => ['0.99', 99],
+            'a thousands comma' => ['1,200', 120000],
+            'commas and cents' => ['1,200.50', 120050],
+            'a dollar sign' => ['$85', 8500],
+            'a dollar sign and spaces' => ['  $ 85.50 ', 8550],
+            'the limit' => ['1,000,000', 100000000],
+            'a decimal comma' => ['12,50', $comma],
+            'a decimal comma, one figure' => ['1,2', $comma],
+            'a decimal comma after one figure' => ['1,20', $comma],
+            'a comma in the wrong place' => ['12,3456', $notAPrice],
+            'a group of four' => ['1,2000', $notAPrice],
+            'a comma after the point' => ['1.200,50', $notAPrice],
+            'a space between figures' => ['1 200', $notAPrice],
+            'three figures of cents' => ['12.505', $notAPrice],
+            'words' => ['about a hundred', $notAPrice],
+            'a minus' => ['-5', $notAPrice],
+            'the sign after' => ['5$', $notAPrice],
+            'over the limit' => ['1,000,000.01', $limit],
+            'far over the limit' => ['99999999999999999999', $limit],
+        ];
+    }
+
+    #[DataProvider('prices')]
+    public function test_a_price_is_read_as_dollars_with_a_point_before_the_cents_or_refused_in_words(string $typed, int|string $expected): void
+    {
+        $piece = Artwork::factory()->create(['price_cents' => null]);
+        $response = $this->saveAs($this->editor, $piece, $this->values($piece, [
+            'price' => $typed,
+            'prints' => [['id' => null, 'label' => 'A4', 'price' => $typed, 'stock' => '']],
+        ]));
+
+        if (is_int($expected)) {
+            $response->assertOk();
+            $this->assertSame($expected, $piece->refresh()->price_cents);
+            $this->assertSame($expected, PrintOption::query()->where('artwork_id', $piece->id)->value('price_cents'));
+            $this->assertSame($expected, ArtworkForm::cents($typed));
+
+            return;
+        }
+
+        $response->assertStatus(422)
+            ->assertJsonPath('errors.price.0', $expected)
+            ->assertJsonPath('errors', fn (array $errors) => ($errors['prints.0.price'][0] ?? null) === $expected);
+        $this->assertNull($piece->refresh()->price_cents);
+        $this->assertSame(0, PrintOption::query()->where('artwork_id', $piece->id)->count());
+    }
+
+    /** "12,50" (a decimal comma) is never read as twelve hundred and fifty dollars. */
+    public function test_a_decimal_comma_is_not_read_as_a_price_a_hundred_times_larger(): void
+    {
+        $this->assertNotSame(125000, ArtworkForm::cents('12,50'));
+        $this->assertNotSame(1200, ArtworkForm::cents('1,2'));
+    }
+
+    public function test_a_price_of_nothing_is_refused_for_a_piece_on_sale_and_for_a_print(): void
+    {
+        // A draft may keep 0 while it is not for sale; a print never.
+        $piece = $this->readyPiece();
+        $this->saveAs($this->editor, $piece, $this->values($piece, [
+            'availability' => 'not_for_sale',
+            'price' => '0',
+            'prints' => [['id' => null, 'label' => 'A4', 'price' => '0.00', 'stock' => '']],
+        ]))
+            ->assertStatus(422)
+            ->assertJsonPath('errors', fn (array $errors) => array_keys($errors) === ['prints.0.price']
+                && $errors['prints.0.price'][0] === 'Give this print a price above 0.');
+        $this->assertSame(0, $piece->refresh()->price_cents);
+
+        // Marked Available, it cannot go on the site at 0.
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['availability' => 'available', 'price' => '0']))->assertOk();
+        $this->actingAs($this->editor)
+            ->postJson("/studio/artwork/{$piece->id}/publish", ['lock_version' => $this->version($piece)])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.price.0', 'Give a price above 0, because the piece is marked Available.');
+        $this->assertSame(ListingStatus::Draft, $piece->refresh()->status);
+
+        // On the site, a save that makes it 0 is refused whole.
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['price' => '120']))->assertOk();
+        $this->actingAs($this->editor)->postJson("/studio/artwork/{$piece->id}/publish", ['lock_version' => $this->version($piece)])->assertOk();
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['price' => '$0']))
+            ->assertStatus(422)
+            ->assertJsonPath('errors.price.0', 'Give a price above 0, because the piece is marked Available.');
+        $this->assertSame(12000, $piece->refresh()->price_cents);
+    }
+
+    /**
+     * The public copies are written after the change is committed. A disk
+     * that cannot be written then must not turn a stored publish or save
+     * into an error: it is reported, the answer says saved (it was), and
+     * photos:reconcile puts the copies right (independent review of 7773a05).
+     */
+    public function test_a_public_disk_failing_after_commit_does_not_turn_a_stored_change_into_an_error(): void
+    {
+        $piece = $this->readyPiece();
+        $photo = $piece->photographs()->firstOrFail();
+        $publicDisk = (string) config('photos.disks.public');
+        $root = Storage::disk($publicDisk)->path('');
+        $failing = new class($root) extends LocalFilesystemAdapter
+        {
+            public function write(string $path, string $contents, Config $config): void
+            {
+                throw UnableToWriteFile::atLocation($path, 'The disk is full.');
+            }
+
+            public function writeStream(string $path, $contents, Config $config): void
+            {
+                throw UnableToWriteFile::atLocation($path, 'The disk is full.');
+            }
+        };
+        Storage::set($publicDisk, new FilesystemAdapter(new Filesystem($failing), $failing, ['root' => $root, 'throw' => true]));
+        $reported = [];
+        $this->app->make(ExceptionHandler::class)->reportable(function (Throwable $exception) use (&$reported): void {
+            $reported[] = $exception::class;
+        });
+
+        $this->actingAs($this->editor)
+            ->postJson("/studio/artwork/{$piece->id}/publish", ['lock_version' => $this->version($piece)])
+            ->assertOk()
+            ->assertJsonPath('outcome', 'saved')
+            ->assertJsonPath('record.status', 'published');
+        $this->assertSame(ListingStatus::Published, $piece->refresh()->status);
+
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['summary' => 'Saved while the disk was failing']))
+            ->assertOk()
+            ->assertJsonPath('outcome', 'saved');
+        $this->assertSame('Saved while the disk was failing', $piece->refresh()->summary);
+        $this->assertNotSame([], $reported, 'The failure was not reported.');
+
+        // The disk works again: reconcile puts the public copies in place.
+        Storage::fake($publicDisk);
+        $this->assertSame([], $this->publicFilesOf($photo));
+        $this->artisan('photos:reconcile')->assertSuccessful();
+        $this->assertCount(3, $this->publicFilesOf($photo));
+    }
+
+    /**
+     * "Put on the site" whose answer was lost is sent again by the editor
+     * exactly as it was, with the same id: it is answered as done, once,
+     * rather than refused because the version has moved on.
+     */
+    public function test_put_on_the_site_sent_again_with_the_same_id_is_answered_as_done_once(): void
+    {
+        $piece = $this->readyPiece();
+        $version = $this->version($piece);
+        $id = (string) Str::uuid();
+        $publish = fn (?string $saveId) => $this->actingAs($this->editor)
+            ->postJson("/studio/artwork/{$piece->id}/publish", ['lock_version' => $version, 'save_id' => $saveId]);
+
+        $publish($id)->assertOk()->assertJsonPath('record.status', 'published');
+        $publish(strtoupper($id))
+            ->assertOk()
+            ->assertJsonPath('outcome', 'saved')
+            ->assertJsonPath('replayed', true)
+            ->assertJsonPath('record.lock_version', $version + 1);
+
+        $this->assertSame($version + 1, $this->version($piece));
+        $this->assertSame(1, $this->activityCount(ActivityAction::Published));
+
+        // Another request on the old version is still told it moved on.
+        $publish((string) Str::uuid())->assertStatus(409);
+        $publish(null)->assertStatus(409);
     }
 
     public function test_a_piece_in_the_trash_cannot_be_opened_or_saved_and_comes_back_as_it_was(): void

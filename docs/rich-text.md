@@ -215,9 +215,14 @@ route of its own. Browser tests: `tests/Browser/rich-text-*.spec.ts`.
   constant (for pages, `PageForm::BODY_MAX`).
 - **One place cleans.** Rich text columns use the `CleanRichText` cast, so
   no controller can store uncleaned markup.
-- **Pictures can be switched off per column.** `RichText::clean($html,
-  pictures: false)` drops `img`. Page bodies are text only until the photo
-  pipeline exists; the switch is `Page::PICTURES_IN_BODY`.
+- **Pictures in a page's text** are stored as `<figure data-photo="N"></figure>`
+  at the top level only: an id, never an address. The cast keeps only the
+  page's own photographs that are not removed. Addresses are resolved when
+  the text is rendered, by `App\Pages\PageBodyRenderer`: `forStudio()`
+  through the private studio routes, `forSite()` only through the photo
+  publisher, so a picture that is not public renders nothing. The editor
+  feature is `picture` (prop `pictures`); `RichTextBlocks` renders the
+  result. `img` is not accepted in page text (`D-133`).
 - **The round trip is tested end to end** in `tests/Browser/pages.spec.ts`:
   editor, server, database, reload, read-only renderer, and an unchanged
   re-save that leaves the stored bytes alone.

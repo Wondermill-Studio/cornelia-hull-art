@@ -275,6 +275,75 @@ test.describe('a draft saves itself', () => {
         await expect(saveState(page)).toHaveAttribute('data-status', 'saved');
     });
 
+    test('a save the server fails five times running is given up, said plainly, and her next change still saves', async ({
+        page,
+        request,
+    }, testInfo) => {
+        const created = await createPage(request, {
+            title: uniqueTitle(testInfo, 'Stuck'),
+        });
+        const sent: { saveId: string; intro: unknown }[] = [];
+        let failing = true;
+
+        page.on('request', (sentRequest) => {
+            if (isSave(created.id, sentRequest.method(), sentRequest.url())) {
+                sent.push(sentBody(sentRequest));
+            }
+        });
+        // The server fails every save until it is mended.
+        await page.route(saveUrlPattern(created.id), async (route) => {
+            if (failing) {
+                await route.fulfill({ status: 500, body: 'Server error' });
+
+                return;
+            }
+
+            await route.continue();
+        });
+
+        await openEditor(page, created.id);
+        await introField(page).fill('The change the server fails');
+
+        // Try now, rather than waiting out the back-off each time.
+        const notice = page.locator('[data-problem="stuck"]');
+        for (let attempt = 1; attempt < 5; attempt++) {
+            await expect.poll(() => sent.length).toBe(attempt);
+            await page.getByRole('button', { name: 'Try now' }).click();
+        }
+
+        await expect(notice).toBeVisible();
+        await expect(notice).toHaveAttribute('role', 'alert');
+        await expect(notice).toContainText('This change could not be saved.');
+        await expect(notice).toContainText(
+            'tell the person who looks after the site',
+        );
+        expect(sent).toHaveLength(5);
+        expect(new Set(sent.map((save) => save.saveId)).size).toBe(1);
+        // What she typed stays, here and in this browser's recovery data.
+        await expect(introField(page)).toHaveValue(
+            'The change the server fails',
+        );
+        expect(await recoveryKeys(page)).toHaveLength(1);
+
+        // Given up: not sent again by itself, even after the back-off.
+        await sleep(5_000);
+        expect(sent).toHaveLength(5);
+
+        // The server is mended; her next change goes as a new save.
+        failing = false;
+        await introField(page).fill('A later change');
+        await expect(saveState(page)).toHaveAttribute('data-status', 'saved', {
+            timeout: 20_000,
+        });
+        await expect(notice).toHaveCount(0);
+        expect(sent).toHaveLength(6);
+        expect(sent[5].saveId).not.toBe(sent[0].saveId);
+        expect(sent[5].intro).toBe('A later change');
+        const stored = await storedPage(request, created.id);
+        expect(stored.intro).toBe('A later change');
+        expect(stored.last_save_id).toBe(sent[5].saveId);
+    });
+
     test('a validation error shows beside the field, keeps what she typed, and the valid field is still saved', async ({
         page,
         request,

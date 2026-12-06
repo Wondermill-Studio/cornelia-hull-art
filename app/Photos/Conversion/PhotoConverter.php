@@ -26,8 +26,10 @@ use Throwable;
  * - written as WebP.
  *
  * The source file is only read. ImageMagick's resource limits come from
- * the options; the coder is named explicitly from the type decided by the
- * file's leading bytes, so ImageMagick never guesses a format from content.
+ * the options, set through ImageLibrary, which also makes every image
+ * (this class never makes one itself); the coder is named explicitly from the type
+ * decided by the file's leading bytes, so ImageMagick never guesses a
+ * format from content.
  *
  * Not final only so that a test can watch what it is asked to do.
  */
@@ -132,31 +134,7 @@ class PhotoConverter
 
     private function applyLimits(): void
     {
-        $limits = [
-            Imagick::RESOURCETYPE_AREA => $this->options->areaPixels,
-            Imagick::RESOURCETYPE_MEMORY => $this->options->memoryBytes,
-            Imagick::RESOURCETYPE_MAP => $this->options->mapBytes,
-            Imagick::RESOURCETYPE_DISK => $this->options->diskBytes,
-            Imagick::RESOURCETYPE_THREAD => $this->options->threads,
-        ];
-
-        if (defined(Imagick::class.'::RESOURCETYPE_TIME')) {
-            $limits[Imagick::RESOURCETYPE_TIME] = $this->options->timeSeconds;
-        }
-
-        // Older builds of the extension lack these two; the host's policy
-        // then still bounds them.
-        foreach (['RESOURCETYPE_WIDTH' => $this->options->widthPixels, 'RESOURCETYPE_HEIGHT' => $this->options->heightPixels] as $name => $value) {
-            if (defined(Imagick::class.'::'.$name)) {
-                $limits[(int) constant(Imagick::class.'::'.$name)] = $value;
-            }
-        }
-
-        foreach ($limits as $type => $value) {
-            if ($value > 0) {
-                Imagick::setResourceLimit($type, $value);
-            }
-        }
+        ImageLibrary::limit($this->options);
     }
 
     /**
@@ -176,7 +154,7 @@ class PhotoConverter
             throw new ConversionFailed('too_big');
         }
 
-        $image = new Imagick;
+        $image = ImageLibrary::open();
 
         if ($kind === FileSniffer::JPEG && $bound > 0) {
             if (is_array($size) && $size[0] > 0 && $size[1] > 0) {

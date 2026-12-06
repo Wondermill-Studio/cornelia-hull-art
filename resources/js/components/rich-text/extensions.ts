@@ -5,6 +5,7 @@ import type { Extensions } from '@tiptap/react';
 import { CharacterCount } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
 import { isAllowedImageSrc, isAllowedLinkHref } from './link-utils';
+import { DocumentWithPictures, PictureNode } from './picture-node';
 import type { RichTextFeature } from './types';
 
 type BuildOptions = {
@@ -31,6 +32,8 @@ export function buildExtensions({
 
     const extensions: Extensions = [
         StarterKit.configure({
+            // With pictures, a document that lets them stand between blocks.
+            document: has('picture') ? false : undefined,
             heading: has('headings') ? { levels: [2, 3] } : false,
             bold: has('bold') ? {} : false,
             italic: has('italic') ? {} : false,
@@ -89,6 +92,12 @@ export function buildExtensions({
                 },
             }).configure({ allowBase64: false }),
         );
+    }
+
+    if (has('picture')) {
+        // Always included with the feature, so pictures already placed are
+        // kept when the text is loaded, button or not.
+        extensions.push(DocumentWithPictures, PictureNode);
     }
 
     if (placeholder) {

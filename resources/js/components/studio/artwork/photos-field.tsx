@@ -2,25 +2,26 @@ import {
     ArrowDown,
     ArrowUp,
     CircleAlert,
-    ImageIcon,
     ImagePlus,
-    LoaderCircle,
     Replace,
-    RotateCcw,
     Trash2,
     Upload,
-    X,
 } from 'lucide-react';
 import type { DragEvent } from 'react';
 import { useId, useRef, useState } from 'react';
 import { Field } from '@/components/studio';
 import { DecisionDialog } from '@/components/studio/decision-dialog';
-import { Button } from '@/components/ui/button';
 import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from '@/components/ui/collapsible';
+    PHOTO_ACCEPT as ACCEPT,
+    Picture,
+    RemovedPhotos,
+    SizesState,
+    TEXTAREA_CLASS,
+    TOUCH,
+    UploadProgress,
+    UploadTile,
+} from '@/components/studio/photos/photo-parts';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { StudioPhoto } from '@/lib/photos/upload';
 import { cn } from '@/lib/utils';
@@ -28,20 +29,11 @@ import { FIELD_IDS } from './sections';
 import type { ArtworkLimits, PhotoItem } from './types';
 import type { ArtworkEditor, UploadTask } from './use-artwork-editor';
 
-/** What a photo field accepts from the computer's file chooser. */
-const ACCEPT = 'image/*,.heic,.heif';
+// The shared parts, where the artwork editor has always found them.
+export { Picture, TEXTAREA_CLASS, TOUCH };
 
 /** Moves a photo's tile within the list by dragging. */
 const DRAG_TYPE = 'application/x-studio-photo';
-
-export const TEXTAREA_CLASS = cn(
-    'w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none placeholder:text-muted-foreground',
-    'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring',
-    'aria-invalid:border-destructive',
-);
-
-/** Buttons in the studio's forms are at least 44px tall to touch. */
-export const TOUCH = 'min-h-11 text-base';
 
 function hasFiles(event: DragEvent): boolean {
     return Array.from(event.dataTransfer.types).includes('Files');
@@ -65,6 +57,7 @@ export function PhotosField({
 }) {
     const { values, saver } = editor;
     const chooser = useRef<HTMLInputElement>(null);
+    const chooseButton = useRef<HTMLButtonElement>(null);
     const [over, setOver] = useState(false);
     const [dragging, setDragging] = useState<number | null>(null);
     const [announcement, setAnnouncement] = useState('');
@@ -88,6 +81,37 @@ export function PhotosField({
 
     const replacing = (id: number) =>
         editor.uploads.find((task) => task.replaces === id);
+
+    /** After the list has changed: the focus to an element, or the fallback. */
+    const focusLater = (id: string | null) =>
+        window.requestAnimationFrame(() => {
+            const target = id ? document.getElementById(id) : null;
+            (target ?? chooseButton.current)?.focus();
+        });
+
+    /**
+     * To Removed photos. The focus goes to the photo that takes its place
+     * in the list (or the one before, or Choose photos), and it is said.
+     */
+    const remove = (item: PhotoItem, index: number) => {
+        const rest = values.photos.filter((photo) => photo.id !== item.id);
+        const next = rest[Math.min(index, rest.length - 1)];
+        editor.removePhoto(item.id);
+        setAnnouncement(
+            `Photo ${index + 1} removed. It is under Removed photos, where Restore puts it back.`,
+        );
+        focusLater(next ? `photo-${next.id}-remove` : null);
+    };
+
+    /** Back to the end of the list; the focus goes to it, and it is said. */
+    const restore = (id: number) => {
+        const at = values.photos.findIndex((item) => item.id === id);
+        editor.restorePhoto(id);
+        setAnnouncement(
+            `Photo restored. It is photo ${at >= 0 ? at + 1 : values.photos.length + 1} in the list.`,
+        );
+        focusLater(`photo-${id}-heading`);
+    };
 
     return (
         <div
@@ -136,6 +160,7 @@ export function PhotosField({
                     Drag photos here, or choose them from your computer.
                 </p>
                 <Button
+                    ref={chooseButton}
                     type="button"
                     size="lg"
                     className={TOUCH}
@@ -174,7 +199,8 @@ export function PhotosField({
                             <UploadTile
                                 key={task.key}
                                 task={task}
-                                editor={editor}
+                                controls={editor.uploadControls}
+                                noun="photo"
                             />
                         ))}
                 </ul>
@@ -201,6 +227,7 @@ export function PhotosField({
                             replacing={replacing(item.id)}
                             dragging={dragging === item.id}
                             onMove={(to) => move(item, to)}
+                            onRemove={() => remove(item, index)}
                             onDragStart={() => setDragging(item.id)}
                             onDragEnd={() => setDragging(null)}
                             onDropHere={(id) => {
@@ -260,9 +287,7 @@ export function PhotosField({
                                     type="button"
                                     variant="outline"
                                     className={TOUCH}
-                                    onClick={() =>
-                                        editor.restorePhoto(photo.id)
-                                    }
+                                    onClick={() => restore(photo.id)}
                                 >
                                     Use this photo
                                 </Button>
@@ -281,7 +306,12 @@ export function PhotosField({
             )}
 
             {editor.removed.length > 0 && (
-                <RemovedPhotos editor={editor} photos={editor.removed} />
+                <RemovedPhotos
+                    photos={editor.removed}
+                    onRestore={restore}
+                    noun="photo"
+                    description="Removed photos are kept. Restore one to put it back at the end of the list."
+                />
             )}
 
             <DecisionDialog
@@ -305,112 +335,6 @@ export function PhotosField({
     );
 }
 
-/**
- * A photograph shown whole: its own shape, fitted inside the box, never cut.
- * The studio's private small size once it exists, the browser's own picture
- * of the file until then.
- */
-export function Picture({
-    detail,
-    preview,
-    className,
-    size = 'thumbnail',
-    alt = '',
-}: {
-    detail: StudioPhoto | null;
-    preview: string | null;
-    className?: string;
-    size?: 'thumbnail' | 'gallery';
-    alt?: string;
-}) {
-    const made = detail?.sizes[size] ?? detail?.sizes.thumbnail;
-    const src = made?.url ?? preview;
-    const width = made?.width ?? detail?.width;
-    const height = made?.height ?? detail?.height;
-
-    return (
-        <div
-            data-slot="photo-picture"
-            className={cn(
-                'flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted',
-                className,
-            )}
-        >
-            {src ? (
-                <img
-                    src={src}
-                    alt={alt}
-                    width={width}
-                    height={height}
-                    loading="lazy"
-                    decoding="async"
-                    className="block h-auto max-h-full w-auto max-w-full object-contain"
-                />
-            ) : (
-                <ImageIcon
-                    aria-hidden="true"
-                    className="size-10 text-muted-foreground"
-                />
-            )}
-        </div>
-    );
-}
-
-function SizesState({
-    detail,
-    onTryAgain,
-}: {
-    detail: StudioPhoto | null;
-    onTryAgain: () => void;
-}) {
-    if (!detail) {
-        return null;
-    }
-
-    if (
-        detail.sizes_state === 'pending' ||
-        detail.sizes_state === 'regenerating'
-    ) {
-        return (
-            <p
-                data-slot="photo-preparing"
-                className="flex items-center gap-2 text-base text-muted-foreground"
-            >
-                <LoaderCircle
-                    aria-hidden="true"
-                    className="size-5 motion-safe:animate-spin"
-                />
-                Preparing…
-            </p>
-        );
-    }
-
-    if (detail.sizes_state === 'failed' || detail.sizes_message) {
-        return (
-            <div className="space-y-2" data-slot="photo-failed">
-                <p className="flex items-start gap-2 text-base font-medium text-destructive-foreground">
-                    <CircleAlert
-                        aria-hidden="true"
-                        className="mt-0.5 size-5 shrink-0"
-                    />
-                    <span>{detail.sizes_message}</span>
-                </p>
-                <Button
-                    type="button"
-                    variant="outline"
-                    className={TOUCH}
-                    onClick={onTryAgain}
-                >
-                    <RotateCcw aria-hidden="true" />
-                    Try again
-                </Button>
-            </div>
-        );
-    }
-
-    return null;
-}
-
 function PhotoTile({
     item,
     index,
@@ -423,6 +347,7 @@ function PhotoTile({
     replacing,
     dragging,
     onMove,
+    onRemove,
     onDragStart,
     onDragEnd,
     onDropHere,
@@ -438,6 +363,7 @@ function PhotoTile({
     replacing: UploadTask | undefined;
     dragging: boolean;
     onMove: (to: number) => void;
+    onRemove: () => void;
     onDragStart: () => void;
     onDragEnd: () => void;
     onDropHere: (id: number) => void;
@@ -527,12 +453,20 @@ function PhotoTile({
                     onTryAgain={() => void editor.tryAgainSizes(item.id)}
                 />
                 {replacing && (
-                    <UploadProgress task={replacing} editor={editor} />
+                    <UploadProgress
+                        task={replacing}
+                        controls={editor.uploadControls}
+                        noun="photo"
+                    />
                 )}
             </div>
 
             <div className="grid min-w-0 content-start gap-4">
-                <h4 className="text-lg font-semibold break-words">
+                <h4
+                    id={`photo-${item.id}-heading`}
+                    tabIndex={-1}
+                    className="rounded-sm text-lg font-semibold break-words outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                >
                     {name}
                     {item.label.trim() !== '' && (
                         <span className="font-normal text-muted-foreground">
@@ -636,11 +570,12 @@ function PhotoTile({
                         Replace
                     </Button>
                     <Button
+                        id={`photo-${item.id}-remove`}
                         type="button"
                         variant="outline"
                         className={TOUCH}
                         aria-label={`Remove: ${name.toLowerCase()}`}
-                        onClick={() => editor.removePhoto(item.id)}
+                        onClick={onRemove}
                     >
                         <Trash2 aria-hidden="true" />
                         Remove
@@ -664,195 +599,5 @@ function PhotoTile({
                 </div>
             </div>
         </li>
-    );
-}
-
-function UploadProgress({
-    task,
-    editor,
-}: {
-    task: UploadTask;
-    editor: ArtworkEditor;
-}) {
-    const percent = Math.round(task.progress * 100);
-    const active = task.status === 'sending' || task.status === 'waiting';
-
-    return (
-        <div
-            className="grid gap-2"
-            data-slot="upload-state"
-            data-status={task.status}
-        >
-            {active ? (
-                <>
-                    <p className="text-base">
-                        {task.status === 'waiting'
-                            ? 'Waiting to be sent…'
-                            : `Sending… ${percent}%`}
-                    </p>
-                    <div
-                        role="progressbar"
-                        aria-label={`Sending ${task.file.name}`}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={percent}
-                        className="h-2 w-full overflow-hidden rounded-full bg-muted"
-                    >
-                        <div
-                            className="h-full bg-primary transition-[width]"
-                            style={{ width: `${percent}%` }}
-                        />
-                    </div>
-                </>
-            ) : (
-                task.message && (
-                    <p
-                        role="alert"
-                        className="flex items-start gap-2 text-base font-medium text-destructive-foreground"
-                    >
-                        <CircleAlert
-                            aria-hidden="true"
-                            className="mt-0.5 size-5 shrink-0"
-                        />
-                        <span>{task.message}</span>
-                    </p>
-                )
-            )}
-            <div className="flex flex-wrap gap-2">
-                {active && (
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className={TOUCH}
-                        onClick={() => editor.cancelUpload(task.key)}
-                    >
-                        <X aria-hidden="true" />
-                        Stop sending
-                    </Button>
-                )}
-                {(task.status === 'failed' || task.status === 'cancelled') && (
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className={TOUCH}
-                        onClick={() => editor.retryUpload(task.key)}
-                    >
-                        <RotateCcw aria-hidden="true" />
-                        Try again
-                    </Button>
-                )}
-                {!active && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        className={TOUCH}
-                        onClick={() => editor.dismissUpload(task.key)}
-                    >
-                        {task.status === 'refused' ? 'OK' : 'Forget this photo'}
-                    </Button>
-                )}
-            </div>
-        </div>
-    );
-}
-
-function UploadTile({
-    task,
-    editor,
-}: {
-    task: UploadTask;
-    editor: ArtworkEditor;
-}) {
-    return (
-        <li
-            data-slot="upload-tile"
-            data-status={task.status}
-            aria-label={task.file.name}
-            className="grid gap-4 rounded-xl border border-dashed border-border p-4 sm:grid-cols-[14rem_minmax(0,1fr)]"
-        >
-            <div className="flex h-40 items-center justify-center overflow-hidden rounded-lg bg-muted">
-                {task.preview && task.status !== 'refused' ? (
-                    <img
-                        src={task.preview}
-                        alt=""
-                        className="block h-auto max-h-full w-auto max-w-full object-contain"
-                    />
-                ) : (
-                    <ImageIcon
-                        aria-hidden="true"
-                        className="size-10 text-muted-foreground"
-                    />
-                )}
-            </div>
-            <div className="grid min-w-0 content-start gap-3">
-                <p className="text-lg font-semibold break-words">
-                    {task.file.name}
-                </p>
-                <UploadProgress task={task} editor={editor} />
-            </div>
-        </li>
-    );
-}
-
-function RemovedPhotos({
-    editor,
-    photos,
-}: {
-    editor: ArtworkEditor;
-    photos: StudioPhoto[];
-}) {
-    const [open, setOpen] = useState(false);
-
-    return (
-        <Collapsible open={open} onOpenChange={setOpen}>
-            <CollapsibleTrigger asChild>
-                <Button
-                    type="button"
-                    variant="outline"
-                    className={cn(TOUCH, 'justify-self-start')}
-                >
-                    <Trash2 aria-hidden="true" />
-                    Removed photos ({photos.length})
-                </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="mt-4">
-                <p className="text-base text-muted-foreground">
-                    Removed photos are kept. Restore one to put it back at the
-                    end of the list.
-                </p>
-                <ul
-                    aria-label="Removed photos"
-                    className="mt-4 grid gap-3"
-                    data-slot="removed-photos"
-                >
-                    {photos.map((photo) => (
-                        <li
-                            key={photo.id}
-                            data-photo-id={photo.id}
-                            className="flex flex-wrap items-center gap-4 rounded-xl border border-border p-3"
-                        >
-                            <Picture
-                                detail={photo}
-                                preview={null}
-                                className="h-24 w-32"
-                            />
-                            <span className="min-w-0 flex-1 text-base break-words">
-                                {photo.label || photo.original_name}
-                            </span>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className={TOUCH}
-                                aria-label={`Restore ${photo.label || photo.original_name}`}
-                                onClick={() => editor.restorePhoto(photo.id)}
-                            >
-                                <RotateCcw aria-hidden="true" />
-                                Restore
-                            </Button>
-                        </li>
-                    ))}
-                </ul>
-            </CollapsibleContent>
-        </Collapsible>
     );
 }

@@ -60,7 +60,7 @@ class PageSaveTest extends TestCase
      */
     private function values(Page $page, array $changes): array
     {
-        return [...(new PageForm)->values(Page::withTrashed()->findOrFail($page->id)), ...$changes];
+        return [...app(PageForm::class)->values(Page::withTrashed()->findOrFail($page->id)), ...$changes];
     }
 
     /**
@@ -82,7 +82,7 @@ class PageSaveTest extends TestCase
                 ->component('studio/pages/edit')
                 ->where('page.id', $page->id)
                 ->where('page.lock_version', 0)
-                ->where('page.values', ['title' => 'About me', 'intro' => '', 'body' => '<p>Hello</p>', 'meta_description' => ''])
+                ->where('page.values', ['title' => 'About me', 'intro' => '', 'body' => '<p>Hello</p>', 'meta_description' => '', 'pictures' => [], 'removed_pictures' => []])
                 ->where('page.status', 'draft')
                 ->where('page.status_label', 'Draft')
                 ->where('page.slug', null)
@@ -90,7 +90,8 @@ class PageSaveTest extends TestCase
                 ->where('limits.title', 120)
                 ->where('limits.body', PageForm::BODY_MAX)
                 ->where('limits.metaDescription', PageForm::META_DESCRIPTION_MAX)
-                ->where('pictures', false));
+                ->where('page.photo_details', ['photos' => [], 'removed' => []])
+                ->where('page.preview', [['type' => 'text', 'html' => '<p>Hello</p>']]));
     }
 
     public function test_a_save_stores_the_whole_state_and_answers_with_the_cleaned_values_and_new_version(): void
@@ -104,10 +105,12 @@ class PageSaveTest extends TestCase
                 'outcome' => 'saved',
                 'record' => [
                     'lock_version' => 1,
-                    'values' => ['title' => 'New title', 'intro' => '', 'body' => '', 'meta_description' => ''],
+                    'values' => ['title' => 'New title', 'intro' => '', 'body' => '', 'meta_description' => '', 'pictures' => [], 'removed_pictures' => []],
                     'status' => 'draft',
                     'status_label' => 'Draft',
                     'slug' => null,
+                    'photo_details' => ['photos' => [], 'removed' => []],
+                    'preview' => [],
                 ],
             ]);
 
@@ -163,10 +166,12 @@ class PageSaveTest extends TestCase
                 'message' => 'This was changed somewhere else.',
                 'record' => [
                     'lock_version' => 1,
-                    'values' => ['title' => 'From the other tab', 'intro' => 'Intro', 'body' => '', 'meta_description' => ''],
+                    'values' => ['title' => 'From the other tab', 'intro' => 'Intro', 'body' => '', 'meta_description' => '', 'pictures' => [], 'removed_pictures' => []],
                     'status' => 'draft',
                     'status_label' => 'Draft',
                     'slug' => null,
+                    'photo_details' => ['photos' => [], 'removed' => []],
+                    'preview' => [],
                 ],
             ]);
 
@@ -196,14 +201,16 @@ class PageSaveTest extends TestCase
                 'outcome' => 'invalid',
                 'message' => 'Some of this was saved. Check the highlighted fields.',
                 'errors' => ['title' => ['Keep the title to 120 characters or fewer.']],
-                'saved_fields' => ['intro', 'body', 'meta_description'],
+                'saved_fields' => ['intro', 'body', 'meta_description', 'pictures', 'removed_pictures'],
                 'unsaved_fields' => ['title'],
                 'record' => [
                     'lock_version' => 1,
-                    'values' => ['title' => 'Kept title', 'intro' => 'New intro', 'body' => '', 'meta_description' => ''],
+                    'values' => ['title' => 'Kept title', 'intro' => 'New intro', 'body' => '', 'meta_description' => '', 'pictures' => [], 'removed_pictures' => []],
                     'status' => 'draft',
                     'status_label' => 'Draft',
                     'slug' => null,
+                    'photo_details' => ['photos' => [], 'removed' => []],
+                    'preview' => [],
                 ],
             ]);
 
@@ -233,7 +240,7 @@ class PageSaveTest extends TestCase
             ->assertJsonPath('outcome', 'invalid')
             ->assertJsonPath('errors.title.0', 'Give the page a title.')
             ->assertJsonPath('saved_fields', [])
-            ->assertJsonPath('unsaved_fields', ['title', 'intro', 'body', 'meta_description'])
+            ->assertJsonPath('unsaved_fields', ['title', 'intro', 'body', 'meta_description', 'pictures', 'removed_pictures'])
             ->assertJsonPath('record.values.intro', 'Old');
 
         $this->assertSame($before, $this->row($page));

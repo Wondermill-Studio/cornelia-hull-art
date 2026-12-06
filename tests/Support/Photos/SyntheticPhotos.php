@@ -3,6 +3,7 @@
 namespace Tests\Support\Photos;
 
 use App\Photos\Color\IccProfile;
+use App\Photos\Conversion\ImageLibrary;
 use Imagick;
 use ImagickDraw;
 use ImagickPixel;
@@ -35,20 +36,6 @@ final class SyntheticPhotos
         }
     }
 
-    /**
-     * ImageMagick's time limit counts from when it was last set, for the
-     * whole process. PhotoConverter sets it before each conversion; a
-     * sample drawn here long after the last conversion in a test run would
-     * otherwise be stopped as over time, which ends the run. Setting the
-     * same limit again starts the count afresh and changes nothing else.
-     */
-    private static function restartImageMagickClock(): void
-    {
-        if (defined(Imagick::class.'::RESOURCETYPE_TIME')) {
-            Imagick::setResourceLimit(Imagick::RESOURCETYPE_TIME, Imagick::getResourceLimit(Imagick::RESOURCETYPE_TIME));
-        }
-    }
-
     public function cleanUp(): void
     {
         foreach (glob($this->directory.'/*') ?: [] as $file) {
@@ -61,8 +48,8 @@ final class SyntheticPhotos
     /** An upright picture of the given size, as an Imagick image. */
     public function picture(int $width, int $height, string $ground = 'white'): Imagick
     {
-        self::restartImageMagickClock();
-        $image = new Imagick;
+        // Through ImageLibrary, which restarts ImageMagick's clock: see there.
+        $image = ImageLibrary::open();
         $image->newImage($width, $height, new ImagickPixel($ground));
         $block = max(1, intdiv(min($width, $height), 4));
 
@@ -150,8 +137,8 @@ final class SyntheticPhotos
      */
     public function jpegWithProfile(string $profile, array $rgb = self::PATCH, int $width = 300, int $height = 200): string
     {
-        self::restartImageMagickClock();
-        $image = new Imagick;
+        // Through ImageLibrary, which restarts ImageMagick's clock: see there.
+        $image = ImageLibrary::open();
         $image->newImage($width, $height, new ImagickPixel(sprintf('rgb(%d,%d,%d)', ...$rgb)));
         $image->profileImage('icc', $profile);
 
@@ -225,10 +212,21 @@ final class SyntheticPhotos
         return $this->write(substr($bytes, 0, (int) (strlen($bytes) * $keep)), pathinfo($path, PATHINFO_EXTENSION));
     }
 
-    /** A file that starts like a JPEG and then is noise. */
+    /**
+     * A file that starts like a JPEG and then is noise. The noise is the same
+     * every time and holds no 0xFF byte, so it never contains a marker: random
+     * bytes sometimes held a frame header claiming a huge size, and the file
+     * was then refused as too large instead of as unreadable.
+     */
     public function corruptJpeg(): string
     {
-        return $this->write("\xFF\xD8\xFF\xE0".random_bytes(4000), 'jpg');
+        $noise = '';
+
+        for ($block = 0; strlen($noise) < 4000; $block++) {
+            $noise .= hash('sha256', "corrupt-jpeg-{$block}", true);
+        }
+
+        return $this->write("\xFF\xD8\xFF\xE0".str_replace("\xFF", "\x7F", substr($noise, 0, 4000)), 'jpg');
     }
 
     /**

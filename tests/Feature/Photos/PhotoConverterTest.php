@@ -4,6 +4,7 @@ namespace Tests\Feature\Photos;
 
 use App\Photos\Conversion\ConversionFailed;
 use App\Photos\Conversion\ConversionOptions;
+use App\Photos\Conversion\ImageLibrary;
 use App\Photos\Conversion\PhotoConverter;
 use App\Photos\Upload\FileSniffer;
 use Imagick;
@@ -46,7 +47,10 @@ class PhotoConverterTest extends TestCase
 
     private function open(string $name): Imagick
     {
-        return new Imagick($this->out.'/'.$name.'.webp');
+        $image = ImageLibrary::open();
+        $image->readImage($this->out.'/'.$name.'.webp');
+
+        return $image;
     }
 
     /**
@@ -206,7 +210,7 @@ class PhotoConverterTest extends TestCase
 
     public function test_a_photograph_without_a_profile_is_taken_as_srgb(): void
     {
-        $image = new Imagick;
+        $image = ImageLibrary::open();
         $image->newImage(300, 200, new \ImagickPixel('rgb(200,80,60)'));
         $image->setImageFormat('jpeg');
         $image->setImageCompressionQuality(95);

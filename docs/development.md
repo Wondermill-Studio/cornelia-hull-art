@@ -172,6 +172,15 @@ everything.
    People, open the email in Mailpit and follow its link in a private
    window.
 
+    `MAIL_ONLY_TO` is for a staging site that sends real mail: a list of
+    the only addresses the site may write to, separated by commas
+    (`owner@example.com, artist@example.com`). Everyone else is taken
+    off each email, an email left with nobody is not sent, and the log
+    says so without the address. Leave it empty locally and in
+    production. A list with a mistake in it lets fewer people through,
+    never more; see `App\Security\MailOnlyTo` and
+    [staging-plan.md](staging-plan.md#4-mail).
+
 ### Where things are
 
 | Address                    | What                                                   |

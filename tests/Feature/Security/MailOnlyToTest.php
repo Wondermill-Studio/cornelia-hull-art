@@ -256,7 +256,10 @@ class MailOnlyToTest extends TestCase
         $this->assertCount(0, $this->sent());
         $this->assertSame([], $this->warnings());
 
-        Artisan::call('queue:work', ['--stop-when-empty' => true, '--tries' => 1]);
+        // The worker stops after a job once the process uses more than its
+        // limit (128 MB by default), and late in a whole run of the tests
+        // this process does: the limit is the test run's, not the worker's.
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--tries' => 1, '--memory' => 4096]);
 
         $this->assertSame(0, DB::table('jobs')->count());
         $this->assertSame(0, DB::table('failed_jobs')->count());

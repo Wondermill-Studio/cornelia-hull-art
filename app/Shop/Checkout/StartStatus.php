@@ -30,6 +30,13 @@ enum StartStatus: string
     /** The order is past paying for: show her its own page, which says where it stands. */
     case SeeOrder = 'see_order';
 
+    /**
+     * The visitor this came from already has as many unpaid orders
+     * waiting as one visitor may (`shop.holds.max_unpaid`). Nothing was
+     * written. She can pay for one of them or wait for one to run out.
+     */
+    case TooManyUnpaid = 'too_many_unpaid';
+
     /** The site cannot take payment at all (no gateway is set up). Nothing was ordered or held. */
     case CannotTakePayment = 'cannot_take_payment';
 }

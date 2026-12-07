@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CheckoutState;
+use App\Payments\RefusalCode;
 use App\Shop\StateChange;
 use Carbon\CarbonInterface;
 use Database\Factories\CheckoutFactory;
@@ -41,7 +42,12 @@ use LogicException;
  * @property Carbon|null $paid_at
  * @property Carbon|null $closed_at
  * @property Carbon|null $failed_at
- * @property string|null $failure_reason
+ * @property RefusalCode|null $failure_code Why the gateway refused, as a code of the site's own. Never the gateway's words.
+ * @property string|null $payment_reference The gateway's reference for the payment itself, once paid.
+ * @property array<string, mixed>|null $request The request for the payment page as first made, less the buyer's email.
+ * @property Carbon|null $ended_at
+ * @property int|null $ended_by
+ * @property string|null $ended_why
  * @property Carbon|null $last_checked_at
  * @property int|null $live_order_id Set by the database.
  * @property Carbon|null $created_at
@@ -70,6 +76,9 @@ class Checkout extends Model
     {
         return [
             'state' => CheckoutState::class,
+            'failure_code' => RefusalCode::class,
+            'request' => 'array',
+            'ended_at' => 'datetime',
             'closes_at' => 'datetime',
             'opened_at' => 'datetime',
             'paid_at' => 'datetime',
@@ -88,7 +97,7 @@ class Checkout extends Model
         });
 
         static::updating(function (Checkout $checkout): void {
-            if ($checkout->isDirty(['state', 'order_id', 'gateway', 'idempotency_key', 'gateway_reference', 'closes_at'])) {
+            if ($checkout->isDirty(['state', 'order_id', 'gateway', 'idempotency_key', 'gateway_reference', 'payment_reference', 'closes_at', 'request'])) {
                 throw new LogicException('A checkout changes only through its named methods.');
             }
         });
@@ -144,7 +153,8 @@ class Checkout extends Model
 
     public function markPaid(): bool
     {
-        return $this->become(CheckoutState::Paid, ['paid_at' => now()]);
+        // Paid on facts fetched this moment: that counts as having asked.
+        return $this->become(CheckoutState::Paid, ['paid_at' => now(), 'last_checked_at' => now()]);
     }
 
     /** The gateway says the page is closed and was not paid. */
@@ -153,17 +163,59 @@ class Checkout extends Model
         return $this->become(CheckoutState::Closed, ['closed_at' => now()]);
     }
 
-    /**
-     * The gateway refused outright to make a page; none exists.
-     *
-     * @param  string  $reason  For the studio and the log. Never a buyer's details.
-     */
-    public function markFailed(string $reason): bool
+    /** The gateway refused outright to make a page; none exists. */
+    public function markFailed(RefusalCode $code): bool
     {
-        return $this->become(CheckoutState::Failed, [
-            'failed_at' => now(),
-            'failure_reason' => Str::limit($reason, 480, '…'),
+        return $this->become(CheckoutState::Failed, ['failed_at' => now(), 'failure_code' => $code->value]);
+    }
+
+    /**
+     * A person in the studio ended it before any page was offered
+     * (App\Shop\Checkout\CloseCheckout::endUnoffered()). From "starting"
+     * only, and for good: an ended checkout never becomes open.
+     *
+     * @param  string  $why  The person's own reason. Never a buyer's details.
+     */
+    public function markEnded(?User $by, string $why): bool
+    {
+        return $this->become(CheckoutState::Ended, [
+            'ended_at' => now(),
+            'ended_by' => $by?->id,
+            'ended_why' => Str::limit(trim($why), 480, '…'),
         ]);
+    }
+
+    /**
+     * The gateway's reference for the payment itself, recorded once, when
+     * the gateway first states it. Refunds and disputes name it.
+     */
+    public function notePayment(string $paymentReference): bool
+    {
+        $noted = self::query()->whereKey($this->id)->whereNull('payment_reference')
+            ->toBase()->update(['payment_reference' => $paymentReference]) === 1;
+
+        if ($noted) {
+            $this->forceFill(['payment_reference' => $paymentReference])->syncOriginalAttribute('payment_reference');
+        }
+
+        return $noted;
+    }
+
+    /**
+     * An ended checkout turned out to have a page after all: keep the
+     * page's reference, so that what the gateway says of it finds this
+     * checkout. It stays ended; nothing is offered.
+     */
+    public function notePageOfEnded(string $reference): bool
+    {
+        $noted = self::query()->whereKey($this->id)->where('state', CheckoutState::Ended)->whereNull('gateway_reference')
+            ->toBase()->update(['gateway_reference' => $reference]) === 1;
+
+        if ($noted) {
+            $this->forceFill(['gateway_reference' => $reference])->syncOriginalAttribute('gateway_reference');
+        }
+
+        return $noted;
     }
 
     /** Note that the gateway was asked about it just now, whatever it said. */

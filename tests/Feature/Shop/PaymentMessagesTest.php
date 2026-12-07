@@ -22,6 +22,7 @@ use App\Payments\GatewayEventKind;
 use App\Shop\Checkout\LineRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -344,19 +345,42 @@ class PaymentMessagesTest extends TestCase
         $this->assertSame(PaymentState::Waiting, $order->refresh()->payment_state);
     }
 
-    public function test_the_address_is_limited_in_rate_and_in_size(): void
+    public function test_only_messages_whose_signature_fails_are_limited_and_a_true_one_is_never_kept_out(): void
     {
-        config(['shop.messages.max_bytes' => 2000, 'shop.messages.per_minute' => 4]);
+        config(['shop.messages.max_bytes' => 2000, 'shop.messages.refused_per_minute' => 3]);
         $long = '{"id":"fake_evt_long","kind":"other","created":'.now()->getTimestamp().',"padding":"'.str_repeat('x', 2000).'"}';
 
         $this->postMessage($long, FakeGateway::sign($long))->assertStatus(413);
         $this->assertSame(0, PaymentEvent::query()->count());
 
         $body = '{"id":"fake_evt_fine","kind":"other","created":'.now()->getTimestamp().'}';
-        foreach ([200, 200, 200] as $status) {
-            $this->postMessage($body, FakeGateway::sign($body))->assertStatus($status);
+        // Somebody floods the address with forgeries, from what looks like
+        // the very address the gateway's messages come from (behind a
+        // proxy, every sender looks the same).
+        foreach ([400, 400, 400, 429, 429] as $status) {
+            $this->postMessage('forged', 't=1,v1='.str_repeat('0', 64))->assertStatus($status);
         }
-        $this->postMessage($body, FakeGateway::sign($body))->assertStatus(429);
-        $this->postMessage('forged', null)->assertStatus(429);
+        $this->assertSame(0, PaymentEvent::query()->count());
+
+        // The gateway's own messages still get in, however many.
+        foreach (range(1, 8) as $ignored) {
+            $this->postMessage($body, FakeGateway::sign($body))->assertOk();
+        }
+        $this->assertSame(1, PaymentEvent::query()->count());
+    }
+
+    public function test_a_forged_message_is_refused_before_the_database_or_the_cache_is_touched(): void
+    {
+        $queries = 0;
+        DB::listen(function () use (&$queries): void {
+            $queries++;
+        });
+        Cache::spy();
+
+        $this->postMessage('{"id":"fake_evt_forged","kind":"other","created":1}', 't=1,v1='.str_repeat('0', 64))->assertStatus(400);
+
+        $this->assertSame(0, $queries, 'The database was asked something before the signature was checked.');
+        // The only use of the cache is counting the refusal, afterwards.
+        Cache::shouldNotHaveReceived('get');
     }
 }

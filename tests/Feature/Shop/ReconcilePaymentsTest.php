@@ -262,6 +262,9 @@ class ReconcilePaymentsTest extends TestCase
         $this->assertSame(0, $report->messagesApplied);
         $this->assertStringContainsString('is not applied yet: The payment provider could not be asked about it.', $report->unsettled[0]);
 
+        // Its next turn is a minute on, not at once.
+        $this->assertSame(0, $this->reconcile()->messagesApplied);
+        $this->travel(61)->seconds();
         $report = $this->reconcile();
 
         $this->assertSame([1, true], [$report->messagesApplied, $report->isClean()]);

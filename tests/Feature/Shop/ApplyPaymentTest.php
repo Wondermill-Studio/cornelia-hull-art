@@ -26,6 +26,7 @@ use App\Payments\Fake\FakeGatewayControl as Control;
 use App\Payments\GatewayEvent;
 use App\Payments\GatewayEventKind;
 use App\Payments\RefundFact;
+use App\Payments\RefusalCode;
 use App\Shop\Checkout\Applied;
 use App\Shop\Checkout\ApplyPayment;
 use App\Shop\Checkout\LineRequest;
@@ -415,7 +416,7 @@ class ApplyPaymentTest extends TestCase
         $checkout = $this->checkoutOf($order);
 
         // "Refused to make a page" is not believed of a page that was made.
-        $this->assertSame(Applied::NoChange, $payments->refusedAtGateway($checkout, 'No.'));
+        $this->assertSame(Applied::NoChange, $payments->refusedAtGateway($checkout, RefusalCode::Other));
         $this->assertSame(CheckoutState::Open, $checkout->fresh()?->state);
 
         // "Closed, as asked": released, once.

@@ -13,7 +13,8 @@ use Carbon\CarbonImmutable;
 final readonly class GatewayEvent
 {
     /**
-     * @param  string|null  $reference  The checkout it is about, if any.
+     * @param  string|null  $reference  The checkout it is about, if it names one.
+     * @param  string|null  $paymentReference  The payment it is about, if it names one: a refund's or a dispute's message names the payment and not the checkout.
      * @param  CheckoutFacts|null  $facts  As stated when the message was made; null for a kind that carries none.
      */
     public function __construct(
@@ -22,5 +23,6 @@ final readonly class GatewayEvent
         public ?string $reference,
         public ?CheckoutFacts $facts,
         public CarbonImmutable $occurredAt,
+        public ?string $paymentReference = null,
     ) {}
 }

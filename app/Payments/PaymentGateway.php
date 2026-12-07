@@ -2,6 +2,7 @@
 
 namespace App\Payments;
 
+use App\Payments\Exceptions\CheckoutNotFound;
 use App\Payments\Exceptions\CheckoutRefused;
 use App\Payments\Exceptions\GatewayUnreachable;
 use App\Payments\Exceptions\MessageRefused;
@@ -9,7 +10,7 @@ use App\Payments\Exceptions\OutcomeUnknown;
 
 /**
  * Everything the shop asks of a payment provider (D-004, plan section 6):
- * four operations (and the names it goes by), in the shop's own words. Nothing outside an
+ * five operations (and the names it goes by), in the shop's own words. Nothing outside an
  * implementation knows a provider's names for things, and nothing shown to
  * Cornelia does either. Two implementations: Stripe's hosted checkout
  * (work package 8) and the fake one (App\Payments\Fake\FakeGateway).
@@ -20,6 +21,22 @@ use App\Payments\Exceptions\OutcomeUnknown;
  * The provider's word is only ever CheckoutFacts: from facts(), or inside
  * a verified message. What those facts mean for an order is decided in one
  * place in the shop, not here.
+ *
+ * **Time.** Every call to a provider has a short, explicit limit, from
+ * `shop.gateway_timeouts.connect_seconds` and `shop.gateway_timeouts.total_seconds`;
+ * an implementation never waits on a provider without one. A call that
+ * runs out of time is "unknown" or "unreachable", as below. The
+ * reconciliation run has its own limit on top (`shop.reconcile.max_seconds`).
+ *
+ * **What an implementation answers when the provider does not give a
+ * plain yes.** openCheckout(): OutcomeUnknown for no answer, a timeout, a
+ * server error (5xx), an answer that cannot be read, "too many requests"
+ * (429), and "this key is in use or was used for something else" (409).
+ * CheckoutRefused ONLY when the provider answered this very request that
+ * it is not acceptable and so made nothing (see that class). facts():
+ * CheckoutNotFound when the provider says it knows no such checkout;
+ * GatewayUnreachable for everything else that is not an answer, 429
+ * included. close(): never throws; "unknown" for anything unclear.
  */
 interface PaymentGateway
 {
@@ -35,7 +52,7 @@ interface PaymentGateway
      * before recording it (plan section 5).
      *
      * @throws CheckoutRefused The provider refused outright. No page exists.
-     * @throws OutcomeUnknown No answer, a server error, or an answer that cannot be trusted. A page MAY exist: keep what is held and ask again with the same key.
+     * @throws OutcomeUnknown No answer, a server error, 409, 429, or an answer that cannot be trusted. A page MAY exist: keep what is held and ask again with the same key.
      */
     public function openCheckout(CheckoutRequest $request): OpenedCheckout;
 
@@ -43,13 +60,27 @@ interface PaymentGateway
      * What the provider says now about a checkout, by its reference.
      *
      * @throws GatewayUnreachable Nothing is known. Not a statement about the checkout.
+     * @throws CheckoutNotFound The provider was reached and knows no checkout by that reference.
      */
     public function facts(string $reference): CheckoutFacts;
 
     /**
+     * The same facts, found by the provider's reference for the payment
+     * itself: what a message about a refund or a dispute names. Only
+     * needed for a payment the site has not yet recorded against a
+     * checkout; one it has is asked about by the checkout's reference.
+     *
+     * @throws GatewayUnreachable
+     * @throws CheckoutNotFound The provider knows no such payment, or it was not made through a checkout.
+     */
+    public function factsByPayment(string $paymentReference): CheckoutFacts;
+
+    /**
      * Ask the provider to close a payment page so that it can no longer be
      * paid. Never throws for an unreachable provider: that is "unknown",
-     * and whoever asked keeps what is held and asks again later.
+     * and whoever asked keeps what is held and asks again later. A page
+     * the provider says it does not know is "not found", and releases
+     * nothing either.
      */
     public function close(string $reference): CloseResult;
 

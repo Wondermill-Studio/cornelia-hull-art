@@ -11,7 +11,6 @@ use App\Security\MailOnlyTo;
 use App\Support\SecurityConfiguration;
 use App\Support\SiteAddress;
 use Carbon\CarbonImmutable;
-use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Foundation\Application;
@@ -22,7 +21,6 @@ use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -77,12 +75,6 @@ class AppServiceProvider extends ServiceProvider
         });
 
         SiteAddress::pin((string) $this->app->environment(), config('app.url'), $this->app->runningInConsole());
-
-        // Messages from the payment gateway (routes/payments.php): per
-        // network address, since the route has no session and its sender
-        // is known only by its signature, which is checked inside.
-        RateLimiter::for('payment-messages', fn (Request $request) => Limit::perMinute((int) config('shop.messages.per_minute', 300))
-            ->by('payment-messages|'.$request->ip()));
 
         // "Forgot your password?" email in the studio's words.
         PasswordResetEmail::register();

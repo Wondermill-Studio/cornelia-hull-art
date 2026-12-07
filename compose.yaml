@@ -62,7 +62,9 @@ x-app: &app # Built by `make image` from containers/app/Containerfile.
         SHOP_CHECKOUT_CLOSE_MARGIN_MINUTES:
         SHOP_CHECKOUT_GIVE_UP_MINUTES:
         SHOP_ATTENTION_AFTER_MINUTES:
-        SHOP_MESSAGES_PER_MINUTE:
+        SHOP_REFUSED_MESSAGES_PER_MINUTE:
+        SHOP_MAX_UNPAID_PER_VISITOR:
+        SHOP_HOLD_COOLDOWN_MINUTES:
         PASSKEYS_USER_HANDLE_SECRET:
         VITE_APP_NAME: ${APP_NAME:-Cornelia Hull}
 

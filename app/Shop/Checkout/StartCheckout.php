@@ -25,12 +25,15 @@ use App\Shop\OrderTotals;
 use App\Shop\PieceAvailability;
 use App\Shop\PrintStock;
 use App\Shop\ShopAddresses;
+use App\Shop\ShopBusy;
+use App\Shop\ShopTransaction;
 use App\Site\PublicCatalog;
-use App\Support\ReadCommittedTransaction;
 use App\Support\SiteSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Log;
 use LogicException;
 
 /**
@@ -51,8 +54,10 @@ use LogicException;
  *    with its idempotency key) are written, and each original becomes On
  *    hold. Committed.
  * 3. **Outside any transaction** (open()): the gateway is asked for a
- *    payment page, with the checkout's key and a request made only from
- *    what was written, so that asking again is asking the same thing.
+ *    payment page, with the checkout's key and the request that was
+ *    written with the checkout in step 2, so that asking again is asking
+ *    exactly the same thing, whatever has changed in the site's settings
+ *    in between.
  * 4. **One conditional UPDATE:** the page's reference and address are
  *    recorded and the checkout is open. The visitor is sent there.
  *
@@ -68,6 +73,27 @@ use LogicException;
  *   made, if one was, and never a second.
  * - The application stops after step 3: the same. A checkout that is
  *   "starting", with a key and no reference, is exactly this.
+ *
+ * **Locks and reads** (App\Shop\ShopTransaction). Step 2 locks pieces,
+ * then print sizes, and reads what decides only after: each piece and
+ * each print size from its locked row, and what is reserved of a print
+ * size with a locking read under the size's lock
+ * (PrintStock::reservedUnderLock()). An original is decided by its locked
+ * row's availability, which every hold changes under that same lock, with
+ * the database's own rule (one live hold per original) behind it. None of
+ * that depends on the isolation level. If the transaction has to give way
+ * to another it is run again; if that does not help the visitor is asked
+ * to try again, and nothing was written.
+ *
+ * **One visitor cannot hold the shop** (`shop.holds`). A submission may
+ * say which visitor it comes from (CheckoutSubmission::$source: whatever
+ * work package 4 chooses, a session's or a network address's name; only
+ * an HMAC of it is stored). Then: no more than `max_unpaid` unpaid orders
+ * waiting at once for one visitor, and an original she held and let go
+ * unpaid cannot be held by her again for `cooldown_minutes`. Without a
+ * source, as for a quote, neither applies. Both are counted with plain
+ * reads, so two forms sent at the same instant can pass a limit by one:
+ * they limit a nuisance, they guard nothing that must be exact.
  */
 final class StartCheckout
 {
@@ -79,7 +105,9 @@ final class StartCheckout
 
     public function start(CheckoutSubmission $submission): CheckoutStart
     {
-        $order = Order::query()->where('submission_key', $submission->key)->first();
+        // The same form again; or another form for a quote that already
+        // has an order being paid or paid (plan section 9): the same order.
+        $order = Order::query()->where('submission_key', $submission->key)->first() ?? $this->orderOfQuote($submission);
 
         if ($order === null) {
             if (! $this->settings->shopEnabled()) {
@@ -92,7 +120,19 @@ final class StartCheckout
                 return new CheckoutStart(StartStatus::CannotTakePayment);
             }
 
-            $written = $this->write($submission, $gateway);
+            $source = self::sourceHash($submission->source);
+            $most = (int) config('shop.holds.max_unpaid');
+
+            if ($source !== null && $most > 0
+                && Order::query()->where('source_hash', $source)->where('payment_state', PaymentState::Waiting)->count() >= $most) {
+                return new CheckoutStart(StartStatus::TooManyUnpaid);
+            }
+
+            try {
+                $written = $this->write($submission, $gateway, $source);
+            } catch (ShopBusy) {
+                return new CheckoutStart(StartStatus::TryAgain);
+            }
 
             if (! $written instanceof Order) {
                 return new CheckoutStart(StartStatus::Changed, changes: $written);
@@ -147,32 +187,97 @@ final class StartCheckout
      */
     public function open(Order $order, Checkout $checkout): Opening
     {
+        // Only a checkout that is "starting" is ever asked for. One that
+        // was ended, failed or closed is never opened again, whoever asks.
+        $checkout = Checkout::query()->whereKey($checkout->id)->firstOrFail();
+
+        if ($checkout->state !== CheckoutState::Starting) {
+            return $checkout->state === CheckoutState::Open ? Opening::Opened : Opening::Refused;
+        }
+
+        // Noted before asking, so that one that cannot be asked about
+        // still takes its turn behind the others in the reconciliation run.
+        $checkout->touchChecked();
+
         try {
             $gateway = $this->gateways->named($checkout->gateway);
             $opened = $gateway->openCheckout($this->request($order, $checkout));
         } catch (CheckoutRefused $refused) {
-            $this->payments->refusedAtGateway($checkout, $refused->getMessage());
+            // The gateway's own words go to the log, never into the order.
+            Log::warning('The payment gateway refused to make a payment page.', [
+                'order' => $order->number, 'code' => $refused->why->value, 'said' => $refused->getMessage(),
+            ]);
+
+            try {
+                $this->payments->refusedAtGateway($checkout, $refused->why);
+            } catch (ShopBusy) {
+                return Opening::Unknown;
+            }
 
             return Opening::Refused;
         } catch (OutcomeUnknown|GatewayNotAvailable) {
-            $checkout->touchChecked();
+            return Opening::Unknown;
+        }
+
+        // Conditional, from "starting" only: if another request recorded
+        // it first, this changes nothing, and the page it recorded is the
+        // same page; if the checkout was ended meanwhile, it stays ended
+        // and the page is never offered.
+        try {
+            $checkout->markOpen($opened->reference, $opened->url);
+        } catch (QueryException $error) {
+            if (! ShopTransaction::gaveWay($error)) {
+                throw $error;
+            }
 
             return Opening::Unknown;
         }
 
-        // Conditional: if another request recorded it first, this changes
-        // nothing, and the page it recorded is the same page.
-        $checkout->markOpen($opened->reference, $opened->url);
-
-        return Opening::Opened;
+        return Checkout::query()->whereKey($checkout->id)->value('state') === CheckoutState::Open ? Opening::Opened : Opening::Refused;
     }
 
     /**
-     * What the gateway is asked for: made only from the order's own rows
-     * and the checkout's, and from configuration, so that it is the same
-     * request every time it is made.
+     * For a checkout the studio ended: ask once more, with its key,
+     * whether a page exists after all, and if one does keep its reference
+     * with the checkout, which stays ended. Its time has passed, so the
+     * gateway makes no page now: it either gives the one made then, or
+     * refuses, or does not say.
+     *
+     * @return bool Whether a page was found.
+     */
+    public function lookForPageOfEnded(Order $order, Checkout $checkout): bool
+    {
+        if ($checkout->state !== CheckoutState::Ended || $checkout->gateway_reference !== null) {
+            return false;
+        }
+
+        try {
+            $opened = $this->gateways->named($checkout->gateway)->openCheckout($this->request($order, $checkout));
+        } catch (CheckoutRefused|OutcomeUnknown|GatewayNotAvailable) {
+            return false;
+        }
+
+        return $checkout->notePageOfEnded($opened->reference);
+    }
+
+    /**
+     * What the gateway is asked for: the request that was written with
+     * the checkout, so that it is the same request every time it is made,
+     * whatever the site's address, country or tax setting have become
+     * since. Only the buyer's email is read from the order.
      */
     public function request(Order $order, Checkout $checkout): CheckoutRequest
+    {
+        $stored = is_array($checkout->request) ? CheckoutRequest::fromStoredArray($checkout->request, $order->email) : null;
+
+        return $stored ?? $this->newRequest($order, $checkout);
+    }
+
+    /**
+     * The request as it is first made, from the order's own rows, the
+     * checkout's and the settings of this moment.
+     */
+    private function newRequest(Order $order, Checkout $checkout): CheckoutRequest
     {
         $lines = [];
 
@@ -209,37 +314,63 @@ final class StartCheckout
      *
      * @return Order|list<LineChange>
      */
-    private function write(CheckoutSubmission $submission, string $gateway): Order|array
+    private function write(CheckoutSubmission $submission, string $gateway, ?string $source): Order|array
     {
-        try {
-            return ReadCommittedTransaction::run(fn (): Order|array => $this->writeUnderLocks($submission, $gateway));
-        } catch (HeldBySomeoneElse $held) {
-            return [new LineChange(ChangeKind::BeingBought, $held->position, artworkId: $held->artworkId)];
-        } catch (UniqueConstraintViolationException $duplicate) {
-            // Two of the same form at once, with nothing to lock between
-            // them: the submission key's own unique index took one.
-            return Order::query()->where('submission_key', $submission->key)->first() ?? throw $duplicate;
-        }
-    }
-
-    /**
-     * @return Order|list<LineChange>
-     */
-    private function writeUnderLocks(CheckoutSubmission $submission, string $gateway): Order|array
-    {
-        // The pieces: the originals asked for, and the pieces whose prints
-        // are. Locked first and in the order of their numbers, as every
-        // save in the studio locks a piece before its print sizes.
-        $sizeIds = array_values(array_filter(array_map(fn (LineRequest $line): ?int => $line->printOptionId, $submission->lines)));
+        // Which pieces the print sizes belong to never changes. Learnt
+        // before the transaction, so that inside it nothing is read
+        // before the locks are held.
+        $sizeIds = array_values(array_unique(array_filter(array_map(fn (LineRequest $line): ?int => $line->printOptionId, $submission->lines))));
         $pieceIds = array_values(array_filter(array_map(fn (LineRequest $line): ?int => $line->artworkId, $submission->lines)));
 
         if ($sizeIds !== []) {
             $pieceIds = [...$pieceIds, ...PrintOption::query()->whereKey($sizeIds)->pluck('artwork_id')->map(intval(...))->all()];
         }
 
+        $pieceIds = array_values(array_unique($pieceIds));
+
+        try {
+            return ShopTransaction::run(fn (): Order|array => $this->writeUnderLocks($submission, $gateway, $source, $pieceIds, $sizeIds));
+        } catch (HeldBySomeoneElse $held) {
+            return [new LineChange(ChangeKind::BeingBought, $held->position, artworkId: $held->artworkId)];
+        } catch (UniqueConstraintViolationException $duplicate) {
+            // Two of the same form at once, with nothing to lock between
+            // them: the submission key's own unique index took one. Or two
+            // forms for one quote: the quote's own unique index did.
+            return Order::query()->where('submission_key', $submission->key)->first()
+                ?? $this->orderOfQuote($submission)
+                ?? throw $duplicate;
+        }
+    }
+
+    /** The order a quote already has that is paid or may still be paid, if this submission is for a quote. */
+    private function orderOfQuote(CheckoutSubmission $submission): ?Order
+    {
+        return $submission->quoteId === null ? null : Order::query()
+            ->where('quote_id', $submission->quoteId)
+            ->where('payment_state', '!=', PaymentState::NotCompleted)
+            ->first();
+    }
+
+    /** Which visitor, without saying who: an HMAC with the application's key. */
+    public static function sourceHash(?string $source): ?string
+    {
+        return $source === null || trim($source) === '' ? null : hash_hmac('sha256', 'shop-visitor|'.$source, (string) config('app.key'));
+    }
+
+    /**
+     * @param  list<int>  $pieceIds
+     * @param  list<int>  $sizeIds
+     * @return Order|list<LineChange>
+     */
+    private function writeUnderLocks(CheckoutSubmission $submission, string $gateway, ?string $source, array $pieceIds, array $sizeIds): Order|array
+    {
+        // The pieces: the originals asked for, and the pieces whose prints
+        // are. Locked first and in the order of their numbers, then the
+        // print sizes, as every save in the studio locks a piece before
+        // its print sizes (App\Shop\ShopTransaction).
         /** @var Collection<int, Artwork> $pieces */
         $pieces = $pieceIds === [] ? new Collection : Artwork::withTrashed()
-            ->whereKey(array_unique($pieceIds))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            ->whereKey($pieceIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         /** @var Collection<int, PrintOption> $sizes */
         $sizes = $sizeIds === [] ? new Collection : PrintOption::query()
             ->whereKey($sizeIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -256,7 +387,7 @@ final class StartCheckout
 
         foreach ($submission->lines as $number => $line) {
             $read = match ($line->kind) {
-                OrderItemKind::Original => $this->readOriginal($number, $line, $pieces),
+                OrderItemKind::Original => $this->readOriginal($number, $line, $pieces, $source),
                 OrderItemKind::Print => $this->readPrint($number, $line, $pieces, $sizes),
                 OrderItemKind::MadeToOrder => $this->readMadeToOrder($line),
             };
@@ -292,6 +423,7 @@ final class StartCheckout
             'submission_key' => $submission->key,
             'origin' => $submission->origin,
             'quote_id' => $submission->quoteId,
+            'source_hash' => $source,
             'email' => $submission->customerEmail,
             ...$totals->toColumns(),
         ]);
@@ -321,7 +453,12 @@ final class StartCheckout
             }
         }
 
-        Checkout::query()->create(['order_id' => $order->id, 'gateway' => $gateway, 'closes_at' => $closesAt]);
+        // The request is written with the checkout: every asking, the
+        // first and any later one, sends exactly this.
+        $checkout = new Checkout(['order_id' => $order->id, 'gateway' => $gateway, 'closes_at' => $closesAt]);
+        $checkout->idempotency_key = Checkout::newIdempotencyKey();
+        $checkout->request = $this->newRequest($order, $checkout)->toStoredArray();
+        $checkout->save();
 
         return $order;
     }
@@ -330,7 +467,7 @@ final class StartCheckout
      * @param  Collection<int, Artwork>  $pieces
      * @return LineChange|array<string, mixed>
      */
-    private function readOriginal(int $number, LineRequest $line, Collection $pieces): LineChange|array
+    private function readOriginal(int $number, LineRequest $line, Collection $pieces, ?string $source): LineChange|array
     {
         $piece = $pieces->get((int) $line->artworkId);
         $change = fn (ChangeKind $kind, ?int $now = null): LineChange => new LineChange(
@@ -341,8 +478,12 @@ final class StartCheckout
             return $change(ChangeKind::Unavailable);
         }
 
-        // The reservation decides; the availability is what is shown, and
-        // is believed too, so that neither alone lets a second buyer in.
+        // The piece's row was read under its lock, so its availability is
+        // as it is now, and every hold changes it under that same lock
+        // (App\Shop\PieceAvailability): that is what decides here at any
+        // isolation level. The reservation is looked at as well, with a
+        // plain read that may be a moment old; and behind both stands the
+        // database's own rule, one live hold per original.
         $hold = Reservation::query()->where('artwork_id', $piece->id)->live()->first();
 
         if ($piece->availability === Availability::Sold || $hold?->state === ReservationState::Taken) {
@@ -361,6 +502,10 @@ final class StartCheckout
 
         if ($line->shownPriceCents !== null && $line->shownPriceCents !== $price) {
             return $change(ChangeKind::PriceChanged, $price);
+        }
+
+        if ($this->heldAndLetGoBy($source, $piece->id)) {
+            return $change(ChangeKind::HeldRecently);
         }
 
         return [
@@ -401,8 +546,9 @@ final class StartCheckout
             return $change(ChangeKind::Unavailable);
         }
 
-        // Read under the print size's lock, taken above.
-        $left = $size->stock === null ? null : max(0, $size->stock - PrintStock::reserved($size->id));
+        // Counted with a locking read under the print size's lock, taken
+        // above: as things are now, at any isolation level.
+        $left = $size->stock === null ? null : max(0, $size->stock - PrintStock::reservedUnderLock($size->id));
 
         if ($left !== null && $left < $line->quantity) {
             return $change($left === 0 ? ChangeKind::SoldOut : ChangeKind::FewerLeft, left: $left);
@@ -424,6 +570,28 @@ final class StartCheckout
             'quantity' => $line->quantity,
             'unit_price_cents' => $size->price_cents,
         ];
+    }
+
+    /**
+     * Whether this visitor held this original a short while ago and let
+     * it go unpaid (`shop.holds.cooldown_minutes`).
+     */
+    private function heldAndLetGoBy(?string $source, int $artworkId): bool
+    {
+        $minutes = (int) config('shop.holds.cooldown_minutes');
+
+        if ($source === null || $minutes < 1) {
+            return false;
+        }
+
+        return Reservation::query()
+            ->where('artwork_id', $artworkId)
+            ->where('state', ReservationState::Released)
+            ->where('released_at', '>', now()->subMinutes($minutes))
+            ->whereHas('order', fn ($order) => $order->where('source_hash', $source)
+                // Let go by her: its page closed unpaid. Not one the gateway refused to open.
+                ->whereHas('checkouts', fn ($checkout) => $checkout->where('state', CheckoutState::Closed)))
+            ->exists();
     }
 
     /**

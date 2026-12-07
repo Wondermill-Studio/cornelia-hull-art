@@ -319,14 +319,31 @@ order screens do not yet. What runs today, in the dev stack:
   `/payments/fake/messages` (and, once its adapter is built,
   `/payments/stripe/messages`): no session, no form token, known only by
   their signature. The fake gateway's address is not registered in
-  production.
+  production. Only messages whose signature fails are counted and
+  limited; a true one never is.
 - **`php artisan shop:reconcile`** runs each minute in the `scheduler`
-  service. It applies stored messages that were never applied, recovers
-  payment pages that were made and never recorded, and closes pages
-  whose time has passed. It never gives up what an order holds because
-  the gateway could not be asked. `--order=1234-5678` checks one order.
-  The scheduler discards its output; what it could not settle is in the
-  log.
+  service. It delivers what is still to be told about orders, applies
+  stored messages that were never applied, recovers payment pages that
+  were made and never recorded, closes pages whose time has passed, and
+  asks again, once a day, about recently paid orders (a refund or a
+  dispute whose message never came). It never gives up what an order
+  holds because the gateway could not be asked. `--order=1234-5678`
+  checks one order. The scheduler discards its output; what it could not
+  settle is in the log.
+- **What follows a change to an order** (it was paid, not completed,
+  refunded, needs attention) is written to `order_announcements` in the
+  same transaction and delivered by the queue, or by the next
+  reconciliation run if the queue never got it. Listeners must be queued
+  and do their work once per announcement number
+  (`App\Shop\Announcements`).
+- **Locks.** Every change in the shop runs in `App\Shop\ShopTransaction`,
+  which states the one order in which rows are locked (order, pieces,
+  print sizes, holds, quote) and runs a transaction again when the
+  database makes it give way. New code that changes a hold follows it.
+- **Tests with real parallel processes**
+  (`tests/Feature/Shop/ParallelProcessesTest.php`) run with every
+  `make ci` and take under a minute. For a quick local run:
+  `php artisan test --exclude-group=parallel`.
 
 ### What works and what does not yet
 

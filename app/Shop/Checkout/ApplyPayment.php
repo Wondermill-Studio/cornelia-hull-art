@@ -2,31 +2,35 @@
 
 namespace App\Shop\Checkout;
 
+use App\Enums\AnnouncementKind;
 use App\Enums\AttentionReason;
 use App\Enums\CheckoutState;
 use App\Enums\PaymentState;
+use App\Enums\QuoteState;
 use App\Enums\RefundState;
 use App\Enums\ReservationState;
 use App\Enums\SendingState;
-use App\Events\Shop\OrderNeedsAttention;
-use App\Events\Shop\OrderNotCompleted;
-use App\Events\Shop\OrderPaid;
-use App\Events\Shop\OrderRefunded;
+use App\Models\Artwork;
 use App\Models\Checkout;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PaymentEvent;
+use App\Models\PrintOption;
+use App\Models\Quote;
 use App\Models\Refund;
 use App\Models\Reservation;
+use App\Models\User;
 use App\Payments\CheckoutFacts;
 use App\Payments\CheckoutStatus;
 use App\Payments\CustomerFacts;
 use App\Payments\RefundFact;
+use App\Payments\RefusalCode;
+use App\Shop\Announcements;
 use App\Shop\Money;
 use App\Shop\PieceAvailability;
-use App\Support\ReadCommittedTransaction;
-use ArrayObject;
-use Closure;
+use App\Shop\ShopBusy;
+use App\Shop\ShopTransaction;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -38,10 +42,17 @@ use LogicException;
  * "Check this payment again". apply() is given the facts as the gateway
  * states them and, in one transaction:
  *
- * 1. finds the checkout the facts name and locks its order;
+ * 1. locks the order of the checkout the facts name, then the checkout,
+ *    and reads both as they are now. What the order holds is locked and
+ *    read only when it is about to change, in the shop's one order of
+ *    locks (App\Shop\ShopTransaction): the pieces, the print sizes, the
+ *    holds. Every one of these is a locking read, so none of it depends
+ *    on the isolation level the transaction runs at;
  * 2. checks that the facts belong to it: the order's number, the currency,
- *    the amount before tax and the shipping, and for a payment that the
- *    page is complete and the total is the sum of its parts;
+ *    and whichever of the amount before tax and the shipping the gateway
+ *    states (it may state neither for a page nobody has paid); for a
+ *    payment, that every amount is stated, that the page is complete and
+ *    that the total is the sum of its parts;
  * 3. makes the change the facts call for, if the order is not already
  *    there. Every change is one conditional UPDATE from the state it
  *    starts from (App\Shop\StateChange), so applying the same facts twice,
@@ -53,18 +64,23 @@ use LogicException;
  * What the facts can call for:
  *
  * - **Paid.** The checkout and the order become paid, every hold becomes
- *   taken, an original becomes Sold, the tax the gateway charged and the
- *   buyer's details are recorded, and the items wait to be sent.
+ *   taken, an original becomes Sold, the tax the gateway charged, the
+ *   payment's own reference and the buyer's details are recorded, the
+ *   items wait to be sent, and the order's quote, if it came from one,
+ *   becomes paid.
  * - **Closed and unpaid.** The checkout is closed, the holds are released
  *   (an original is Available again) and the order is not completed. This
  *   is the only place a hold is released, and only ever on the gateway's
  *   word: its facts say the page expired unpaid, it confirmed a request to
  *   close the page (closedAtGateway()), or it refused outright to make a
- *   page (refusedAtGateway()). Never because time has passed.
+ *   page (refusedAtGateway()). Never because time has passed. The one
+ *   exception is a person's: endedByStudio(), which says why it is safe.
  * - **Refunds.** Each is recorded once, by its reference; the order
  *   becomes partly refunded or refunded. A refund releases nothing: a sold
  *   original stays Sold and print stock stays taken, until a person
  *   decides otherwise in the studio.
+ * - **A dispute.** The buyer's bank disputes the payment: the order needs
+ *   attention, and nothing else changes.
  *
  * "Paid" is never undone by "closed", and a payment stated for an order
  * that was closed is not applied: that order needs attention, because
@@ -74,31 +90,40 @@ use LogicException;
  * transaction, so its effects and its being finished are stored together
  * or not at all.
  *
- * The gateway is never called from here, and this is never called with a
- * transaction open: the events it fires (OrderPaid and the others) go out
- * after its own transaction has committed, once each, from whichever
- * caller made the change.
+ * The gateway is never called from here. What is to be told of a change
+ * (the order was paid, was not completed, was refunded, needs attention)
+ * is written down in the same transaction and delivered after it
+ * (App\Shop\Announcements), so it is not lost if the process stops then.
+ *
+ * A transaction that had to give way to another is run again
+ * (App\Shop\ShopTransaction); if that does not help, ShopBusy is thrown
+ * and nothing was written: every caller then says "try again".
  */
 final class ApplyPayment
 {
     /**
      * @param  string  $gateway  The gateway that states the facts: its checkouts are the only ones looked at.
      * @param  PaymentEvent|null  $message  The stored message these facts answer, to be marked applied with them.
+     *
+     * @throws ShopBusy
      */
     public function apply(string $gateway, CheckoutFacts $facts, ?PaymentEvent $message = null): Applied
     {
-        return $this->change(function (ArrayObject $events) use ($gateway, $facts, $message): Applied {
-            $checkout = Checkout::query()
-                ->where('gateway', $gateway)
-                ->where('gateway_reference', $facts->reference)
-                ->first();
+        // Found before the transaction begins, so that inside it nothing
+        // is read before the order's lock is held. A reference never
+        // changes once recorded.
+        $checkout = Checkout::query()
+            ->where('gateway', $gateway)
+            ->where('gateway_reference', $facts->reference)
+            ->first();
 
-            if ($checkout === null) {
-                return Applied::UnknownCheckout;
-            }
+        if ($checkout === null) {
+            return Applied::UnknownCheckout;
+        }
 
+        return ShopTransaction::run(function () use ($checkout, $facts, $message): Applied {
             [$order, $checkout] = $this->lock($checkout);
-            $applied = $this->decide($order, $checkout, $facts, $events);
+            $applied = $this->decide($order, $checkout, $facts);
 
             $message?->markApplied();
 
@@ -109,17 +134,19 @@ final class ApplyPayment
     /**
      * The gateway was asked to close this checkout's page and confirmed
      * that it is closed and was not paid.
+     *
+     * @throws ShopBusy
      */
     public function closedAtGateway(Checkout $checkout): Applied
     {
-        return $this->change(function (ArrayObject $events) use ($checkout): Applied {
+        return ShopTransaction::run(function () use ($checkout): Applied {
             [$order, $checkout] = $this->lock($checkout);
 
             if ($checkout->state !== CheckoutState::Open || $order->payment_state !== PaymentState::Waiting) {
                 return Applied::NoChange;
             }
 
-            $this->giveUp($order, $checkout->markClosed(), $events);
+            $this->giveUp($order, $checkout->markClosed());
 
             return Applied::Closed;
         });
@@ -129,46 +156,110 @@ final class ApplyPayment
      * The gateway refused outright to make a payment page for this
      * checkout: none exists, and none can be paid.
      *
-     * @param  string  $reason  The gateway's own words. Never a buyer's details.
+     * @param  RefusalCode  $why  The site's own code for it. The gateway's words are not stored.
+     *
+     * @throws ShopBusy
      */
-    public function refusedAtGateway(Checkout $checkout, string $reason): Applied
+    public function refusedAtGateway(Checkout $checkout, RefusalCode $why): Applied
     {
-        return $this->change(function (ArrayObject $events) use ($checkout, $reason): Applied {
+        return ShopTransaction::run(function () use ($checkout, $why): Applied {
             [$order, $checkout] = $this->lock($checkout);
 
             if ($checkout->state !== CheckoutState::Starting || $order->payment_state !== PaymentState::Waiting) {
                 return Applied::NoChange;
             }
 
-            $this->giveUp($order, $checkout->markFailed($reason), $events);
+            $this->giveUp($order, $checkout->markFailed($why));
 
             return Applied::Closed;
         });
     }
 
     /**
-     * @param  ArrayObject<int, object>  $events
+     * A person in the studio ends a checkout that never got further than
+     * "starting", and what it holds is given up: the one release that is
+     * not on the gateway's word. Why that is safe, and when:
+     *
+     * - A "starting" checkout has no page address. The address comes only
+     *   in the gateway's answer to this site, is recorded in the same
+     *   step that makes the checkout "open", and a buyer is only ever
+     *   sent to an address read from an open checkout
+     *   (StartCheckout::advance()). So if a page was made at all, nobody
+     *   was ever given its address: not the buyer, and not this site.
+     *   The gateway does not send it to her either (the site asks for no
+     *   emails about unfinished payments).
+     * - It is only allowed once the page's closing time and the margin
+     *   have passed. A page that did exist has by then closed by itself
+     *   at the gateway, which was told that time when the page was asked
+     *   for. So the piece is not given to someone else while a page that
+     *   could still be paid may exist.
+     * - The checkout becomes "ended", which is final: it can never become
+     *   open (Checkout::markOpen() starts from "starting" only), so no
+     *   later retry can offer a page for an order whose pieces are gone.
+     * - What cannot be ruled out (a gateway that kept a page payable past
+     *   its time, and an address that reached someone) is not passed over
+     *   in silence: a payment for this order arriving later finds it
+     *   closed and raises "a payment arrived for an order that was
+     *   closed" (paid(), ReceiveMessage, Reconcile::order()), for a person
+     *   to refund.
+     *
+     * @param  string  $why  The person's own reason, kept with the checkout.
+     *
+     * @throws ShopBusy
      */
-    private function decide(Order $order, Checkout $checkout, CheckoutFacts $facts, ArrayObject $events): Applied
+    public function endedByStudio(Checkout $checkout, ?User $by, string $why): Applied
+    {
+        return ShopTransaction::run(function () use ($checkout, $by, $why): Applied {
+            [$order, $checkout] = $this->lock($checkout);
+            $margin = (int) config('shop.checkout.close_margin_minutes');
+
+            if ($checkout->state !== CheckoutState::Starting || $order->payment_state !== PaymentState::Waiting
+                || $checkout->closes_at->greaterThan(now()->subMinutes($margin))) {
+                return Applied::NoChange;
+            }
+
+            $this->giveUp($order, $checkout->markEnded($by, $why));
+
+            return Applied::Closed;
+        });
+    }
+
+    private function decide(Order $order, Checkout $checkout, CheckoutFacts $facts): Applied
     {
         $wrong = $this->whatDoesNotAddUp($order, $facts);
 
         if ($wrong !== null) {
-            return $this->attention($order, $wrong[0], $wrong[1], $events);
+            return $this->attention($order, $wrong[0], $wrong[1]);
+        }
+
+        if ($facts->paymentReference !== null) {
+            $checkout->notePayment($facts->paymentReference);
         }
 
         $applied = match (true) {
-            $facts->paid => $this->paid($order, $checkout, $facts, $events),
-            $facts->status === CheckoutStatus::Expired => $this->closedUnpaid($order, $checkout, $events),
-            $facts->status === CheckoutStatus::Complete => $this->completeButUnpaid($order, $events),
+            $facts->paid => $this->paid($order, $checkout, $facts),
+            $facts->status === CheckoutStatus::Expired => $this->closedUnpaid($order, $checkout),
+            $facts->status === CheckoutStatus::Complete => $this->completeButUnpaid($order),
             default => Applied::NoChange,
         };
 
         if ($facts->refunds !== [] && $order->payment_state->wasPaid()) {
-            $refunded = $this->refunds($order, $checkout, $facts, $events);
+            $refunded = $this->refunds($order, $checkout, $facts);
 
             if ($applied === Applied::NoChange) {
                 $applied = $refunded;
+            }
+        }
+
+        // Said once: not again while it stands on the order, nor after a
+        // person has dealt with it, although the gateway goes on saying it.
+        if ($facts->disputed && $order->payment_state->wasPaid() && $order->attention_reason !== AttentionReason::Disputed) {
+            $disputed = $this->attention($order, AttentionReason::Disputed, 'The payment provider says the buyer\'s bank disputes this '
+                .'order\'s payment, or has taken it back. Nothing was changed on the order: what was sold stays sold. Answer the dispute '
+                .'in the provider\'s dashboard.');
+
+            if ($applied === Applied::NoChange) {
+                $applied = $disputed;
             }
         }
 
@@ -194,19 +285,28 @@ final class ApplyPayment
                 .$order->currency.'. Nothing was marked paid and nothing the order holds was given up.'];
         }
 
-        if ($facts->subtotalCents !== $order->subtotal_cents || $facts->shippingCents !== $order->shipping_cents) {
+        // What is stated is checked. A page nobody has paid may state less.
+        $stated = fn (?int $cents): string => $cents === null ? 'no amount' : Money::cents($cents)->formatExact();
+
+        if (($facts->subtotalCents !== null && $facts->subtotalCents !== $order->subtotal_cents)
+            || ($facts->shippingCents !== null && $facts->shippingCents !== $order->shipping_cents)) {
             return [AttentionReason::AmountMismatch, sprintf(
                 'The order is for %s plus %s shipping. The payment provider states %s plus %s shipping. '
                 .'Nothing was marked paid and nothing the order holds was given up.',
                 Money::cents($order->subtotal_cents)->formatExact(),
                 Money::cents($order->shipping_cents)->formatExact(),
-                Money::cents($facts->subtotalCents)->formatExact(),
-                Money::cents($facts->shippingCents)->formatExact(),
+                $stated($facts->subtotalCents),
+                $stated($facts->shippingCents),
             )];
         }
 
         if (! $facts->paid) {
             return null;
+        }
+
+        if ($facts->subtotalCents === null || $facts->shippingCents === null || $facts->taxCents === null || $facts->totalCents === null) {
+            return [AttentionReason::AmountMismatch, 'The payment provider says this order was paid without saying how much '
+                .'(the amount before tax, the shipping, the tax and the total). Nothing was marked paid and nothing the order holds was given up.'];
         }
 
         if ($facts->totalCents !== $facts->subtotalCents + $facts->shippingCents + $facts->taxCents) {
@@ -228,10 +328,7 @@ final class ApplyPayment
         return null;
     }
 
-    /**
-     * @param  ArrayObject<int, object>  $events
-     */
-    private function paid(Order $order, Checkout $checkout, CheckoutFacts $facts, ArrayObject $events): Applied
+    private function paid(Order $order, Checkout $checkout, CheckoutFacts $facts): Applied
     {
         if ($order->payment_state->wasPaid()) {
             // Applied before. Only what an earlier application could not
@@ -241,13 +338,13 @@ final class ApplyPayment
             return Applied::NoChange;
         }
 
-        $holds = Reservation::query()->where('order_id', $order->id)->orderBy('artwork_id')->orderBy('id')->get();
+        $holds = $this->holds($order);
         $stillHeld = $holds->every(fn (Reservation $hold): bool => $hold->state === ReservationState::Held);
 
         if ($order->payment_state !== PaymentState::Waiting || $checkout->state !== CheckoutState::Open || ! $stillHeld) {
             return $this->attention($order, AttentionReason::PaidAfterClosed, 'The payment provider says this order was paid after its '
                 .'payment page had been closed and what it held had been given up. It was not marked paid, and nothing was held again: '
-                .'what it held may have been sold to someone else since. The buyer may need a refund.', $events);
+                .'what it held may have been sold to someone else since. The buyer may need a refund.');
         }
 
         if (! $checkout->markPaid() || ! $order->markPaid()) {
@@ -263,8 +360,8 @@ final class ApplyPayment
         // The tax is whatever the gateway charged (plan section 6, "Tax");
         // the amount before tax and the shipping were checked above.
         $order->forceFill([
-            'tax_cents' => $facts->taxCents,
-            'total_cents' => $order->subtotal_cents + $order->shipping_cents + $facts->taxCents,
+            'tax_cents' => (int) $facts->taxCents,
+            'total_cents' => $order->subtotal_cents + $order->shipping_cents + (int) $facts->taxCents,
         ])->save();
         $this->recordBuyer($order, $facts->customer, onlyIfEmpty: false);
 
@@ -273,24 +370,46 @@ final class ApplyPayment
             ->where('sending_state', SendingState::NotYet)
             ->update(['sending_state' => SendingState::ToSend, 'updated_at' => now()]);
 
-        $events->append(new OrderPaid($order->id));
+        Announcements::record($order->id, AnnouncementKind::Paid);
+        $this->payTheQuote($order);
 
         return Applied::Paid;
     }
 
     /**
-     * The gateway says the page is closed and was not paid.
-     *
-     * @param  ArrayObject<int, object>  $events
+     * An order made from a quote was paid: so is the quote (plan section
+     * 9), in the same transaction. The quote's row is the last thing
+     * locked. If the quote was withdrawn, replaced or ran out before the
+     * payment arrived, the payment stands and a person decides.
      */
-    private function closedUnpaid(Order $order, Checkout $checkout, ArrayObject $events): Applied
+    private function payTheQuote(Order $order): void
+    {
+        if ($order->quote_id === null) {
+            return;
+        }
+
+        $quote = Quote::query()->whereKey($order->quote_id)->lockForUpdate()->first();
+
+        if ($quote === null || $quote->markPaid() || $quote->state === QuoteState::Paid) {
+            return;
+        }
+
+        $this->attention($order, AttentionReason::QuoteWithdrawn, 'This order was paid, but its quote was no longer open when the payment '
+            .'arrived ('.mb_strtolower($quote->state->label()).'). The order is marked paid, because the money was taken. '
+            .'Decide whether to make the piece or to refund the buyer.');
+    }
+
+    /**
+     * The gateway says the page is closed and was not paid.
+     */
+    private function closedUnpaid(Order $order, Checkout $checkout): Applied
     {
         // Paid stays paid, whatever a late "expired" says; closed stays closed.
         if ($checkout->state !== CheckoutState::Open || $order->payment_state !== PaymentState::Waiting) {
             return Applied::NoChange;
         }
 
-        $this->giveUp($order, $checkout->markClosed(), $events);
+        $this->giveUp($order, $checkout->markClosed());
 
         return Applied::Closed;
     }
@@ -299,26 +418,22 @@ final class ApplyPayment
      * The page was gone through to its end and the money has not been
      * taken (a way of paying that settles later, or one that failed). The
      * holds are kept; a person looks.
-     *
-     * @param  ArrayObject<int, object>  $events
      */
-    private function completeButUnpaid(Order $order, ArrayObject $events): Applied
+    private function completeButUnpaid(Order $order): Applied
     {
         if ($order->payment_state !== PaymentState::Waiting) {
             return Applied::NoChange;
         }
 
         return $this->attention($order, AttentionReason::PaymentIncomplete, 'The buyer finished the payment page, but the payment provider '
-            .'says the money has not been taken. The order was not marked paid; what it holds is kept until this is settled.', $events);
+            .'says the money has not been taken. The order was not marked paid; what it holds is kept until this is settled.');
     }
 
     /**
      * Refunds as the gateway lists them: each recorded once, by its
      * reference. Nothing here touches a reservation or a piece.
-     *
-     * @param  ArrayObject<int, object>  $events
      */
-    private function refunds(Order $order, Checkout $checkout, CheckoutFacts $facts, ArrayObject $events): Applied
+    private function refunds(Order $order, Checkout $checkout, CheckoutFacts $facts): Applied
     {
         $wentThrough = false;
         $changed = false;
@@ -328,7 +443,7 @@ final class ApplyPayment
 
             if ($refund !== null && $refund->order_id !== $order->id) {
                 return $this->attention($order, AttentionReason::WrongOrder, 'The payment provider lists a refund for this order that '
-                    .'the site has recorded for a different order. Nothing was changed.', $events);
+                    .'the site has recorded for a different order. Nothing was changed.');
             }
 
             if ($refund === null) {
@@ -359,7 +474,7 @@ final class ApplyPayment
 
                 if ($undone) {
                     $this->attention($order, AttentionReason::Other, 'The payment provider now says a refund of this order did not go '
-                        .'through after all, after saying it had. The order still shows it as refunded; check it with the provider.', $events);
+                        .'through after all, after saying it had. The order still shows it as refunded; check it with the provider.');
                 }
             }
         }
@@ -371,7 +486,7 @@ final class ApplyPayment
         }
 
         if ($wentThrough) {
-            $events->append(new OrderRefunded($order->id, $order->payment_state === PaymentState::Refunded));
+            Announcements::record($order->id, AnnouncementKind::Refunded, ['in_full' => $order->payment_state === PaymentState::Refunded]);
         }
 
         return $changed ? Applied::Refunded : Applied::NoChange;
@@ -397,20 +512,14 @@ final class ApplyPayment
      * Give up what an unpaid order holds, its checkout being known closed.
      *
      * @param  bool  $marked  Whether the checkout's own change was made by the caller just now.
-     * @param  ArrayObject<int, object>  $events
      */
-    private function giveUp(Order $order, bool $marked, ArrayObject $events): void
+    private function giveUp(Order $order, bool $marked): void
     {
         if (! $marked) {
             throw new LogicException('A checkout read under its order\'s lock could not be closed.');
         }
 
-        // In the order the pieces were locked when they were held.
-        $holds = Reservation::query()->where('order_id', $order->id)
-            ->where('state', ReservationState::Held)
-            ->orderBy('artwork_id')->orderBy('id')->get();
-
-        foreach ($holds as $hold) {
+        foreach ($this->holds($order) as $hold) {
             if ($hold->release() && $hold->artwork_id !== null) {
                 PieceAvailability::released($hold->artwork_id);
             }
@@ -420,7 +529,7 @@ final class ApplyPayment
             throw new LogicException('An order that was waiting, under its lock, could not be marked not completed.');
         }
 
-        $events->append(new OrderNotCompleted($order->id));
+        Announcements::record($order->id, AnnouncementKind::NotCompleted);
     }
 
     /**
@@ -456,21 +565,19 @@ final class ApplyPayment
         ])->save();
     }
 
-    /**
-     * @param  ArrayObject<int, object>  $events
-     */
-    private function attention(Order $order, AttentionReason $reason, string $note, ArrayObject $events): Applied
+    private function attention(Order $order, AttentionReason $reason, string $note): Applied
     {
         if ($order->raiseAttention($reason, $note)) {
-            $events->append(new OrderNeedsAttention($order->id, $reason));
+            Announcements::record($order->id, AnnouncementKind::NeedsAttention, ['reason' => $reason->value]);
         }
 
         return Applied::NeedsAttention;
     }
 
     /**
-     * The checkout's order, locked until the transaction ends, and the
-     * checkout as it is now that nobody else can change it.
+     * The checkout's order, locked until the transaction ends, and then
+     * the checkout: both read under their locks, so both as they are now
+     * whatever the transaction read before.
      *
      * @return array{0: Order, 1: Checkout}
      */
@@ -478,25 +585,46 @@ final class ApplyPayment
     {
         $order = Order::query()->whereKey($checkout->order_id)->lockForUpdate()->firstOrFail();
 
-        return [$order, Checkout::query()->whereKey($checkout->id)->firstOrFail()];
+        return [$order, Checkout::query()->whereKey($checkout->id)->lockForUpdate()->firstOrFail()];
     }
 
     /**
-     * One transaction, and afterwards, only if it committed, its events.
+     * What the order holds, about to be changed: after the order (locked
+     * already), the pieces of its originals, then its print sizes, then
+     * the holds themselves, each kind in the order of its numbers and
+     * each read under its lock (App\Shop\ShopTransaction).
      *
-     * @param  Closure(ArrayObject<int, object>): Applied  $change
+     * Which pieces and sizes those are never changes once the order is
+     * written, so that is learnt with a plain read; the holds' states are
+     * what the locking read is for.
+     *
+     * @return Collection<int, Reservation>
      */
-    private function change(Closure $change): Applied
+    private function holds(Order $order): Collection
     {
-        /** @var ArrayObject<int, object> $events */
-        $events = new ArrayObject;
+        $of = Reservation::query()->where('order_id', $order->id)->toBase()->get(['artwork_id', 'print_option_id']);
+        $pieces = $of->pluck('artwork_id')->filter()->map(intval(...))->unique()->sort()->values()->all();
+        $sizes = $of->pluck('print_option_id')->filter()->map(intval(...))->unique()->sort()->values()->all();
 
-        $applied = ReadCommittedTransaction::run(fn (): Applied => $change($events));
-
-        foreach ($events as $event) {
-            event($event);
+        if ($pieces !== []) {
+            Artwork::withTrashed()->whereKey($pieces)->orderBy('id')->lockForUpdate()->toBase()->get(['id']);
         }
 
-        return $applied;
+        if ($sizes !== []) {
+            PrintOption::query()->whereKey($sizes)->orderBy('id')->lockForUpdate()->toBase()->get(['id']);
+        }
+
+        $holds = Reservation::query()->where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get();
+
+        // A plain read inside somebody else's older transaction could have
+        // missed a hold; then its piece or size was not locked first.
+        foreach ($holds as $hold) {
+            if (($hold->artwork_id !== null && ! in_array($hold->artwork_id, $pieces, true))
+                || ($hold->print_option_id !== null && ! in_array($hold->print_option_id, $sizes, true))) {
+                throw new ShopBusy;
+            }
+        }
+
+        return $holds;
     }
 }

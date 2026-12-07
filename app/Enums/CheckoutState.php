@@ -12,6 +12,11 @@ use App\Enums\Concerns\HasTransitions;
  * - open: the gateway's reference and the page's address are recorded.
  * - paid, closed: what the gateway said became of the page. Final.
  * - failed: the gateway refused outright to make a page; none exists. Final.
+ * - ended: a person in the studio ended a checkout that never got further
+ *   than "starting": its page, if one was ever made, was never recorded
+ *   and never offered to the buyer, and its time has run out
+ *   (App\Shop\Checkout\CloseCheckout::endUnoffered()). Final: it can
+ *   never become open, so no page is ever offered for it afterwards.
  *
  * A checkout can be paid or closed only once it is open: one left
  * "starting" is first recovered with its key, which gives its reference.
@@ -27,6 +32,7 @@ enum CheckoutState: string
     case Paid = 'paid';
     case Closed = 'closed';
     case Failed = 'failed';
+    case Ended = 'ended';
 
     public function label(): string
     {
@@ -36,6 +42,7 @@ enum CheckoutState: string
             self::Paid => 'Paid',
             self::Closed => 'Closed without payment',
             self::Failed => 'Could not be started',
+            self::Ended => 'Ended by the studio before a payment page was offered',
         };
     }
 
@@ -45,9 +52,9 @@ enum CheckoutState: string
     public function next(): array
     {
         return match ($this) {
-            self::Starting => [self::Open, self::Failed],
+            self::Starting => [self::Open, self::Failed, self::Ended],
             self::Open => [self::Paid, self::Closed],
-            self::Paid, self::Closed, self::Failed => [],
+            self::Paid, self::Closed, self::Failed, self::Ended => [],
         };
     }
 

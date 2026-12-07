@@ -5,15 +5,18 @@ namespace App\Shop\Checkout;
 use App\Enums\AttentionReason;
 use App\Enums\CheckoutState;
 use App\Enums\PaymentState;
-use App\Events\Shop\OrderNeedsAttention;
 use App\Models\Checkout;
 use App\Models\Order;
 use App\Models\User;
 use App\Payments\CloseResult;
+use App\Payments\Exceptions\CheckoutNotFound;
 use App\Payments\Exceptions\GatewayNotAvailable;
 use App\Payments\Exceptions\GatewayUnreachable;
 use App\Payments\Gateways;
+use App\Shop\Announcements;
+use App\Shop\ShopBusy;
 use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 
 /**
  * Closes an order's unpaid checkout: at the gateway first, and only then
@@ -37,7 +40,19 @@ use Illuminate\Support\Facades\Log;
  * - the gateway cannot be reached, or does not say: everything is kept
  *   and the next run tries again. An order kept this way for longer than
  *   `shop.checkout.attention_after_minutes` past its page's closing time
- *   is brought to the studio's attention. It is never released for that.
+ *   is brought to the studio's attention. It is never released for that;
+ * - the gateway says it knows no such page, of a page the site recorded:
+ *   a contradiction. Everything is kept and the order needs attention at
+ *   once (App\Payments\Exceptions\CheckoutNotFound).
+ *
+ * The one release that is a person's and not the gateway's is
+ * endUnoffered(): a checkout that never got past "starting" and whose
+ * time has run out (ApplyPayment::endedByStudio() says why that is safe).
+ *
+ * If the shop's own change has to give way to another and cannot be made
+ * just now (App\Shop\ShopBusy), nothing is changed: close() lets that
+ * through to the reconciliation run, which reports it and comes back;
+ * cancel() and endUnoffered() answer "kept", and the person tries again.
  *
  * The gateway is called outside any transaction; each change in the shop
  * is ApplyPayment's own short one.
@@ -73,10 +88,13 @@ final class CloseCheckout
             }
         }
 
+        // Noted before asking: one that cannot be asked about still takes
+        // its turn behind the others in the reconciliation run.
+        $checkout->touchChecked();
+
         try {
             $gateway = $this->gateways->named($checkout->gateway);
             $result = $gateway->close((string) $checkout->gateway_reference);
-            $checkout->touchChecked();
 
             if ($result === CloseResult::Closed) {
                 $this->payments->closedAtGateway($checkout);
@@ -89,11 +107,64 @@ final class CloseCheckout
 
                 return $applied === Applied::NeedsAttention ? Closing::NeedsAttention : $this->whereItStands($order, $checkout);
             }
+
+            if ($result === CloseResult::NotFound) {
+                return $this->notFound($order);
+            }
+        } catch (CheckoutNotFound) {
+            return $this->notFound($order);
         } catch (GatewayUnreachable|GatewayNotAvailable) {
             // Nothing is known: as if it had not been asked.
         }
 
         return $this->kept($order, $checkout);
+    }
+
+    /**
+     * The studio ends an unpaid order whose checkout never got further
+     * than "starting": the gateway never gave a usable answer about its
+     * payment page, so no page was ever recorded or offered to the buyer.
+     * What the order holds is given up and the order is cancelled.
+     *
+     * Allowed only once the page's closing time and the margin have
+     * passed, and only for a checkout that is still "starting"; anything
+     * else is cancel()'s. The checkout becomes "ended" for good, with who
+     * ended it and why. Whether the person may do this
+     * (StudioPermission::ManageOrders) is for the screen that calls it.
+     *
+     * @param  string  $why  The person's reason, in her words. Required.
+     * @return Closing Closed: ended and released. Kept: not yet allowed (its time has not passed), or the shop was busy. NothingToClose: no checkout is "starting".
+     */
+    public function endUnoffered(Order $order, User $by, string $why): Closing
+    {
+        if (trim($why) === '') {
+            throw new InvalidArgumentException('Ending an unpaid order by hand needs a reason.');
+        }
+
+        $order = Order::query()->whereKey($order->id)->firstOrFail();
+        $checkout = $this->unsettled($order);
+
+        if ($checkout === null || $checkout->state !== CheckoutState::Starting || $order->payment_state !== PaymentState::Waiting) {
+            return Closing::NothingToClose;
+        }
+
+        try {
+            $applied = $this->payments->endedByStudio($checkout, $by, $why);
+        } catch (ShopBusy) {
+            return Closing::Kept;
+        }
+
+        if ($applied !== Applied::Closed) {
+            return Closing::Kept;
+        }
+
+        Log::notice('An unpaid order whose payment page was never offered was ended by hand.', ['order' => $order->number, 'by' => $by->id]);
+
+        Order::query()->whereKey($order->id)
+            ->where('payment_state', PaymentState::NotCompleted)->whereNull('cancelled_at')
+            ->toBase()->update(['cancelled_at' => now(), 'cancelled_by' => $by->id, 'updated_at' => now()]);
+
+        return Closing::Closed;
     }
 
     /**
@@ -104,7 +175,11 @@ final class CloseCheckout
      */
     public function cancel(Order $order, ?User $by = null): Closing
     {
-        $closing = $this->close($order);
+        try {
+            $closing = $this->close($order);
+        } catch (ShopBusy) {
+            return Closing::Kept;
+        }
 
         if ($closing === Closing::Closed || $closing === Closing::NothingToClose) {
             $cancelled = Order::query()->whereKey($order->id)
@@ -129,17 +204,38 @@ final class CloseCheckout
         $limit = (int) config('shop.checkout.attention_after_minutes');
 
         if ($checkout !== null && $checkout->closes_at->lessThanOrEqualTo(now()->subMinutes($limit))) {
-            $raised = $order->raiseAttention(AttentionReason::HeldTooLong, 'The payment provider could not be asked whether this order\'s '
-                .'payment page is closed, for more than '.$limit.' minutes after it should have closed. What the order holds is still '
-                .'kept, because it may have been paid. The site keeps trying; you can also check the payment in the provider\'s dashboard.');
+            try {
+                $raised = Announcements::attention($order, AttentionReason::HeldTooLong, 'The payment provider could not be asked whether this order\'s '
+                    .'payment page is closed, for more than '.$limit.' minutes after it should have closed. What the order holds is still '
+                    .'kept, because it may have been paid. The site keeps trying; you can also check the payment in the provider\'s dashboard. '
+                    .($checkout->state === CheckoutState::Starting ? 'No payment page was ever offered to the buyer for it, so you can also end it by hand.' : ''));
+            } catch (ShopBusy) {
+                $raised = false;
+            }
 
             if ($raised) {
                 Log::warning('An order\'s payment could not be checked for a long time; it now needs attention.', ['order' => $order->number]);
-                event(new OrderNeedsAttention($order->id, AttentionReason::HeldTooLong));
             }
         }
 
         return Closing::Kept;
+    }
+
+    /**
+     * The gateway says it knows no page by the reference the site
+     * recorded for this order. Nothing is given up on that: a person looks.
+     */
+    private function notFound(Order $order): Closing
+    {
+        try {
+            Announcements::attention($order, AttentionReason::PageNotFound, 'The payment provider says it has no record of this order\'s '
+                .'payment page, though the site recorded one. Nothing was marked paid and nothing the order holds was given up. '
+                .'This usually means the site is using different keys or a different account than when the order was placed.');
+        } catch (ShopBusy) {
+            return Closing::Kept;
+        }
+
+        return Closing::NeedsAttention;
     }
 
     /** After the gateway's word was applied: closed, paid, or neither yet. */

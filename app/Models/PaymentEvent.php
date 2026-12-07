@@ -32,11 +32,13 @@ use LogicException;
  * @property string $gateway
  * @property string $event_id The gateway's identifier; the same when it sends the message again.
  * @property GatewayEventKind $kind
- * @property string|null $reference
+ * @property string|null $reference The checkout it names, if any.
+ * @property string|null $payment_reference The payment it names, if any.
  * @property array<string, mixed> $payload
  * @property Carbon $received_at
  * @property Carbon|null $applied_at
  * @property int $attempts
+ * @property Carbon|null $next_attempt_at When the reconciliation run tries it next; a delivery from the gateway is tried whenever it comes.
  * @property string|null $last_error
  */
 class PaymentEvent extends Model
@@ -63,6 +65,7 @@ class PaymentEvent extends Model
             'received_at' => 'datetime',
             'applied_at' => 'datetime',
             'attempts' => 'integer',
+            'next_attempt_at' => 'datetime',
         ];
     }
 
@@ -84,6 +87,7 @@ class PaymentEvent extends Model
                 'event_id' => $event->id,
                 'kind' => $event->kind->value,
                 'reference' => $event->reference,
+                'payment_reference' => $event->paymentReference,
                 'payload' => json_encode($event->facts?->toStoredArray() ?? [], JSON_THROW_ON_ERROR),
                 'received_at' => now(),
             ]);
@@ -138,16 +142,25 @@ class PaymentEvent extends Model
         return $applied;
     }
 
+    /** Past this many failures the count stands still: it is a number for people, not a clock. */
+    public const MOST_ATTEMPTS = 1_000_000;
+
     /**
-     * Note that applying it failed. Called outside the transaction that was
-     * undone, so that the note is kept.
+     * Note that applying it failed, and when the reconciliation run is to
+     * try it next: after a minute, then two, four… up to six hours, so
+     * that a message that can never be applied does not cost a question
+     * to the gateway every minute for ever. Called outside the
+     * transaction that was undone, so that the note is kept.
      *
      * @param  string  $error  For the log and the studio. Never a buyer's details.
      */
     public function noteFailure(string $error): void
     {
+        $wait = min(360, 2 ** min(9, $this->attempts));
+
         self::query()->whereKey($this->id)->toBase()->update([
-            'attempts' => $this->getConnection()->raw('attempts + 1'),
+            'attempts' => $this->getConnection()->raw('least(attempts + 1, '.self::MOST_ATTEMPTS.')'),
+            'next_attempt_at' => now()->addMinutes($wait),
             'last_error' => Str::limit($error, 480, '…'),
         ]);
 

@@ -32,6 +32,7 @@ use App\Payments\CheckoutStatus;
 use App\Payments\CustomerFacts;
 use App\Payments\GatewayEvent;
 use App\Payments\GatewayEventKind;
+use App\Payments\RefusalCode;
 use App\Photos\PhotoPublisher;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -457,7 +458,7 @@ class ShopModelsTest extends TestCase
         $this->assertRefusedAsDuplicate(fn () => Checkout::factory()->for($order)->create());
 
         // Refused outright by the gateway: another attempt may follow.
-        $this->assertTrue($first->markFailed('Refused.'));
+        $this->assertTrue($first->markFailed(RefusalCode::Other));
         $second = Checkout::factory()->for($order)->create();
         $this->assertTrue($second->markOpen('ref_second', 'https://pay.example/second'));
         $this->assertRefusedAsDuplicate(fn () => Checkout::factory()->for($order)->create());

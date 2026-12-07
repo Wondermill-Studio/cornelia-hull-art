@@ -8,6 +8,7 @@ use App\Payments\Gateways;
 use App\Shop\Checkout\ReceiveMessage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -18,9 +19,14 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * 1. The gateway named in the address must be one this site can use. The
  *    fake one cannot be had in production.
- * 2. The message's signature is checked on its exact bytes as received.
- *    A message that fails is refused (400) and nothing in it is read,
- *    stored or logged.
+ * 2. The message's signature is checked on its exact bytes as received,
+ *    before the database or the cache is touched. A message that fails
+ *    is refused (400) and nothing in it is read, stored or logged.
+ *    Refusals, and only refusals, are counted per network address; past
+ *    `shop.messages.refused_per_minute` the answer is 429. A message
+ *    whose signature holds is never counted and never limited, so that
+ *    nobody, whatever address requests seem to come from behind a proxy,
+ *    can use the limit to keep the gateway's own messages out.
  * 3. The message is stored, and applied (App\Shop\Checkout\ReceiveMessage).
  * 4. The answer is 200 only when the message is finished: applied now, or
  *    stored and applied before. Otherwise 503: it is stored, and the
@@ -47,7 +53,10 @@ class PaymentMessageController extends Controller
         try {
             $event = $from->readMessage($body, $request->headers->get($from->signatureHeader()));
         } catch (MessageRefused) {
-            return response()->json(['received' => false], 400);
+            $key = 'payment-messages-refused|'.$request->ip();
+            RateLimiter::hit($key, 60);
+
+            return response()->json(['received' => false], RateLimiter::tooManyAttempts($key, (int) config('shop.messages.refused_per_minute') + 1) ? 429 : 400);
         }
 
         return $messages->receive($from, $event)

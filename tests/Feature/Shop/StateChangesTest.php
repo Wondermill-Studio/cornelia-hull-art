@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\Quote;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Payments\RefusalCode;
 use App\Shop\StateChange;
 use BackedEnum;
 use Closure;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
@@ -55,7 +57,8 @@ class StateChangesTest extends TestCase
                 'open' => [fn (Checkout $checkout) => $checkout->markOpen('ref_'.$checkout->id, 'https://pay.example/'.$checkout->id), 'opened_at'],
                 'paid' => [fn (Checkout $checkout) => $checkout->markPaid(), 'paid_at'],
                 'closed' => [fn (Checkout $checkout) => $checkout->markClosed(), 'closed_at'],
-                'failed' => [fn (Checkout $checkout) => $checkout->markFailed('The gateway refused.'), 'failed_at'],
+                'failed' => [fn (Checkout $checkout) => $checkout->markFailed(RefusalCode::Other), 'failed_at'],
+                'ended' => [fn (Checkout $checkout) => $checkout->markEnded(null, 'Never offered.'), 'ended_at'],
             ],
         );
     }
@@ -170,8 +173,10 @@ class StateChangesTest extends TestCase
         $this->assertSame('ref_abc', $checkout->fresh()?->gateway_reference);
 
         $refused = Checkout::factory()->create();
-        $this->assertTrue($refused->markFailed(str_repeat('Refused. ', 100)));
-        $this->assertLessThanOrEqual(500, mb_strlen((string) $refused->fresh()?->failure_reason));
+        // A code of the site's own is kept, never the gateway's words (finding R-10).
+        $this->assertTrue($refused->markFailed(RefusalCode::NothingToPay));
+        $this->assertSame(RefusalCode::NothingToPay, $refused->fresh()?->failure_code);
+        $this->assertFalse(Schema::hasColumn('checkouts', 'failure_reason'));
         $this->assertNull($refused->fresh()?->gateway_reference);
     }
 

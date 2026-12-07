@@ -98,8 +98,11 @@ return [
     | Messages from the gateway, and the reconciliation run
     |--------------------------------------------------------------------------
     |
-    | messages.per_minute: how many messages one network address may post
-    |                  in a minute to the address the gateway writes to.
+    | messages.refused_per_minute: how many messages whose signature fails
+    |                  one network address may post in a minute before it
+    |                  is answered 429 instead of 400. A message whose
+    |                  signature holds is never counted and never limited:
+    |                  nobody can use the limit to keep the gateway out.
     | messages.max_bytes: a message longer than this is refused unread.
     | reconcile.batch: how many messages, and how many checkouts of each
     |                  kind, one run of `shop:reconcile` takes up; the
@@ -109,11 +112,29 @@ return [
     | reconcile.slow_retry_minutes: how often a checkout is asked about
     |                  once it has stayed unsettled past
     |                  checkout.attention_after_minutes; until then, each run.
+    | reconcile.max_seconds, reconcile.max_asks: a run stops taking up new
+    |                  work once it has run this long or asked the gateway
+    |                  about this many things, and leaves the rest to the
+    |                  next. With the gateway's own time limits below this
+    |                  keeps a run well inside the ten minutes for which the
+    |                  scheduler keeps a second one from starting, however
+    |                  slow the gateway is.
+    | reconcile.message_attention_attempts: a stored message that has
+    |                  failed to apply this many times is brought to the
+    |                  studio's attention (on its order, if that is known).
+    | reconcile.refund_window_days, refund_check_hours, refund_batch: paid
+    |                  orders are asked about again, slowly, so that a
+    |                  refund or a dispute whose message never came is
+    |                  still found: those paid within the window, each at
+    |                  most once in so many hours, so many per run.
+    | reconcile.on_demand_per_minute: how often one order may be checked
+    |                  against the gateway on demand (the buyer's return
+    |                  page, work package 4).
     |
     */
 
     'messages' => [
-        'per_minute' => max(1, (int) (env('SHOP_MESSAGES_PER_MINUTE') ?: 300)),
+        'refused_per_minute' => max(1, (int) (env('SHOP_REFUSED_MESSAGES_PER_MINUTE') ?: 30)),
         'max_bytes' => 262144,
     ],
 
@@ -121,6 +142,58 @@ return [
         'batch' => 50,
         'message_grace_seconds' => 30,
         'slow_retry_minutes' => 15,
+        'max_seconds' => 40,
+        'max_asks' => 150,
+        'message_attention_attempts' => 5,
+        'refund_window_days' => 120,
+        'refund_check_hours' => 24,
+        'refund_batch' => 10,
+        'on_demand_per_minute' => 6,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Time limits on calls to the gateway
+    |--------------------------------------------------------------------------
+    |
+    | Every call an implementation of App\Payments\PaymentGateway makes to
+    | its provider is limited to these: how long to wait for a connection,
+    | and for the whole answer. Short on purpose: a buyer is waiting, or
+    | the reconciliation run is, and an unanswered call is simply "unknown"
+    | and asked again. (The fake gateway makes no calls.)
+    |
+    */
+
+    'gateway_timeouts' => [
+        'connect_seconds' => 3,
+        'total_seconds' => 10,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Holding without paying
+    |--------------------------------------------------------------------------
+    |
+    | Pressing "Pay" holds an original for as long as its payment page is
+    | open, for nothing. So that one visitor cannot hold the shop:
+    |
+    | max_unpaid:       how many unpaid orders one visitor may have waiting
+    |                   at once. A further one is refused until one is paid
+    |                   or runs out.
+    | cooldown_minutes: how long after letting an original go unpaid the
+    |                   same visitor must wait before holding that original
+    |                   again; anyone else can buy it at once.
+    |
+    | "One visitor" is whatever the page that starts a checkout says it is
+    | (App\Shop\Checkout\CheckoutSubmission::$source): work package 4
+    | decides, and also limits how often a visitor may try at all. Zero
+    | switches a limit off.
+    |
+    */
+
+    'holds' => [
+        'max_unpaid' => max(0, (int) (in_array(env('SHOP_MAX_UNPAID_PER_VISITOR'), [null, ''], true) ? 3 : env('SHOP_MAX_UNPAID_PER_VISITOR'))),
+        'cooldown_minutes' => max(0, (int) (in_array(env('SHOP_HOLD_COOLDOWN_MINUTES'), [null, ''], true) ? 10 : env('SHOP_HOLD_COOLDOWN_MINUTES'))),
     ],
 
     /*

@@ -48,15 +48,18 @@ class StatesTest extends TestCase
 
     public function test_a_checkout_changes_only_as_the_plan_allows(): void
     {
-        $this->assertSame(['starting', 'open', 'paid', 'closed', 'failed'], array_column(CheckoutState::cases(), 'value'));
+        $this->assertSame(['starting', 'open', 'paid', 'closed', 'failed', 'ended'], array_column(CheckoutState::cases(), 'value'));
 
         $this->assertTable(CheckoutState::cases(), [
-            'starting' => ['open', 'failed'],
+            // Ended: by a person, of a checkout whose page was never offered.
+            'starting' => ['open', 'failed', 'ended'],
             'open' => ['paid', 'closed'],
             // Final: paid is never undone by a later "expired".
             'paid' => [],
             'closed' => [],
             'failed' => [],
+            // Final: an ended checkout never becomes open.
+            'ended' => [],
         ]);
 
         $this->assertSame([CheckoutState::Starting, CheckoutState::Open, CheckoutState::Paid], array_values(array_filter(CheckoutState::cases(), fn (CheckoutState $state) => $state->isLive())));

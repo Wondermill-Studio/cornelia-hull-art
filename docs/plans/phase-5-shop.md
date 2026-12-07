@@ -198,6 +198,27 @@ ceasing to count.
 | The application stops between steps 3 and 4                                     | A payment page exists that the site has no reference for | The same: "starting" with a key but no reference is exactly this case, and asking again with the key recovers the reference                                                                                                                             |
 | The visitor has given up, and a "starting" checkout is still unsettled          | Unknown                                                  | Reconciliation recovers the page with the key and then closes it at the gateway (below). Until that succeeds the reservation is kept                                                                                                                    |
 
+### After the independent review (`D-183`)
+
+- **One order of locking** in every shop transaction: the order, then
+  its pieces, then its print sizes, then what it holds, then its quote.
+  Every read that decides a sale is made under its lock. A deadlock is
+  tried again a few times; after that the buyer is asked to try again.
+- **What follows a payment is written down first.** "Paid", "not
+  completed", "refunded" and "needs attention" are rows written in the
+  same transaction as the change, then delivered at least once; whoever
+  listens must cope with hearing twice.
+- **The request first sent to the gateway is stored** and sent again
+  exactly, so a changed setting cannot strand a checkout.
+- **A fifth final state, "ended".** The studio may end a checkout that
+  never got as far as offering its buyer a payment page, once the time
+  any such page would have closed has passed. It can never open again,
+  and a payment that turned up anyway would need attention.
+- **One visitor** may hold three unpaid orders at once, and waits ten
+  minutes before holding again a piece whose page they let lapse.
+- **Recently paid orders are asked about again** each day for 120 days,
+  so a refund or a dispute is learnt even if its message never came.
+
 ### Closing
 
 A reservation's time running out **proves nothing** about the payment.

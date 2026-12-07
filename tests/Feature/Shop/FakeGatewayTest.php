@@ -8,6 +8,7 @@ use App\Payments\CheckoutRequest;
 use App\Payments\CheckoutStatus;
 use App\Payments\CloseResult;
 use App\Payments\CustomerFacts;
+use App\Payments\Exceptions\CheckoutNotFound;
 use App\Payments\Exceptions\CheckoutRefused;
 use App\Payments\Exceptions\GatewayNotAvailable;
 use App\Payments\Exceptions\GatewayUnreachable;
@@ -131,7 +132,9 @@ class FakeGatewayTest extends TestCase
         $this->assertSame($opened->reference, $facts->reference);
         $this->assertSame(CheckoutStatus::Open, $facts->status);
         $this->assertFalse($facts->paid);
-        $this->assertSame([21000, 900, 0, 21900], [$facts->subtotalCents, $facts->shippingCents, $facts->taxCents, $facts->totalCents]);
+        // Like Stripe: the tax and the total are stated only once it was paid.
+        $this->assertSame([21000, 900, null, null], [$facts->subtotalCents, $facts->shippingCents, $facts->taxCents, $facts->totalCents]);
+        $this->assertFalse($facts->statesEveryAmount());
         $this->assertSame('USD', $facts->currency);
         $this->assertSame('4827-1936', $facts->orderReference);
         $this->assertSame([], $facts->refunds);
@@ -316,12 +319,50 @@ class FakeGatewayTest extends TestCase
         $this->assertSame(CheckoutStatus::Expired, $this->gateway->facts($opened->reference)->status);
     }
 
-    public function test_a_reference_it_does_not_know_is_not_a_statement_about_any_checkout(): void
+    public function test_a_reference_it_does_not_know_is_said_to_be_unknown_which_is_not_the_same_as_not_answering(): void
     {
-        $this->assertSame(CloseResult::Unknown, $this->gateway->close('fake_cs_nobody'));
+        $this->assertSame(CloseResult::NotFound, $this->gateway->close('fake_cs_nobody'));
 
-        $this->expectException(GatewayUnreachable::class);
-        $this->gateway->facts('fake_cs_nobody');
+        foreach ([fn () => $this->gateway->facts('fake_cs_nobody'), fn () => $this->gateway->factsByPayment('fake_pi_nobody')] as $ask) {
+            try {
+                $ask();
+                $this->fail('It stated facts of something it does not know.');
+            } catch (CheckoutNotFound) {
+                // Reached, and it knows none: a statement about the reference.
+            }
+        }
+
+        // And told to deny a page it does know.
+        $opened = $this->gateway->openCheckout($this->request());
+        Control::script('close', Control::NOT_FOUND);
+        $this->assertSame(CloseResult::NotFound, $this->gateway->close($opened->reference));
+        Control::script('facts', Control::NOT_FOUND);
+        $this->expectException(CheckoutNotFound::class);
+        $this->gateway->facts($opened->reference);
+    }
+
+    public function test_a_payment_has_a_reference_of_its_own_by_which_its_facts_are_found_and_its_refund_and_dispute_messages_name_it(): void
+    {
+        $opened = $this->gateway->openCheckout($this->request());
+        $this->assertNull($this->gateway->facts($opened->reference)->paymentReference);
+
+        Control::pay($opened->reference);
+        $payment = Control::paymentReferenceOf($opened->reference);
+        $this->assertNotNull($payment);
+        $this->assertStringStartsWith('fake_pi_', $payment);
+
+        $facts = $this->gateway->factsByPayment($payment);
+        $this->assertSame([$opened->reference, $payment, true, false], [$facts->reference, $facts->paymentReference, $facts->paid, $facts->disputed]);
+        $this->assertTrue($facts->statesEveryAmount());
+
+        foreach ([Control::refund($opened->reference, 500), Control::dispute($opened->reference)] as $number) {
+            $signed = Control::signed($number);
+            $event = $this->gateway->readMessage($signed['body'], $signed['signature']);
+            $this->assertSame([null, $payment], [$event->reference, $event->paymentReference]);
+        }
+
+        $this->assertSame(GatewayEventKind::PaymentDisputed, $event->kind);
+        $this->assertTrue($this->gateway->facts($opened->reference)->disputed);
     }
 
     public function test_it_can_only_be_told_what_it_knows_how_to_do(): void

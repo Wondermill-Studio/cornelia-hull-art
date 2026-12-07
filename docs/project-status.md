@@ -71,7 +71,7 @@ tried against Stripe.**
 | ----- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1     | Data model, states, gateway interface, fake gateway | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                   |
 | 2     | Checkout lifecycle, webhook, reconciliation         | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7) |
-| 3     | Independent security review of 1 and 2              | In progress                                                                                                                                  |
+| 3     | Independent security review of 1 and 2              | Done; every finding fixed and re-tested (`D-183`)                                                                                            |
 | 4 – 9 | Pages, studio, series, commissions, Stripe, review  | Not started                                                                                                                                  |
 
 - **Verified for package 1:** `make ci` (1,476 PHP tests); two database
@@ -94,6 +94,28 @@ tried against Stripe.**
   sale by hand until then. The "paid" notice to other code is not
   durable if the process dies at that instant; emails must be derived
   from the order's state (package 5).
+- **Independent review of the payment core (7 – 8 December).** A
+  reviewer who wrote none of it, and was not shown its author's own
+  doubts, tried to break it with two to nine truly separate processes
+  per case and 49 deliberate breakages. **Found no way** to sell an
+  original twice, to mark an order paid on facts that are not its own,
+  or to release a hold while its page could still be paid. **Found and
+  now fixed,** each with a test that failed first: print stock could
+  oversell where the database's isolation level cannot be set (High);
+  paying an order could deadlock with others starting checkouts on the
+  same piece and size; the "paid" notice was lost if the process stopped
+  at that instant; a checkout the gateway never answered could hold a
+  piece for ever; reconciliation stopped for good after one message
+  failed 65,535 times; anyone could hold any original for free again
+  and again (all Medium); seven lesser matters. Of the 49 breakages 34
+  were caught by the tests as they stood; five real gaps are now
+  pinned. The process-against-process tests are kept in `make ci` (13
+  tests, about a minute).
+- **After the fixes:** `make ci` passes (1,593 PHP tests); the parallel
+  tests passed three times running.
+- **Not re-reviewed:** the fixes themselves were checked by the tests
+  and by the steward, not by a second independent reader; the whole is
+  reviewed again in package 9.
 - **Not verified:** any database but MariaDB 11.8; Stripe's shortest
   page life (30 minutes) and how long its idempotency keys last (about a
   day), both to be read from its documentation in package 8.

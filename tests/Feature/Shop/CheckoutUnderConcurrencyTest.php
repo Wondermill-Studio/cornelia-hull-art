@@ -25,7 +25,6 @@ use App\Shop\Checkout\Reconcile;
 use App\Shop\Checkout\StartStatus;
 use App\Shop\PrintStock;
 use Closure;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -129,12 +128,13 @@ class CheckoutUnderConcurrencyTest extends TestCase
 
     private function assertWaitsForALock(Closure $work, string $message): void
     {
-        try {
-            $work();
-            $this->fail($message);
-        } catch (QueryException $e) {
-            $this->assertSame(1205, $e->errorInfo[1] ?? null, 'expected a lock wait timeout: '.$e->getMessage());
-        }
+        // She waited for the lock, was run again and waited again
+        // (App\Shop\ShopTransaction), and was then asked to try again:
+        // nothing written, and no error for her to see.
+        $start = $work();
+
+        $this->assertInstanceOf(CheckoutStart::class, $start, $message);
+        $this->assertSame([StartStatus::TryAgain, null], [$start->status, $start->order], $message);
     }
 
     /** Section 7: "Two visitors start checkout for the same original at once". */
@@ -256,7 +256,7 @@ class CheckoutUnderConcurrencyTest extends TestCase
         // again, and is stored, not applied.
         $this->deliver($message)->assertStatus(503);
         $stored = PaymentEvent::query()->sole();
-        $this->assertSame([false, 1, 'The site failed while applying it (QueryException).'], [$stored->isApplied(), $stored->attempts, $stored->last_error]);
+        $this->assertSame([false, 1, 'The shop was busy with the same order at that moment.'], [$stored->isApplied(), $stored->attempts, $stored->last_error]);
 
         $this->finish();
 

@@ -12,6 +12,12 @@ use App\Enums\RefundState;
  * Amounts are whole cents. `subtotalCents` is the lines before shipping
  * and tax; with `shippingCents` it is what the site checks against the
  * order. `taxCents` is what the provider charged, recorded as it says.
+ *
+ * An amount is null when the provider does not state it, which it may not
+ * for a page that is still open or closed unpaid (shipping and tax are
+ * settled on the page). The site checks what is stated. For a page that
+ * was paid every amount must be stated: facts that say "paid" without
+ * saying how much are not applied (App\Shop\Checkout\ApplyPayment).
  */
 final readonly class CheckoutFacts
 {
@@ -21,20 +27,30 @@ final readonly class CheckoutFacts
      * @param  string  $orderReference  The order number the page was made for.
      * @param  list<RefundFact>  $refunds  Every refund of this payment so far.
      * @param  CustomerFacts|null  $customer  Present once the page was completed. Not kept in stored messages.
+     * @param  string|null  $paymentReference  The provider's reference for the payment itself, once there is one. Refunds and disputes name it.
+     * @param  bool  $disputed  The buyer's bank disputes the payment or has taken it back.
      */
     public function __construct(
         public string $reference,
         public CheckoutStatus $status,
         public bool $paid,
-        public int $subtotalCents,
-        public int $shippingCents,
-        public int $taxCents,
-        public int $totalCents,
+        public ?int $subtotalCents,
+        public ?int $shippingCents,
+        public ?int $taxCents,
+        public ?int $totalCents,
         public string $currency,
         public string $orderReference,
         public array $refunds = [],
         public ?CustomerFacts $customer = null,
+        public ?string $paymentReference = null,
+        public bool $disputed = false,
     ) {}
+
+    /** Whether every amount is stated, as it must be for a payment. */
+    public function statesEveryAmount(): bool
+    {
+        return $this->subtotalCents !== null && $this->shippingCents !== null && $this->taxCents !== null && $this->totalCents !== null;
+    }
 
     /** What has been given back, counting only refunds that went through. */
     public function refundedCents(): int
@@ -66,6 +82,8 @@ final readonly class CheckoutFacts
             'currency' => $this->currency,
             'order_reference' => $this->orderReference,
             'refunds' => array_map(fn (RefundFact $refund): array => $refund->toArray(), $this->refunds),
+            'payment_reference' => $this->paymentReference,
+            'disputed' => $this->disputed,
         ];
     }
 
@@ -86,13 +104,20 @@ final readonly class CheckoutFacts
             }
         }
 
+        if ($status === null || ! is_bool($data['paid'] ?? null) || ! is_array($data['refunds'] ?? [])) {
+            return null;
+        }
+
+        // Stated, or left out; never of the wrong kind. All of them for a payment.
         foreach (['subtotal_cents', 'shipping_cents', 'tax_cents', 'total_cents'] as $key) {
-            if (! is_int($data[$key] ?? null) || $data[$key] < 0) {
+            $amount = $data[$key] ?? null;
+
+            if (($amount === null && $data['paid']) || ($amount !== null && (! is_int($amount) || $amount < 0))) {
                 return null;
             }
         }
 
-        if ($status === null || ! is_bool($data['paid'] ?? null) || ! is_array($data['refunds'] ?? [])) {
+        if (! in_array($data['payment_reference'] ?? null, [null, ''], true) && ! is_string($data['payment_reference'])) {
             return null;
         }
 
@@ -112,14 +137,16 @@ final readonly class CheckoutFacts
             reference: $data['reference'],
             status: $status,
             paid: $data['paid'],
-            subtotalCents: $data['subtotal_cents'],
-            shippingCents: $data['shipping_cents'],
-            taxCents: $data['tax_cents'],
-            totalCents: $data['total_cents'],
+            subtotalCents: $data['subtotal_cents'] ?? null,
+            shippingCents: $data['shipping_cents'] ?? null,
+            taxCents: $data['tax_cents'] ?? null,
+            totalCents: $data['total_cents'] ?? null,
             currency: $data['currency'],
             orderReference: $data['order_reference'],
             refunds: $refunds,
             customer: is_array($data['customer'] ?? null) ? CustomerFacts::fromArray($data['customer']) : null,
+            paymentReference: is_string($data['payment_reference'] ?? null) && $data['payment_reference'] !== '' ? $data['payment_reference'] : null,
+            disputed: ($data['disputed'] ?? false) === true,
         );
     }
 }

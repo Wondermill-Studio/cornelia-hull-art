@@ -26,6 +26,7 @@ use stdClass;
  *   closed. With a tax amount, the gateway worked the tax out.
  * - expire(): the page closes by itself, unpaid.
  * - refund(): a refund made in the provider's dashboard, partial or full.
+ * - dispute(): the buyer's bank disputes the payment.
  *
  * Each queues a signed message, as a real provider would send one. Tests
  * deliver them themselves, so they choose how: signed() gives a message's
@@ -42,6 +43,7 @@ use stdClass;
  *   (ProcessStopped), which nothing in the shop catches.
  * - script('open', REFUSE): refused outright.
  * - script('facts' | 'close', UNREACHABLE): cannot be reached.
+ * - script('facts' | 'close', NOT_FOUND): reached, and denies knowing the page.
  * - misstate(): state a wrong amount, currency or order, in its facts and
  *   in every message made afterwards.
  *
@@ -61,10 +63,12 @@ final class FakeGatewayControl
 
     public const UNREACHABLE = 'unreachable';
 
+    public const NOT_FOUND = 'not_found';
+
     private const SCRIPTS = [
         'open' => [self::NO_ANSWER, self::UNKNOWN_AFTER_MAKING, self::STOP_AFTER_MAKING, self::REFUSE],
-        'facts' => [self::UNREACHABLE],
-        'close' => [self::UNREACHABLE],
+        'facts' => [self::UNREACHABLE, self::NOT_FOUND],
+        'close' => [self::UNREACHABLE, self::NOT_FOUND],
     ];
 
     /** What may be misstated: the columns of the facts. */
@@ -165,6 +169,7 @@ final class FakeGatewayControl
             ->update([
                 'status' => CheckoutStatus::Complete->value,
                 'paid' => true,
+                'payment_reference' => 'fake_pi_'.Str::lower(Str::random(24)),
                 'tax_cents' => $taxCents,
                 'total_cents' => (int) $checkout->subtotal_cents + (int) $checkout->shipping_cents + $taxCents,
                 'customer' => json_encode($customer->toArray(), JSON_THROW_ON_ERROR),
@@ -227,6 +232,28 @@ final class FakeGatewayControl
         ]);
 
         return self::queueMessage(GatewayEventKind::RefundChanged, $reference);
+    }
+
+    /** The buyer's bank disputes the payment. Returns the message's number. */
+    public static function dispute(string $reference): int
+    {
+        $checkout = self::checkout($reference);
+
+        if (! (bool) $checkout->paid) {
+            throw new LogicException('Only a payment can be disputed.');
+        }
+
+        DB::table('fake_gateway_checkouts')->where('id', $checkout->id)->update(['disputed' => true, 'updated_at' => now()]);
+
+        return self::queueMessage(GatewayEventKind::PaymentDisputed, $reference);
+    }
+
+    /** The payment's own reference, once the page was paid. */
+    public static function paymentReferenceOf(string $reference): ?string
+    {
+        $payment = self::checkout($reference)->payment_reference;
+
+        return is_string($payment) ? $payment : null;
     }
 
     // Messages ---------------------------------------------------------------
@@ -345,19 +372,29 @@ final class FakeGatewayControl
             ...array_intersect_key(self::misstatedOf($checkout), array_flip(self::MISSTATABLE)),
         ];
 
+        // As Stripe does: what tax and what total, only once it was paid.
+        // Until then they are not stated at all, unless told to misstate.
+        if (! (bool) $checkout->paid) {
+            $stated = [...$stated, 'tax_cents' => null, 'total_cents' => null, ...array_intersect_key(self::misstatedOf($checkout), array_flip(self::MISSTATABLE))];
+        }
+
+        $amount = fn (string $key): ?int => $stated[$key] === null ? null : (int) $stated[$key];
+
         return new CheckoutFacts(
             reference: (string) $checkout->reference,
             status: CheckoutStatus::from((string) $stated['status']),
             paid: (bool) $stated['paid'],
-            subtotalCents: (int) $stated['subtotal_cents'],
-            shippingCents: (int) $stated['shipping_cents'],
-            taxCents: (int) $stated['tax_cents'],
-            totalCents: (int) $stated['total_cents'],
+            subtotalCents: $amount('subtotal_cents'),
+            shippingCents: $amount('shipping_cents'),
+            taxCents: $amount('tax_cents'),
+            totalCents: $amount('total_cents'),
             currency: (string) $stated['currency'],
             orderReference: (string) $stated['order_reference'],
             refunds: array_values($refunds),
             // Only a completed page has a buyer's details to state.
             customer: (bool) $checkout->paid && is_array($customer) ? CustomerFacts::fromArray($customer) : null,
+            paymentReference: is_string($checkout->payment_reference) ? $checkout->payment_reference : null,
+            disputed: (bool) $checkout->disputed,
         );
     }
 
@@ -381,6 +418,7 @@ final class FakeGatewayControl
                 'kind' => $kind->value,
                 'created' => now()->getTimestamp(),
                 'reference' => $reference,
+                'payment_reference' => $facts->paymentReference,
                 'facts' => [...$facts->toStoredArray(), 'customer' => $facts->customer?->toArray()],
             ], JSON_THROW_ON_ERROR),
             'created_at' => now(),

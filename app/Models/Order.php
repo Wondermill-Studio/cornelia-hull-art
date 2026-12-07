@@ -47,6 +47,7 @@ use LogicException;
  * @property string $submission_key
  * @property OrderOrigin $origin
  * @property int|null $quote_id
+ * @property string|null $source_hash Which visitor it came from, as an HMAC: never who.
  * @property string|null $name
  * @property string|null $email
  * @property string|null $shipping_name
@@ -304,9 +305,18 @@ class Order extends Model
     // Attention ------------------------------------------------------------
 
     /**
-     * Say that the order needs a person, why, and what happened. The first
-     * open reason is kept: a second call while one is open changes nothing
-     * and answers false, so a message delivered twice raises it once.
+     * Say that the order needs a person, why, and what happened.
+     *
+     * - Nothing open: the reason is recorded. True.
+     * - A lesser reason is open (AttentionReason::gravity()): the graver
+     *   one takes its place, with the earlier sentences kept below the
+     *   new ones. True, so that it is announced: "the provider cannot be
+     *   reached" must not swallow "money was taken and it does not add up".
+     * - The same reason, or a graver one, is open: nothing changes.
+     *   False, so a message delivered twice raises it once.
+     *
+     * Whoever calls this announces it when it answers true, in the same
+     * transaction (App\Shop\Announcements::attention()).
      *
      * @param  string  $note  What happened and what the site did, in sentences. Never a buyer's address.
      */
@@ -325,6 +335,22 @@ class Order extends Model
         $raised = self::query()->whereKey($this->id)
             ->where(fn (Builder $open) => $open->whereNull('attention_reason')->orWhereNotNull('attention_resolved_at'))
             ->toBase()->update($values) === 1;
+
+        $lesser = array_map(fn (AttentionReason $other): string => $other->value, $reason->lesser());
+
+        if (! $raised && $lesser !== []) {
+            // One statement: the graver reason over a lesser one that is
+            // still open, the earlier sentences kept below the new ones.
+            $raised = $this->getConnection()->update(
+                'update orders set attention_reason = ?, attention_note = concat(?, coalesce(attention_note, \'\')), attention_at = ?, updated_at = ? '
+                .'where id = ? and attention_resolved_at is null and attention_reason in ('.implode(', ', array_fill(0, count($lesser), '?')).')',
+                [$reason->value, $note."\n\nBefore that: ", now(), now(), $this->id, ...$lesser],
+            ) === 1;
+
+            if ($raised) {
+                $values['attention_note'] = $note."\n\nBefore that: ".$this->attention_note;
+            }
+        }
 
         if ($raised) {
             $this->forceFill($values)->syncOriginalAttributes(array_keys($values));

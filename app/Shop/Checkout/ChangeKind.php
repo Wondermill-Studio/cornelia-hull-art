@@ -30,4 +30,11 @@ enum ChangeKind: string
     case PriceChanged = 'price_changed';
 
     case ShippingChanged = 'shipping_changed';
+
+    /**
+     * The same visitor held this original a moment ago and let it go
+     * unpaid: she may not hold it again until a short while has passed
+     * (`shop.holds.cooldown_minutes`), so that it can be bought by others.
+     */
+    case HeldRecently = 'held_recently';
 }

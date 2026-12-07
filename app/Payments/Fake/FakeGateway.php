@@ -6,6 +6,7 @@ use App\Payments\CheckoutFacts;
 use App\Payments\CheckoutRequest;
 use App\Payments\CheckoutStatus;
 use App\Payments\CloseResult;
+use App\Payments\Exceptions\CheckoutNotFound;
 use App\Payments\Exceptions\CheckoutRefused;
 use App\Payments\Exceptions\GatewayNotAvailable;
 use App\Payments\Exceptions\GatewayUnreachable;
@@ -16,6 +17,7 @@ use App\Payments\GatewayEventKind;
 use App\Payments\Gateways;
 use App\Payments\OpenedCheckout;
 use App\Payments\PaymentGateway;
+use App\Payments\RefusalCode;
 use App\Payments\TaxStrategy;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -39,6 +41,11 @@ use stdClass;
  *   than MINIMUM_MINUTES from now.
  * - A page whose closing time has come unpaid is expired, and says so in a
  *   message, as a real one does by itself.
+ * - It says "no such checkout" of a reference it does not know, which is
+ *   not the same as not answering.
+ * - Like Stripe, it states the tax and the total of a page only once the
+ *   page was paid, and its messages about refunds and disputes name the
+ *   payment, not the checkout.
  * - Its messages are signed (HMAC-SHA256 over the time and the exact
  *   bytes, with a local secret) and refused when the signature is missing,
  *   wrong or older than the tolerance.
@@ -92,7 +99,7 @@ final class FakeGateway implements PaymentGateway
         }
 
         if ($script === FakeGatewayControl::REFUSE) {
-            throw new CheckoutRefused('The fake gateway was told to refuse.');
+            throw new CheckoutRefused('The fake gateway was told to refuse.', RefusalCode::Other);
         }
 
         $existing ??= $this->make($request);
@@ -112,28 +119,49 @@ final class FakeGateway implements PaymentGateway
     {
         $this->refuseInsideATransaction();
 
-        if (FakeGatewayControl::take('facts') === FakeGatewayControl::UNREACHABLE) {
+        $script = FakeGatewayControl::take('facts');
+
+        if ($script === FakeGatewayControl::UNREACHABLE) {
             throw new GatewayUnreachable('The fake gateway was told to be unreachable.');
+        }
+
+        if ($script === FakeGatewayControl::NOT_FOUND) {
+            throw new CheckoutNotFound('The fake gateway was told to deny knowing the checkout.');
         }
 
         $this->expireIfDue($reference);
 
         return FakeGatewayControl::factsOf($reference)
-            ?? throw new GatewayUnreachable('The fake gateway knows no checkout by that reference.');
+            ?? throw new CheckoutNotFound('The fake gateway knows no checkout by that reference.');
+    }
+
+    public function factsByPayment(string $paymentReference): CheckoutFacts
+    {
+        $reference = DB::table('fake_gateway_checkouts')->where('payment_reference', $paymentReference)->value('reference');
+
+        if (! is_string($reference)) {
+            $this->refuseInsideATransaction();
+
+            throw new CheckoutNotFound('The fake gateway knows no payment by that reference.');
+        }
+
+        return $this->facts($reference);
     }
 
     public function close(string $reference): CloseResult
     {
         $this->refuseInsideATransaction();
 
-        if (FakeGatewayControl::take('close') === FakeGatewayControl::UNREACHABLE) {
+        $script = FakeGatewayControl::take('close');
+
+        if ($script === FakeGatewayControl::UNREACHABLE) {
             return CloseResult::Unknown;
         }
 
         $checkout = DB::table('fake_gateway_checkouts')->where('reference', $reference)->first();
 
-        if ($checkout === null) {
-            return CloseResult::Unknown;
+        if ($checkout === null || $script === FakeGatewayControl::NOT_FOUND) {
+            return CloseResult::NotFound;
         }
 
         if ((bool) $checkout->paid) {
@@ -184,12 +212,18 @@ final class FakeGateway implements PaymentGateway
             throw new MessageRefused('The message could not be read.');
         }
 
+        // A message about a refund or a dispute names the payment only.
+        $namesThePayment = in_array($kind, [GatewayEventKind::RefundChanged, GatewayEventKind::PaymentDisputed], true);
+        $reference = $facts !== null ? $facts->reference : (is_string($message['reference'] ?? null) ? $message['reference'] : null);
+        $payment = is_string($message['payment_reference'] ?? null) && $message['payment_reference'] !== '' ? $message['payment_reference'] : null;
+
         return new GatewayEvent(
             id: $message['id'],
             kind: $kind,
-            reference: $facts !== null ? $facts->reference : (is_string($message['reference'] ?? null) ? $message['reference'] : null),
+            reference: $namesThePayment && $payment !== null ? null : $reference,
             facts: $facts,
             occurredAt: CarbonImmutable::createFromTimestamp($message['created']),
+            paymentReference: $payment,
         );
     }
 
@@ -230,19 +264,19 @@ final class FakeGateway implements PaymentGateway
     private function make(CheckoutRequest $request): stdClass
     {
         if ($request->lines === [] || $request->subtotalCents() + $request->shippingCents <= 0) {
-            throw new CheckoutRefused('There is nothing to pay for.');
+            throw new CheckoutRefused('There is nothing to pay for.', RefusalCode::NothingToPay);
         }
 
         if (strtoupper($request->currency) !== 'USD') {
-            throw new CheckoutRefused('The fake gateway takes US dollars only.');
+            throw new CheckoutRefused('The fake gateway takes US dollars only.', RefusalCode::CurrencyNotAccepted);
         }
 
         if (preg_match('/\A[A-Za-z]{2}\z/', $request->allowedCountry) !== 1) {
-            throw new CheckoutRefused('The country is not a two-letter code.');
+            throw new CheckoutRefused('The country is not a two-letter code.', RefusalCode::CountryNotAccepted);
         }
 
         if ($request->closesAt->lessThan(now()->addMinutes(self::MINIMUM_MINUTES))) {
-            throw new CheckoutRefused('A payment page cannot be asked to close sooner than '.self::MINIMUM_MINUTES.' minutes from now.');
+            throw new CheckoutRefused('A payment page cannot be asked to close sooner than '.self::MINIMUM_MINUTES.' minutes from now.', RefusalCode::ClosesTooSoon);
         }
 
         $reference = 'fake_cs_'.Str::lower(Str::random(32));

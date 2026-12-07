@@ -25,12 +25,12 @@ class ShopMigrationsTest extends TestCase
     use CommitsItsData;
     use RefreshDatabase;
 
-    private const SHOP_MIGRATIONS = 5;
+    private const SHOP_MIGRATIONS = 6;
 
     private const TABLES = [
         'orders', 'order_items', 'reservations', 'checkouts', 'payment_events', 'refunds', 'shipments', 'order_item_shipment',
         'series', 'series_styles', 'series_options', 'photograph_series_style', 'requests', 'quotes',
-        'fake_gateway_checkouts', 'fake_gateway_refunds', 'fake_gateway_messages', 'fake_gateway_scripts',
+        'fake_gateway_checkouts', 'fake_gateway_refunds', 'fake_gateway_messages', 'fake_gateway_scripts', 'order_announcements',
     ];
 
     /**

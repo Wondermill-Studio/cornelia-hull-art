@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Route;
  * session, no cookie, no form token. The sender is known only by the
  * signature on the message's exact bytes, which is checked before anything
  * in it is read or anything is written (PaymentMessageController).
- * Rate-limited per network address.
+ * Only messages whose signature fails are counted and limited, per
+ * network address; one whose signature holds never is.
  *
  * One address per gateway, by the name stored with its checkouts:
  * /payments/stripe/messages is the address to give Stripe. The fake
@@ -30,5 +31,4 @@ use Illuminate\Support\Facades\Route;
  */
 Route::post('payments/{gateway}/messages', PaymentMessageController::class)
     ->whereIn('gateway', app()->environment('production') ? [Gateways::STRIPE] : [Gateways::STRIPE, Gateways::FAKE])
-    ->middleware('throttle:payment-messages')
     ->name('payments.messages');

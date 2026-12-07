@@ -19,6 +19,7 @@ use App\Models\Photograph;
 use App\Models\Reservation;
 use App\Payments\Fake\FakeGatewayControl as Control;
 use App\Payments\Fake\ProcessStopped;
+use App\Payments\RefusalCode;
 use App\Shop\Checkout\ChangeKind;
 use App\Shop\Checkout\CheckoutSubmission;
 use App\Shop\Checkout\LineRequest;
@@ -361,7 +362,9 @@ class StartCheckoutTest extends TestCase
         $order = $start->order?->fresh();
         $this->assertNotNull($order);
         $checkout = $this->checkoutOf($order);
-        $this->assertSame([CheckoutState::Failed, null, 'The fake gateway was told to refuse.'], [$checkout->state, $checkout->gateway_reference, $checkout->failure_reason]);
+        $this->assertSame([CheckoutState::Failed, null, RefusalCode::Other], [$checkout->state, $checkout->gateway_reference, $checkout->failure_code]);
+        // What the gateway said is in no column of the checkout.
+        $this->assertStringNotContainsString('told to refuse', (string) json_encode($checkout->getAttributes()));
         $this->assertSame(PaymentState::NotCompleted, $order->payment_state);
         $this->assertSame(['released', 'released'], $order->reservations()->pluck('state')->map(fn (ReservationState $state) => $state->value)->all());
         $this->assertSame(Availability::Available, $piece->refresh()->availability);

@@ -20,6 +20,16 @@ use LogicException;
  * print size's row until the transaction ends, and whoever reserves does
  * so in that same transaction, so two buyers of the last print are taken
  * one at a time and the second is told it has just sold out.
+ *
+ * And it is only right if it is read after that lock is held, as things
+ * are then, not as they were when the transaction began: at REPEATABLE
+ * READ a plain read answers from a snapshot that can be older than the
+ * wait for the lock, and every buyer who waited would see the stock as it
+ * was and be let in. So the count that decides (reservedUnderLock()) is a
+ * locking read, which reads what is committed now at every isolation
+ * level. Everything that changes a hold of a print size holds that size's
+ * lock while it does (App\Shop\ShopTransaction), so the rows it reads
+ * are not being changed by anyone.
  */
 final class PrintStock
 {
@@ -47,12 +57,31 @@ final class PrintStock
             return [$option, null];
         }
 
-        return [$option, max(0, $option->stock - self::reserved($option->id))];
+        return [$option, max(0, $option->stock - self::reservedUnderLock($option->id))];
     }
 
     /**
-     * How many of a print size are held or taken now. Without a lock this
-     * is only good for showing, never for deciding.
+     * How many of a print size are held or taken, read as things are now,
+     * for deciding. The caller holds the print size's row lock.
+     *
+     * @throws LogicException Outside a transaction.
+     */
+    public static function reservedUnderLock(int $printOptionId): int
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('What is reserved of a print size is counted, to decide, inside the transaction that holds its lock.');
+        }
+
+        return (int) Reservation::query()
+            ->where('print_option_id', $printOptionId)
+            ->whereIn('state', [ReservationState::Held->value, ReservationState::Taken->value])
+            ->lockForUpdate()
+            ->sum('quantity');
+    }
+
+    /**
+     * How many of a print size are held or taken. A plain read: only good
+     * for showing, never for deciding.
      */
     public static function reserved(int $printOptionId): int
     {

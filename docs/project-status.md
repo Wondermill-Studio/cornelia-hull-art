@@ -107,6 +107,72 @@ meets the next (`D-144`).
 - **Known:** the transition code adds a chunk of 112.0 kB (41.5 kB
   gzipped) to public pages. The studio does not load it.
 
+### Contact, messages, share previews and the sitemap (`D-146` to `D-150`)
+
+Built on 6 December in the working tree, not committed, not yet reviewed
+by the owner or independently. Every choice here is the steward's.
+
+- **Contact.** `/contact` shows the Contact page's words and a form
+  (name, email address, message) while that page is on the site;
+  artwork pages then offer "Ask about this piece", which leads to the
+  same form with the piece shown. Messages are stored as plain text.
+  A piece that is not on the site cannot be attached and answers
+  exactly as no piece.
+- **Protection** (`D-147`): a hidden field, a signed time (3 seconds to
+  24 hours), 5 messages an hour per network address and 100 a day in
+  all, length limits, at most 2 web addresses. One queued email per
+  message to the contact address, at most 20 a day inside the 40-a-day
+  ceiling; past that the message is kept and the email is not sent.
+- **Studio.** A Messages screen for owners and administrators: list,
+  number waiting, one message, "Mark as answered" and back, a link to
+  the piece, and the number waiting on the studio's home (`D-150`).
+- **Search engines and link previews** (`D-148`, `D-149`): title,
+  description, canonical address and share tags in the first response
+  of every public page; the share picture is a published size of the
+  piece's first photograph; `/sitemap.xml` and `/robots.txt` from the
+  application; `SITE_ALLOW_INDEXING`, off outside production.
+
+- **Verified by automated tests:** validation and what is stored; the
+  hidden field, the time and both limits; the email ceilings with the
+  message still kept; a hidden, draft, trashed or photo-less piece
+  answering exactly as an unknown one; markup in a message escaped in
+  the studio and in the email; each role's access to Messages; the
+  activity log; the head of each kind of page, "not found" and the
+  indexing switch; the sitemap by state of piece and page; the planted
+  private markers absent from every head, the sitemap and robots.txt.
+- **Verified in the browser** (`public-contact.spec.ts`,
+  `public-contact-mail.spec.ts`; desktop, tablet and phone; repeated
+  five times): a message sent with the keyboard alone; a refused form
+  keeps what was typed and moves to the field at fault; the thank-you
+  is announced, takes focus and plays no page transition; asking about
+  a piece from its page; the studio's list, one message and marking it
+  answered and not answered; an editor is refused; the email arrives in
+  the test mail catcher with Reply-To set to the visitor.
+- **Automated, 6 December:** `make ci` passes (1302 PHP tests, 19303
+  assertions). `make e2e` passes (425 passed, 245 skipped by design) on
+  its second run: the first failed five tests of the studio menu, whose
+  exact list of items did not yet have "Messages"; the list was
+  corrected. The two new specs passed five repeats (105 passed, 10
+  skipped) after the email numbers of the test instance were raised.
+- **Looked at** by the steward in screenshots, in all three themes on
+  desktop and phone: the Contact page, its errors, asking about a
+  piece, the thank-you, the artwork page's button; and the studio's
+  home, list and message.
+- **Found by the browser tests and fixed:** the thank-you was shown for
+  a form that had been refused as too quick (it was flashed before the
+  message was taken); the thank-you lost the piece, so "Back to" the
+  piece was missing; with a theme being previewed a refusal reloaded
+  the page and lost what was typed. In the tests themselves: on the
+  test instance other tests' messages were emailed to the address one
+  test had set, which used up the 20 emails a day in a repeated run, so
+  the instance's numbers are raised (`.env.e2e`).
+- **Not verified:** the queue on the host (the email is as late as cron
+  is); whether the services people share links on show a WebP picture;
+  how search engines treat the pages; Firefox and Safari; a screen
+  reader's speech; a real spam run against the form.
+- **Not built:** structured data (JSON-LD); a JPEG share size; deleting
+  or expiring messages (see the pending decisions).
+
 ## Phase 3 progress
 
 Work packages are defined in the
@@ -683,6 +749,14 @@ are to be revisited on staging and in the Phase 6 deployment review.
 9. **Wording** of the sign-in screens and emails: being reviewed for
    plain language; what needs watching in person goes to the usability
    exercise.
+
+10. **Messages from visitors** (`D-146` to `D-150`, all the steward's):
+    how long messages are kept (nothing removes them today); the words
+    "Messages", "Waiting for an answer" and "Answered", the form's
+    labels, its privacy line and the thank-you; that editors cannot
+    read messages; the limits (5 an hour per address, 100 a day, 20
+    emails a day); no automatic reply; whether link previews need a
+    JPEG picture; whether structured data is wanted.
 
 Decided by the owner on 5 December 2026 and no longer pending: "Remember
 me" and the two-hour session (`D-098`), signing in again in a new tab

@@ -198,6 +198,8 @@ class PublicBoundaryTest extends TestCase
             '/artwork/'.$this->piece->slug,
             '/about',
             '/contact',
+            '/contact?piece='.$this->piece->slug,
+            '/contact?piece=draft-title-marker',
             '/'.$this->pictured->slug,
             '/artwork/draft-title-marker',
             '/no-such-page',
@@ -227,6 +229,55 @@ class PublicBoundaryTest extends TestCase
                 }
             }
         }
+    }
+
+    /**
+     * What search engines are given (D-149): the sitemap and robots.txt
+     * hold nothing private either, and the sitemap names only what is on
+     * the site. (The head of every page is part of the pages searched
+     * above; here it is searched on its own, as the host writes it.)
+     */
+    public function test_no_private_value_reaches_the_sitemap_robots_or_any_head(): void
+    {
+        $this->plant();
+        config(['site.allow_indexing' => true, 'inertia.ssr.enabled' => false]);
+
+        $sitemap = $this->get('/sitemap.xml')->assertOk()->streamedContent();
+        $robots = (string) $this->get('/robots.txt')->assertOk()->getContent();
+
+        foreach ($this->markers as $what => $marker) {
+            $this->assertStringNotContainsString($marker, $sitemap, "The {$what} appears in the sitemap");
+
+            // robots.txt names the studio and the sign-in page on purpose,
+            // to keep crawlers out of them: both are the application's own
+            // addresses, not anything stored.
+            if (! in_array($what, ['studio address', 'sign-in link'], true)) {
+                $this->assertStringNotContainsString($marker, $robots, "The {$what} appears in robots.txt");
+            }
+        }
+
+        $this->assertSame(1, substr_count($sitemap, '/artwork/'), 'only the public piece is listed');
+        $this->assertStringContainsString('/artwork/'.$this->piece->slug.'<', $sitemap);
+        $this->assertStringNotContainsString('marker', strtolower($sitemap));
+
+        foreach ($this->publicAddresses() as $address) {
+            $html = (string) $this->get($address)->getContent();
+            $this->assertSame(1, preg_match('#<head>(.*?)</head>#s', $html, $match), "{$address} has a head");
+            // The tags this application writes, not the scripts and styles around them.
+            preg_match_all('#<(?:title|meta|link rel="canonical")[^>]*>(?:[^<]*</title>)?#', $match[1], $tags);
+            $head = implode("\n", $tags[0]);
+
+            $this->assertStringContainsString('<title', $head, $address);
+
+            foreach ($this->markers as $what => $marker) {
+                $this->assertStringNotContainsString($marker, $head, "The {$what} appears in the head of {$address}");
+            }
+        }
+
+        // The share picture of the piece is its live photograph, at the public address.
+        $this->get('/artwork/'.$this->piece->slug)->assertInertia(fn ($page) => $page
+            ->where('meta.image.url', fn (string $url) => str_contains($url, '/storage/photos/'.Photograph::query()->where('artwork_id', $this->piece->id)->where('state', PhotoState::Live)->whereNotNull('sizes')->orderBy('position')->firstOrFail()->public_token.'/'))
+        );
     }
 
     public function test_the_public_piece_itself_is_shown_with_its_public_fields(): void

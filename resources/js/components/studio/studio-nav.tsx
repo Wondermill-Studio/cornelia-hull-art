@@ -7,6 +7,7 @@ import {
     History,
     House,
     LogOut,
+    Mail,
     Palette,
     SlidersHorizontal,
     Users,
@@ -17,6 +18,7 @@ import { logout } from '@/routes';
 import { edit as account } from '@/routes/profile';
 import { activity, home, people, siteSettings } from '@/routes/studio';
 import { index as artworkIndex } from '@/routes/studio/artwork';
+import { index as inquiriesIndex } from '@/routes/studio/inquiries';
 import { index as pagesIndex } from '@/routes/studio/pages';
 import type { StudioPermissions } from '@/types';
 
@@ -55,6 +57,13 @@ const groups: NavLink[][] = [
             icon: FileText,
             permission: 'managePages',
             section: '/studio/pages',
+        },
+        {
+            label: 'Messages',
+            href: inquiriesIndex().url,
+            icon: Mail,
+            permission: 'manageInquiries',
+            section: '/studio/messages',
         },
     ],
     [

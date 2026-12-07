@@ -15,9 +15,9 @@ const transitions: Partial<Record<string, PageTransitionConfig>> = {
 };
 
 /**
- * One of her published pages (About, Contact, or her own): its main text
- * with its pictures, as App\Pages\PageBodyRenderer::forSite() gives it.
- * Contact shows its words only; there is no form yet.
+ * One of her published pages (About, or her own): its main text with its
+ * pictures, as App\Pages\PageBodyRenderer::forSite() gives it. Contact is
+ * a page of its own, with its form (pages/site/contact.tsx).
  */
 export default function Page({ page }: PageProps) {
     return (

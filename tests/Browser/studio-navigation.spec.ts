@@ -14,6 +14,8 @@ const everything = [
     'Home',
     'Artwork',
     'Pages',
+    // Visitors' messages: owners and administrators only (D-150).
+    'Messages',
     'Site settings',
     'People',
     'Activity',

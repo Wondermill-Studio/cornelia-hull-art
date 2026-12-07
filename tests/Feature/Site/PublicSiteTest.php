@@ -386,21 +386,23 @@ class PublicSiteTest extends TestCase
 
     // Pages and addresses ---------------------------------------------------
 
-    public function test_published_pages_are_served_at_their_address_and_contact_has_no_form(): void
+    public function test_published_pages_are_served_at_their_address_and_contact_has_its_form(): void
     {
         $contact = Page::query()->where('slug', 'contact')->firstOrFail();
         $contact->forceFill(['intro' => 'Say hello.', 'body' => '<p>Write to me at the studio.</p>', 'meta_description' => 'How to reach me'])->save();
         $contact->publish();
 
         $response = $this->get('/contact')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('site/page')
+            ->component('site/contact')
             ->where('page.title', 'Contact')
             ->where('page.intro', 'Say hello.')
             ->where('meta.description', 'How to reach me')
             ->where('meta.title', 'Contact · Cornelia Hull')
             ->where('site.nav.2', ['label' => 'Contact', 'href' => '/contact'])
+            ->where('form.action', '/contact')
+            ->where('form.sent', false)
+            ->where('asking', null)
         );
-        $this->assertStringNotContainsString('<form', (string) $response->getContent());
 
         $this->get('/Contact')->assertNotFound();
         $this->get('/contact/more')->assertNotFound();

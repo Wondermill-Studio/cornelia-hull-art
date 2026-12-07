@@ -6,6 +6,7 @@ use App\Enums\ListingStatus;
 use App\Enums\StudioPermission;
 use App\Http\Controllers\Controller;
 use App\Models\Artwork;
+use App\Models\Inquiry;
 use App\Models\User;
 use App\Support\Studio\ArtworkSummary;
 use Illuminate\Http\Request;
@@ -28,6 +29,10 @@ class HomeController extends Controller
             // Only for people who may work on artwork; null hides the section.
             'drafts' => $user instanceof User && $user->holds(StudioPermission::ManageArtwork)
                 ? $this->drafts()
+                : null,
+            // Only for people who may read visitors' messages; null hides it.
+            'messages' => $user instanceof User && $user->holds(StudioPermission::ManageInquiries)
+                ? ['waiting' => Inquiry::query()->waiting()->count()]
                 : null,
         ]);
     }

@@ -203,6 +203,26 @@ It is not part of `make seed`, refuses to run in production and touches
 only the pieces it made. `SITE_SHOW_PRICES=true` shows prices on the
 public site; they are hidden by default (`D-131`).
 
+### Contact form and search engines
+
+The Contact form exists only while the Contact page is on the site:
+publish it in the studio (Pages) to see `/contact` and "Ask about this
+piece". Messages are listed in the studio under Messages. The email to
+the studio goes to the contact address in Site settings, through the
+queue (`make up` runs a worker) and into Mailpit.
+
+| Setting                               | Default               | Meaning                                                     |
+| ------------------------------------- | --------------------- | ----------------------------------------------------------- |
+| `SITE_INQUIRY_MIN_SECONDS`            | 3                     | A form sent sooner after its page was made is asked again   |
+| `SITE_INQUIRY_STAMP_HOURS`            | 24                    | A form older than this is given a new time and asked again  |
+| `SITE_INQUIRIES_PER_ADDRESS_PER_HOUR` | 5                     | Messages from one network address in an hour                |
+| `SITE_INQUIRIES_PER_DAY`              | 100                   | Messages from everyone in a day                             |
+| `SITE_INQUIRY_NOTICES_PER_DAY`        | 20                    | Emails to the studio about messages in a day (`D-147`)      |
+| `SITE_ALLOW_INDEXING`                 | on in production only | Off: `/robots.txt` turns crawlers away, pages say `noindex` |
+
+`/robots.txt` and `/sitemap.xml` are routes (`routes/crawlers.php`), not
+files: do not add either to `public/`.
+
 ### Real artwork for local evaluation
 
 To judge the public site with real work in it, one command fills your

@@ -52,6 +52,6 @@ final class GalleryController extends Controller
                 'nextHref' => $pieces->hasMorePages() ? $filters->hrefForPage($pieces->currentPage() + 1) : null,
                 'previousHref' => $pieces->currentPage() > 1 ? $filters->hrefForPage($pieces->currentPage() - 1) : null,
             ],
-        ]);
+        ], canonical: GalleryFilters::href($filters->collection?->slug, $filters->subject?->slug, $filters->page));
     }
 }

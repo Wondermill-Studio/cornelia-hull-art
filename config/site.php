@@ -130,4 +130,47 @@ return [
         'outsider_daily_limit' => (int) env('MAIL_OUTSIDER_DAILY_LIMIT', 40),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Search engines
+    |--------------------------------------------------------------------------
+    |
+    | Whether search engines may list the site. On in production unless
+    | switched off; off everywhere else. While off, /robots.txt asks every
+    | crawler to stay away and every public page says "noindex". A staging
+    | site that runs with APP_ENV=production must set SITE_ALLOW_INDEXING=false
+    | (docs/hosting-verification.md). See App\Site\SearchEngines.
+    |
+    */
+
+    'allow_indexing' => (bool) env('SITE_ALLOW_INDEXING', env('APP_ENV', 'production') === 'production'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Messages from the Contact form
+    |--------------------------------------------------------------------------
+    |
+    | The limits on the public Contact form (App\Inquiries\ReceiveInquiry,
+    | D-147). No outside service is used.
+    |
+    | min_seconds:          a form sent sooner than this after its page was
+    |                       made is asked to try again.
+    | stamp_hours:          how long a page's form stays usable.
+    | per_address_per_hour: messages accepted from one network address.
+    | per_day:              messages accepted in a day, from everyone.
+    | notices_per_day:      emails to the contact address about new messages;
+    |                       each also counts in mail.outsider_daily_limit.
+    |                       Messages past it are kept and shown in the
+    |                       studio, just not emailed.
+    |
+    */
+
+    'inquiries' => [
+        'min_seconds' => (int) env('SITE_INQUIRY_MIN_SECONDS', 3),
+        'stamp_hours' => (int) env('SITE_INQUIRY_STAMP_HOURS', 24),
+        'per_address_per_hour' => (int) env('SITE_INQUIRIES_PER_ADDRESS_PER_HOUR', 5),
+        'per_day' => (int) env('SITE_INQUIRIES_PER_DAY', 100),
+        'notices_per_day' => (int) env('SITE_INQUIRY_NOTICES_PER_DAY', 20),
+    ],
+
 ];

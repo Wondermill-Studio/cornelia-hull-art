@@ -4,6 +4,7 @@ import { ArtworkCard, StatusBadge } from '@/components/site/artwork-card';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
 import { Eyebrow } from '@/components/site/eyebrow';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
+import { Button } from '@/components/ui/button';
 import { publicPage } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
 import { PageMotion } from '@/motion';
@@ -19,6 +20,8 @@ type ArtworkProps = PublicPageProps & {
     piece: PieceDetail;
     breadcrumbs: PublicLink[];
     related: { title: string; href: string; pieces: PieceCard[] };
+    /** The Contact form with this piece attached, when Contact is on the site. */
+    askHref: string | null;
 };
 
 /*
@@ -35,7 +38,12 @@ const linkStyle = cn('text-link underline-offset-4 hover:underline', focusRing);
  * shown only when the site is set to show them (config site.show_prices);
  * nothing can be bought here yet.
  */
-export default function Artwork({ piece, breadcrumbs, related }: ArtworkProps) {
+export default function Artwork({
+    piece,
+    breadcrumbs,
+    related,
+    askHref,
+}: ArtworkProps) {
     const details: [string, string][] = (
         [
             ['Year', piece.year],
@@ -199,6 +207,21 @@ export default function Artwork({ piece, breadcrumbs, related }: ArtworkProps) {
                                 ))}
                             </ul>
                         </section>
+                    )}
+
+                    {askHref && (
+                        <div className="border-t border-border pt-5">
+                            <Button
+                                asChild
+                                variant="outline"
+                                size="lg"
+                                className="text-small tracking-caps uppercase"
+                            >
+                                <SiteLink href={askHref}>
+                                    Ask about this piece
+                                </SiteLink>
+                            </Button>
+                        </div>
                     )}
                 </PageMotion>
             </article>

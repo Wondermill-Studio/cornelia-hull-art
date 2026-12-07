@@ -16,6 +16,7 @@ use App\Site\Views\PageView;
 use App\Site\Views\PieceCard;
 use App\Site\Views\PieceDetail;
 use App\Site\Views\PrintView;
+use App\Site\Views\ShareImage;
 use App\Support\RichText;
 
 /**
@@ -109,6 +110,37 @@ final class PublicPresenter
         }
 
         return $images;
+    }
+
+    /**
+     * The picture a link to the site is previewed with (Open Graph): one
+     * published size of the piece's first public photograph, at the address
+     * PhotoPublisher serves it from, with that size's true width and
+     * height. Never cropped or made again for the purpose. The middle size
+     * (up to 1200 pixels) when it exists, since previews are small; else
+     * the largest there is.
+     */
+    public function shareImage(Artwork $piece): ?ShareImage
+    {
+        foreach ($piece->photographs as $photo) {
+            /** @var array<string, mixed> $sizes */
+            $sizes = is_array($photo->sizes) ? $photo->sizes : [];
+
+            foreach (['gallery', 'full', 'thumbnail'] as $name) {
+                $size = $sizes[$name] ?? null;
+                $width = is_array($size) && is_int($size['width'] ?? null) ? $size['width'] : 0;
+                $height = is_array($size) && is_int($size['height'] ?? null) ? $size['height'] : 0;
+                $url = $width > 0 && $height > 0 ? $this->publisher->url($photo, $name) : null;
+
+                if ($url !== null) {
+                    $alt = trim((string) $photo->alt_text);
+
+                    return new ShareImage(SearchEngines::absolute($url), $width, $height, $alt !== '' ? $alt : $piece->title);
+                }
+            }
+        }
+
+        return null;
     }
 
     public function card(Artwork $piece): ?PieceCard

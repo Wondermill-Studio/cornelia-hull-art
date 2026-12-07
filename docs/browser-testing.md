@@ -181,6 +181,15 @@ rule below exists because breaking it caused a real failure.
 - **Site settings and subjects.** A test that changes them takes the lock
   in `tests/Browser/settings-lock.ts` and the settings are put back
   afterwards.
+- **The Contact form.** `public.setup.ts` puts the Contact page on the
+  site once per run. A test writes as a visitor of its own
+  (`contact-support.ts`). The form refuses anything sent within three
+  seconds of its page being made, which a test does: send with
+  `sendUntilTaken()`, which presses Send again after that refusal and no
+  other. The contact address is a site setting, so only
+  `public-contact-mail.spec.ts` sets it, under the settings lock; while
+  it is set, other tests' messages are emailed there too, so find an
+  email by its visitor's name (`latestMessageTo(…, { containing })`).
 - **Waiting.** When the application has to finish a sequence of requests,
   wait for the specific request and its answer, not for a fixed time. The
   save queue re-sends an unanswered save unchanged before it sends newer

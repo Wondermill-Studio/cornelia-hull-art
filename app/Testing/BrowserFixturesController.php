@@ -6,6 +6,7 @@ use App\Demo\SampleArtwork;
 use App\Enums\ActivityAction;
 use App\Enums\ListingStatus;
 use App\Enums\PageStatus;
+use App\Enums\SettingKey;
 use App\Enums\UserRole;
 use App\Models\Artwork;
 use App\Models\Category;
@@ -17,6 +18,7 @@ use App\Photos\PhotoPublisher;
 use App\Security\SetUpLinks;
 use App\Security\TrustedDevices;
 use App\Support\ActivityRecorder;
+use App\Support\SiteSettings;
 use App\Support\StudioRoles;
 use Database\Seeders\BrowserTestingSeeder;
 use Illuminate\Http\JsonResponse;
@@ -59,6 +61,7 @@ final class BrowserFixturesController
             Route::post('demo-artwork', [self::class, 'loadDemoArtwork']);
             Route::get('artwork/{id}', [self::class, 'showArtwork'])->whereNumber('id');
             Route::delete('settings', [self::class, 'resetSettings']);
+            Route::post('contact', [self::class, 'openContact']);
             Route::post('activity', [self::class, 'addActivity']);
             Route::post('people', [self::class, 'createPerson']);
             Route::get('people/{id}/trusted-devices', [self::class, 'trustedDevices'])->whereNumber('id');
@@ -242,6 +245,29 @@ final class BrowserFixturesController
         DB::table('settings')->delete();
 
         return response()->noContent();
+    }
+
+    /**
+     * Puts the Contact page on the site, with words, if it is not there
+     * yet (asking again changes nothing), so that the public form exists.
+     * With `email`, also sets the address the studio is told at: a site
+     * setting, so only for a test that holds the settings lock
+     * (tests/Browser/settings-lock.ts), which empties the settings after.
+     */
+    public function openContact(Request $request): JsonResponse
+    {
+        $contact = Page::query()->where('slug', 'contact')->firstOrFail();
+
+        if (! $contact->isOnSite()) {
+            $contact->forceFill(['body' => $contact->body ?? '<p>Write to me about a piece, or anything else.</p>'])->save();
+            $contact->publish();
+        }
+
+        if ($request->has('email')) {
+            app(SiteSettings::class)->set(SettingKey::ContactEmail, $request->string('email')->toString());
+        }
+
+        return response()->json(['published' => true]);
     }
 
     /**

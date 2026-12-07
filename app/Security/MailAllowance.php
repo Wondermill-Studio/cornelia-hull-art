@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Cache;
  * | Signing in with your password is paused | twenty wrong passwords           | SIGN_IN_NOTICES_PER_DAY      |
  * | Signing in with a code is paused        | the password, then wrong codes   | SIGN_IN_NOTICES_PER_DAY      |
  * | A trusted device is no longer trusted   | wrong passwords from her device  | SIGN_IN_NOTICES_PER_DAY      |
+ * | A new message from the Contact form     | a visitor sending the form       | (for the site) inquiryNoticesPerDay() |
  *
  * Each also takes one from the site's daily allowance for such emails
  * (config site.mail.outsider_daily_limit). Every other email (invitations,
@@ -47,6 +48,10 @@ final class MailAllowance
     public const EMAIL_CHANGES_PER_DAY = 5;
 
     public const DEFAULT_OUTSIDER_LIMIT = 40;
+
+    public const DEFAULT_INQUIRY_NOTICES_PER_DAY = 20;
+
+    private const INQUIRY_KEY = 'mail:inquiry-notices:site';
 
     private const SITE_KEY = 'mail:site';
 
@@ -89,12 +94,42 @@ final class MailAllowance
 
         if (Allowance::take(self::SITE_KEY, self::WINDOW_SECONDS) > self::outsiderLimit()) {
             Allowance::giveBack($accountKey);
+            self::noteSiteHeld();
 
-            if (Cache::add('mail-held-noted:'.self::SITE_KEY, true, max(1, Allowance::secondsLeft(self::SITE_KEY)))) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * How many emails about new Contact-form messages go to the contact
+     * address in a day. Kept below the site's allowance for outsiders, so
+     * that a flood of messages cannot use up the emails a person needs to
+     * get back into her account (a reset link, a pause notice).
+     */
+    public static function inquiryNoticesPerDay(): int
+    {
+        return max(0, (int) config('site.inquiries.notices_per_day', self::DEFAULT_INQUIRY_NOTICES_PER_DAY));
+    }
+
+    /**
+     * Whether the contact address may be told by email of a new message
+     * from the Contact form: an email a visitor causes, sent to the studio
+     * itself, never to the visitor. Takes one from the day's allowance for
+     * these notices, then one from the site's; answers false, and notes it
+     * once, when either is used up. The message is stored either way.
+     */
+    public static function forInquiryNotice(): bool
+    {
+        $perDay = self::inquiryNoticesPerDay();
+
+        if (Allowance::take(self::INQUIRY_KEY, self::WINDOW_SECONDS) > $perDay) {
+            if (Cache::add('mail-held-noted:'.self::INQUIRY_KEY, true, max(1, Allowance::secondsLeft(self::INQUIRY_KEY)))) {
                 ActivityRecorder::record(
                     ActivityAction::EmailsHeldBack,
                     null,
-                    sprintf('Emails caused by people outside the studio are held back for a day: %d were sent', self::outsiderLimit()),
+                    sprintf('No more emails about new messages from visitors for a day (%d a day). New messages are still listed in the studio', $perDay),
                     null,
                 );
             }
@@ -102,7 +137,26 @@ final class MailAllowance
             return false;
         }
 
+        if (Allowance::take(self::SITE_KEY, self::WINDOW_SECONDS) > self::outsiderLimit()) {
+            Allowance::giveBack(self::INQUIRY_KEY);
+            self::noteSiteHeld();
+
+            return false;
+        }
+
         return true;
+    }
+
+    private static function noteSiteHeld(): void
+    {
+        if (Cache::add('mail-held-noted:'.self::SITE_KEY, true, max(1, Allowance::secondsLeft(self::SITE_KEY)))) {
+            ActivityRecorder::record(
+                ActivityAction::EmailsHeldBack,
+                null,
+                sprintf('Emails caused by people outside the studio are held back for a day: %d were sent', self::outsiderLimit()),
+                null,
+            );
+        }
     }
 
     /**

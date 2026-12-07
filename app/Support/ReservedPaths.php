@@ -20,7 +20,9 @@ namespace App\Support;
  * Pieces are served under `/artwork/{slug}`, their own folder, so their
  * addresses cannot collide with these and are not checked.
  *
- * `about` and `contact` are not here: they are her own pages' addresses.
+ * `about` is not here: it is her own page's address. `contact` is: the
+ * Contact page has a route of its own, for its form (ContactController),
+ * and only the system page made with that address is ever shown there.
  * tests/Feature/Catalog/ReservedPathsTest.php checks that the first part of
  * every address the application answers is in the list, so it cannot fall
  * behind the routes. Folders and files the web server serves from public/
@@ -39,6 +41,7 @@ final class ReservedPaths
         'artwork',
         'assets',
         'build',
+        'contact',
         'e2e',
         'email',
         'favicon.ico',

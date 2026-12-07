@@ -133,3 +133,28 @@ export type InvitationRow = {
     resend: PeopleDecision;
     cancel: PeopleDecision;
 };
+
+/** One visitor's message in the Messages list (InquiryController::index). */
+export type InquiryRow = {
+    id: number;
+    name: string;
+    /** The start of the message, on one line. Plain text. */
+    excerpt: string;
+    /** The title of the piece it is about, if any. */
+    piece: string | null;
+    /** ISO 8601. */
+    at: string;
+    handled: boolean;
+};
+
+/** One visitor's message, in full. Every field is plain text a stranger typed. */
+export type InquiryDetail = {
+    id: number;
+    name: string;
+    email: string;
+    message: string;
+    at: string;
+    handled: boolean;
+    handledAt: string | null;
+    piece: { title: string; url: string | null; trashed: boolean } | null;
+};

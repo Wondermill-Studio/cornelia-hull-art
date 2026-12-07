@@ -36,6 +36,8 @@ final class ArtworkController extends Controller
                 'href' => $collection !== null ? GalleryFilters::href($collection->slug, null) : GalleryFilters::href(null, null),
                 'pieces' => array_map(fn ($card) => $card->toArray(), $presenter->cards($catalog->related($piece))),
             ],
-        ]);
+            // "Ask about this piece" leads to the Contact form, when there is one.
+            'askHref' => $catalog->page('contact') !== null ? route('contact', ['piece' => $detail->slug], absolute: false) : null,
+        ], canonical: PublicPresenter::pieceHref($detail->slug), piece: $piece);
     }
 }

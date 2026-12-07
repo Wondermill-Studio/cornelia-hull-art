@@ -15,3 +15,14 @@ setup('load the sample pieces', async ({ request }) => {
     expect(pieces).toHaveLength(sampleCount);
     expect(pieces.filter(isPublic).length).toBeGreaterThan(2 * 24);
 });
+
+/**
+ * Puts the Contact page on the site, so the form exists for
+ * public-contact.spec.ts. Once per run, before any public page's test, so
+ * no test sees the navigation change under it.
+ */
+setup('put the Contact page on the site', async ({ request }) => {
+    const response = await request.post('/e2e/fixtures/contact');
+
+    expect(response.ok()).toBe(true);
+});

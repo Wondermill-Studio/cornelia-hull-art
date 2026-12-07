@@ -18,6 +18,7 @@ enum StudioPermission: string
     case ManageSiteSettings = 'manage-site-settings';
     case ManagePeople = 'manage-people';
     case ViewActivity = 'view-activity';
+    case ManageInquiries = 'manage-inquiries';
 
     /**
      * The key the front end receives this permission under.
@@ -31,6 +32,7 @@ enum StudioPermission: string
             self::ManageSiteSettings => 'manageSiteSettings',
             self::ManagePeople => 'managePeople',
             self::ViewActivity => 'viewActivity',
+            self::ManageInquiries => 'manageInquiries',
         };
     }
 
@@ -43,6 +45,7 @@ enum StudioPermission: string
             self::ManageSiteSettings => 'Site settings',
             self::ManagePeople => 'People',
             self::ViewActivity => 'Activity',
+            self::ManageInquiries => 'Messages from visitors',
         };
     }
 }

@@ -151,6 +151,19 @@ To be run when the account can be reached; each has an acceptable answer.
    Acceptable: 0 or unlimited. If the host's policy sets a time limit, the
    queue worker must be started afresh by cron for each run
    (`queue:work --stop-when-empty`), never left running (`D-135`).
+10. **Queued mail.** The email that tells the studio of a visitor's
+    message is sent by the queue, not by the visitor's request (`D-147`).
+    Assumed: cron runs the queue every minute, so it arrives within a
+    minute or two. If cron cannot run that often, the message is still
+    stored and listed in the studio; only the email is late.
+11. **Search engines.** `SITE_ALLOW_INDEXING` is on by default only when
+    `APP_ENV=production` (`D-149`). Staging runs as production, so its
+    environment must set `SITE_ALLOW_INDEXING=false`. Check on staging:
+    `/robots.txt` says `Disallow: /` and every page has
+    `<meta name="robots" content="noindex, nofollow">`. Check at launch:
+    `/robots.txt` names `/sitemap.xml` at the real address (it comes from
+    `APP_URL`), and no file `public/robots.txt` or `public/sitemap.xml`
+    is deployed in front of the routes.
 
 ## 3. Sources
 

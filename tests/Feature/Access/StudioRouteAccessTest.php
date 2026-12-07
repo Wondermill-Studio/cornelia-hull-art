@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureCanUseStudio;
 use App\Http\Middleware\EnsureSecondFactor;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Models\Artwork;
+use App\Models\Inquiry;
 use App\Models\Invitation;
 use App\Models\Page;
 use App\Models\Photograph;
@@ -54,6 +55,7 @@ class StudioRouteAccessTest extends TestCase
         'manage-site-settings' => ['owner', 'administrator'],
         'manage-people' => ['owner', 'administrator'],
         'view-activity' => ['owner', 'administrator'],
+        'manage-inquiries' => ['owner', 'administrator'],
     ];
 
     /**
@@ -104,6 +106,9 @@ class StudioRouteAccessTest extends TestCase
         'studio.pages.photos.try-again' => ['page' => 'page', 'photo' => 'page photo'],
         'studio.pages.photos.source' => ['page' => 'page', 'photo' => 'page photo'],
         'studio.pages.photos.size' => ['page' => 'page', 'photo' => 'page photo', 'size' => '=full'],
+        'studio.inquiries.show' => ['inquiry' => 'inquiry'],
+        'studio.inquiries.handled' => ['inquiry' => 'inquiry'],
+        'studio.inquiries.waiting' => ['inquiry' => 'handled inquiry'],
     ];
 
     /** @var array<string, Model> */
@@ -194,7 +199,9 @@ class StudioRouteAccessTest extends TestCase
             'studio/pages/{page}/photos', 'studio/pages/{page}/photos/{photo}/try-again',
             'studio/artwork/add', 'studio/artwork/{artwork}', 'studio/artwork/{artwork}/edit', 'studio/artwork/{artwork}/add',
             'studio/artwork/{artwork}/publish', 'studio/artwork/{artwork}/unpublish', 'studio/artwork/{artwork}/archive',
-            'studio/artwork/{artwork}/discard', 'studio/artwork/{artwork}/restore'] as $expected) {
+            'studio/artwork/{artwork}/discard', 'studio/artwork/{artwork}/restore',
+            'studio/messages', 'studio/messages/{inquiry}', 'studio/messages/{inquiry}/answered',
+            'studio/messages/{inquiry}/not-answered'] as $expected) {
             $this->assertContains($expected, $uris);
         }
     }
@@ -477,6 +484,8 @@ class StudioRouteAccessTest extends TestCase
             'person' => User::factory()->editor()->create(),
             'disabled person' => User::factory()->editor()->disabled()->create(),
             'person without a second factor' => User::factory()->editor()->withoutTwoFactor()->create(),
+            'inquiry' => Inquiry::factory()->create(),
+            'handled inquiry' => Inquiry::factory()->handled()->create(),
             'artwork' => Artwork::factory()->create(),
             'trashed artwork' => Artwork::factory()->trashed()->create(),
             'artwork photo' => $this->photoWithFiles(Photograph::factory()->ready()->for($this->record('artwork'))),
@@ -540,6 +549,7 @@ class StudioRouteAccessTest extends TestCase
             'photographs' => DB::table('photographs')->orderBy('id')->get()->toJson(),
             'prints' => DB::table('print_options')->orderBy('id')->get()->toJson(),
             'artwork subjects' => DB::table('artwork_subject')->orderBy('artwork_id')->get()->toJson(),
+            'inquiries' => DB::table('inquiries')->orderBy('id')->get()->toJson(),
         ];
     }
 }

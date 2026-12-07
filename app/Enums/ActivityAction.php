@@ -43,6 +43,8 @@ enum ActivityAction: string
     case WrongSignInCode = 'wrong_sign_in_code';
     case SignInPaused = 'sign_in_paused';
     case EmailsHeldBack = 'emails_held_back';
+    case InquiryHandled = 'inquiry_handled';
+    case InquiryReopened = 'inquiry_reopened';
 
     public function label(): string
     {
@@ -82,6 +84,8 @@ enum ActivityAction: string
             self::WrongSignInCode => 'Typed a wrong sign-in code',
             self::SignInPaused => 'Sign-in paused after too many tries',
             self::EmailsHeldBack => 'Held back emails over the daily limit',
+            self::InquiryHandled => 'Marked a message as answered',
+            self::InquiryReopened => 'Marked a message as not answered',
         };
     }
 }

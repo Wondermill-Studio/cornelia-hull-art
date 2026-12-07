@@ -10,6 +10,7 @@ use App\Http\Controllers\Settings\TrustedDeviceController;
 use App\Http\Controllers\Studio\ActivityController;
 use App\Http\Controllers\Studio\ArtworkController;
 use App\Http\Controllers\Studio\HomeController;
+use App\Http\Controllers\Studio\InquiryController;
 use App\Http\Controllers\Studio\InvitationController as StudioInvitationController;
 use App\Http\Controllers\Studio\PageController;
 use App\Http\Controllers\Studio\PeopleController;
@@ -257,6 +258,20 @@ Route::prefix('studio')
                     Route::post('set-up-link', [PeopleController::class, 'sendSetUpLink'])
                         ->middleware('throttle:10,1')
                         ->name('studio.people.set-up-link');
+                });
+            });
+
+        // Messages visitors sent through the Contact form (D-150): read,
+        // and marked answered or not. Nothing here deletes or sends one.
+        Route::prefix('messages')
+            ->middleware($needs(StudioPermission::ManageInquiries))
+            ->group(function () {
+                Route::get('/', [InquiryController::class, 'index'])->name('studio.inquiries.index');
+
+                Route::prefix('{inquiry}')->whereNumber('inquiry')->group(function () {
+                    Route::get('/', [InquiryController::class, 'show'])->name('studio.inquiries.show');
+                    Route::post('answered', [InquiryController::class, 'markHandled'])->name('studio.inquiries.handled');
+                    Route::post('not-answered', [InquiryController::class, 'markWaiting'])->name('studio.inquiries.waiting');
                 });
             });
 

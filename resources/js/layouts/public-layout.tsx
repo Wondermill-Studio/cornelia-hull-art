@@ -4,7 +4,7 @@ import SiteLayout from '@/layouts/site-layout';
 import ThemedLayout from '@/layouts/themed-layout';
 import { PageTransition } from '@/motion';
 import type { PageTransitionConfig, SceneRest } from '@/motion';
-import type { PublicPageProps } from '@/types';
+import type { PageMeta, PublicPageProps } from '@/types';
 
 /** What a public page says about itself to the layout around it. */
 export type PublicPageConfig = {
@@ -45,16 +45,7 @@ export default function PublicLayout({
 }: PublicLayoutProps) {
     return (
         <>
-            <Head>
-                <title>{meta.title}</title>
-                {meta.description && (
-                    <meta
-                        head-key="description"
-                        name="description"
-                        content={meta.description}
-                    />
-                )}
-            </Head>
+            <PageHead site={site.name} meta={meta} />
             <SiteLayout
                 siteName={site.name}
                 homeHref="/"
@@ -67,6 +58,60 @@ export default function PublicLayout({
                 </PageTransition>
             </SiteLayout>
         </>
+    );
+}
+
+/**
+ * The document head of a public page, kept in step with the page shown
+ * as pages change. The same tags, with the same head-keys, are in the
+ * first response already (resources/views/app.blade.php): that is what a
+ * search engine or a link preview reads.
+ */
+function PageHead({ site, meta }: { site: string; meta: PageMeta }) {
+    const { title, description, canonical, robots, image } = meta;
+    const tags: [string, 'name' | 'property', string | undefined][] = [
+        ['description', 'name', description],
+        ['robots', 'name', robots],
+        ['og:url', 'property', canonical],
+        ['og:type', 'property', 'website'],
+        ['og:site_name', 'property', site],
+        ['og:title', 'property', title],
+        ['og:description', 'property', description],
+        ['og:image', 'property', image?.url],
+        ['og:image:width', 'property', image && String(image.width)],
+        ['og:image:height', 'property', image && String(image.height)],
+        ['og:image:alt', 'property', image?.alt],
+        ['twitter:card', 'name', image ? 'summary_large_image' : 'summary'],
+        ['twitter:title', 'name', title],
+        ['twitter:description', 'name', description],
+        ['twitter:image', 'name', image?.url],
+        ['twitter:image:alt', 'name', image?.alt],
+    ];
+
+    return (
+        <Head>
+            <title>{title}</title>
+            {canonical && (
+                <link head-key="canonical" rel="canonical" href={canonical} />
+            )}
+            {tags.map(([key, attribute, content]) =>
+                content === undefined ? null : attribute === 'name' ? (
+                    <meta
+                        key={key}
+                        head-key={key}
+                        name={key}
+                        content={content}
+                    />
+                ) : (
+                    <meta
+                        key={key}
+                        head-key={key}
+                        property={key}
+                        content={content}
+                    />
+                ),
+            )}
+        </Head>
     );
 }
 

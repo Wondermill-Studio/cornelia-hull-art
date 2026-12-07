@@ -13,6 +13,13 @@ const base = process.env.E2E_MAILPIT_URL ?? 'http://127.0.0.1:8026';
 
 type Summary = { ID: string; Subject: string; Created: string };
 
+/** An email as Mailpit holds it: the parts the tests read. */
+export type Email = {
+    Subject: string;
+    Text: string;
+    ReplyTo: { Name: string; Address: string }[] | null;
+};
+
 async function messagesTo(address: string): Promise<Summary[]> {
     const query = encodeURIComponent(`to:"${address}"`);
     const response = await fetch(`${base}/api/v1/search?query=${query}`);
@@ -33,21 +40,48 @@ async function messagesTo(address: string): Promise<Summary[]> {
 export async function latestEmailTo(
     address: string,
     subject: RegExp,
-    { after = 0 }: { after?: number } = {},
+    options: { after?: number } = {},
 ): Promise<string> {
-    let found: Summary | undefined;
+    return (await latestMessageTo(address, subject, options)).Text;
+}
+
+/** As latestEmailTo, with who a reply goes to as well as the text. */
+export async function latestMessageTo(
+    address: string,
+    subject: RegExp,
+    { after = 0, containing }: { after?: number; containing?: string } = {},
+): Promise<Email> {
+    let found: Email | undefined;
 
     await expect
         .poll(
             async () => {
-                found = (await messagesTo(address))
+                const newestFirst = (await messagesTo(address))
                     .filter((message) => subject.test(message.Subject))
                     .filter((message) => Date.parse(message.Created) >= after)
                     .sort(
                         (a, b) => Date.parse(b.Created) - Date.parse(a.Created),
-                    )[0];
+                    );
 
-                return found !== undefined;
+                // Other tests' emails can go to the same address (a shared
+                // setting, say): `containing` picks this test's own.
+                for (const summary of newestFirst) {
+                    const response = await fetch(
+                        `${base}/api/v1/message/${summary.ID}`,
+                    );
+                    const email = (await response.json()) as Email;
+
+                    if (
+                        containing === undefined ||
+                        email.Text.includes(containing)
+                    ) {
+                        found = email;
+
+                        return true;
+                    }
+                }
+
+                return false;
             },
             {
                 message: `an email to ${address} about ${subject}`,
@@ -56,10 +90,7 @@ export async function latestEmailTo(
         )
         .toBe(true);
 
-    const response = await fetch(`${base}/api/v1/message/${found!.ID}`);
-    const message = (await response.json()) as { Text: string };
-
-    return message.Text;
+    return found!;
 }
 
 /**

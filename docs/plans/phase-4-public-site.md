@@ -157,6 +157,11 @@ In this order, each a separate commit series:
    a published size of the piece's first photograph, never cropped by us.
    The sitemap lists only what the publication boundary allows.
 
+**State, 6 December.** Items 1 and 2 are committed (`D-139` to `D-145`).
+Items 3 and 4 are built and tested in the working tree, as the steward's
+choices `D-146` to `D-150`, and wait for the owner's review. Not built:
+structured data (JSON-LD), a JPEG share size, a commission page.
+
 ## 11. Development data from the archive (`D-138`)
 
 A development-only command reads the archive's ledgers and photographs

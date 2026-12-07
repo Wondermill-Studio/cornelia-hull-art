@@ -24,10 +24,18 @@ export type SiteChrome = {
     footer: SiteNavLink[];
 };
 
-/** The document's title and description. */
+/**
+ * What the document head says about the page (App\Site\PublicPage): its
+ * title and description, its one true address, "noindex" when it is not
+ * to be listed, and the picture a link to it is previewed with.
+ */
 export type PageMeta = {
     title: string;
     description?: string;
+    /** In full, from the configured site address. */
+    canonical?: string;
+    robots?: string;
+    image?: { url: string; width: number; height: number; alt: string };
 };
 
 export type PublicPageProps = {

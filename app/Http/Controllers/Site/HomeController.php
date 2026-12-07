@@ -47,7 +47,7 @@ final class HomeController extends Controller
             'collections' => fn () => $this->collections($catalog, $presenter),
             'turnItOver' => fn () => $this->turnItOver($catalog, $presenter),
             'about' => fn () => $about !== null ? $this->about($about, $catalog) : null,
-        ]);
+        ], canonical: route('home', absolute: false));
     }
 
     /**
@@ -148,7 +148,7 @@ final class HomeController extends Controller
             'quote' => $quote !== '' ? $quote : null,
             'text' => $text,
             'href' => PublicPresenter::pageHref('about'),
-            'contactHref' => $contact !== null ? PublicPresenter::pageHref('contact') : null,
+            'contactHref' => $contact !== null ? route('contact', absolute: false) : null,
         ], fn ($value) => $value !== null);
     }
 

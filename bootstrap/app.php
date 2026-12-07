@@ -31,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // session or its lock (routes/uploads.php).
         then: function (): void {
             Route::group([], __DIR__.'/../routes/uploads.php');
+            // /robots.txt and /sitemap.xml: no session either.
+            Route::group([], __DIR__.'/../routes/crawlers.php');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

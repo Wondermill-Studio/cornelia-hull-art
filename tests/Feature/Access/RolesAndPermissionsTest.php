@@ -16,13 +16,13 @@ class RolesAndPermissionsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_seeder_creates_the_three_roles_and_six_permissions_and_no_people(): void
+    public function test_the_seeder_creates_the_three_roles_and_seven_permissions_and_no_people(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertEqualsCanonicalizing(['owner', 'administrator', 'editor'], Role::query()->pluck('name')->all());
         $this->assertEqualsCanonicalizing(
-            ['use-studio', 'manage-artwork', 'manage-pages', 'manage-site-settings', 'manage-people', 'view-activity'],
+            ['use-studio', 'manage-artwork', 'manage-pages', 'manage-site-settings', 'manage-people', 'view-activity', 'manage-inquiries'],
             Permission::query()->pluck('name')->all(),
         );
         $this->assertSame(0, User::query()->count());
@@ -57,7 +57,7 @@ class RolesAndPermissionsTest extends TestCase
         StudioRoles::sync();
 
         $this->assertSame(3, Role::query()->count());
-        $this->assertSame(6, Permission::query()->count());
+        $this->assertSame(7, Permission::query()->count());
         $this->assertFalse($editor->fresh()?->holds(StudioPermission::ManagePeople));
         $this->assertSame(UserRole::Editor, $editor->fresh()?->studioRole());
     }

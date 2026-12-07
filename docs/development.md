@@ -306,6 +306,28 @@ What to know:
   tables are in `app/Catalog/Archive`, kept apart from this command for
   the real import in Phase 6, which will bring everything as drafts.
 
+### Payments while the shop is being built
+
+Phase 5 is in progress: the services exist, the cart and the studio's
+order screens do not yet. What runs today, in the dev stack:
+
+- **The fake gateway** takes payment wherever no Stripe key is set
+  (`config/shop.php`). It takes no money, needs no keys and cannot be
+  used in production. Tests tell it to misbehave through
+  `App\Payments\Fake\FakeGatewayControl`.
+- **Messages from the gateway** are posted to
+  `/payments/fake/messages` (and, once its adapter is built,
+  `/payments/stripe/messages`): no session, no form token, known only by
+  their signature. The fake gateway's address is not registered in
+  production.
+- **`php artisan shop:reconcile`** runs each minute in the `scheduler`
+  service. It applies stored messages that were never applied, recovers
+  payment pages that were made and never recorded, and closes pages
+  whose time has passed. It never gives up what an order holds because
+  the gateway could not be asked. `--order=1234-5678` checks one order.
+  The scheduler discards its output; what it could not settle is in the
+  log.
+
 ### What works and what does not yet
 
 Usable now, locally:

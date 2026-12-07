@@ -37,6 +37,9 @@ use stdClass;
  *
  * - script('open', NO_ANSWER): no answer, and no page was made.
  * - script('open', UNKNOWN_AFTER_MAKING): the page is made, the answer lost.
+ * - script('open', STOP_AFTER_MAKING): the page is made, and the application
+ *   stops before it can record it: an error that is no gateway's answer
+ *   (ProcessStopped), which nothing in the shop catches.
  * - script('open', REFUSE): refused outright.
  * - script('facts' | 'close', UNREACHABLE): cannot be reached.
  * - misstate(): state a wrong amount, currency or order, in its facts and
@@ -51,12 +54,15 @@ final class FakeGatewayControl
 
     public const UNKNOWN_AFTER_MAKING = 'unknown_after_making';
 
+    /** The page is made, and then the application itself stops (ProcessStopped). */
+    public const STOP_AFTER_MAKING = 'stop_after_making';
+
     public const REFUSE = 'refuse';
 
     public const UNREACHABLE = 'unreachable';
 
     private const SCRIPTS = [
-        'open' => [self::NO_ANSWER, self::UNKNOWN_AFTER_MAKING, self::REFUSE],
+        'open' => [self::NO_ANSWER, self::UNKNOWN_AFTER_MAKING, self::STOP_AFTER_MAKING, self::REFUSE],
         'facts' => [self::UNREACHABLE],
         'close' => [self::UNREACHABLE],
     ];

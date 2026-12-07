@@ -33,6 +33,8 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::group([], __DIR__.'/../routes/uploads.php');
             // /robots.txt and /sitemap.xml: no session either.
             Route::group([], __DIR__.'/../routes/crawlers.php');
+            // Messages from the payment gateway: no session, no form token.
+            Route::group([], __DIR__.'/../routes/payments.php');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

@@ -9,7 +9,7 @@ use App\Payments\Exceptions\OutcomeUnknown;
 
 /**
  * Everything the shop asks of a payment provider (D-004, plan section 6):
- * four operations, in the shop's own words. Nothing outside an
+ * four operations (and the names it goes by), in the shop's own words. Nothing outside an
  * implementation knows a provider's names for things, and nothing shown to
  * Cornelia does either. Two implementations: Stripe's hosted checkout
  * (work package 8) and the fake one (App\Payments\Fake\FakeGateway).
@@ -52,6 +52,12 @@ interface PaymentGateway
      * and whoever asked keeps what is held and asks again later.
      */
     public function close(string $reference): CloseResult;
+
+    /**
+     * The name of the request header that carries a message's signature,
+     * for the one address messages arrive at to hand to readMessage().
+     */
+    public function signatureHeader(): string;
 
     /**
      * Check a message's signature on its raw bytes, before anything in it

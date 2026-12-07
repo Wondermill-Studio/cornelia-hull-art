@@ -69,6 +69,11 @@ final class FakeGateway implements PaymentGateway
         return Gateways::FAKE;
     }
 
+    public function signatureHeader(): string
+    {
+        return self::SIGNATURE_HEADER;
+    }
+
     public function openCheckout(CheckoutRequest $request): OpenedCheckout
     {
         $this->refuseInsideATransaction();
@@ -94,6 +99,10 @@ final class FakeGateway implements PaymentGateway
 
         if ($script === FakeGatewayControl::UNKNOWN_AFTER_MAKING) {
             throw new OutcomeUnknown('The fake gateway was told to lose its answer. A payment page exists.');
+        }
+
+        if ($script === FakeGatewayControl::STOP_AFTER_MAKING) {
+            throw new ProcessStopped('The application was told to stop here: a payment page exists that nothing has recorded.');
         }
 
         return new OpenedCheckout((string) $existing->reference, (string) $existing->url);

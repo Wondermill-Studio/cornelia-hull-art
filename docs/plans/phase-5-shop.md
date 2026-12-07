@@ -228,7 +228,9 @@ is written); the site begins closing at that time plus a margin.
 
 ### One way to change an order's payment state
 
-Webhook messages and reconciliation both end in the **same function**,
+Webhook messages and reconciliation both end in the **same code**
+(facts from the gateway; or the gateway's own word that a page is closed,
+or that it refused to make one, which come without facts),
 given the facts as the gateway states them (which checkout, its status,
 whether paid, the amount, the currency, any refunds). It:
 
@@ -264,9 +266,10 @@ what is left is that number less what is held or taken.
 - A message whose identifier is already stored is **not** skipped on
   that ground: if it has not been applied, it is applied now. Only one
   that is stored and applied is answered and left alone.
-- Messages may come twice or in any order; the function makes that
-  harmless. Where a message's own contents may be stale, the facts are
-  asked for afresh from the gateway before they are applied.
+- Messages may come twice or in any order. A message's own contents
+  are never applied: each one makes the site ask the gateway for the
+  facts as they stand now, and those are applied. A message whose facts
+  cannot be fetched waits and is tried again.
 
 ### Reconciliation
 

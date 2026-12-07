@@ -10,6 +10,7 @@ use App\Models\PrintOption;
 use App\Models\Subject;
 use App\Pages\PageBodyRenderer;
 use App\Photos\PhotoPublisher;
+use App\Shop\PrintStock;
 use App\Site\Views\ImageView;
 use App\Site\Views\LinkView;
 use App\Site\Views\PageView;
@@ -184,6 +185,10 @@ final class PublicPresenter
     public function detail(Artwork $piece): PieceDetail
     {
         $collection = $piece->category;
+        // What is left of a print size is its recorded stock less what
+        // buyers hold or have bought (App\Shop\PrintStock): the stock
+        // number itself is never counted down.
+        $reserved = PrintStock::reservedFor(array_values($piece->printOptions->pluck('id')->map(intval(...))->all()));
 
         return new PieceDetail(
             slug: (string) $piece->slug,
@@ -207,7 +212,7 @@ final class PublicPresenter
                 ->map(fn (PrintOption $print) => new PrintView(
                     label: trim($print->label),
                     price: self::showsPrices() ? self::money($print->price_cents) : null,
-                    soldOut: $print->stock === 0 ? true : null,
+                    soldOut: PrintStock::isSoldOut($print, $reserved) ? true : null,
                 ))
                 ->all()),
         );

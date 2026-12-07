@@ -70,14 +70,57 @@ return [
     |                  to arrive is not refused for asking too little.
     | close_margin_minutes: how long after that the site begins closing a
     |                  page it has not heard about (plan section 5).
+    | give_up_minutes: how long a checkout may stay "starting" (a payment
+    |                  page that may exist, unrecorded) before the
+    |                  reconciliation run takes the visitor to have given
+    |                  up: it then recovers the page and closes it. Until
+    |                  then her own retry is what recovers it.
+    | attention_after_minutes: how long after its closing time a checkout
+    |                  may stay unsettled (the gateway cannot be reached)
+    |                  before the order is brought to the studio's
+    |                  attention. Nothing is released on time alone.
     | country:         the one country orders are shipped to (D-164).
+    |
+    | An empty value counts as not set.
     |
     */
 
     'checkout' => [
-        'page_minutes' => (int) env('SHOP_CHECKOUT_PAGE_MINUTES', 31),
-        'close_margin_minutes' => (int) env('SHOP_CHECKOUT_CLOSE_MARGIN_MINUTES', 5),
+        'page_minutes' => max(1, (int) (env('SHOP_CHECKOUT_PAGE_MINUTES') ?: 31)),
+        'close_margin_minutes' => max(0, (int) (env('SHOP_CHECKOUT_CLOSE_MARGIN_MINUTES') ?: 5)),
+        'give_up_minutes' => max(1, (int) (env('SHOP_CHECKOUT_GIVE_UP_MINUTES') ?: 5)),
+        'attention_after_minutes' => max(1, (int) (env('SHOP_ATTENTION_AFTER_MINUTES') ?: 120)),
         'country' => 'US',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Messages from the gateway, and the reconciliation run
+    |--------------------------------------------------------------------------
+    |
+    | messages.per_minute: how many messages one network address may post
+    |                  in a minute to the address the gateway writes to.
+    | messages.max_bytes: a message longer than this is refused unread.
+    | reconcile.batch: how many messages, and how many checkouts of each
+    |                  kind, one run of `shop:reconcile` takes up; the
+    |                  rest wait for the next run, a minute later.
+    | reconcile.message_grace_seconds: a stored message this young is left
+    |                  to the request that is applying it.
+    | reconcile.slow_retry_minutes: how often a checkout is asked about
+    |                  once it has stayed unsettled past
+    |                  checkout.attention_after_minutes; until then, each run.
+    |
+    */
+
+    'messages' => [
+        'per_minute' => max(1, (int) (env('SHOP_MESSAGES_PER_MINUTE') ?: 300)),
+        'max_bytes' => 262144,
+    ],
+
+    'reconcile' => [
+        'batch' => 50,
+        'message_grace_seconds' => 30,
+        'slow_retry_minutes' => 15,
     ],
 
     /*

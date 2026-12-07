@@ -61,4 +61,40 @@ final class PrintStock
             ->whereIn('state', [ReservationState::Held->value, ReservationState::Taken->value])
             ->sum('quantity');
     }
+
+    /**
+     * How many of each of several print sizes are held or taken now, by
+     * the print size's number; a size with none is left out. For showing
+     * ("sold out"), never for deciding.
+     *
+     * @param  list<int>  $printOptionIds
+     * @return array<int, int>
+     */
+    public static function reservedFor(array $printOptionIds): array
+    {
+        if ($printOptionIds === []) {
+            return [];
+        }
+
+        return Reservation::query()
+            ->whereIn('print_option_id', $printOptionIds)
+            ->whereIn('state', [ReservationState::Held->value, ReservationState::Taken->value])
+            ->groupBy('print_option_id')
+            ->selectRaw('print_option_id, sum(quantity) as reserved')
+            ->toBase()->pluck('reserved', 'print_option_id')
+            ->map(fn (mixed $reserved): int => (int) $reserved)
+            ->all();
+    }
+
+    /**
+     * Whether none of a print size is left to show as on offer: its
+     * recorded stock, less what is held or taken, is used up. A size with
+     * no recorded stock never is.
+     *
+     * @param  array<int, int>  $reserved  From reservedFor().
+     */
+    public static function isSoldOut(PrintOption $option, array $reserved): bool
+    {
+        return $option->stock !== null && $option->stock - ($reserved[$option->id] ?? 0) <= 0;
+    }
 }

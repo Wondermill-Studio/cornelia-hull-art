@@ -12,9 +12,12 @@ use App\Enums\ActivityAction;
 use App\Enums\Availability;
 use App\Enums\ListingStatus;
 use App\Enums\PhotoState;
+use App\Enums\ReservationState;
 use App\Models\Artwork;
+use App\Models\OrderItem;
 use App\Models\Photograph;
 use App\Models\PrintOption;
+use App\Models\Reservation;
 use App\Models\Subject;
 use App\Photos\PhotoPresenter;
 use App\Photos\PhotoPublisher;
@@ -132,7 +135,7 @@ final class ArtworkForm extends RecordForm
     {
         $publish = $level === ValidationLevel::Publish;
         $photoIds = Photograph::withTrashed()->where('artwork_id', $record->id)->pluck('id')->map(intval(...))->all();
-        $printIds = PrintOption::query()->where('artwork_id', $record->id)->pluck('id')->map(intval(...))->all();
+        $printIds = PrintOption::query()->where('artwork_id', $record->id)->where('is_active', true)->pluck('id')->map(intval(...))->all();
         $belongs = fn (array $ids, string $message): Closure => function (string $attribute, mixed $value, Closure $fail) use ($ids, $message): void {
             if (! in_array((int) $value, $ids, true)) {
                 $fail($message);
@@ -165,7 +168,7 @@ final class ArtworkForm extends RecordForm
                 'max:'.self::DESCRIPTION_MARKUP_MAX,
                 new RichTextMaxLength(self::DESCRIPTION_MAX, 'Keep the description to :max characters or fewer.'),
             ],
-            'availability' => ['required', 'string', Rule::in($availability)],
+            'availability' => ['required', 'string', Rule::in($availability), $this->shopAllows($record)],
             'price' => [
                 'nullable',
                 ...($publish ? [
@@ -202,6 +205,32 @@ final class ArtworkForm extends RecordForm
             'prints.*.price' => ['required', 'string', 'max:20', $this->isPrice(...), $this->isNotFree(...)],
             'prints.*.stock' => ['nullable', 'string', 'max:10', $this->isStock(...)],
         ];
+    }
+
+    /**
+     * While the shop holds the original for a buyer, or has sold it, its
+     * availability is the shop's to say (App\Shop\PieceAvailability): on
+     * hold until the buyer's checkout is settled, Sold once it is paid.
+     * Changing it by hand then, to Sold or to anything else, is refused;
+     * every other field can still be edited.
+     */
+    private function shopAllows(Artwork $record): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+            if ($value === $record->availability->value) {
+                return;
+            }
+
+            $hold = Reservation::query()->where('artwork_id', $record->id)->live()->first();
+
+            if ($hold === null) {
+                return;
+            }
+
+            $fail($hold->state === ReservationState::Taken
+                ? 'This piece was sold through the shop, so it stays Sold.'
+                : 'A buyer is paying for this piece right now, so it is on hold. You can change this once their payment has gone through or their time has run out.');
+        };
     }
 
     public function messages(): array
@@ -358,7 +387,7 @@ final class ArtworkForm extends RecordForm
             'description' => $record->description ?? '',
             'availability' => $record->availability->value,
             'price' => self::dollars($record->price_cents),
-            'prints' => $record->printOptions()->get()
+            'prints' => $record->printOptions()->where('is_active', true)->get()
                 ->map(fn (PrintOption $option) => [
                     'id' => $option->id,
                     'label' => $option->label,
@@ -546,11 +575,20 @@ final class ArtworkForm extends RecordForm
      * Brings the piece's print options to the list: updates those it names,
      * adds new ones, removes the rest, in the order given.
      *
+     * A print size that an order names, or that a buyer holds at this
+     * moment, is never deleted: removed from the list, it is taken off
+     * sale (`is_active`) and its row is kept, so that the order and the
+     * hold still say what they are of, and what is held of it still
+     * counts. It is no longer listed here or offered on the site. The same
+     * size added again later is that row, put back on sale.
+     *
      * @param  list<mixed>  $rows
      */
     private function applyPrints(Artwork $record, array $rows): bool
     {
-        $existing = PrintOption::query()->where('artwork_id', $record->id)->lockForUpdate()->get()->keyBy('id');
+        $all = PrintOption::query()->where('artwork_id', $record->id)->lockForUpdate()->get()->keyBy('id');
+        $existing = $all->where('is_active', true);
+        $retired = $all->where('is_active', false);
         $rows = array_map(fn ($row) => (array) $row, $rows);
         $named = array_filter(array_map(fn (array $row) => is_numeric($row['id'] ?? null) ? (int) $row['id'] : null, $rows));
         $keep = [];
@@ -564,10 +602,13 @@ final class ArtworkForm extends RecordForm
 
             // A print the editor added has no number until it reloads, so
             // each save sends it without one: the stored print of the same
-            // size is that print, not a second one.
-            $option ??= $existing->first(fn (PrintOption $stored) => Str::lower($stored->label) === $label
+            // size is that print, not a second one. That holds too for a
+            // size that was taken off sale and is offered again.
+            $sameSize = fn (PrintOption $stored) => Str::lower($stored->label) === $label
                 && ! in_array($stored->id, $named, true)
-                && ! in_array($stored->id, $keep, true));
+                && ! in_array($stored->id, $keep, true);
+            $option ??= $existing->first($sameSize);
+            $option ??= $retired->first($sameSize);
             $option ??= new PrintOption(['artwork_id' => $record->id]);
 
             $option->forceFill([
@@ -575,6 +616,7 @@ final class ArtworkForm extends RecordForm
                 'price_cents' => (int) self::cents($row['price'] ?? null),
                 'stock' => ($stock = trim((string) ($row['stock'] ?? ''))) === '' ? null : (int) $stock,
                 'sort_order' => $position,
+                'is_active' => true,
             ]);
 
             if ($option->exists) {
@@ -587,7 +629,16 @@ final class ArtworkForm extends RecordForm
         $gone = $existing->keys()->diff($keep)->all();
 
         if ($gone !== []) {
-            PrintOption::query()->whereKey($gone)->delete();
+            // Read under the piece's lock, which a checkout takes before
+            // it holds one of its print sizes.
+            $ordered = [
+                ...Reservation::query()->whereIn('print_option_id', $gone)->distinct()->pluck('print_option_id')->all(),
+                ...OrderItem::query()->whereIn('print_option_id', $gone)->distinct()->pluck('print_option_id')->all(),
+            ];
+            $keptOffSale = array_values(array_intersect($gone, array_map(intval(...), $ordered)));
+
+            PrintOption::query()->whereKey($keptOffSale)->update(['is_active' => false]);
+            PrintOption::query()->whereKey(array_diff($gone, $keptOffSale))->delete();
             $changed = true;
         }
 
@@ -597,6 +648,17 @@ final class ArtworkForm extends RecordForm
             if ($option->exists && $option->isDirty('label')) {
                 PrintOption::query()->whereKey($option->id)->update(['label' => '~'.$option->id.'~'.Str::random(8)]);
             }
+        }
+
+        // So would a label that a size kept off sale still has. Its row
+        // gives the label up: an order keeps its own copy of the words.
+        // Compared as the unique index compares them.
+        $labels = array_map(fn (PrintOption $option): string => $option->label, $pending);
+        $offSale = PrintOption::query()->where('artwork_id', $record->id)->where('is_active', false)
+            ->whereNotIn('id', $keep)->whereIn('label', $labels)->pluck('id');
+
+        foreach ($offSale as $id) {
+            PrintOption::query()->whereKey($id)->update(['label' => '~'.$id.'~'.Str::random(8)]);
         }
 
         foreach ($pending as $option) {

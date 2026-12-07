@@ -180,7 +180,9 @@ Planned for later, in this order:
 1. **3D viewers** (`D-014`). A drag-to-rotate turntable built from a zip of
    timed carousel photos, and a GLB model viewer, one or more per listing,
    looking as real as possible.
-2. Auctions on originals: bids, reserve, end time, outbid emails.
+2. Auctions on originals: bids, reserve, end time, outbid emails. Intended,
+   and possibly the main way originals will be sold (`D-178`); the shop
+   keeps a piece's sales method apart from its availability for this.
 3. PayPal as a second payment gateway.
 4. Automated photogrammetry: an off-host worker that turns a zip into a GLB.
 5. Calculated and international shipping.

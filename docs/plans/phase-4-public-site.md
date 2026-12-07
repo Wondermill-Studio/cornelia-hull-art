@@ -137,3 +137,70 @@ something from them, the change is made in Phase 3.
 Public images are plain files served by the web server with long cache
 lifetimes; that it does so, and honours the `public/storage` link, is
 unverified (`hosting-verification.md`, rows 11, 12 and 15).
+
+## 10. The rest of Phase 4 (authorised 6 December, `D-136`)
+
+In this order, each a separate commit series:
+
+1. **Development data from the archive** (section 11). First, so that
+   everything after it is judged against real pieces.
+2. **Motion** (section 12): the shared vocabulary, page transitions, then
+   component and artwork motion.
+3. **Contact and inquiries:** the Contact page from stored content with a
+   form; "Ask about this piece" on artwork pages; inquiries stored and
+   listed in the studio with "handled"; spam protection without an outside
+   service (a hidden field, a minimum time, limits per address); mail
+   through the existing daily allowance. Made-to-order stays out; the
+   commission transition is defined as a preset and used when that page
+   exists.
+4. **Share images, titles and descriptions, sitemap.** The share image is
+   a published size of the piece's first photograph, never cropped by us.
+   The sitemap lists only what the publication boundary allows.
+
+## 11. Development data from the archive (`D-138`)
+
+A development-only command reads the archive's ledgers and photographs
+through a read-only mount and creates pieces through the same storage and
+conversion code as an upload.
+
+- The archive's location is given on the command line or in the
+  developer's own environment; no workstation path is committed.
+- Parsing the ledgers and mapping their fields is written as its own
+  classes, apart from the demonstration command, for Phase 6 to reuse.
+- Each record keeps the archive's permanent identifier. A repeat run adds
+  what is missing and leaves anything edited by hand alone.
+- What the archive states (identifier, title as proposed, category,
+  support) is kept apart from what is inferred for demonstration
+  (collection, subjects, descriptions of photographs, availability). The
+  private note of each piece says which is which. No date, size or price
+  is invented.
+- A dry run prints what would happen; `--remove` moves the records to the
+  trash and touches nothing else.
+- Refuses to run outside the local environment.
+
+## 12. Motion (`D-137`)
+
+Reviewed first: the scene-transition requirement in the brief, `D-047`,
+`D-050` (reduced motion) and the transition shown in the approved design
+canvas.
+
+- **Vocabulary:** durations, easings, distances, scale and perspective as
+  theme tokens; named presets built from them (`fade-rise`, `rise`,
+  `turn-left`, `turn-right`, `reveal`), each with an entering and a
+  leaving half and a reduced-motion form.
+- **Pages:** each public page names its entering and leaving preset, with
+  a default. The header, scenery and footer persist where the design
+  allows. Filter changes and ordinary data updates do not replay a page
+  transition.
+- **Technology:** chosen after measuring the candidates against the
+  installed versions; recorded in `docs/motion.md` with the reasons. One
+  mechanism per responsibility.
+- **Components:** dialogs, popovers, toasts, drawers, gallery filtering,
+  the view selector and zoom take their timing from the same tokens.
+  Radix behaviour is kept; nothing satisfactory is rewritten.
+- **Shown in the styleguide**, and tested for behaviour, not timing: back
+  and forward, rapid navigation, deep links, scroll and focus, reduced
+  motion, no lost form state.
+- **Not built:** an editor, stored definitions, a choreography engine,
+  per-piece settings. A piece could later name one of the presets; the
+  3D viewer would enter and leave through the same presets.

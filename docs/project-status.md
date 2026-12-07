@@ -31,7 +31,7 @@ branch of their own (`D-124`).
 | 1. Foundation         | Done and merged                                       |
 | 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`) |
 | 3. Studio and catalog | In progress; see below                                |
-| 4. Public site        | Not started                                           |
+| 4. Public site        | In progress; see below                                |
 | 5. Shop               | Not started                                           |
 | 6. Launch             | Not started                                           |
 | After launch          | Not started                                           |
@@ -42,8 +42,10 @@ On branch `phase-4-public-site`, made from the Phase 3 branch
 ([plan](plans/phase-4-public-site.md), `D-124`). Built: home, gallery with
 collection and subject filters, artwork pages with view selector and
 zoom, her pages, themed "not found", sample artwork command (`D-130` to
-`D-132`). Not started: contact and inquiries, scene transition, share
-images, sitemap.
+`D-132`). On 6 December the owner authorised the rest (`D-136`): contact and
+inquiries, the motion system and page transitions (`D-137`), share
+images, the sitemap, and development data drawn from the real archive
+(`D-138`). The work is planned in sections 10 to 12 of the plan.
 
 - **Verified:** a marker planted in every private field appears in no
   public response; each state of piece and photograph is shown or "not

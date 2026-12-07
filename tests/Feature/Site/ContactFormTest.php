@@ -26,6 +26,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Site\MakesPublicPieces;
+use Tests\Support\Site\WithoutBuiltFiles;
 use Tests\TestCase;
 
 /**
@@ -37,6 +38,7 @@ class ContactFormTest extends TestCase
 {
     use MakesPublicPieces;
     use RefreshDatabase;
+    use WithoutBuiltFiles;
 
     private const CONTACT_EMAIL = 'studio-inbox@example.test';
 
@@ -140,7 +142,7 @@ class ContactFormTest extends TestCase
         $html = (string) $this->actingAs($owner)->get('/contact')->assertOk()->getContent();
         $this->assertStringNotContainsString('Olive Owner-Unique', $html);
         $this->assertStringNotContainsString('olive-unique', $html);
-        $this->assertStringNotContainsString('/studio', $html);
+        $this->assertStringNotContainsString('/studio', $this->withoutBuiltFiles($html));
 
         $this->actingAs($owner)->post('/contact', [
             'name' => 'Vera Visitor', 'email' => 'vera@example.test', 'message' => 'Hello',
@@ -150,7 +152,7 @@ class ContactFormTest extends TestCase
         $html = (string) $this->actingAs($owner)->get('/contact')->assertOk()->getContent();
         $this->assertStringNotContainsString('Olive Owner-Unique', $html);
         $this->assertStringNotContainsString('olive-unique', $html);
-        $this->assertStringNotContainsString('/studio', $html);
+        $this->assertStringNotContainsString('/studio', $this->withoutBuiltFiles($html));
     }
 
     public function test_the_page_carries_a_stamp_that_the_form_accepts_after_a_moment(): void

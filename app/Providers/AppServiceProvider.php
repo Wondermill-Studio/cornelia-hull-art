@@ -5,12 +5,14 @@ namespace App\Providers;
 use App\Http\Middleware\ConfirmSubmissions;
 use App\Http\Middleware\StartSession;
 use App\Notifications\PasswordResetEmail;
+use App\Security\MailOnlyTo;
 use App\Support\SecurityConfiguration;
 use App\Support\SiteAddress;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Routing\Events\ResponsePrepared;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Date;
@@ -68,6 +70,11 @@ class AppServiceProvider extends ServiceProvider
 
         // "Forgot your password?" email in the studio's words.
         PasswordResetEmail::register();
+
+        // On a staging site, mail only to the addresses named in
+        // MAIL_ONLY_TO; without the setting it does nothing.
+        $this->app->singleton(MailOnlyTo::class);
+        Event::listen(MessageSending::class, [MailOnlyTo::class, 'handle']);
     }
 
     /**

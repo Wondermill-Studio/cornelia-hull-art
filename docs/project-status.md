@@ -61,7 +61,7 @@ except for the owner's observations of the host.
 | 11  | People                              | Built, independently reviewed, findings fixed (D-102 to D-104)                                                                                                                   |
 | 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101)                                                                                                                   |
 | 13  | Activity screen                     | Done, reviewed. Artwork entries link to their screen once package 7 exists                                                                                                       |
-| 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                                                                       |
+| 14  | Private staging                     | [Plan drafted](staging-plan.md), not approved; nothing deployed. The list of addresses staging may write to is built (`D-161`). Waits on package 0 and the owner's approval      |
 | 15  | Guide and usability exercise        | Guide written with pictures of made-up pieces ([docs/guide](guide/README.md), `D-156`); facilitator's sheet prepared. **The exercise itself has not been run**: it needs staging |
 
 ### Intermittent failures of the merged browser suite (7 December, `D-157`)
@@ -768,8 +768,9 @@ administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
 ## Next steps
 
 1. The owner runs the hosting checks.
-2. The staging plan, then private staging (package 14), once the host is
-   known and the owner approves.
+2. The [staging plan](staging-plan.md) is drafted; it is finished from
+   the checks' answers, then private staging (package 14) once the
+   owner approves.
 3. Cornelia's usability exercise on staging, from the prepared
    [sheet](guide/usability-exercise.md); then the fixes it calls for.
    Phase 3 is not accepted before it (`D-079`).

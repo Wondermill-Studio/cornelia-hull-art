@@ -113,6 +113,13 @@ return [
 
     'mail' => [
         'outsider_daily_limit' => (int) env('MAIL_OUTSIDER_DAILY_LIMIT', 40),
+
+        // The only addresses the site may write to, separated by commas,
+        // for a private staging site. Empty: no such list, and mail goes
+        // out as usual. Recipients not on it are taken off each email, and
+        // an email left with nobody is not sent. See
+        // App\Security\MailOnlyTo.
+        'only_to' => env('MAIL_ONLY_TO'),
     ],
 
 ];

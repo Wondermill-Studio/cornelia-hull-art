@@ -33,9 +33,17 @@ All four test commands take the same path (`containers/e2e/run.sh`):
 5. **Test.** Playwright runs in its container with output in a folder of
    its own (below).
 
-A whole run takes about three minutes. The instance stays up
+A whole run takes about seven minutes. The instance stays up
 afterwards, at `http://localhost:8100`, so its state can be inspected after
 a failure; `make up` and `make down` remove it.
+
+After a failure, read the instance's log before starting another run,
+which removes it: `podman logs cornelia-hull-art-e2e-app-1` (and
+`…-e2e-queue-1`). An exception in the application is a line with
+`e2e.ERROR` and its stack trace. The lines with `[200]:` are files the
+server sent by itself; a request the application answered is logged as
+`[METHOD] URI:` without its status, so a 500 shows only as its
+`e2e.ERROR` line.
 
 There is no longer a way to run the tests against the dev site or the Vite
 dev server, and `make e2e-build` is gone: every run uses compiled assets.
@@ -203,11 +211,18 @@ rule below exists because breaking it caused a real failure.
   (`.env.e2e`, `D-155`), because a spec with uploads repeated five times
   was refused by it. A refused upload shows as “This photo has not arrived
   yet”.
+- **A picture that has just been prepared.** When “Preparing…” goes, the
+  editor only then asks for the picture's file. Measuring the picture
+  before it has arrived finds no shape, and reloading or leaving the page
+  cancels the request, which `watchForProblems` reports. Wait until the
+  picture is drawn (`waitUntilPrepared()` in `pages-pictures.spec.ts`
+  does) before measuring it or leaving the page.
 - **Dragging a photo.** Use `dragPhoto()` in `artwork-support.ts`, not
   `locator.dragTo()`: the photo tiles are taller than half the window, so
   the target is usually out of view, and `dragTo` then drags nothing. The
   helper holds the photo at the window's edge until the page has scrolled,
-  as a person must.
+  as a person must. The page keeps moving while the photo is held: the
+  helper drops only where the target is at that moment.
 
 ## Continuous integration
 

@@ -81,13 +81,51 @@ async function addPicture(
     await expect(dialog).toHaveCount(0);
 }
 
-/** Every picture listed has arrived and has its sizes. */
+/**
+ * Every picture listed has arrived and has its sizes, and the editor has
+ * finished fetching them: each picture in the text is drawn from its file.
+ *
+ * The last part matters to what follows. The editor asks for a picture's
+ * file once its sizes are made, and for a moment after "Preparing…" has
+ * gone the element is there without its picture: measured then it has no
+ * shape of its own, and a reload then cancels the request, which
+ * watchForProblems rightly reports. Both happened in full runs.
+ */
 async function waitUntilPrepared(page: Page, count: number): Promise<void> {
     await expect(pictureRows(page)).toHaveCount(count, { timeout: 30_000 });
     await expect(page.locator('[data-slot="upload-tile"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="photo-preparing"]')).toHaveCount(0, {
         timeout: 60_000,
     });
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() => {
+                    const placed = Array.from(
+                        document.querySelectorAll(
+                            '[role="textbox"] [data-slot="rich-text-picture"]',
+                        ),
+                    );
+                    const loaded = (image: HTMLImageElement) =>
+                        image.complete && image.naturalWidth > 0;
+
+                    return (
+                        placed.every((figure) => {
+                            const image = figure.querySelector('img');
+
+                            return image !== null && loaded(image);
+                        }) &&
+                        Array.from(document.images)
+                            .filter((image) => image.loading !== 'lazy')
+                            .every((image) => image.complete)
+                    );
+                }),
+            {
+                message: 'the pictures in the text have loaded',
+                timeout: 30_000,
+            },
+        )
+        .toBe(true);
 }
 
 function figure(id: number): string {

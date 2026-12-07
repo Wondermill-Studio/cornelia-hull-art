@@ -3,6 +3,7 @@ import { KeyRound, Mail, Power, PowerOff, UserCog } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog, ItemListRow } from '@/components/studio';
+import { serverSpoke } from '@/hooks/use-flash-toast';
 import { PersonStateLabel } from '@/components/studio/people/person-state';
 import { RoleChoices } from '@/components/studio/people/role-choices';
 import { Button } from '@/components/ui/button';
@@ -68,10 +69,13 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
                     Object.values(errors)[0] ??
                         'That could not be done. Please try again.',
                 ),
-            onSuccess: () =>
-                sent.confirmed()
-                    ? toast.success(done)
-                    : onRefused(ACTION_NOT_CONFIRMED),
+            onSuccess: (page) => {
+                if (!sent.confirmed()) {
+                    onRefused(ACTION_NOT_CONFIRMED);
+                } else if (!serverSpoke(page)) {
+                    toast.success(done);
+                }
+            },
         });
 
     const reasons = Array.from(

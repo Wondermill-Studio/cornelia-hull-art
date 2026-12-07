@@ -4,6 +4,7 @@ import type { FormEvent, Ref } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Field } from '@/components/studio';
+import { serverSpoke } from '@/hooks/use-flash-toast';
 import { RoleChoices } from '@/components/studio/people/role-choices';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,16 +52,21 @@ export function InviteForm({ roles, nameRef }: Props) {
                 },
                 onFinish: () => setSending(false),
                 onError: setErrors,
-                onSuccess: () => {
+                onSuccess: (page) => {
                     if (!sent.confirmed()) {
                         toast.error(NOT_CONFIRMED);
 
                         return;
                     }
 
-                    toast.success(
-                        `The invitation is on its way to ${email.trim()}.`,
-                    );
+                    // On a test site that withholds the email, the server
+                    // says so instead (App\Support\MailNotSent).
+                    if (!serverSpoke(page)) {
+                        toast.success(
+                            `The invitation is on its way to ${email.trim()}.`,
+                        );
+                    }
+
                     setName('');
                     setEmail('');
                 },

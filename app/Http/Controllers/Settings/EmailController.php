@@ -6,6 +6,7 @@ use App\Actions\Account\EmailChange;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\EmailChangeRequest;
 use App\Models\User;
+use App\Support\MailNotSent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -29,6 +30,8 @@ class EmailController extends Controller
             'pendingEmail' => $user->pending_email,
             'pendingSince' => $user->pending_email_requested_at?->toIso8601String(),
             'linkMinutes' => EmailChange::LINK_MINUTES,
+            // On a test site that withholds the link (App\Security\MailOnlyTo).
+            'linkNotSent' => $user->pending_email !== null && MailNotSent::to($user->pending_email),
         ]);
     }
 
@@ -37,7 +40,13 @@ class EmailController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $emailChange->request($user, (string) $request->validated('email'));
+        $email = (string) $request->validated('email');
+
+        $emailChange->request($user, $email);
+
+        if (MailNotSent::say($email, __('Your email address stays as it is.'))) {
+            return to_route('account-email.show');
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('We have sent a link to your new email address. Open it to finish the change.')]);
 

@@ -3,7 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Enums\StudioPermission;
+use App\Enums\UserRole;
 use App\Models\User;
+use App\Security\MailOnlyTo;
 use App\Support\Themes;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -54,6 +56,8 @@ class HandleInertiaRequests extends Middleware
             // even when someone signed in to the studio is looking at it.
             'auth' => fn (): array => ApplySiteTheme::themeOf($request) !== null ? self::nobody() : $this->auth($request),
             'theme' => fn (): array => (ApplySiteTheme::themeOf($request) ?? app(Themes::class)->forRequest($request))->toInertia(),
+            // Never on a public page, for the same reason as `auth`.
+            'mailToListedOnly' => fn (): bool => ApplySiteTheme::themeOf($request) === null && $this->tellsOfMailList($request),
         ];
     }
 
@@ -67,6 +71,25 @@ class HandleInertiaRequests extends Middleware
     private static function nobody(): array
     {
         return ['user' => null];
+    }
+
+    /**
+     * Whether the studio's frame says that this site only sends email to
+     * listed addresses (App\Security\MailOnlyTo, for a private staging
+     * site): only with a list, and only to an owner or administrator, who
+     * are the ones who invite people. Who is on the list is never shared.
+     * Always shared, true or false: shared values outlive a request where
+     * the application does (tests, a long-running server), so one left out
+     * would keep the last person's answer.
+     */
+    private function tellsOfMailList(Request $request): bool
+    {
+        $user = $request->user();
+
+        return $user instanceof User
+            && ! $user->isDisabled()
+            && in_array($user->studioRole(), [UserRole::Owner, UserRole::Administrator], true)
+            && app(MailOnlyTo::class)->isOn();
     }
 
     /**

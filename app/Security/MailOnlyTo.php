@@ -47,14 +47,11 @@ final class MailOnlyTo
      */
     public function handle(MessageSending $event): ?bool
     {
-        $setting = config('site.mail.only_to');
-        $setting = is_scalar($setting) ? (string) $setting : '';
-
-        if (trim($setting) === '') {
+        if (! $this->isOn()) {
             return null;
         }
 
-        $allowed = $this->allowed($setting);
+        $allowed = $this->allowed(self::setting());
         $message = $event->message;
         $kept = 0;
         $removed = 0;
@@ -93,6 +90,33 @@ final class MailOnlyTo
         );
 
         return $kept === 0 ? false : null;
+    }
+
+    /**
+     * Whether there is a list at all. Says nothing of who is on it.
+     */
+    public function isOn(): bool
+    {
+        return trim(self::setting()) !== '';
+    }
+
+    /**
+     * Whether an email to this address alone would be sent: always without
+     * a list; with one, only if the address is on it. The same reading of
+     * the list as handle(), so what a screen says beforehand is what the
+     * mailer does afterwards, queued or not.
+     */
+    public function allows(string $address): bool
+    {
+        return ! $this->isOn()
+            || isset($this->allowed(self::setting())[self::normalise($address)]);
+    }
+
+    private static function setting(): string
+    {
+        $setting = config('site.mail.only_to');
+
+        return is_scalar($setting) ? (string) $setting : '';
     }
 
     /**

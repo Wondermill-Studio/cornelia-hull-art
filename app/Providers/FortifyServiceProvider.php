@@ -19,6 +19,7 @@ use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorQrCodeController;
 use App\Http\Controllers\Auth\TwoFactorSecretKeyController;
 use App\Http\Responses\PasswordResetFailure;
+use App\Http\Responses\VerificationLinkSent;
 use App\Models\User;
 use App\Security\SignInLimits;
 use Illuminate\Auth\EloquentUserProvider;
@@ -38,6 +39,7 @@ use Laravel\Fortify\Actions\EnableTwoFactorAuthentication as FortifyEnableTwoFac
 use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes as FortifyGenerateNewRecoveryCodes;
 use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
+use Laravel\Fortify\Contracts\EmailVerificationNotificationSentResponse;
 use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
 use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Features;
@@ -68,6 +70,7 @@ class FortifyServiceProvider extends ServiceProvider
         // A refused password reset goes back to the reset page explicitly
         // (its address is kept out of the session).
         $this->app->bind(FailedPasswordResetResponse::class, PasswordResetFailure::class);
+        $this->app->bind(EmailVerificationNotificationSentResponse::class, VerificationLinkSent::class);
     }
 
     /**

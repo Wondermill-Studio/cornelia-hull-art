@@ -77,6 +77,19 @@ export default function Profile({
                                         </Link>
                                     </p>
 
+                                    {status ===
+                                        'verification-link-not-sent' && (
+                                        <p
+                                            role="status"
+                                            className="font-medium"
+                                        >
+                                            This is a test site that only sends
+                                            email to listed addresses, so the
+                                            email to {auth.user.email} was not
+                                            sent.
+                                        </p>
+                                    )}
+
                                     {status === 'verification-link-sent' && (
                                         <p
                                             role="status"

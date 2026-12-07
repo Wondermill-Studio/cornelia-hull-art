@@ -29,7 +29,7 @@ import {
  * targets.
  */
 export default function StudioLayout({ children }: { children: ReactNode }) {
-    const { auth, name } = usePage().props;
+    const { auth, name, mailToListedOnly } = usePage().props;
     const [menuOpen, setMenuOpen] = useState(false);
 
     // Close the phone menu once a link in it has been followed.
@@ -119,6 +119,19 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
                         )}
                     </p>
                 </header>
+
+                {/* Only on a test site with a list of the addresses it may
+                    write to, and only for an owner or administrator
+                    (HandleInertiaRequests). */}
+                {mailToListedOnly && (
+                    <p
+                        data-test="mail-to-listed-only"
+                        className="border-b border-border bg-muted px-4 py-2 text-sm text-muted-foreground sm:px-6 lg:px-10"
+                    >
+                        This is a test site. It only sends email to listed
+                        addresses.
+                    </p>
+                )}
 
                 <main
                     id="main"

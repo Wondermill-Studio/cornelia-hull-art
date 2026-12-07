@@ -1,8 +1,10 @@
+import type { Page } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog, ItemListRow } from '@/components/studio';
 import { PEOPLE_ERROR_BAG } from '@/components/studio/people/person-item';
+import { serverSpoke } from '@/hooks/use-flash-toast';
 import { PersonStateLabel } from '@/components/studio/people/person-state';
 import { Button } from '@/components/ui/button';
 import { friendlyDateInSentence } from '@/lib/friendly-date';
@@ -33,10 +35,13 @@ export function InvitationItem({ invitation, busy, onBusy, onRefused }: Props) {
                 Object.values(errors)[0] ??
                     'That could not be done. Please try again.',
             ),
-        onSuccess: () =>
-            sent.confirmed()
-                ? toast.success(done)
-                : onRefused(ACTION_NOT_CONFIRMED),
+        onSuccess: (page: Page) => {
+            if (!sent.confirmed()) {
+                onRefused(ACTION_NOT_CONFIRMED);
+            } else if (!serverSpoke(page)) {
+                toast.success(done);
+            }
+        },
     });
 
     const reasons = Array.from(

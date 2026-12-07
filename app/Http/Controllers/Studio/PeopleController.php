@@ -12,6 +12,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Invitation;
 use App\Models\SetUpLink;
 use App\Models\User;
+use App\Support\MailNotSent;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response as Decision;
@@ -35,6 +36,10 @@ use Inertia\Response;
  * worked out from the same policy, so it offers nothing the server would
  * refuse; a refusal (someone else changed things meanwhile) comes back as a
  * message in words, and nothing changes.
+ *
+ * The screen says what was done itself (person-item.tsx), including "emailed".
+ * On a test site that withholds the email (App\Security\MailOnlyTo), the
+ * answer carries other words, which the screen shows instead (MailNotSent).
  *
  * "Last signed in" is not shown: nothing records it, and nothing is added
  * just to show it.
@@ -96,12 +101,20 @@ class PeopleController extends Controller
 
     public function resetTwoFactor(Request $request, User $person, ResetTwoFactor $reset): RedirectResponse
     {
-        return $this->act($request, $person, fn (User $actor) => $reset($actor, $person));
+        return $this->act($request, $person, function (User $actor) use ($reset, $person): void {
+            $target = $reset($actor, $person);
+
+            MailNotSent::say($target->email, __(':name’s second step is reset.', ['name' => $target->name]));
+        });
     }
 
     public function sendSetUpLink(Request $request, User $person, SendSetUpLink $send): RedirectResponse
     {
-        return $this->act($request, $person, fn (User $actor) => $send($actor, $person));
+        return $this->act($request, $person, function (User $actor) use ($send, $person): void {
+            $target = $send($actor, $person);
+
+            MailNotSent::say($target->email, __('A new set-up link was made for :name, and any earlier link no longer works.', ['name' => $target->name]));
+        });
     }
 
     /**

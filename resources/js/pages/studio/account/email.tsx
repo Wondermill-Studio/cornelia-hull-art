@@ -18,6 +18,8 @@ type Props = {
     pendingEmail: string | null;
     pendingSince: string | null;
     linkMinutes: number;
+    /** A test site withheld the link to the pending address. */
+    linkNotSent: boolean;
 };
 
 /** "today at 3:42 pm", "28 November 2026 at 4:10 pm". */
@@ -36,6 +38,7 @@ export default function Email({
     pendingEmail,
     pendingSince,
     linkMinutes,
+    linkNotSent,
 }: Props) {
     const [cancelling, setCancelling] = useState(false);
     // A new id for each request (lib/submission.ts).
@@ -62,12 +65,23 @@ export default function Email({
                     data-test="pending-email"
                     className="mb-8 space-y-4 rounded-xl border border-border bg-muted px-5 py-4"
                 >
-                    <p className="text-base">
-                        We sent a link to <strong>{pendingEmail}</strong>
-                        {pendingSince && ` ${sentAt(pendingSince)}`}. Open it
-                        within {linkMinutes} minutes, while signed in here, to
-                        start signing in with that address.
-                    </p>
+                    {linkNotSent ? (
+                        <p className="text-base" data-test="link-not-sent">
+                            You asked to change to{' '}
+                            <strong>{pendingEmail}</strong>
+                            {pendingSince && ` ${sentAt(pendingSince)}`}. This
+                            is a test site that only sends email to listed
+                            addresses, so the link was not sent to that address.
+                            Your email address stays as it is.
+                        </p>
+                    ) : (
+                        <p className="text-base">
+                            We sent a link to <strong>{pendingEmail}</strong>
+                            {pendingSince && ` ${sentAt(pendingSince)}`}. Open
+                            it within {linkMinutes} minutes, while signed in
+                            here, to start signing in with that address.
+                        </p>
+                    )}
                     <div className="flex flex-wrap gap-3">
                         <Form
                             {...EmailController.store.form()}

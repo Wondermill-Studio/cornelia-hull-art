@@ -101,11 +101,50 @@ How it behaves:
 - Only an empty value, or one of nothing but spaces, turns it off.
 - An email it withholds has already been counted in the daily ceilings,
   so with the list the ceilings can be reached sooner, never later.
-- The person who asked for the email is not told it was withheld: the
-  studio says "invitation sent" as usual. On staging, look in the log.
+- A signed-in person who asks for an email that is withheld is told so
+  (see "What the person sees" below). The studio never says "sent" for an
+  email the list held back.
 - The application does not refuse to start without the list, because it
   cannot tell staging from production (both run as `production`). That
   the list is set on staging is checked by hand in section 8.
+
+What the person sees (`App\Support\MailNotSent`, with tests). The studio
+asks the list beforehand whether it would let the address through, so the
+answer is the same whether the email is sent at once or by the queue.
+
+- Owners and administrators see one quiet line at the top of every studio
+  screen while the list is set: "This is a test site. It only sends email
+  to listed addresses." Editors and visitors do not see it. Who is on the
+  list is shown to nobody.
+- When the address is not on the list, the confirmation says what was done
+  all the same, then: "This is a test site that only sends email to listed
+  addresses, so the email to (the address) was not sent." This replaces
+  the usual words in these places:
+    - People, inviting someone: the invitation is in the list of people
+      invited.
+    - People, "Send again": the invitation has a new link and the earlier
+      one no longer works.
+    - People, "Send a new set-up link" (owner): the link was made and any
+      earlier one no longer works.
+    - People, "Reset second step" (owner): the second step is reset.
+    - My account, "Change email address": the address stays as it is. The
+      note about the waiting change says the link was not sent, in place
+      of "We sent a link to".
+    - "Send the confirmation email again", for an address not yet
+      confirmed. No account is made unconfirmed today, so this is not
+      expected to be seen.
+- When the address is on the list, and whenever the list is not set, every
+  message is what it is in production.
+- The signed-out screens do not change: "Forgot your password?" and a
+  paused sign-in answer exactly as in production, listed or not, because
+  they must say nothing about which addresses have accounts. Whether such
+  an email went out is in the log only.
+- Not covered: the activity log still records "a set-up link was emailed"
+  for a set-up link or reset whose email was withheld, and the sentence
+  under "Confirm your email address" still says a link was emailed. A
+  notice the studio sends unasked (to the old address after an email
+  change, to the current address when a change is asked for) is withheld
+  without a message, since no screen says it was sent.
 
 ## 5. Real photographs
 
@@ -162,7 +201,9 @@ hosting-verification.md under "Observed".
 - `robots.txt` turns every crawler away.
 - `MAIL_ONLY_TO` is set. An invitation and a password reset arrive at an
   address on the list; mail to any other address is not sent, and the
-  log says so without the address.
+  log says so without the address. An owner sees the line about listed
+  addresses at the top of the studio, and inviting an address that is not
+  on the list says the email was not sent.
 - A 25 MB photograph and a 60-megapixel sample are added and their sizes
   made within the limits; the untouched original is on the private disk
   and has no public address.

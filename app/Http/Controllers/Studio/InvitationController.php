@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Security\SignInLimits;
+use App\Support\MailNotSent;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +23,10 @@ use Illuminate\Validation\ValidationException;
  * "Accounts"). Same route protections as the rest of People. Who may invite
  * whom is decided by UserPolicy inside the actions, under the people lock; a
  * refusal comes back as words beside the form or the row.
+ *
+ * The screen says "sent" itself (invite-form.tsx, invitation-item.tsx). On a
+ * test site that withholds the email (App\Security\MailOnlyTo), the answer
+ * carries other words, which the screen shows instead (MailNotSent).
  */
 class InvitationController extends Controller
 {
@@ -53,7 +58,9 @@ class InvitationController extends Controller
 
         $actor = $this->actor($request);
 
-        $this->refusalsAsWords('role', fn () => $invite($actor, $data['name'], $data['email'], UserRole::from($data['role'])));
+        $invitation = $this->refusalsAsWords('role', fn () => $invite($actor, $data['name'], $data['email'], UserRole::from($data['role'])));
+
+        MailNotSent::say($invitation->email, __('The invitation to :name is in the list of people invited.', ['name' => $invitation->name]));
 
         return back();
     }
@@ -62,7 +69,9 @@ class InvitationController extends Controller
     {
         $actor = $this->actor($request);
 
-        $this->refusalsAsWords('invitation', fn () => $resend($actor, $invitation));
+        $invitation = $this->refusalsAsWords('invitation', fn () => $resend($actor, $invitation));
+
+        MailNotSent::say($invitation->email, __('The invitation to :name has a new link, and the earlier link no longer works.', ['name' => $invitation->name]));
 
         return back();
     }
@@ -76,10 +85,16 @@ class InvitationController extends Controller
         return back();
     }
 
-    private function refusalsAsWords(string $field, Closure $action): void
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $action
+     * @return T
+     */
+    private function refusalsAsWords(string $field, Closure $action): mixed
     {
         try {
-            $action();
+            return $action();
         } catch (AuthorizationException $refused) {
             throw ValidationException::withMessages([$field => [$refused->getMessage()]]);
         }

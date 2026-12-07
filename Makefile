@@ -15,7 +15,7 @@ E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
 E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix test-db types build ci browser-image e2e e2e-gate screenshots hooks
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog test lint fix test-db types build ci browser-image e2e e2e-gate screenshots hooks
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -66,6 +66,14 @@ fresh: ## Drop everything, re-migrate and seed (dev data is lost)
 
 tinker: ## Open Laravel Tinker in the app container
 	$(EXEC) php artisan tinker
+
+# The archive is outside the project, so the running containers cannot see
+# it. One short-lived container gets it as /archive, read-only, for this one
+# command; nothing about `make up` changes. See docs/development.md.
+demo-catalog: ## Fill the local site from the artwork archive, read-only (ARTWORK_ARCHIVE=/path ARGS="--dry-run")
+	@[ -n "$(ARTWORK_ARCHIVE)" ] || { echo 'Say where the archive is: ARTWORK_ARCHIVE=/path/to/archive make demo-catalog ARGS="--dry-run"'; exit 1; }
+	@[ -d "$(ARTWORK_ARCHIVE)/Catalog" ] || { echo "ARTWORK_ARCHIVE has no Catalog folder with the ledgers in it."; exit 1; }
+	@$(DC) run --rm --no-deps -T -e DEV_ROLE=one-off -v "$(ARTWORK_ARCHIVE):/archive:ro" app php artisan demo:catalog --archive=/archive $(ARGS)
 
 test-db: ## Create the separate test database if missing (safe to repeat)
 	@$(DC) exec -T db sh -c 'mariadb -uroot -p"$$MARIADB_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS cornelia_test; GRANT ALL PRIVILEGES ON cornelia_test.* TO \"$$MARIADB_USER\"@\"%\";"'

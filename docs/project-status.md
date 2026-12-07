@@ -46,6 +46,10 @@ zoom, her pages, themed "not found", sample artwork command (`D-130` to
 inquiries, the motion system and page transitions (`D-137`), share
 images, the sitemap, and development data drawn from the real archive
 (`D-138`). The work is planned in sections 10 to 12 of the plan.
+Built since: `demo:catalog` (`D-139`), run for real on the owner's
+machine with 36 pieces and 78 photographs; a repeat run changed nothing.
+Its `--all`, `--remove` and `--restore` are tested on a made-up archive
+only.
 
 - **Verified:** a marker planted in every private field appears in no
   public response; each state of piece and photograph is shown or "not

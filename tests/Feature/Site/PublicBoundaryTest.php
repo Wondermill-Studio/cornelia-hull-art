@@ -675,7 +675,9 @@ class PublicBoundaryTest extends TestCase
     public function test_public_images_are_addresses_on_the_public_disk_only(): void
     {
         $piece = $this->publicPiece(photos: 2);
-        $body = (string) $this->get('/artwork/'.$piece->slug)->getContent();
+        // The page data is JSON with escaped slashes; only the dev server's
+        // server rendering adds plain addresses, and CI has none.
+        $body = str_replace('\\/', '/', (string) $this->get('/artwork/'.$piece->slug)->assertOk()->getContent());
 
         foreach (Photograph::query()->where('artwork_id', $piece->id)->get() as $photo) {
             $this->assertStringContainsString('/storage/photos/'.$photo->public_token.'/full.webp', $body);

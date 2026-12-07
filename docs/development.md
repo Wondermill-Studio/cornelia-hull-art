@@ -203,17 +203,97 @@ It is not part of `make seed`, refuses to run in production and touches
 only the pieces it made. `SITE_SHOW_PRICES=true` shows prices on the
 public site; they are hidden by default (`D-131`).
 
+### Real artwork for local evaluation
+
+To judge the public site with real work in it, one command fills your
+local copy from the artwork archive (`D-138`). The archive is outside the
+project and is never written to: it is mounted **read-only** into one
+short-lived container for the length of the command. `make up` is not
+changed, and nothing about the host's mounts is.
+
+```sh
+# Give the folder that holds Catalog, Production-Ready and the rest.
+ARTWORK_ARCHIVE=/path/to/archive make demo-catalog ARGS="--dry-run"   # says what would happen, writes nothing
+ARTWORK_ARCHIVE=/path/to/archive make demo-catalog                    # about 36 pieces, spread across collections and shapes
+ARTWORK_ARCHIVE=/path/to/archive make demo-catalog ARGS="--limit=60"  # more; or --all for every piece with a photograph
+```
+
+`ARTWORK_ARCHIVE` may also be set in your own shell profile. It is never
+written into the repository. To take the pieces away again, or bring them
+back, no archive is needed:
+
+```sh
+make shell
+php artisan demo:catalog --remove    # moves them to the trash; nothing is deleted
+php artisan demo:catalog --restore   # brings them back from the trash
+```
+
+| Option        | Does                                                                |
+| ------------- | ------------------------------------------------------------------- |
+| `--dry-run`   | Reads the ledgers and checks the files; writes nothing              |
+| `--limit=N`   | How many pieces (36 unless given)                                   |
+| `--all`       | Every piece that has a photograph, group photographs included       |
+| `--photos=N`  | The most photographs taken for one piece (4 unless given)           |
+| `--remove`    | Moves the pieces this command made to the trash, and nothing else   |
+| `--restore`   | Brings those pieces back from the trash                             |
+| `--archive=…` | Where the archive is inside the container; `make` sets it for you   |
+| `-v`          | Also lists identifiers, and the tags and categories with no mapping |
+
+What to know:
+
+- **It runs only where `APP_ENV` is `local`.** It is not part of
+  `make seed` and refuses on staging and production.
+- **Photographs take the same road as an upload.** Each file is checked
+  against the upload limits and against the checksum in the archive's
+  ledger, stored as a source, converted, and made public when its piece
+  is. A file that fails a check is skipped and counted, not fatal.
+  Archived duplicates, superseded shots, layered editing files and
+  supporting assets are never taken.
+- **Running it again is safe.** Each piece keeps the archive's permanent
+  identifier (`archive-demo:ART-…`, and `archive-demo:ART-…/IMG-…` on
+  each photograph). A repeat run adds what is missing and leaves every
+  existing piece exactly as it is, including anything changed in the
+  studio. A piece in the trash stays there.
+- **From the archive's ledger:** the identifier, the title (most are
+  proposals not yet confirmed by the artist), the category, and support
+  or medium where the ledger states one without a doubt attached.
+- **Inferred for demonstration, not confirmed:** the collection (from the
+  category) and the subjects (from a short table of tags), both the
+  steward's mapping; photograph labels and descriptions, made from the
+  title and the ledger's name for the view; that the piece is on the
+  site, not for sale, and that three are featured. Each piece's private
+  note lists which is which. No date, size, price or description of the
+  work is invented.
+- **Nothing is committed.** The pieces live in your local database and the
+  files under `storage/`, which git ignores. The tests use a made-up
+  archive painted in code. The reading of the ledgers and the mapping
+  tables are in `app/Catalog/Archive`, kept apart from this command for
+  the real import in Phase 6, which will bring everything as drafts.
+
 ### What works and what does not yet
 
-Usable now: signing in with a password and a code, a trusted device or a
-passkey; pages with rich text, autosave for drafts and explicit Save for
-published pages; site settings and subjects; people and invitations; the
-activity list; My account.
+Usable now, locally:
 
-Not built yet, waiting on the hosting checks: adding or editing artwork
-(the Artwork screen is an empty list and "Add a piece" leads nowhere),
-photographs, pictures inside pages, prints. The public site still shows
-the Phase 2 sample pages; it does not yet read pieces from the studio.
+- **Signing in** with a password and a code, a trusted device or a
+  passkey; people and invitations; the activity list; My account.
+- **Artwork in the studio:** the list, the editor and the guided "Add a
+  piece"; photographs (upload, order, labels, descriptions, replace,
+  remove and restore); print sizes; publish, hide, trash and restore.
+- **Pages** with rich text and pictures, autosave for drafts and explicit
+  Save for published pages; site settings and subjects.
+- **The public site:** home, the gallery with collection and subject
+  filters, artwork pages with the view selector and zoom, her pages, and
+  a themed "not found". It shows only published pieces from the studio.
+
+Not built yet: contact and inquiries, page transitions, share images and
+the sitemap (the rest of Phase 4); the shop, orders and made-to-order
+(Phase 5). Prices stay hidden on the public site until the shop exists
+(`D-131`).
+
+Not verified on the host: the photo pipeline's limits and anything else
+in [hosting-verification.md](hosting-verification.md). Everything above
+was built and checked in the dev stack only.
+[project-status.md](project-status.md) has the detail.
 
 ## Checks
 

@@ -67,9 +67,12 @@ return [
     | Editable content defaults
     |--------------------------------------------------------------------------
     |
-    | Owner-editable values not built yet. The theme and the home headline are
-    | not here: the theme is `default_theme` above and the headline belongs
-    | to each theme. Stored values in the `settings` table override these.
+    | Owner-editable values not built yet, and what two of the shop's
+    | settings are until one is stored (App\Enums\SettingKey): the shop is
+    | off, and the flat shipping rate for an order is nothing. The theme and
+    | the home headline are not here: the theme is `default_theme` above and
+    | the headline belongs to each theme. Stored values in the `settings`
+    | table override these.
     |
     */
 
@@ -80,7 +83,7 @@ return [
         'about_blurb' => null,
         'contact_email' => null,
         'shipping_flat_cents' => 0,
-        'shop_enabled' => true,
+        'shop_enabled' => false,
     ],
 
     /*

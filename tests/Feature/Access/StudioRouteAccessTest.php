@@ -56,6 +56,7 @@ class StudioRouteAccessTest extends TestCase
         'manage-people' => ['owner', 'administrator'],
         'view-activity' => ['owner', 'administrator'],
         'manage-inquiries' => ['owner', 'administrator'],
+        'manage-orders' => ['owner', 'administrator'],
     ];
 
     /**

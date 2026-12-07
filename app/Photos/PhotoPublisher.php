@@ -2,7 +2,6 @@
 
 namespace App\Photos;
 
-use App\Models\Artwork;
 use App\Models\Contracts\HasPhotographs;
 use App\Models\Page;
 use App\Models\Photograph;
@@ -79,15 +78,13 @@ final class PhotoPublisher
             return;
         }
 
-        $isArtwork = $owner instanceof Artwork;
         $id = (int) $owner->getKey();
 
-        DB::afterCommit(fn () => self::safely(function () use ($isArtwork, $id): void {
-            $fresh = $isArtwork
-                ? Artwork::withTrashed()->whereKey($id)->first()
-                : Page::withTrashed()->whereKey($id)->first();
+        DB::afterCommit(fn () => self::safely(function () use ($owner, $id): void {
+            // Read again, trashed or not, as it stands once committed.
+            $fresh = $owner->newQueryWithoutScopes()->whereKey($id)->first();
 
-            if ($fresh !== null) {
+            if ($fresh instanceof HasPhotographs) {
                 app(self::class)->syncOwner($fresh);
             }
         }));
@@ -150,7 +147,7 @@ final class PhotoPublisher
 
     public function syncOwner(Model&HasPhotographs $owner): void
     {
-        $column = $owner instanceof Artwork ? 'artwork_id' : 'page_id';
+        $column = Photograph::ownerColumn($owner);
 
         foreach (Photograph::withTrashed()->where($column, $owner->getKey())->pluck('id') as $id) {
             $this->syncId((int) $id);

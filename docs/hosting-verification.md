@@ -134,6 +134,13 @@ To be run when the account can be reached; each has an acceptable answer.
    person's session is saved, and a save of a piece or page can fail
    (500, nothing saved, sent again by the editor) when the queue finishes
    one of its photographs at the same moment.
+   1a. **Database, for the shop (`D-165`, `D-181`). Required before live
+   commerce.** The server must support stored generated columns under a
+   unique index, enforce CHECK constraints, and have the `utf8mb4_bin`
+   collation; and a second buyer of the same original must be made to
+   wait and then be refused. The queries of
+   `tests/Feature/Shop/OneBuyerAtATimeTest.php` are the ones to run
+   there. Verified only on MariaDB 11.8 in development.
 2. **Lock store.** The cache store must be the database (or Redis or
    Memcached) and the `cache_locks` table must exist. Take a lock in one
    process and try it in a second: the second must be refused.

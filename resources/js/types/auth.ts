@@ -24,6 +24,7 @@ export type StudioPermissions = {
     managePeople: boolean;
     viewActivity: boolean;
     manageInquiries: boolean;
+    manageOrders: boolean;
 };
 
 export type Auth = {

@@ -19,6 +19,9 @@ enum StudioPermission: string
     case ManagePeople = 'manage-people';
     case ViewActivity = 'view-activity';
     case ManageInquiries = 'manage-inquiries';
+    // Orders, and the requests and quotes that lead to them: everything
+    // that holds a buyer's details (D-164). Series are artwork.
+    case ManageOrders = 'manage-orders';
 
     /**
      * The key the front end receives this permission under.
@@ -33,6 +36,7 @@ enum StudioPermission: string
             self::ManagePeople => 'managePeople',
             self::ViewActivity => 'viewActivity',
             self::ManageInquiries => 'manageInquiries',
+            self::ManageOrders => 'manageOrders',
         };
     }
 
@@ -46,6 +50,7 @@ enum StudioPermission: string
             self::ManagePeople => 'People',
             self::ViewActivity => 'Activity',
             self::ManageInquiries => 'Messages from visitors',
+            self::ManageOrders => 'Orders, requests and quotes',
         };
     }
 }

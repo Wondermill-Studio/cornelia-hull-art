@@ -68,7 +68,7 @@ class SiteSettingsTest extends TestCase
     {
         $settings = new SiteSettings;
 
-        foreach ([fn () => $settings->get('shipping_flat_cents'), fn () => $settings->set('shop_enabled', '1'), fn () => $settings->setMany(['theme' => 'x', 'nope' => 'y'])] as $attempt) {
+        foreach ([fn () => $settings->get('tagline'), fn () => $settings->set('about_quote', 'x'), fn () => $settings->setMany(['theme' => 'x', 'nope' => 'y'])] as $attempt) {
             try {
                 $attempt();
                 $this->fail('An unknown key was accepted.');

@@ -246,8 +246,10 @@ whether paid, the amount, the currency, any refunds). It:
    tells the studio. Nothing is marked paid and nothing is released on
    facts that do not add up.
 
-Paying takes the reservations (held → taken), marks the original Sold
-and counts the prints, in the same transaction as the order's change.
+Paying takes the reservations (held → taken) and marks the original
+Sold, in the same transaction as the order's change. A print size's
+stock number is how many were put on sale and is never counted down:
+what is left is that number less what is held or taken.
 
 ### The webhook
 
@@ -307,8 +309,8 @@ send a message twice, send messages out of order, pay after the page
 should have closed, state a wrong amount. It is the default wherever no
 key is set and cannot be chosen in production.
 
-Stripe's library for PHP is the one new dependency, used to sign,
-verify and call correctly. Keys live in Doppler only.
+Stripe's library for PHP (a dependency since Phase 1, unused until now)
+is used to sign, verify and call correctly; nothing new is added. Keys live in Doppler only.
 
 ## 7. Integrity cases
 

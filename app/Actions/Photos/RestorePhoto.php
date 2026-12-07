@@ -32,7 +32,7 @@ final class RestorePhoto
             throw new PhotoActionRefused('not_removed');
         }
 
-        $column = $owner->photoOwnerKind() === 'artwork' ? 'artwork_id' : 'page_id';
+        $column = Photograph::ownerColumn($owner);
         $last = Photograph::query()->where($column, $owner->getKey())->max('position');
 
         $fresh->restore();

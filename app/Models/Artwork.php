@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\CleanRichText;
 use App\Enums\Availability;
 use App\Enums\ListingStatus;
+use App\Enums\SalesMethod;
 use App\Enums\StudioPermission;
 use App\Models\Concerns\HasLockVersion;
 use App\Models\Concerns\HasPhotographs;
@@ -45,6 +46,7 @@ use LogicException;
  * @property string|null $description Rich text, cleaned on write.
  * @property ListingStatus $status
  * @property Availability $availability
+ * @property SalesMethod $sales_method How it is offered, apart from whether it can be had (D-178).
  * @property string|null $year
  * @property string|null $medium
  * @property string|null $support
@@ -66,7 +68,7 @@ use LogicException;
  * @property-read Collection<int, Photograph> $photographs Not removed, in order.
  */
 #[Fillable([
-    'category_id', 'title', 'summary', 'description', 'availability', 'year', 'medium',
+    'category_id', 'title', 'summary', 'description', 'availability', 'sales_method', 'year', 'medium',
     'support', 'dimensions', 'price_cents', 'is_featured', 'sort_order', 'private_note',
 ])]
 #[Hidden(['private_note'])]
@@ -82,6 +84,7 @@ class Artwork extends Model implements PhotoOwner
         'title' => '',
         'status' => 'draft',
         'availability' => 'not_for_sale',
+        'sales_method' => 'fixed_price',
         'is_featured' => false,
         'lock_version' => 0,
     ];
@@ -97,6 +100,7 @@ class Artwork extends Model implements PhotoOwner
             'description' => CleanRichText::using(pictures: false),
             'status' => ListingStatus::class,
             'availability' => Availability::class,
+            'sales_method' => SalesMethod::class,
             'price_cents' => 'integer',
             'is_featured' => 'boolean',
             'sort_order' => 'integer',
@@ -194,6 +198,28 @@ class Artwork extends Model implements PhotoOwner
             ->orderByDesc($this->qualifyColumn('published_at'))
             ->orderByDesc($this->qualifyColumn('created_at'))
             ->orderByDesc($this->qualifyColumn('id'));
+    }
+
+    // Selling --------------------------------------------------------------
+
+    /**
+     * Whether the piece must have a price: only one offered at a fixed
+     * price that can be had. A piece that is shown only, or not for sale,
+     * needs none (D-178).
+     */
+    public function needsPrice(): bool
+    {
+        return $this->sales_method === SalesMethod::FixedPrice && $this->availability === Availability::Available;
+    }
+
+    /**
+     * Whether the shop may sell the original as it stands: offered at a
+     * fixed price, available, and priced. Whether it is on the site, and
+     * whether someone else is buying it this minute, are asked elsewhere.
+     */
+    public function canBeBought(): bool
+    {
+        return $this->needsPrice() && $this->price_cents !== null && $this->price_cents > 0;
     }
 
     // Lifecycle ------------------------------------------------------------

@@ -60,6 +60,29 @@ start of Phase 5.** What stands in the way is verification and decisions:
 The owner's visual and interaction feedback is held for the design
 refinement milestone after Phase 5 and blocks nothing (`D-158`).
 
+## Phase 5 progress
+
+On branch `phase-5-shop`, made from the Phase 4 branch
+([plan](plans/phase-5-shop.md), `D-164`). Local only, on the fake
+gateway. **The Stripe implementation is not written and nothing has been
+tried against Stripe.**
+
+| #     | Package                                             | State                                                                                      |
+| ----- | --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 1     | Data model, states, gateway interface, fake gateway | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece |
+| 2     | Checkout lifecycle, webhook, reconciliation         | Next                                                                                       |
+| 3     | Independent security review of 1 and 2              | Not started                                                                                |
+| 4 – 9 | Pages, studio, series, commissions, Stripe, review  | Not started                                                                                |
+
+- **Verified for package 1:** `make ci` (1,476 PHP tests); two database
+  connections trying to hold one original: the second waits, then is
+  refused by the database's own rule; the migrations go down and up; the
+  142 local pieces and 267 photographs are identical before and after;
+  the photo browser specs still pass.
+- **Not verified:** any database but MariaDB 11.8; Stripe's shortest
+  page life (30 minutes) and how long its idempotency keys last (about a
+  day), both to be read from its documentation in package 8.
+
 ## Phase 4 progress
 
 On branch `phase-4-public-site`, made from the Phase 3 branch

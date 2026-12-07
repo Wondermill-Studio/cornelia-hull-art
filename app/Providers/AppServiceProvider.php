@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Http\Middleware\ConfirmSubmissions;
 use App\Http\Middleware\StartSession;
 use App\Notifications\PasswordResetEmail;
+use App\Payments\Gateways;
+use App\Payments\PaymentGateway;
 use App\Security\MailOnlyTo;
 use App\Support\SecurityConfiguration;
 use App\Support\SiteAddress;
@@ -36,6 +38,11 @@ class AppServiceProvider extends ServiceProvider
             $app->make(SessionManager::class),
             fn () => $app->make(CacheFactory::class),
         ));
+
+        // The payment gateway in use (config/shop.php), made when it is
+        // first asked for and not before: a site that cannot take payment
+        // (no keys yet, in production) still serves everything else.
+        $this->app->bind(PaymentGateway::class, fn (Application $app) => $app->make(Gateways::class)->current());
     }
 
     /**

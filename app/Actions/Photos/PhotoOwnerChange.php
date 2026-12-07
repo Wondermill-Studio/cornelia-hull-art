@@ -65,7 +65,7 @@ final class PhotoOwnerChange
      */
     public static function renumber(Model&HasPhotographs $owner): void
     {
-        $column = $owner->photoOwnerKind() === 'artwork' ? 'artwork_id' : 'page_id';
+        $column = Photograph::ownerColumn($owner);
         $ids = Photograph::query()->where($column, $owner->getKey())->inOrder()->pluck('id');
 
         foreach ($ids as $position => $id) {

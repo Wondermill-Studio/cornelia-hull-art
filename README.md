@@ -54,6 +54,9 @@ Technical references:
 - [Rich text editor](docs/rich-text.md)
 - [Catalog assessment](docs/catalog-assessment.md)
 - [Hosting verification](docs/hosting-verification.md)
+- [Guide to the studio](docs/guide/README.md), for the artist, and the
+  [usability exercise](docs/guide/usability-exercise.md) it accompanies
+- [Things to watch in the usability exercise](docs/usability-observations.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)
 - [Agent instructions](AGENTS.md)

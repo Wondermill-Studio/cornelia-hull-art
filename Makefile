@@ -15,7 +15,7 @@ E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
 E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix test-db types build ci browser-image e2e e2e-gate screenshots hooks
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker test lint fix test-db types build ci browser-image e2e e2e-gate screenshots guide-screenshots hooks
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -103,6 +103,9 @@ e2e-gate: browser-image ## Only the tests tagged @gate, as the CI browser job ru
 
 screenshots: browser-image ## Screenshot every styleguide page, theme and viewport into storage/app/browser/screenshots
 	@$(E2E_RUN) --config=playwright.screenshots.config.ts $(ARGS)
+
+guide-screenshots: browser-image ## Retake the guide's pictures (synthetic pieces only) into docs/guide/images
+	@$(E2E_RUN) --config=playwright.guide.config.ts $(ARGS)
 
 hooks: ## Install git hooks (requires lefthook)
 	lefthook install

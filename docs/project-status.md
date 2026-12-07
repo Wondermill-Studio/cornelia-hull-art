@@ -6,7 +6,7 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 5 December 2026
+**Last updated:** 7 December 2026
 
 ## Summary
 
@@ -43,26 +43,26 @@ Work packages are defined in the
 (catalog assessment, hosting verification, refined plan) is complete
 except for the owner's observations of the host.
 
-| #   | Package                             | State                                                                                                                                |
-| --- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| —   | Plan amended and decisions recorded | Done: `D-060` to `D-085`                                                                                                             |
-| —   | Catalog assessment                  | Done, read-only: [catalog-assessment.md](catalog-assessment.md)                                                                      |
-| 0   | Verify the host                     | Checklist written from public documentation; **nothing observed on the account yet**                                                 |
-| 1   | Data model                          | Done, reviewed. `media`, invitations and trusted devices come with their own packages                                                |
-| 2   | Access                              | Done, reviewed. Two-factor is not yet required; that is package 12                                                                   |
-| 3   | Studio shell                        | Done, reviewed; screens looked at by the steward at laptop, tablet and phone widths                                                  |
-| 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main`        |
-| 5   | Save mechanism                      | Done, reviewed. Proven on a page's title and intro before any large form uses it                                                     |
-| 6   | Photo pipeline                      | Built locally and independently reviewed; findings fixed (`D-125` to `D-128`). Nothing verified on the host                          |
-| 7   | Artwork                             | Built: list, editor, wizard, drafts, staged edits, trash (`D-129`). Browser-tested; independently reviewed, findings fixed (`D-134`) |
-| 8   | Prints                              | Built inside Selling, with package 7                                                                                                 |
-| 9   | Pages                               | Done, including pictures in the text (`D-133`). Independently reviewed with package 7 (`D-134`)                                      |
-| 10  | Site settings                       | Done, reviewed                                                                                                                       |
-| 11  | People                              | Built, independently reviewed, findings fixed (D-102 to D-104)                                                                       |
-| 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101)                                                                       |
-| 13  | Activity screen                     | Done, reviewed. Artwork entries link to their screen once package 7 exists                                                           |
-| 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                           |
-| 15  | Guide and usability exercise        | Not started                                                                                                                          |
+| #   | Package                             | State                                                                                                                                                                            |
+| --- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —   | Plan amended and decisions recorded | Done: `D-060` to `D-085`                                                                                                                                                         |
+| —   | Catalog assessment                  | Done, read-only: [catalog-assessment.md](catalog-assessment.md)                                                                                                                  |
+| 0   | Verify the host                     | Checklist written from public documentation; **nothing observed on the account yet**                                                                                             |
+| 1   | Data model                          | Done, reviewed. `media`, invitations and trusted devices come with their own packages                                                                                            |
+| 2   | Access                              | Done, reviewed. Two-factor is not yet required; that is package 12                                                                                                               |
+| 3   | Studio shell                        | Done, reviewed; screens looked at by the steward at laptop, tablet and phone widths                                                                                              |
+| 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main`                                                    |
+| 5   | Save mechanism                      | Done, reviewed. Proven on a page's title and intro before any large form uses it                                                                                                 |
+| 6   | Photo pipeline                      | Built locally and independently reviewed; findings fixed (`D-125` to `D-128`). Nothing verified on the host                                                                      |
+| 7   | Artwork                             | Built: list, editor, wizard, drafts, staged edits, trash (`D-129`). Browser-tested; independently reviewed, findings fixed (`D-134`)                                             |
+| 8   | Prints                              | Built inside Selling, with package 7                                                                                                                                             |
+| 9   | Pages                               | Done, including pictures in the text (`D-133`). Independently reviewed with package 7 (`D-134`)                                                                                  |
+| 10  | Site settings                       | Done, reviewed                                                                                                                                                                   |
+| 11  | People                              | Built, independently reviewed, findings fixed (D-102 to D-104)                                                                                                                   |
+| 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101)                                                                                                                   |
+| 13  | Activity screen                     | Done, reviewed. Artwork entries link to their screen once package 7 exists                                                                                                       |
+| 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                                                                       |
+| 15  | Guide and usability exercise        | Guide written with pictures of made-up pieces ([docs/guide](guide/README.md), `D-156`); facilitator's sheet prepared. **The exercise itself has not been run**: it needs staging |
 
 ### Defects found in earlier work during Phase 3
 
@@ -206,13 +206,55 @@ except for the owner's observations of the host.
 - **Artwork and prints (packages 7 and 8).** The wizard was run in the
   browser from two photographs to a published piece whose public
   address answers; a staged photograph on a published piece was shown to
-  stay private until Save. **Not verified for artwork:** the conflict,
-  offline and recovery states (the shared mechanism, tested on Pages
-  only); reordering by dragging (keyboard path tested); Replace on a
-  published piece and the duplicate question in the browser; whether
-  "Discard" on leaving always reaches the server (if not, the photographs
-  show next time as added but not saved). Browser tests add pieces to the
-  shared instance, so specs find seeded pieces by name.
+  stay private until Save. On 7 December the states that had only been
+  tested on Pages were exercised on a piece, a draft and one on the site
+  (`artwork-states.spec.ts`, 11 tests, repeated five times): a save
+  refused because the piece was changed in another tab, with both
+  answers; the connection cut; changes offered back after a reload,
+  photo order included, and on a piece on the site reaching the site
+  only at Save; the notice after five failed saves; reordering by
+  dragging with the mouse and by keyboard, kept after a reload, and on a
+  piece on the site only after Save; Replace on a piece on the site (the
+  old public file answers unchanged, byte for byte, until Save; the new
+  one has no public address until then; label, description and place
+  kept); the duplicate question for one piece and not across pieces.
+  **Not verified for artwork:** dragging by touch, which was not
+  attempted (photos are moved by the browser's own drag and drop, and
+  the test browser is not a phone; the Move buttons are tested by touch
+  on the phone viewport instead); dragging in Firefox or Safari;
+  whether "Discard" on leaving always reaches the server (if not, the
+  photographs show next time as added but not saved). Browser tests add
+  pieces to the shared instance, so specs find seeded pieces by name.
+- **Defect found by that work, fixed.** After Save changes on a piece on
+  the site, a photo that had replaced another went on saying "Not on the
+  site until you save" until the page was reloaded, although it was on
+  the site. The editor kept the note of which photo it replaced after
+  the save had carried the swap out. It now forgets it once the stored
+  piece lists the new photo and not the old
+  (`use-artwork-editor.ts`, `settleReplacements`). The Replace test
+  failed on the old code and passes on the new.
+- **A PHP test that depended on the machine, corrected.**
+  `TrustedDevicesTest` ("the raw token never reaches the database…")
+  listed the tables of every database the account can see and then read
+  each from the test database. It failed on 7 December once the
+  development database held a table the test database does not
+  (`inquiries`, from the other branch's migrations). It now lists only
+  the test database's own tables. No application code was involved.
+- **Found, not changed** (for the owner; see also package 15 below):
+    - Each photo's box is about 550 pixels tall, so on a laptop only one
+      fits in the window. Dragging one photo onto another works only by
+      holding it at the window's edge while the page scrolls, and it
+      cannot be dropped on the part the bar at the bottom covers. Move
+      up and Move down are the practical way.
+    - An upload refused for coming too fast (the per-minute limit) says
+      "the studio could not be reached". Try again works.
+    - The photo box says "up to 26 MB"; the limit is 25 MB by the
+      computer's count (26.2 million bytes), and `D-127` says 25.
+    - The duplicate question counts removed photos too (read in the
+      code), and is also asked when a photo is replaced by the very same
+      file (seen), where "Keep both?" does not fit.
+    - The browser tests had been running into the upload limit when a
+      spec was repeated; the test instance now raises it (`D-155`).
 - **Pictures in pages.** In the browser: a picture added to a draft
   survives a reload; on a page on the site its public address answers
   only after Save. **Not verified:** dragging a picture within the text;
@@ -220,6 +262,40 @@ except for the owner's observations of the host.
   leaving while a picture is still sending leaves it on the page but not
   in the text, listed as such; a page picture added twice is not
   questioned as a duplicate.
+- **Guide and usability exercise (package 15).** The guide
+  ([docs/guide/README.md](guide/README.md)) uses the words on the
+  screens, read from the components, and 26 pictures retaken by
+  `make guide-screenshots` from the browser-testing instance (made-up
+  pieces, drawn photographs, the fixture administrator; 1.8 MB in all,
+  none over 170 kB). The agent looked at every picture: none shows a
+  code, token, sign-in link, real address or real photograph. The
+  facilitator's sheet is
+  [docs/guide/usability-exercise.md](guide/usability-exercise.md).
+  **Not done:** the exercise (needs staging); a reading of the guide by
+  the owner or by Cornelia; the guide's sign-in section against a real
+  passkey window.
+- **Wording and behaviour the guide-writing showed up**, not changed:
+    - After a passkey fails, the message says "use your password"; with
+      only a passkey the password is answered "This account signs in
+      with a passkey". For her that is a circle with no way out but the
+      owner.
+    - A draft opened from Home or the list is one long page; the steps
+      she added it in are gone. The guide says so; the plan's task 3
+      will show whether it matters.
+    - iPhones save HEIC by default, which the studio refuses with
+      advice. Likely to be her first obstacle when adding from a phone.
+    - The message after "Put on the site" is squeezed to five short
+      lines beside its button on a laptop.
+    - The looks in Site settings are described with the names of their
+      lettering ("Lora and Mulish"), which mean nothing to her.
+    - "What the photo shows" is two lines tall; a sentence on a phone
+      does not fit without scrolling inside the box.
+    - "Hide it" and "Take off the site" sit side by side and differ
+      only in the status that results (Hidden, Draft).
+    - The bar at the bottom of a piece on the site grows to two rows
+      (130 pixels) when it says "Not saved yet. Your changes aren't on
+      the site until you save them." Whether a field reached with the
+      Tab key can end up behind it was not checked.
 - Two preloaded font weights are unused on some pages (Instrument Sans
   600 on sign-in, Cormorant 600 on the Alpine dusk home).
 - **Plain-language review (`D-113`).** Every sign-in, security, People
@@ -627,9 +703,11 @@ administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
 ## Next steps
 
 1. The owner runs the hosting checks.
-2. Work packages 1 to 5, in order: data model, access, studio shell,
-   isolated browser tests with the CI gate, the save mechanism.
-3. The photo pipeline once the host is known.
+2. The staging plan, then private staging (package 14), once the host is
+   known and the owner approves.
+3. Cornelia's usability exercise on staging, from the prepared
+   [sheet](guide/usability-exercise.md); then the fixes it calls for.
+   Phase 3 is not accepted before it (`D-079`).
 
 Requirements the owner has set for later phases are listed in the
 [brief](project-brief.md#requirements-set-during-review).

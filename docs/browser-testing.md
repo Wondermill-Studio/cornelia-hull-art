@@ -18,9 +18,10 @@ server and its installed dependencies.
 | `make e2e ARGS="tests/Browser/smoke.spec.ts --project=mobile"` | Passes options through to Playwright: a file, a project, `-g "name"`, `--repeat-each=3` |
 | `make e2e-gate`                                                | Runs only the tests tagged `@gate`, the set CI runs                                     |
 | `make screenshots`                                             | Writes a full-page screenshot of each styleguide page, theme and viewport               |
+| `make guide-screenshots`                                       | Retakes the pictures in the [guide](guide/README.md) into `docs/guide/images/`          |
 | `make browser-image`                                           | Fetches the browser image if it is missing; the commands above do this for you          |
 
-All three commands take the same path (`containers/e2e/run.sh`):
+All four test commands take the same path (`containers/e2e/run.sh`):
 
 1. **Lock.** A second run started while one is in progress stops at once
    with a message saying so; it never resets the instance under the first.
@@ -157,6 +158,15 @@ Guidelines:
 `screenshots.spec.ts` is not a behaviour test and is excluded from
 `make e2e`; it only runs through `make screenshots`.
 
+`guide-screenshots.spec.ts` is the same kind of thing for the
+[guide](guide/README.md): it runs only through `make guide-screenshots`
+(`playwright.guide.config.ts`: one test at a time, a laptop window 1280
+wide and a phone 390 wide) and writes into `docs/guide/images/`, which is
+committed (`D-156`). It makes its own pieces under made-up names with
+pictures drawn in code. Nothing real may appear in those pictures: no
+photograph of artwork, no real person or address, no code, token or
+sign-in link. Look at each picture before committing a retake.
+
 ### Keeping parallel tests apart
 
 The suite runs in parallel, and everything on the instance is shared. Each
@@ -197,6 +207,16 @@ rule below exists because breaking it caused a real failure.
 - **Repeats.** Emailed links are limited to 60 a minute per network
   address; a run uses about 10 a minute per repeat, which bounds
   `--repeat-each`.
+- **Photo uploads.** Uploads are limited per minute for each network
+  address, and every test shares one. The instance raises the limit
+  (`.env.e2e`, `D-155`), because a spec with uploads repeated five times
+  was refused by it. A refused upload shows as “This photo has not arrived
+  yet”.
+- **Dragging a photo.** Use `dragPhoto()` in `artwork-support.ts`, not
+  `locator.dragTo()`: the photo tiles are taller than half the window, so
+  the target is usually out of view, and `dragTo` then drags nothing. The
+  helper holds the photo at the window's edge until the page has scrolled,
+  as a person must.
 
 ## Continuous integration
 

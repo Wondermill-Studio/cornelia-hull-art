@@ -28,7 +28,8 @@ export const viewportNames = ['desktop', 'tablet', 'mobile'] as const;
 
 export default defineConfig({
     testDir: 'tests/Browser',
-    testIgnore: '**/screenshots.spec.ts',
+    // Not tests of behaviour: `make screenshots`, `make guide-screenshots`.
+    testIgnore: ['**/screenshots.spec.ts', '**/guide-screenshots.spec.ts'],
     // Signs in once per role for the tests that start signed in (auth.ts).
     globalSetup: './tests/Browser/global-setup.ts',
     outputDir: `${output}/results`,
@@ -59,6 +60,7 @@ export default defineConfig({
             use: viewports[name],
             testIgnore: [
                 '**/screenshots.spec.ts',
+                '**/guide-screenshots.spec.ts',
                 /public-.*\.spec\.ts$/,
                 /public\.setup\.ts$/,
             ],

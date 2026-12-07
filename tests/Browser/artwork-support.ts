@@ -250,3 +250,91 @@ export async function holdUploads(
 
     return { release: () => release(), held: () => held };
 }
+
+/**
+ * Drags the photo at `from` onto the photo at `to` with the mouse, as she
+ * would: taken by its picture; where the other photo is out of the window,
+ * held at the window's edge until the page has scrolled it into reach (the
+ * browser scrolls while something is dragged there), then dropped on it.
+ *
+ * Not locator.dragTo(): that scrolls the target into view by itself, which
+ * no person can do with a photo in hand, and the tiles are taller than half
+ * a laptop's window.
+ */
+export async function dragPhoto(
+    page: Page,
+    from: number,
+    to: number,
+): Promise<void> {
+    const viewport = page.viewportSize();
+
+    if (!viewport) {
+        throw new Error('No viewport');
+    }
+
+    // Clear of the bars that stay in view at the top and the bottom.
+    const band = { top: 120, bottom: viewport.height - 140 };
+    const picture = photoTiles(page)
+        .nth(from)
+        .locator('[data-slot="photo-picture"]');
+    await picture.evaluate((element) =>
+        element.scrollIntoView({ block: 'center' }),
+    );
+    const start = await picture.boundingBox();
+
+    if (!start) {
+        throw new Error(`Photo ${from + 1} has no picture to take hold of`);
+    }
+
+    const x = start.x + start.width / 2;
+    await page.mouse.move(x, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, start.y + start.height / 2 + 12, { steps: 4 });
+
+    const target = photoTiles(page).nth(to);
+    let nudge = 0;
+
+    /** A point of the target tile inside the band, if there is one yet. */
+    const reach = async (): Promise<number | null> => {
+        const box = await target.boundingBox();
+
+        if (!box) {
+            return null;
+        }
+
+        const top = Math.max(box.y + 24, band.top);
+        const bottom = Math.min(box.y + box.height - 24, band.bottom);
+
+        if (top <= bottom) {
+            return (top + bottom) / 2;
+        }
+
+        // Out of reach: hold the photo at the edge it lies beyond.
+        nudge = (nudge + 1) % 2;
+        await page.mouse.move(
+            x + nudge,
+            box.y > band.bottom ? viewport.height - 4 - nudge : 3 + nudge,
+        );
+
+        return null;
+    };
+
+    let y: number | null = null;
+    await expect
+        .poll(async () => (y = await reach()), {
+            message: `photo ${to + 1} came within reach while dragging`,
+            intervals: [25],
+            timeout: 20_000,
+        })
+        .not.toBeNull();
+
+    // The page may still be moving for a moment: follow the tile, then drop.
+    for (let step = 0; step < 3; step++) {
+        const at = (await reach()) ?? y ?? band.top;
+        await page.mouse.move(x, at, { steps: 3 });
+        y = at;
+    }
+
+    await expect(target).toHaveClass(/ring-ring/);
+    await page.mouse.up();
+}

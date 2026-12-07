@@ -113,6 +113,60 @@ function numberNewPrints(
     });
 }
 
+/**
+ * A replacement that a save has carried out is an ordinary photo of the
+ * piece from then on: `replaces` is forgotten, so the photo is no longer
+ * shown as waiting for Save, and no later save asks for the swap again.
+ * Carried out means the stored piece lists the new photo and no longer the
+ * one it replaced (on a piece on the site, a new photo is listed only once
+ * a Save has taken it).
+ */
+function settleReplacements(
+    sent: ArtworkValues,
+    stored: RecordState<ArtworkValues>,
+): ((values: ArtworkValues) => ArtworkValues) | null {
+    const live = new Set(stored.values.photos.map((item) => item.id));
+    const done = new Map<number, number>();
+
+    for (const item of sent.photos) {
+        if (
+            item.replaces !== null &&
+            live.has(item.id) &&
+            !live.has(item.replaces)
+        ) {
+            done.set(item.id, item.replaces);
+        }
+    }
+
+    if (done.size === 0) {
+        return null;
+    }
+
+    return (values) => ({
+        ...values,
+        photos: values.photos.map((item) =>
+            item.replaces !== null && done.get(item.id) === item.replaces
+                ? { ...item, replaces: null }
+                : item,
+        ),
+    });
+}
+
+/** What a stored save tells the editor about the values it sent. */
+function learnFromSave(
+    sent: ArtworkValues,
+    stored: RecordState<ArtworkValues>,
+): ((values: ArtworkValues) => ArtworkValues) | null {
+    const changes = [
+        numberNewPrints(sent, stored),
+        settleReplacements(sent, stored),
+    ].filter((change) => change !== null);
+
+    return changes.length === 0
+        ? null
+        : (values) => changes.reduce((next, change) => change(next), values);
+}
+
 /** One file on its way to the piece. */
 export type UploadTask = Task;
 
@@ -171,7 +225,7 @@ export function useArtworkEditor(piece: PieceProps) {
             record.status === 'published' ? 'manual' : 'auto',
         discardUrl: discard.url(piece.id),
         uploads: { count: sendingPhotos, noun: 'photo' },
-        afterSaved: numberNewPrints,
+        afterSaved: learnFromSave,
     });
 
     const record = saver.record as ArtworkRecord;

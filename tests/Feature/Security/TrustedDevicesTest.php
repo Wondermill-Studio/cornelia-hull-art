@@ -23,7 +23,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\TwoFactorCodes;
@@ -469,9 +468,11 @@ class TrustedDevicesTest extends TestCase
         }
         $this->assertTrue(collect($queries)->contains(fn (string $q) => str_contains($q, hash('sha256', $token))));
 
-        // Not in any row of any table, the activity log included.
-        foreach (Schema::getTableListing() as $table) {
-            $table = Str::afterLast($table, '.');
+        // Not in any row of any table, the activity log included. Only
+        // this database's tables: the listing otherwise names those of
+        // every database the account can see, and the development database
+        // may hold a table this one does not.
+        foreach (Schema::getTableListing(DB::connection()->getDatabaseName(), schemaQualified: false) as $table) {
             $this->assertStringNotContainsString($token, DB::table($table)->get()->toJson(), "The token is in {$table}.");
         }
 

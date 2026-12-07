@@ -15,7 +15,7 @@ E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
 E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog test lint fix test-db types build ci browser-image e2e e2e-gate screenshots guide-screenshots hooks
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -108,6 +108,17 @@ e2e: browser-image ## Browser tests on a fresh, isolated test instance (ARGS="..
 
 e2e-gate: browser-image ## Only the tests tagged @gate, as the CI browser job runs them
 	@$(E2E_RUN) --grep @gate $(ARGS)
+
+# Opt-in, never part of `make e2e` or CI: the public pages' tests and the core
+# studio journeys in Firefox and WebKit, one engine per run, each on a fresh
+# instance (playwright.browsers.config.ts). Both engines are in the browser
+# image already. WebKit here is not Safari; see docs/browser-testing.md.
+ENGINES ?= firefox webkit
+e2e-browsers: browser-image ## A focused selection of the browser tests in Firefox and WebKit (ENGINES="webkit" for one)
+	@status=0; for engine in $(ENGINES); do \
+		echo "== $$engine =="; \
+		E2E_ENGINE=$$engine $(E2E_RUN) --config=playwright.browsers.config.ts $(ARGS) || status=1; \
+	done; exit $$status
 
 screenshots: browser-image ## Screenshot every styleguide page, theme and viewport into storage/app/browser/screenshots
 	@$(E2E_RUN) --config=playwright.screenshots.config.ts $(ARGS)

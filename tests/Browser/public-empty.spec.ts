@@ -32,6 +32,13 @@ for (const [size, use] of [
     test.describe(size, () => {
         test.use(use);
 
+        test.beforeEach(({ browserName }) => {
+            test.skip(
+                size === 'phone' && browserName === 'firefox',
+                'Playwright cannot make Firefox a phone (no isMobile); WebKit and Chromium cover the phone',
+            );
+        });
+
         for (const theme of themes) {
             test(`the home page of an empty site in ${theme} is the hero and the footer`, async ({
                 page,

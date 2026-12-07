@@ -122,6 +122,35 @@ export async function whole(page: Page): Promise<PageState> {
     return last as unknown as PageState;
 }
 
+/**
+ * Presses "More pieces" in the gallery. Bringing the link into the window,
+ * as a press does, starts the next batch by itself; when that batch is
+ * there before the press lands, the link has moved under it, or is gone
+ * with the last batch, and the press waits for ever (seen now and then in
+ * Chromium, and more often in WebKit, which is slower to press). So the
+ * batch's answer is held until the press has landed.
+ */
+export async function pressMorePieces(page: Page): Promise<void> {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+
+    await page.route(/\/gallery\?(.*&)?page=\d+$/, async (route) => {
+        await held;
+        await route.continue();
+    });
+
+    try {
+        // Its words change while a batch is on its way.
+        await page
+            .getByRole('link', { name: /^(More pieces|Loading more pieces…)$/ })
+            .click();
+    } finally {
+        release();
+    }
+}
+
 type Manifest = Record<string, { file: string; imports?: string[] }>;
 
 function closure(manifest: Manifest, key: string, seen = new Set<string>()) {

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { newSignedInContext } from './auth';
-import { animationFiles, whole } from './public-support';
+import { animationFiles, pressMorePieces, whole } from './public-support';
 import { createPage, uniqueTitle } from './saving';
 import { settle, watchForProblems } from './support';
 
@@ -262,7 +262,7 @@ test('a filter and more pieces are the same page: no page transition plays', asy
     // More pieces, by the link.
     const cards = page.locator('main a[href^="/artwork/"]');
     await expect(cards).toHaveCount(24);
-    await page.getByRole('link', { name: 'More pieces' }).click();
+    await pressMorePieces(page);
     await expect.poll(() => cards.count()).toBeGreaterThan(24);
 
     const more = await shown(page);
@@ -1068,8 +1068,21 @@ test.describe('a page that is being left, and steps that are one page', () => {
         const failures: string[] = [];
         page.on('pageerror', (error) => failures.push(String(error)));
         page.on('console', (message) => {
-            if (message.type() === 'error') {
-                failures.push(message.text());
+            if (message.type() !== 'error') {
+                return;
+            }
+
+            failures.push(message.text());
+
+            // An error object that was logged: Chromium's text of the
+            // message has its words, Firefox's only says "an object".
+            for (const logged of message.args()) {
+                void logged
+                    .evaluate((value: unknown) =>
+                        value instanceof Error ? String(value) : '',
+                    )
+                    .then((words) => words && failures.push(words))
+                    .catch(() => {});
             }
         });
 
@@ -1095,7 +1108,7 @@ test.describe('a page that is being left, and steps that are one page', () => {
         expect(await shellKept(page)).toBe(true);
         await expect(page.locator('[data-sample-read]')).toHaveCount(0);
         // And it did fail: the sample is the mistake it is meant to be.
-        expect(failures.join('\n')).toMatch(/label|undefined/);
+        await expect.poll(() => failures.join('\n')).toMatch(/label|undefined/);
 
         // The site goes on working.
         await page.locator(heron).first().click();

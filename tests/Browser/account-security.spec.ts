@@ -142,7 +142,11 @@ test.describe('journeys', () => {
     test(
         'a trusted device skips the code until she stops trusting it',
         { tag: '@gate' },
-        async ({ page, context, browser, request }) => {
+        async ({ page, context, browser, request, browserName }) => {
+            test.skip(
+                browserName === 'webkit',
+                'the cookie that marks a trusted device is Secure, and WebKit keeps a Secure cookie only over HTTPS (Chromium and Firefox also keep it for http://localhost, where these tests run); needs real Safari on an HTTPS site',
+            );
             const person = await createPerson(request);
             const key = person.totpSecret ?? '';
 
@@ -201,7 +205,12 @@ test.describe('journeys', () => {
         page,
         context,
         request,
+        browserName,
     }) => {
+        test.skip(
+            browserName !== 'chromium',
+            "the virtual authenticator is part of Chromium's DevTools protocol; Playwright has none for Firefox or WebKit (make e2e-browsers)",
+        );
         // Signing out goes to the public home page: Inertia is told to load
         // it in full (409), as for any visit between the studio and the site.
         const problems = watchForProblems(page, {

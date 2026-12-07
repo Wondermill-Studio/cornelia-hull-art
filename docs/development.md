@@ -272,6 +272,13 @@ What to know:
 
 - **It runs only where `APP_ENV` is `local`.** It is not part of
   `make seed` and refuses on staging and production.
+- **`--all` takes a few minutes and under a gigabyte.** On the owner's
+  machine on 7 December 2026 it added 106 pieces and 189 photographs to
+  the 36 and 78 already there in four and a half minutes, and the stored
+  sources and sizes grew by about 0.9 GB, all under `storage/`, which git
+  ignores. Every size is made during the command, not by the queue, so
+  the site is complete when it ends. A second `--all` took two seconds
+  and changed no row.
 - **Photographs take the same road as an upload.** Each file is checked
   against the upload limits and against the checksum in the archive's
   ledger, stored as a source, converted, and made public when its piece

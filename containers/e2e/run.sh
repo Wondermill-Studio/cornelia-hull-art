@@ -94,7 +94,10 @@ compose exec -T e2e-app npm run build --silent -- --logLevel warn
 # 5. Run, with output under a folder named for this run.
 run_id=$(date -u +%Y%m%dT%H%M%SZ)-$$
 set +e
+# E2E_ENGINE names the engine for playwright.browsers.config.ts
+# (`make e2e-browsers`); empty for every other run.
 compose run --rm --no-deps --name "$runner" -e E2E_RUN_ID="$run_id" \
+    -e E2E_ENGINE="${E2E_ENGINE:-}" \
     browser npx playwright test "$@"
 status=$?
 set -e

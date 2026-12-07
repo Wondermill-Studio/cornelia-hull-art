@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { whole } from './public-support';
+import { pressMorePieces, whole } from './public-support';
 import {
     findCroppedArtwork,
     loadEverything,
@@ -182,6 +182,48 @@ test('every picture in the gallery is whole and the page fits', async ({
     expect(problems).toEqual([]);
 });
 
+test('the grid tells the browser the width its pictures are really drawn at', async ({
+    page,
+}) => {
+    // The browser picks which file to fetch from `sizes`, before layout.
+    // Measured with the whole collection on 7 December 2026: `sizes` said
+    // half the window on a phone, where a picture is about a third of it,
+    // and a phone fetched files of 1200 pixels for a place of 383: seven
+    // times the bytes. On a very wide screen it said too little, and a
+    // small file was stretched.
+    await page.goto('/gallery');
+    await settle(page);
+    await loadEverything(page);
+
+    const pictures = await page.evaluate(() =>
+        Array.from(
+            document.querySelectorAll<HTMLImageElement>(
+                'main ul[aria-label^="Pieces"] img',
+            ),
+            (image) => ({
+                drawn: image.getBoundingClientRect().width,
+                // Of a file chosen by its width, this is the width `sizes`
+                // gave for the place, in CSS pixels.
+                said: image.naturalWidth,
+            }),
+        ),
+    );
+    expect(pictures.length).toBeGreaterThanOrEqual(20);
+
+    // A piece smaller than its place is drawn at its own width (never
+    // enlarged), so only the pictures that fill their column can be
+    // compared: those as wide as the widest.
+    const column = Math.max(...pictures.map(({ drawn }) => drawn));
+    const filling = pictures.filter(({ drawn }) => drawn > column - 1);
+    expect(filling.length).toBeGreaterThanOrEqual(10);
+
+    for (const { drawn, said } of filling) {
+        // A scrollbar that takes room is in 100vw but not in the page:
+        // at most its width shared between the columns.
+        expect(Math.abs(said - drawn)).toBeLessThanOrEqual(10);
+    }
+});
+
 test('the grid has no hole where one batch of pieces meets the next', async ({
     page,
 }) => {
@@ -190,7 +232,7 @@ test('the grid has no hole where one batch of pieces meets the next', async ({
 
     const cards = page.locator('main a[href^="/artwork/"]');
     await expect(cards).toHaveCount(24);
-    await page.getByRole('link', { name: 'More pieces' }).click();
+    await pressMorePieces(page);
     await expect.poll(() => cards.count()).toBeGreaterThan(40);
     await expect(
         page.locator('main ul[aria-label^="Pieces 1 to"]'),
@@ -261,7 +303,7 @@ test.describe('her place in the gallery', () => {
 
         const cards = page.locator('main a[href^="/artwork/"]');
         await expect(cards).toHaveCount(24);
-        await page.getByRole('link', { name: 'More pieces' }).click();
+        await pressMorePieces(page);
         await expect.poll(() => cards.count()).toBeGreaterThan(40);
         const loaded = await cards.count();
 
@@ -536,7 +578,9 @@ test.describe('the places of the pieces', () => {
             await route.continue();
         });
 
-        await page.goto('/gallery');
+        // Not until "load": where the page is drawn before that event
+        // (Firefox), it waits for the first pictures, which are held.
+        await page.goto('/gallery', { waitUntil: 'commit' });
         const cards = page.locator('main a[href^="/artwork/"]');
         await expect(cards).toHaveCount(24);
         await page.waitForTimeout(500);
@@ -545,9 +589,14 @@ test.describe('the places of the pieces', () => {
         expect(before.every((tile) => tile.bottom - tile.top > 40)).toBe(true);
 
         release();
+        // The pictures in the window: how far below it a browser fetches
+        // a picture ahead of time differs (Chromium far, Firefox hardly).
         await page.waitForFunction(() =>
             Array.from(document.querySelectorAll<HTMLImageElement>('main img'))
-                .filter((image) => image.getBoundingClientRect().top < 2000)
+                .filter(
+                    (image) =>
+                        image.getBoundingClientRect().top < window.innerHeight,
+                )
                 .every((image) => image.complete && image.naturalWidth > 0),
         );
         await page.waitForTimeout(400);

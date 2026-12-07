@@ -46,15 +46,16 @@ document is known and does not block.
 **No known defect in the application blocks Phase 3, Phase 4 or the
 start of Phase 5.** What stands in the way is verification and decisions:
 
-| What                                                                                                                                                                      | Blocks                                   | Whose                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- |
-| The hosting checks ([hosting-verification.md](hosting-verification.md))                                                                                                   | Staging; anything "verified on the host" | Owner                                                         |
-| Approval of the [staging plan](staging-plan.md), once the checks let it be finished                                                                                       | Staging, and so the exercise             | Owner                                                         |
-| Cornelia's usability exercise                                                                                                                                             | Phase 3 acceptance (`D-079`)             | Owner, on staging                                             |
-| Phase 4's criterion "the gallery stays smooth with 142 pieces": not measured. The local site holds 36; `demo:catalog --all` can fill it                                   | Phase 4 acceptance                       | Steward, when the owner wants his local data changed          |
-| Phase 4's criterion "accessibility pass": roles, names, focus and keyboard use are tested, but no automated accessibility checker runs and no screen reader has been used | Phase 4 acceptance                       | Steward; an automated checker is a new development dependency |
-| Firefox and Safari have not been used on any page                                                                                                                         | Phase 4 acceptance, by judgement         | Steward or owner                                              |
-| Decisions 1 to 4 of the [Phase 5 plan](plans/phase-5-shop.md#3-decisions-for-the-owner), and its approval                                                                 | Phase 5                                  | Owner                                                         |
+| What                                                                                                                                                                                                                                                                | Blocks                                       | Whose                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------- |
+| The hosting checks ([hosting-verification.md](hosting-verification.md))                                                                                                                                                                                             | Staging; anything "verified on the host"     | Owner                                  |
+| Approval of the [staging plan](staging-plan.md), once the checks let it be finished                                                                                                                                                                                 | Staging, and so the exercise                 | Owner                                  |
+| Cornelia's usability exercise                                                                                                                                                                                                                                       | Phase 3 acceptance (`D-079`)                 | Owner, on staging                      |
+| Phase 4's criterion "the gallery stays smooth with 142 pieces": **measured on 7 December** with the whole archive (below). Collection size is not a cost. Scrolling under the glass panel's blur, and page weight on a slow phone, are to be judged on real devices | Phase 4 acceptance, by the owner's judgement | Owner                                  |
+| Phase 4's criterion "accessibility pass": the automated check now runs and finds no violation (below). A person has still to use the keyboard and a screen reader, and to judge contrast over the scenery, which the checker could not                              | Phase 4 acceptance                           | Owner or steward with him              |
+| Firefox and WebKit were run in the container (below); real Safari and real Firefox have not been used. Required before launch                                                                                                                                       | Launch                                       | Owner                                  |
+| The business matters of `D-168` (Stripe account, tax, printing, retention, policy text)                                                                                                                                                                             | Live commerce, not local work                | Owner                                  |
+| A boundary and a presentation for an error in the current page (`D-163`)                                                                                                                                                                                            | Launch                                       | Steward, with the refinement milestone |
 
 The owner's visual and interaction feedback is held for the design
 refinement milestone after Phase 5 and blocks nothing (`D-158`).
@@ -92,6 +93,51 @@ only.
 - **Not verified:** the host serving `public/storage`.
 - **Known:** on a phone a very wide piece is drawn whole but small on
   the home page.
+
+### Phase 4 measurements (7 December, `D-162`, `D-179`)
+
+- **Whole archive imported locally.** 142 pieces and 267 photographs
+  (106 and 189 new) in 4.5 minutes, about 0.9 GB under `storage/`, none
+  of it in git. A second run changed nothing. The archive's 1,121 files
+  were listed before and after and are unchanged; it is mounted
+  read-only. The 36 earlier pieces are byte-identical. No piece made by
+  hand existed, so that protection rests on the made-up-archive test.
+  **Inferred details:** no piece was given a year, dimensions, price or
+  description; all are "not for sale". What was inferred is marked in
+  each piece's private note under its own heading. The studio's list and
+  the public pages carry no marker: acceptable only because this data
+  never leaves the owner's machine (`D-139`).
+- **Gallery with 142 pieces**, against a production build, on a laptop
+  window, a phone, and a phone slowed four times on a slow network.
+  Further batches (0.1 – 0.2 s), filtering, layout (about 1 ms), memory
+  and Back with the scroll position restored do not get worse from 24
+  pieces to 142; the server makes the same 17 – 19 queries whatever the
+  page. **One defect fixed:** phones were downloading pictures about
+  three times too wide (3.41 MB to 455 KB of artwork on first load).
+  **Open, not changed:** the scenery's weight (`hero.svg`, 930 KB before
+  compression; whether the host compresses is unknown); scrolling at
+  13 – 20 frames a second on the laptop window under the glass panel's
+  blur, in software rendering only, the same with 24 pieces as with 142
+  and unverified on real hardware; on a slow network the footer shows
+  before the next pieces arrive; after choosing a filter by keyboard,
+  focus goes to the top of the page.
+- **Automated accessibility check** (axe-core): every kind of public
+  page in three themes, and ten studio screens, in every `make e2e`.
+  Public pages: no violation. Studio: one rule failed on two screens and
+  was fixed by rewording eight spoken labels. Nothing is excluded. The
+  checker could not judge contrast on 4 to 31 elements per public page
+  (words over the scenery and the glass panels); a person must.
+- **Firefox and WebKit** (`make e2e-browsers`, by choice only): Firefox
+  142 passed, WebKit 215 passed; no defect of the application was
+  confirmed. **Two things are unexplained and skipped, not resolved:**
+  the checker crashes pages in Playwright's Firefox; and in Playwright's
+  WebKit a photograph being sent arrives empty about twice in five when
+  a link is pressed and refused meanwhile. If the second is WebKit's
+  doing, a Safari user would have to choose that photograph again.
+- **Still for a person, before launch:** keyboard and screen reader;
+  contrast over the scenery; real Safari on HTTPS (trusted device, an
+  interrupted upload, dragging a photograph); real Firefox; scrolling on
+  a real phone and laptop.
 
 ### Review of the motion architecture (7 December, `D-160`)
 

@@ -37,9 +37,25 @@ type GalleryProps = PublicPageProps & {
     };
 };
 
-/** What the grid's images are drawn at, by the width of the page. */
-const cardSizes =
-    '(min-width: 1440px) 400px, (min-width: 1024px) 30vw, (min-width: 768px) 45vw, 50vw';
+/**
+ * The width a picture in the grid is drawn at, by the width of the window:
+ * what is left of it after the page's and the panel's padding and the
+ * panel's border, shared between the grid's columns less their gaps
+ * (MasonryGrid: one column until the grid is 20rem wide, two until 48rem,
+ * then three), less the tile's own padding. The browser picks the file to
+ * fetch from this before anything is laid out, so it has to be the real
+ * width: said too wide, a phone fetches a file several times larger than
+ * it can show; too narrow, a large screen stretches a small one. Change
+ * it with any of those paddings; public-gallery.spec.ts checks that it
+ * agrees with the page.
+ */
+const cardSizes = [
+    '(min-width: 1024px) calc((100vw - 298px) / 3 - 32px)',
+    '(min-width: 914px) calc((100vw - 202px) / 3 - 32px)',
+    '(min-width: 640px) calc((100vw - 160px) / 2 - 32px)',
+    '(min-width: 378px) calc((100vw - 72px) / 2 - 24px)',
+    'calc(100vw - 82px)',
+].join(', ');
 
 function count(total: number): string {
     return `${total} ${total === 1 ? 'piece' : 'pieces'}`;

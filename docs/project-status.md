@@ -67,18 +67,33 @@ On branch `phase-5-shop`, made from the Phase 4 branch
 gateway. **The Stripe implementation is not written and nothing has been
 tried against Stripe.**
 
-| #     | Package                                             | State                                                                                      |
-| ----- | --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| 1     | Data model, states, gateway interface, fake gateway | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece |
-| 2     | Checkout lifecycle, webhook, reconciliation         | Next                                                                                       |
-| 3     | Independent security review of 1 and 2              | Not started                                                                                |
-| 4 – 9 | Pages, studio, series, commissions, Stripe, review  | Not started                                                                                |
+| #     | Package                                             | State                                                                                                                                        |
+| ----- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Data model, states, gateway interface, fake gateway | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                   |
+| 2     | Checkout lifecycle, webhook, reconciliation         | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7) |
+| 3     | Independent security review of 1 and 2              | In progress                                                                                                                                  |
+| 4 – 9 | Pages, studio, series, commissions, Stripe, review  | Not started                                                                                                                                  |
 
 - **Verified for package 1:** `make ci` (1,476 PHP tests); two database
   connections trying to hold one original: the second waits, then is
   refused by the database's own rule; the migrations go down and up; the
   142 local pieces and 267 photographs are identical before and after;
   the photo browser specs still pass.
+- **Verified for package 2:** `make ci` (1,549 PHP tests). No call to
+  the gateway happens with a database transaction open: the fake gateway
+  refuses one, in every shop test. Two buyers of one original, and of
+  the last print, are taken one at a time. A webhook and a
+  reconciliation run for the same checkout, and two runs at once, change
+  the order once. Eight kinds of forged message are refused before any
+  shop table is read.
+- **Known limits of package 2:** the concurrency tests run in one
+  process (the first request is real code stopped mid-transaction on a
+  second connection; a true wait-then-go-on was not exercised). An order
+  that needs attention has no closing action until the studio screens
+  exist (package 5). A piece sold through the shop cannot be put back on
+  sale by hand until then. The "paid" notice to other code is not
+  durable if the process dies at that instant; emails must be derived
+  from the order's state (package 5).
 - **Not verified:** any database but MariaDB 11.8; Stripe's shortest
   page life (30 minutes) and how long its idempotency keys last (about a
   day), both to be read from its documentation in package 8.

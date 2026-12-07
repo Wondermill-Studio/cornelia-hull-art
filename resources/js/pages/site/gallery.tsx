@@ -7,8 +7,9 @@ import { MasonryGrid } from '@/components/site/masonry-grid';
 import { Panel } from '@/components/site/panel';
 import { SceneryImage } from '@/components/site/scenery-image';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
-import PublicLayout from '@/layouts/public-layout';
+import { publicPage } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
+import { PageMotion, PageScenery, useArrivedEarlier } from '@/motion';
 import type { GalleryFilterOption, PieceCard, PublicPageProps } from '@/types';
 
 type GalleryProps = PublicPageProps & {
@@ -54,38 +55,27 @@ function pageHref(url: string, page: number): string {
     return address.pathname + address.search;
 }
 
-/** The pieces in batches of one page each, as they were loaded. */
-function batches(pieces: PieceCard[], size: number): PieceCard[][] {
-    const result: PieceCard[][] = [];
-
-    for (let start = 0; start < pieces.length; start += size) {
-        result.push(pieces.slice(start, start + size));
-    }
-
-    return result;
-}
-
 /**
  * The gallery: filter pills for collection and subject (links with real
  * addresses), and a masonry grid of every public piece. More pieces load
  * as she nears the end of the page; "More pieces" underneath is a plain
- * link to the next page that also works without scripts. Each loaded
- * batch is a grid of its own, so pieces already on the screen never move
- * when more arrive.
+ * link to the next page that also works without scripts. They join the
+ * one grid, which never moves a piece already on the screen (MasonryGrid).
+ *
+ * It rises into view over the theme's scenery (docs/motion.md). Choosing a
+ * filter or loading more pieces is the same page with new data: no page
+ * transition plays; after a filter the grid alone fades in.
  */
-export default function Gallery({
-    site,
-    meta,
-    filters,
-    pieces,
-    pagination,
-}: GalleryProps) {
+export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
     const [loading, setLoading] = useState(false);
     const more = useRef<HTMLAnchorElement>(null);
     const list = useRef<HTMLDivElement>(null);
-    const groups = batches(pieces, pagination.perPage);
-    const firstPage = pagination.page - groups.length + 1;
     const shown = pieces.length;
+    const firstPage =
+        pagination.page - Math.ceil(shown / pagination.perPage) + 1;
+    const firstShown = (Math.max(firstPage, 1) - 1) * pagination.perPage + 1;
+    // Shown again after a filter was chosen, not arriving with the page.
+    const refreshed = useArrivedEarlier();
     const nextHref = pagination.nextHref;
     // The page before the first batch shown, if she did not start at the
     // beginning (pagination.previousHref is the one before the last batch).
@@ -182,12 +172,12 @@ export default function Gallery({
                   .join(' · ');
 
     return (
-        <PublicLayout site={site} meta={meta} header="overlay">
-            <div className="relative isolate">
-                <div
-                    aria-hidden="true"
-                    className="absolute inset-x-0 top-0 -z-10 h-[clamp(26rem,55vw,52rem)] overflow-hidden"
-                >
+        <div className="relative isolate">
+            <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 -z-10 h-[clamp(26rem,55vw,52rem)] overflow-hidden"
+            >
+                <PageScenery className="size-full">
                     <SceneryImage
                         file="hero.svg"
                         loading="eager"
@@ -195,135 +185,130 @@ export default function Gallery({
                         className="size-full object-cover object-top"
                     />
                     <div className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-b from-transparent to-background" />
-                </div>
+                </PageScenery>
+            </div>
 
-                <div className="px-3 pt-24 pb-12 sm:px-10 sm:pt-32 lg:px-18 lg:pt-40">
-                    <Panel asChild className="p-4 sm:p-8 lg:p-12">
-                        <section
-                            aria-labelledby="gallery-title"
-                            className="flex flex-col gap-6 lg:gap-8"
-                        >
-                            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
-                                <h1
-                                    id="gallery-title"
-                                    className="text-h1 lg:text-display"
-                                >
-                                    Gallery
-                                </h1>
-                                {filters.collections.length > 1 && (
-                                    <FilterPills
-                                        label="Collections"
-                                        options={filters.collections}
-                                        value={filters.collection ?? 'all'}
-                                        className="lg:justify-end"
-                                    />
-                                )}
-                            </div>
-                            {filters.subjects.length > 1 && (
+            <div className="px-3 pt-24 pb-12 sm:px-10 sm:pt-32 lg:px-18 lg:pt-40">
+                <Panel asChild className="p-4 sm:p-8 lg:p-12">
+                    <PageMotion
+                        as="section"
+                        aria-labelledby="gallery-title"
+                        className="flex flex-col gap-6 lg:gap-8"
+                    >
+                        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
+                            <h1
+                                id="gallery-title"
+                                className="text-h1 lg:text-display"
+                            >
+                                Gallery
+                            </h1>
+                            {filters.collections.length > 1 && (
                                 <FilterPills
-                                    label="Subjects"
-                                    options={filters.subjects}
-                                    value={filters.subject ?? 'all'}
+                                    label="Collections"
+                                    options={filters.collections}
+                                    value={filters.collection ?? 'all'}
+                                    className="lg:justify-end"
                                 />
                             )}
+                        </div>
+                        {filters.subjects.length > 1 && (
+                            <FilterPills
+                                label="Subjects"
+                                options={filters.subjects}
+                                value={filters.subject ?? 'all'}
+                            />
+                        )}
 
-                            <p
-                                role="status"
-                                className="text-small text-muted-foreground"
+                        <p
+                            role="status"
+                            className="text-small text-muted-foreground"
+                        >
+                            {status}
+                        </p>
+
+                        {earlierHref && (
+                            <MoreLink href={earlierHref} plain>
+                                ← Earlier pieces
+                            </MoreLink>
+                        )}
+
+                        {shown > 0 && (
+                            <div
+                                ref={list}
+                                className={cn(
+                                    refreshed &&
+                                        'animate-in ease-standard animation-duration-slow fade-in-0',
+                                )}
                             >
-                                {status}
-                            </p>
-
-                            {earlierHref && (
-                                <MoreLink href={earlierHref} plain>
-                                    ← Earlier pieces
-                                </MoreLink>
-                            )}
-
-                            {shown > 0 && (
-                                <div
-                                    ref={list}
-                                    className="flex flex-col gap-3.5 lg:gap-7"
+                                <MasonryGrid
+                                    aria-label={`Pieces ${firstShown} to ${firstShown + shown - 1} of ${pagination.total}`}
                                 >
-                                    {groups.map((group, index) => {
-                                        const from =
-                                            (firstPage + index - 1) *
-                                                pagination.perPage +
-                                            1;
-
-                                        return (
-                                            <MasonryGrid
-                                                key={group[0].slug}
-                                                aria-label={`Pieces ${from} to ${from + group.length - 1} of ${pagination.total}`}
-                                            >
-                                                {group.map(
-                                                    (piece, position) => (
-                                                        <ArtworkCard
-                                                            key={piece.slug}
-                                                            href={piece.href}
-                                                            title={piece.title}
-                                                            image={{
-                                                                ...piece.image,
-                                                                sizes: cardSizes,
-                                                            }}
-                                                            medium={
-                                                                piece.medium
-                                                            }
-                                                            year={piece.year}
-                                                            status={
-                                                                piece.status
-                                                            }
-                                                            price={piece.price}
-                                                            loading={
-                                                                index === 0 &&
-                                                                position < 3
-                                                                    ? 'eager'
-                                                                    : 'lazy'
-                                                            }
-                                                        />
-                                                    ),
-                                                )}
-                                            </MasonryGrid>
-                                        );
-                                    })}
-                                </div>
-                            )}
-
-                            {nextHref && (
-                                <div className="flex justify-center pt-2">
-                                    <SiteLink
-                                        native
-                                        ref={more}
-                                        href={nextHref}
-                                        aria-busy={loading || undefined}
-                                        onClick={(event: MouseEvent) => {
-                                            if (
-                                                event.metaKey ||
-                                                event.ctrlKey ||
-                                                event.shiftKey ||
-                                                event.button !== 0
-                                            ) {
-                                                return;
+                                    {pieces.map((piece, position) => (
+                                        <ArtworkCard
+                                            key={piece.slug}
+                                            href={piece.href}
+                                            title={piece.title}
+                                            image={{
+                                                ...piece.image,
+                                                sizes: cardSizes,
+                                            }}
+                                            medium={piece.medium}
+                                            year={piece.year}
+                                            status={piece.status}
+                                            price={piece.price}
+                                            loading={
+                                                position < 3 ? 'eager' : 'lazy'
                                             }
+                                        />
+                                    ))}
+                                </MasonryGrid>
+                            </div>
+                        )}
 
-                                            event.preventDefault();
-                                            loadMore(true);
-                                        }}
-                                        className={cn(
-                                            'inline-flex min-h-11 items-center rounded-full bg-secondary px-6 py-2.5 text-small font-semibold text-secondary-foreground underline-offset-4 hover:underline',
-                                            focusRing,
-                                        )}
-                                    >
-                                        {loading
-                                            ? 'Loading more pieces…'
-                                            : 'More pieces'}
-                                    </SiteLink>
-                                </div>
-                            )}
-                        </section>
-                    </Panel>
-                </div>
+                        {nextHref && (
+                            <div className="flex justify-center pt-2">
+                                <SiteLink
+                                    native
+                                    ref={more}
+                                    href={nextHref}
+                                    aria-busy={loading || undefined}
+                                    onClick={(event: MouseEvent) => {
+                                        if (
+                                            event.metaKey ||
+                                            event.ctrlKey ||
+                                            event.shiftKey ||
+                                            event.button !== 0
+                                        ) {
+                                            return;
+                                        }
+
+                                        event.preventDefault();
+                                        loadMore(true);
+                                    }}
+                                    className={cn(
+                                        'inline-flex min-h-11 items-center rounded-full bg-secondary px-6 py-2.5 text-small font-semibold text-secondary-foreground underline-offset-4 hover:underline',
+                                        focusRing,
+                                    )}
+                                >
+                                    {loading
+                                        ? 'Loading more pieces…'
+                                        : 'More pieces'}
+                                </SiteLink>
+                            </div>
+                        )}
+                    </PageMotion>
+                </Panel>
             </div>
-        </PublicLayout>
+        </div>
     );
 }
+
+/*
+ * The scenery stays while the gallery rises over it, a little larger and
+ * higher than on the home page, as on the approved boards.
+ */
+Gallery.layout = publicPage({
+    header: 'overlay',
+    scenery: { scale: 1.035, y: -18 },
+    transition: { preset: 'rise', scope: 'parts' },
+});

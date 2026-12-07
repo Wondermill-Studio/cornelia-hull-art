@@ -23,7 +23,9 @@ take `?theme={slug}` and are not served in production.
 - **Phone first**, usable from 360px, with touch targets of at least 24px
   (44px for the menu button and pills). Motion is wrapped in
   `motion-safe:`; `app.css` also switches off every animation and
-  transition on themed pages under `prefers-reduced-motion`.
+  transition on themed pages under `prefers-reduced-motion`. Timing comes
+  from the motion tokens, never from a number in a component: see
+  [motion.md](motion.md).
 - **Links.** Paths on this site become Inertia visits; anchors, other sites
   and `mailto:` stay plain links (`SiteLink`).
 
@@ -45,17 +47,35 @@ In `resources/js/types/site.ts`:
 | `SiteHeader` | Wordmark and main navigation; below `md` the links move into a menu sheet.                              | `siteName`, `links`, `variant?: 'overlay' \| 'solid'` (overlay lies over a hero, filled with `bg-header`), `homeHref?`                                        |
 | `SiteFooter` | Theme shore with its reflection and water glints, the cairn, footer links, copyright.                   | `siteName`, `links`, `copyright?` (defaults to "© siteName"), `scenery?: 'shoreline' \| 'cairn'`                                                              |
 
-Pages in `resources/js/pages/site/` already get `ThemedLayout` from
-`resources/js/app.tsx`. Render `SiteLayout` inside the page:
+A public page does not render the shell itself. It names it once, in its
+`layout` property, with `publicPage()` from `@/layouts/public-layout`,
+and returns only what goes inside `<main>`:
+
+```tsx
+export default function Gallery(props: GalleryProps) {
+    return <>…</>;
+}
+
+Gallery.layout = publicPage({ header: 'overlay', scenery: {} });
+```
+
+`publicPage()` gives the page `ThemedLayout` and `PublicLayout`, which
+renders the `<head>` tags, `SiteLayout` and the page transition from the
+page's `site` and `meta` props. The shell is then built once and stays
+while public pages change inside it. Its options: `header` (`'overlay'`
+when the page starts with scenery, otherwise `'solid'`, the default),
+`scenery` (the page opens with the theme's scenery, and where it rests)
+and `transition` (how the page arrives and leaves). Marking the parts of
+a page that move (`PageMotion`, `PageScenery`) is described in
+[motion.md](motion.md).
+
+The styleguide renders `SiteLayout` directly:
 
 ```tsx
 <SiteLayout siteName="Cornelia Hull" nav={nav}>
     <SceneryHero title="…" />…
 </SiteLayout>
 ```
-
-Use `header="overlay"` (the default) when the page starts with a
-`SceneryHero`, and `header="solid"` otherwise.
 
 ## Sections and surfaces
 
@@ -77,12 +97,20 @@ Use `header="overlay"` (the default) when the page starts with a
 | `ArtworkImage` | One artwork image, whole, lazy-loaded, with its size reserved.                                                                      | `image: ArtworkImageData`, `fit?: 'width' \| 'contain'`, `loading?`                                                                      |
 | `ArtworkCard`  | An artwork in a gallery: image, title, then whatever is known (medium and year, status badge, price). A link when `href` is given.  | `image`, `title`, `medium?`, `year?`, `status?`, `price?` (pre-formatted), `href?`, `surface?: 'tile' \| 'plain'`                        |
 | `StatusBadge`  | "Available", "On hold" or "Sold".                                                                                                   | `status: ArtworkStatus`                                                                                                                  |
-| `MasonryGrid`  | CSS-columns masonry of whole items: 1 column below 20rem of container width, 2 up to 48rem, then 3. No JavaScript layout.           | `children` (each becomes an `<li>`), list props such as `aria-label`                                                                     |
+| `MasonryGrid`  | Masonry of whole items: 1 column below 20rem of container width, 2 up to 48rem, then 3. Each item goes to the shortest column.      | `children` (each becomes an `<li>`), list props such as `aria-label`                                                                     |
 | `FilterPills`  | One choice from a row of pills with counts ("Stones · 106"). Radio group with arrow keys, or links when every option has an `href`. | `options: { value, label, count?, href? }[]`, `label` (accessible name), `value?` + `onValueChange?` (controlled) or `defaultValue?`     |
 | `CategoryCard` | A way into the gallery: an illustration on a pebble, the category name and its count. Always a link.                                | `name`, `href`, `count?` or `countLabel?`, `illustration?` (e.g. `<ArtworkImage fit="contain" image={{ …, alt: '' }} />`), `shape?: 0–2` |
 | `TurnItOver`   | Front and reverse of one piece: side by side from 28rem of container width, otherwise one at a time with a pair of pills to switch. | `front`, `reverse` (each `{ image, label }`), `label?` (name of the switcher)                                                            |
 
 `MasonryGrid` and `TurnItOver` respond to the width of their container
 (Tailwind container queries), not the window, so they also fit inside a
-panel column. In CSS columns items run down one column and then the next;
-reading and tab order follow the same path.
+panel column.
+
+`MasonryGrid` places its items by script once it has measured them: each
+goes, in order, to the column that is shortest so far. Reading and tab
+order are the order given, which runs roughly across the rows. Items
+added later (more pieces) are placed after the ones already there, which
+do not move, and fade in. Before it has measured, and without JavaScript,
+the items stand in plain rows of the same columns. It used to be CSS
+columns, and the gallery drew one list per batch of pieces; each list was
+balanced on its own, which left a hole wherever one batch met the next.

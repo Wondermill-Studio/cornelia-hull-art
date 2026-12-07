@@ -1,0 +1,345 @@
+# Motion
+
+Motion is part of the design system, beside type, colour and spacing
+(`D-137`). This document says what it is built from, how a page or
+component chooses and overrides it, and what is deliberately not built.
+
+See it at `/styleguide#motion` (not in production): the tokens as the
+active theme sets them, every preset with a Play button, and a playground
+for trying other values.
+
+## What does what
+
+One mechanism per responsibility, the simplest that does the job.
+
+| Responsibility                                                        | Mechanism                                                                           |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Durations, easings, distances, scale, rotation, perspective, spring   | CSS custom properties, `--motion-*`, beside the other theme tokens in `app.css`     |
+| Hover, colour, focus and other changes of state                       | CSS transitions (`transition-*` utilities) on the tokens                            |
+| Dialogs, sheets, menus, tooltips, the zoom, a view of a piece, a grid | CSS animations from `tw-animate-css` (`animate-in`, `animate-out`) on the tokens    |
+| Transitions between public pages                                      | [Motion for React](https://motion.dev) (`motion` 15), in `resources/js/motion`      |
+| The presets and playground in the styleguide                          | The same Motion code                                                                |
+| Moving between pages, history, scroll                                 | Inertia, unchanged                                                                  |
+| Reduced motion                                                        | CSS: the global rule in `app.css` (`D-050`). Script: an explicit gate, applied last |
+
+No element is animated by two of these at once.
+
+### The evaluation, with reasons
+
+Measured against what is installed: React 19.3, Inertia 3.11, Tailwind
+4.3, Radix (dialog 1.3), `tw-animate-css` 1.4.
+
+- **Existing CSS transitions and animations.** Kept for everything a
+  component does to itself. Radix waits for a CSS animation to end before
+  it removes a closing dialog, so focus management, Escape and the
+  semantics stay Radix's. CSS alone cannot animate a page that React has
+  already removed, so it cannot do a page's exit.
+- **The browser's View Transition API, through Inertia.** Inertia 3 has it
+  built in (`viewTransition` on a link or visit; read in
+  `node_modules/@inertiajs/core`). It costs no script and gives an exit for
+  free, from a snapshot. Not chosen for page transitions because: Inertia
+  does not apply it to Back and Forward (its history visits pass no
+  `viewTransition`); the page cannot be used while a transition runs; it
+  has no springs and no staggering without naming every element; and the
+  typed, property-by-property overrides asked for would have to be
+  rebuilt as a bridge from script to CSS variables, which is the custom
+  framework to avoid. It remains the natural tool for one thing not built
+  yet: a picture growing from its place in the gallery into the artwork
+  page (see "Not built").
+- **Motion's `AnimateView`** (new in Motion 15, on React's
+  `<ViewTransition>`). Believed unsuitable, not tried: React starts view
+  transitions for updates inside a transition, and Inertia swaps pages
+  with `flushSync`.
+- **Motion for React.** Chosen for page transitions. `AnimatePresence`
+  keeps the page being left until its exit has played; variants, per-value
+  transitions, springs and `custom` (for staggering) are the library's own
+  way of expressing exactly the overrides asked for, so the layer here
+  stays small. It works with the installed React and with Inertia's
+  persistent layouts. Used with `LazyMotion` and the `m` components so
+  that only the animation features are loaded.
+
+**Cost.** Motion is in a chunk of its own that only public pages and the
+styleguide load: 112.0 kB, 41.5 kB gzipped (the library's own figure for
+`m` with `domAnimation` is 32 kB gzipped before `AnimatePresence` and this
+project's layer). The studio's entry chunk is unchanged (119.0 → 119.2 kB,
+33.8 kB gzipped). The stylesheet grew from 96.6 to 99.1 kB (15.9 → 16.4
+gzipped).
+
+## Tokens
+
+In `:root` in `resources/css/app.css`; a theme may set any of them in its
+own stylesheet. Easings must be written as `cubic-bezier()`, durations in
+`ms` or `s`, distances in `px`: the script layer reads the numbers.
+
+| Token                                                  | Value                            | For                                                     |
+| ------------------------------------------------------ | -------------------------------- | ------------------------------------------------------- |
+| `--motion-duration-fast`                               | 150ms                            | Hover, colour, small menus                              |
+| `--motion-duration-base`                               | 220ms                            | Dialogs, a picture changing; a page leaving             |
+| `--motion-duration-slow`                               | 420ms                            | A page arriving                                         |
+| `--motion-duration-slower`                             | 640ms                            | Long travel: the gallery rising, scenery settling       |
+| `--motion-stagger`                                     | 80ms                             | Between parts of a page that arrive in turn             |
+| `--motion-ease-standard`                               | `cubic-bezier(0.4, 0, 0.2, 1)`   | Colour, opacity, changes in place                       |
+| `--motion-ease-enter`                                  | `cubic-bezier(0.2, 0.7, 0.2, 1)` | Arriving (from the approved boards)                     |
+| `--motion-ease-exit`                                   | `cubic-bezier(0.3, 0.6, 0.2, 1)` | Leaving (from the approved boards)                      |
+| `--motion-distance-sm`, `-md`, `-lg`, `-xl`            | 8, 16, 40, 96px                  | How far things travel                                   |
+| `--motion-scale-subtle`, `--motion-scale-reveal`       | 0.985, 0.94                      | Sizes things shrink to, or grow from                    |
+| `--motion-rotate-turn`, `--motion-perspective`         | 14deg, 1400px                    | A pane turning into view, and the viewer's distance     |
+| `--motion-spring-stiffness`, `--motion-spring-damping` | 260, 30                          | The default spring, where a preset or page asks for one |
+
+The boards' transition ran for 0.6 to 1.2 seconds. The durations here are
+shorter, as asked ("relatively brief"); the easings are the boards'.
+
+**In CSS**, as utilities:
+
+- `duration-fast`, `duration-base`, `duration-slow`, `duration-slower` for
+  a transition. A `transition-*` utility without a duration already takes
+  `fast` and `standard`.
+- `animation-duration-fast` and so on for an `animate-in` or `animate-out`.
+  Do not use `duration-*` there: on an element without a `transition-*`
+  utility it makes every property transition. (Found the hard way: new
+  gallery tiles slid in from the top and could not take focus.)
+- `ease-standard`, `ease-enter`, `ease-exit` for either.
+
+**In script**, `useMotionTokens()` (or `readMotionTokens(element)`) from
+`@/motion` gives the same values as numbers. They are not written a second
+time in TypeScript: where a token cannot be read, the fallback is "nothing
+moves", not a copy of the design's values.
+
+## Presets
+
+In `resources/js/motion/presets.ts`. Each has an arriving half (`enter`)
+and a leaving half (`exit`), and says only how it differs from the
+defaults (a plain fade: leave in `base`, arrive in `slow`).
+
+| Preset       | Arriving                                                        | Leaving                   | Used by                                |
+| ------------ | --------------------------------------------------------------- | ------------------------- | -------------------------------------- |
+| `fade-rise`  | Fades in, rising 16px                                           | Fades out                 | The default: her pages, "not found"    |
+| `rise`       | Fades in, rising 96px, over `slower`                            | Fades out, sinking 40px   | Gallery; home (rising 40px)            |
+| `turn-left`  | Turns in from the left: 14° about its left edge, in perspective | Turns back the same way   | About                                  |
+| `turn-right` | The same from the right                                         | The same                  | The commission request, when it exists |
+| `reveal`     | Grows from 94% as it fades in; the parts follow in turn         | Fades, shrinking slightly | Artwork page                           |
+| `fade`       | Fades in                                                        | Fades out                 | Available                              |
+| `none`       | At once                                                         | At once                   | Available                              |
+
+By default the page arriving waits until the page leaving has gone
+(`wait`), so one fades out, then the other fades in.
+
+## How a setting is worked out
+
+Four layers, each overriding single properties of the one before:
+
+```
+global defaults  →  theme overrides  →  named preset  →  page or component
+motionDefaults      themeMotion         motionPresets    publicPage({ transition }), <PageMotion enter exit>
+```
+
+It is a plain merge of small typed objects (`resolveTransition`), not an
+engine. Reduced motion is not a layer: it is applied after all of them,
+when the result becomes an animation, and nothing overrides it.
+
+One half (`MotionHalf`) can set, all optional:
+
+| Property                                  | Meaning                                                                                                                            |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `duration`                                | A duration token name, or seconds                                                                                                  |
+| `easing`                                  | An easing token name, or the four numbers of a cubic Bézier                                                                        |
+| `delay`                                   | Seconds before the half starts                                                                                                     |
+| `stagger`                                 | Seconds between parts that take turns; the token if left out                                                                       |
+| `wait`                                    | Arriving only: `false` to start while the other page is still leaving                                                              |
+| `direction`, `distance`                   | The way it travels (`up` arrives from below, or leaves upward); a distance token or pixels                                         |
+| `opacity`, `scale`                        | The far state: where an arriving part starts and a leaving part ends                                                               |
+| `rotate`, `axis`, `perspective`, `origin` | Degrees (or `'turn'` / `'-turn'` for the token) about `x`, `y` or `z`; the viewer's distance; what it turns about, 0 to 1 each way |
+| `spring`                                  | `true` for the token spring, or `{ stiffness, damping, mass }`. Opacity keeps the duration                                         |
+
+### A page chooses
+
+Every public page states its layout in one place, its `layout` property,
+with `publicPage()` from `@/layouts/public-layout`. That is also where it
+names its header, its scenery and its transition:
+
+```tsx
+Gallery.layout = publicPage({
+    header: 'overlay',
+    scenery: { scale: 1.035, y: -18 },
+    transition: { preset: 'rise', scope: 'parts' },
+});
+```
+
+Arriving and leaving are chosen separately, and a page overrides only
+what it needs:
+
+```tsx
+publicPage(); // the default preset
+publicPage({ transition: { preset: 'turn-left' } });
+publicPage({ transition: { enter: 'rise', exit: 'fade' } });
+publicPage({
+    transition: {
+        preset: 'rise',
+        enter: { distance: 'lg', delay: 0.1 },
+        exit: { duration: 0.3, easing: [0.4, 0, 1, 1] },
+    },
+});
+publicPage({
+    transition: { enter: { preset: 'turn-left', rotate: 8, spring: true } },
+});
+```
+
+When the choice depends on what the server sent, `layout` is a function of
+the page's props. `pages/site/page.tsx` does this to give About its turn,
+from a small map by address. A piece or an article naming one of the
+presets later would work the same way: the server sends the name, the
+page passes it on. Nothing in the studio or the database does that today.
+
+### A page that moves as one, or in parts
+
+- `scope: 'page'` (the default): the whole page fades and moves together.
+  Nothing to do in the page.
+- `scope: 'parts'`: the page marks what moves. `<PageMotion>` is a part
+  that follows the page's transition; `order` gives its turn (each turn
+  one stagger later) and `enter` / `exit` its own overrides.
+  `<PageScenery>` is scenery that stays (below). Anything left unmarked
+  does not animate at all.
+
+```tsx
+const quietly: MotionHalf = { scale: 1, direction: 'up', distance: 'sm' };
+
+<PageMotion>…the picture: the page's reveal…</PageMotion>
+<PageMotion order={1} enter={quietly}>…the words, after it…</PageMotion>
+```
+
+Pass override objects that keep their identity (constants), as above.
+
+A frosted panel must itself be a part (`<Panel asChild><PageMotion
+as="section">`), not sit inside one: the browser drops the blur behind a
+panel while anything around it is partly transparent.
+
+Outside a page transition (the styleguide) these components render plain
+elements.
+
+## How pages change
+
+`PublicLayout` is a persistent Inertia layout: the header, `<main>` and
+the footer are built once and stay while public pages change inside
+`<main>`. They never animate and are never rebuilt (a browser test marks
+them and finds the marks after five page changes).
+
+`PageTransition`, inside `<main>`:
+
+- **What counts as another page:** the page component and the path of
+  the address. A gallery filter, more pieces, or a form coming back with
+  errors keep both: the new data is shown at once and no transition plays.
+  After a filter the gallery's grid alone fades in (CSS).
+- **The first page** of a visit is drawn as it is, with no entrance. It
+  does not depend on an animation running to be visible.
+- **Two pages at once.** The new page takes its place in the document
+  immediately, so the document's height, the footer and the scroll position
+  Inertia sets (the top, or the remembered place on Back) are right from
+  the first frame. The page being left is taken out of the flow and held
+  exactly where the visitor saw it, `inert` and hidden from assistive
+  technology, until its exit ends; then it is removed.
+- **While a request is slow** nothing has changed yet: the transition
+  starts when the new page arrives, not when the link is pressed. The
+  page stays in use and Inertia's progress bar shows.
+- **Quick successive visits:** each page being left finishes its own exit
+  and is removed; only the last one arrives.
+- **Focus:** if focus was in the page that left, it moves to `<main>`, so
+  the keyboard and a screen reader go on from the top of the new page.
+  Focus in the header or footer stays put.
+- **Scenery.** Home and gallery both open with the theme's `hero.svg`.
+  Between two pages with scenery, the arriving scenery starts exactly
+  where the leaving one rests and both settle to the new resting place
+  while the old one fades from in front of it; on a wide screen the two
+  are the same pixels, so the scenery appears to stay and only draw a
+  little nearer behind the gallery (scale 1.035, raised 18px, as on the
+  boards). On a phone the two pages draw the scenery at different sizes,
+  so there it is a soft cross-fade. Arriving after a page without scenery
+  it fades in; leaving for one it fades out with the page.
+
+Page transitions exist on the public site only. The studio's layouts do
+not load Motion, and its saving and unsaved-changes safeguards are
+untouched.
+
+Inertia notes the scroll position a tenth of a second after scrolling
+stops. A visit begun and answered inside that tenth comes Back to the top.
+That is Inertia's, with or without a transition.
+
+A leaving page is still rendered for a moment after Inertia has moved on.
+It keeps its own props, but `usePage()` inside it already describes the
+new page. Public pages should take what they need from their props.
+
+## Components
+
+These take their timing from the tokens. None was rewritten.
+
+| Component                                             | Motion                                                                |
+| ----------------------------------------------------- | --------------------------------------------------------------------- |
+| Dialog, sheet (the phone menu, studio dialogs)        | Radix with `animate-in` / `animate-out`; `base`, sheet opening `slow` |
+| Dropdown menu, select, tooltip                        | The same, `fast`                                                      |
+| Zoom on the artwork page                              | Fades in and out, `base`                                              |
+| Choosing another view of a piece; "Turn it over"      | The picture fades in, `base`                                          |
+| Gallery after a filter; pieces added by "More pieces" | The grid, or the new tiles, fade in, `slow`                           |
+| Filter pills, links, buttons, category cards          | Transitions at the default (`fast`, `standard`)                       |
+
+Not changed: toasts (Sonner animates itself with its own timing), the
+spinner and the caret in the code field.
+
+## Reduced motion
+
+For a visitor who asks for reduced motion nothing animates (`D-050`):
+
+- CSS: the rule at the end of `app.css` switches off every transition and
+  animation.
+- Script: that rule does not reach a script-driven animation, so the
+  layer has its own gate. `buildVariants` and `buildSceneryVariants`
+  return "as laid out, at once" whatever the preset, page or component
+  asked for, and `PageTransition` keeps no page to play an exit: the new
+  page replaces the old in the same frame. A browser test watches every
+  frame of three page changes under `prefers-reduced-motion` and finds no
+  page dimmed, moved or kept.
+
+## Server rendering
+
+The development site renders on the server (through Vite); the test
+instance and the host do not. The layer is safe either way: the server
+cannot read the stylesheet, so it draws with "nothing moves" tokens, and
+a page at rest shows no token (the scenery's resting place is plain
+numbers for that reason).
+
+## The 3D viewer, later
+
+A 3D viewer (Phase 7) would be a component on a page. It can arrive and
+leave like any other part: wrapped in `PageMotion`, or named in a preset,
+it fades, travels or turns with the same vocabulary. The `turn-*` presets
+are CSS perspective on a flat element; they are not 3D rendering and
+share nothing with a 3D renderer. What happens inside the viewer
+(orbiting, lighting, its own render loop) belongs to that renderer, and
+its library would be loaded with it, not here. No 3D dependency is
+installed.
+
+## Not built, on purpose
+
+- An animation editor; motion stored in the database; settings per piece
+  in the studio; a choreography or timeline engine.
+- **A picture growing from its gallery tile into the artwork page.** The
+  artwork page's `reveal` directs attention to the picture instead. A
+  true shared-element transition needs either the browser's View
+  Transition API (a second engine on the page transition, and none on
+  Back and Forward under Inertia) or Motion's layout animations (a larger
+  bundle, and at odds with the scroll reset between the two pages). Left
+  for the owner to decide.
+- Transitions in the studio.
+- Animated rearrangement of gallery tiles. The grid's places are fixed
+  once measured; a filter replaces the grid.
+
+## Checked by
+
+`tests/Browser/public-motion.spec.ts`, on desktop, tablet and phone:
+home, gallery, a piece, Back, Back, Forward; quick successive visits; an
+address opened directly; a filter and more pieces without a page
+transition; a slow request; scroll and focus; views and zoom by keyboard
+after arriving from the gallery; one of her own pages; reduced motion;
+the styleguide's presets and playground (desktop only).
+
+Not checked in a browser: the About page's `turn-left` on the real About
+page (the test instance's About is a draft that other tests rely on; the
+preset itself is played in the styleguide test); Firefox and Safari.

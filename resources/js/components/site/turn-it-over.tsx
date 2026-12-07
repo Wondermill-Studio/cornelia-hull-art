@@ -38,7 +38,7 @@ export function TurnItOver({
                     <div
                         className={cn(
                             shown !== 'front' && 'hidden @md:block',
-                            'motion-safe:animate-in motion-safe:fade-in-0',
+                            'motion-safe:animate-in motion-safe:ease-standard motion-safe:animation-duration-base motion-safe:fade-in-0',
                         )}
                     >
                         <ArtworkImage image={front.image} />
@@ -46,7 +46,7 @@ export function TurnItOver({
                     <div
                         className={cn(
                             shown !== 'reverse' && 'hidden @md:block',
-                            'motion-safe:animate-in motion-safe:fade-in-0 @md:w-[82%]',
+                            'motion-safe:animate-in motion-safe:ease-standard motion-safe:animation-duration-base motion-safe:fade-in-0 @md:w-[82%]',
                         )}
                     >
                         <ArtworkImage image={reverse.image} />

@@ -4,8 +4,10 @@ import { ArtworkCard, StatusBadge } from '@/components/site/artwork-card';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
 import { Eyebrow } from '@/components/site/eyebrow';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
-import PublicLayout from '@/layouts/public-layout';
+import { publicPage } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
+import { PageMotion } from '@/motion';
+import type { MotionHalf } from '@/motion';
 import type {
     PieceCard,
     PieceDetail,
@@ -19,6 +21,12 @@ type ArtworkProps = PublicPageProps & {
     related: { title: string; href: string; pieces: PieceCard[] };
 };
 
+/*
+ * The page's `reveal` is for the picture: it grows a little into place.
+ * The words around it only rise quietly, after it.
+ */
+const quietly: MotionHalf = { scale: 1, direction: 'up', distance: 'sm' };
+
 const linkStyle = cn('text-link underline-offset-4 hover:underline', focusRing);
 
 /**
@@ -27,13 +35,7 @@ const linkStyle = cn('text-link underline-offset-4 hover:underline', focusRing);
  * shown only when the site is set to show them (config site.show_prices);
  * nothing can be bought here yet.
  */
-export default function Artwork({
-    site,
-    meta,
-    piece,
-    breadcrumbs,
-    related,
-}: ArtworkProps) {
+export default function Artwork({ piece, breadcrumbs, related }: ArtworkProps) {
     const details: [string, string][] = (
         [
             ['Year', piece.year],
@@ -44,40 +46,47 @@ export default function Artwork({
     ).filter((detail): detail is [string, string] => Boolean(detail[1]));
 
     return (
-        <PublicLayout site={site} meta={meta}>
-            <nav
-                aria-label="Breadcrumb"
-                className="px-5 pt-6 text-small text-muted-foreground sm:px-10 lg:px-20"
-            >
-                <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {breadcrumbs.map((crumb) => (
-                        <li
-                            key={crumb.href}
-                            className="flex items-center gap-2"
-                        >
-                            <SiteLink href={crumb.href} className={linkStyle}>
-                                {crumb.label}
-                            </SiteLink>
-                            <span aria-hidden="true">/</span>
+        <>
+            <PageMotion order={1} enter={quietly}>
+                <nav
+                    aria-label="Breadcrumb"
+                    className="px-5 pt-6 text-small text-muted-foreground sm:px-10 lg:px-20"
+                >
+                    <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {breadcrumbs.map((crumb) => (
+                            <li
+                                key={crumb.href}
+                                className="flex items-center gap-2"
+                            >
+                                <SiteLink
+                                    href={crumb.href}
+                                    className={linkStyle}
+                                >
+                                    {crumb.label}
+                                </SiteLink>
+                                <span aria-hidden="true">/</span>
+                            </li>
+                        ))}
+                        <li aria-current="page" className="text-foreground">
+                            {piece.title}
                         </li>
-                    ))}
-                    <li aria-current="page" className="text-foreground">
-                        {piece.title}
-                    </li>
-                </ol>
-            </nav>
+                    </ol>
+                </nav>
+            </PageMotion>
 
             <article
                 aria-labelledby="piece-title"
                 className="grid gap-10 px-5 pt-6 pb-16 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-20 lg:pt-10"
             >
-                <ArtworkViewer
-                    views={piece.views}
-                    title={piece.title}
-                    className="lg:col-span-7"
-                />
+                <PageMotion className="lg:col-span-7">
+                    <ArtworkViewer views={piece.views} title={piece.title} />
+                </PageMotion>
 
-                <div className="flex flex-col gap-6 lg:col-span-5 lg:pt-3">
+                <PageMotion
+                    order={1}
+                    enter={quietly}
+                    className="flex flex-col gap-6 lg:col-span-5 lg:pt-3"
+                >
                     <div className="flex flex-col gap-3">
                         {piece.collection && (
                             <Eyebrow>{piece.collection.label}</Eyebrow>
@@ -191,39 +200,47 @@ export default function Artwork({
                             </ul>
                         </section>
                     )}
-                </div>
+                </PageMotion>
             </article>
 
             {related.pieces.length > 0 && (
-                <section
-                    aria-labelledby="related-title"
-                    className="flex flex-col gap-6 px-5 pb-20 sm:px-10 lg:px-20"
-                >
-                    <div className="flex flex-wrap items-baseline justify-between gap-4 border-t border-foreground pt-4">
-                        <h2 id="related-title" className="text-h3">
-                            {related.title}
-                        </h2>
-                        <MoreLink href={related.href}>See them all</MoreLink>
-                    </div>
-                    <ul className="grid grid-cols-2 items-start gap-5 md:grid-cols-4 md:items-end md:gap-8">
-                        {related.pieces.map((card) => (
-                            <li key={card.slug}>
-                                <ArtworkCard
-                                    href={card.href}
-                                    title={card.title}
-                                    image={{
-                                        ...card.image,
-                                        sizes: '(min-width: 768px) 22vw, 45vw',
-                                    }}
-                                    medium={card.medium}
-                                    year={card.year}
-                                    surface="plain"
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                </section>
+                <PageMotion order={2} enter={quietly}>
+                    <section
+                        aria-labelledby="related-title"
+                        className="flex flex-col gap-6 px-5 pb-20 sm:px-10 lg:px-20"
+                    >
+                        <div className="flex flex-wrap items-baseline justify-between gap-4 border-t border-foreground pt-4">
+                            <h2 id="related-title" className="text-h3">
+                                {related.title}
+                            </h2>
+                            <MoreLink href={related.href}>
+                                See them all
+                            </MoreLink>
+                        </div>
+                        <ul className="grid grid-cols-2 items-start gap-5 md:grid-cols-4 md:items-end md:gap-8">
+                            {related.pieces.map((card) => (
+                                <li key={card.slug}>
+                                    <ArtworkCard
+                                        href={card.href}
+                                        title={card.title}
+                                        image={{
+                                            ...card.image,
+                                            sizes: '(min-width: 768px) 22vw, 45vw',
+                                        }}
+                                        medium={card.medium}
+                                        year={card.year}
+                                        surface="plain"
+                                    />
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                </PageMotion>
             )}
-        </PublicLayout>
+        </>
     );
 }
+
+Artwork.layout = publicPage({
+    transition: { preset: 'reveal', scope: 'parts' },
+});

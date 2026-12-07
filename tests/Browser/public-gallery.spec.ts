@@ -107,8 +107,21 @@ test('more pieces load near the end of the page, and by "More pieces"', async ({
     // first piece.
     const before = await cards.count();
     if (await more.count()) {
+        // Focusing the link scrolls it into view, which starts the next
+        // batch by itself. Hold that answer until Enter has been pressed:
+        // otherwise, now and then, the batch is there before the key is,
+        // and there is no link left to press (seen once in 15 runs).
+        let release = () => {};
+        const held = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        await page.route(/\/gallery\?page=\d+$/, async (route) => {
+            await held;
+            await route.continue();
+        });
         await more.focus();
         await page.keyboard.press('Enter');
+        release();
         await expect(cards).not.toHaveCount(before);
         await expect(cards.nth(before)).toBeFocused();
     }
@@ -166,4 +179,63 @@ test('every picture in the gallery is whole and the page fits', async ({
     );
     expect(overflow).toBeLessThanOrEqual(0);
     expect(problems).toEqual([]);
+});
+
+test('the grid has no hole where one batch of pieces meets the next', async ({
+    page,
+}) => {
+    await page.goto('/gallery');
+    await settle(page);
+
+    const cards = page.locator('main a[href^="/artwork/"]');
+    await expect(cards).toHaveCount(24);
+    await page.getByRole('link', { name: 'More pieces' }).click();
+    await expect.poll(() => cards.count()).toBeGreaterThan(40);
+    await expect(
+        page.locator('main ul[aria-label^="Pieces 1 to"]'),
+    ).toHaveCount(1);
+
+    // In every column each piece sits one gap below the piece above it,
+    // and no column stops short of the others by more than its last
+    // piece could fill.
+    const columns = await page.evaluate(() => {
+        const items = Array.from(
+            document.querySelectorAll<HTMLElement>(
+                'main ul[aria-label^="Pieces"] > li',
+            ),
+            (item) => item.getBoundingClientRect(),
+        );
+        const lefts = [...new Set(items.map((box) => Math.round(box.left)))];
+
+        return lefts.map((left) => {
+            const column = items
+                .filter((box) => Math.round(box.left) === left)
+                .sort((a, b) => a.top - b.top);
+
+            return {
+                gaps: column
+                    .slice(1)
+                    .map((box, index) =>
+                        Math.round(box.top - column[index].bottom),
+                    ),
+                bottom: column[column.length - 1].bottom,
+                tallest: Math.max(...column.map((box) => box.height)),
+            };
+        });
+    });
+
+    expect(columns.length).toBeGreaterThan(1);
+    const gap = columns[0].gaps[0];
+    expect(gap).toBeGreaterThan(0);
+    for (const column of columns) {
+        // (Heights are whole pixels to the layout, so within one.)
+        for (const between of column.gaps) {
+            expect(Math.abs(between - gap)).toBeLessThanOrEqual(1);
+        }
+    }
+    const lowest = Math.max(...columns.map((column) => column.bottom));
+    const tallest = Math.max(...columns.map((column) => column.tallest));
+    for (const column of columns) {
+        expect(lowest - column.bottom).toBeLessThanOrEqual(tallest + gap);
+    }
 });

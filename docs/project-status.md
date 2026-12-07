@@ -67,6 +67,46 @@ only.
 - **Known:** on a phone a very wide piece is drawn whole but small on
   the home page.
 
+### Motion and page transitions (`D-137`)
+
+Built on 6 December, not yet reviewed by the owner or independently:
+motion tokens, named presets and page transitions between the public
+pages, a motion section with a playground in the styleguide, and the
+shared components' timing moved to the tokens. Described in
+[motion.md](motion.md); the steward's choices are `D-140` to `D-145`.
+The gallery's grid no longer leaves a hole where one batch of pieces
+meets the next (`D-144`).
+
+- **Verified in the browser suite** (`public-motion.spec.ts`, desktop,
+  tablet and phone, repeated five times): after home, gallery, a piece,
+  Back, Back and Forward exactly one page is shown, whole and usable, in
+  the same header and footer; quick successive visits end on the last
+  page only; an address opened directly is visible with no entrance; a
+  filter and "More pieces" play no page transition; while a slow answer
+  is on its way the page stays in use; scroll goes to the top of a new
+  page and back to the visitor's place on Back; focus leaves the page
+  that went; views and zoom work by keyboard after arriving from the
+  gallery; under reduced motion no frame shows a page dimmed, moved or
+  kept; every preset and the playground in the styleguide.
+- **Automated, 6 December:** `make ci` passes (1217 PHP tests, 16057
+  assertions); `make e2e` passes (405 passed, 243 skipped by design).
+  The first `make ci` failed one boundary test: the page's address had
+  been written into the server-rendered markup, so a hidden piece's "not
+  found" differed from an unknown address. The address was removed.
+- **Looked at:** frame sequences of home to gallery, gallery to a piece,
+  Back, and gallery to home on desktop and phone, and the two turning
+  presets in the styleguide, on the local site with the archive's pieces.
+- **Not verified:** the About page's turn on a real About page (none is
+  published locally, and the test instance's is a draft other tests rely
+  on); Firefox and Safari; a screen reader; a slow device.
+- **Known:** Inertia notes the scroll position a tenth of a second after
+  scrolling stops, so a visitor who scrolls, follows a link and gets the
+  answer all within that tenth comes Back to the top of the page. This
+  is Inertia's behaviour, not the transition's; it was found because a
+  test did exactly that.
+- **Known:** the transition code adds a chunk of 112.0 kB (41.5 kB
+  gzipped) to public pages. The studio does not load it.
+
 ## Phase 3 progress
 
 Work packages are defined in the

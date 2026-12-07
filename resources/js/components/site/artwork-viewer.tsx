@@ -32,6 +32,8 @@ function viewName(view: PublicImage, index: number): string {
  */
 export function ArtworkViewer({ views, title, className }: ArtworkViewerProps) {
     const [chosen, setChosen] = useState(0);
+    // Whether she has chosen a view: only then does a picture fade in.
+    const [switched, setSwitched] = useState(false);
     const [zoomed, setZoomed] = useState(false);
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
     const zoomLink = useRef<HTMLAnchorElement>(null);
@@ -46,6 +48,7 @@ export function ArtworkViewer({ views, title, className }: ArtworkViewerProps) {
 
     const choose = (index: number) => {
         setChosen(index);
+        setSwitched(true);
         buttons.current[index]?.focus();
     };
 
@@ -79,6 +82,12 @@ export function ArtworkViewer({ views, title, className }: ArtworkViewerProps) {
                         }}
                         loading="eager"
                         maxHeight="70svh"
+                        // Another view: the picture fades in (keyed above).
+                        className={
+                            switched
+                                ? 'animate-in ease-standard animation-duration-base fade-in-0'
+                                : undefined
+                        }
                     />
                 </div>
                 <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -164,7 +173,7 @@ export function ArtworkViewer({ views, title, className }: ArtworkViewerProps) {
 
             <DialogPrimitive.Root open={zoomed} onOpenChange={setZoomed}>
                 <DialogPrimitive.Portal>
-                    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-background/95" />
+                    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-background/95 ease-standard animation-duration-base data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
                     <DialogPrimitive.Content
                         aria-describedby={undefined}
                         // Back to "Zoom in" on closing, however it was opened.
@@ -172,7 +181,7 @@ export function ArtworkViewer({ views, title, className }: ArtworkViewerProps) {
                             event.preventDefault();
                             zoomLink.current?.focus();
                         }}
-                        className="fixed inset-0 z-50 flex flex-col bg-background text-foreground outline-none"
+                        className="fixed inset-0 z-50 flex flex-col bg-background text-foreground ease-enter animation-duration-base outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
                     >
                         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 sm:px-6">
                             <DialogPrimitive.Title className="truncate font-heading text-h4">

@@ -204,3 +204,8 @@ canvas.
 - **Not built:** an editor, stored definitions, a choreography engine,
   per-piece settings. A piece could later name one of the presets; the
   3D viewer would enter and leave through the same presets.
+
+**As built** (`D-140` to `D-145`): [motion.md](../motion.md). Motion for
+React plays the page transitions; CSS on the same tokens does everything
+else. Not built, and left for the owner: a picture growing from its
+gallery tile into the artwork page.

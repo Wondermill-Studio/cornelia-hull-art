@@ -129,7 +129,11 @@ To be run when the account can be reached; each has an acceptable answer.
 1. **Database.** `SELECT VERSION(), @@innodb_snapshot_isolation,
    @@transaction_isolation, @@log_bin, @@binlog_format;` Acceptable: the
    binary log off, or in ROW or MIXED format. In STATEMENT format the
-   protection of `D-118` is skipped.
+   protection of `D-118` and `D-157` is skipped, and the application
+   logs a warning saying so: an owner's reset can then fail while the
+   person's session is saved, and a save of a piece or page can fail
+   (500, nothing saved, sent again by the editor) when the queue finishes
+   one of its photographs at the same moment.
 2. **Lock store.** The cache store must be the database (or Redis or
    Memcached) and the `cache_locks` table must exist. Take a lock in one
    process and try it in a second: the second must be refused.

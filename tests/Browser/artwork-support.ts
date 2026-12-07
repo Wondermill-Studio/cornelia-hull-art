@@ -309,30 +309,40 @@ export async function dragPhoto(
             return (top + bottom) / 2;
         }
 
-        // Out of reach: hold the photo at the edge it lies beyond.
+        // Out of reach: hold the photo at the edge it lies beyond. Below
+        // is wherever the part of the tile that can be dropped on starts
+        // under the band, so also a tile whose top edge alone has come
+        // into it; holding the photo at the top for that one sent the page
+        // back up, away from the tile.
         nudge = (nudge + 1) % 2;
         await page.mouse.move(
             x + nudge,
-            box.y > band.bottom ? viewport.height - 4 - nudge : 3 + nudge,
+            box.y + 24 > band.bottom ? viewport.height - 4 - nudge : 3 + nudge,
         );
 
         return null;
     };
 
-    let y: number | null = null;
-    await expect
-        .poll(async () => (y = await reach()), {
-            message: `photo ${to + 1} came within reach while dragging`,
-            intervals: [25],
-            timeout: 20_000,
-        })
-        .not.toBeNull();
+    /** Holds the photo at the edge until the target is within reach. */
+    const within = async (): Promise<number> => {
+        let y: number | null = null;
+        await expect
+            .poll(async () => (y = await reach()), {
+                message: `photo ${to + 1} came within reach while dragging`,
+                intervals: [25],
+                timeout: 20_000,
+            })
+            .not.toBeNull();
 
-    // The page may still be moving for a moment: follow the tile, then drop.
+        return y ?? band.top;
+    };
+
+    await within();
+
+    // The page may still be moving for a moment: follow the tile, wherever
+    // it is by then (never where it was), then drop.
     for (let step = 0; step < 3; step++) {
-        const at = (await reach()) ?? y ?? band.top;
-        await page.mouse.move(x, at, { steps: 3 });
-        y = at;
+        await page.mouse.move(x, await within(), { steps: 3 });
     }
 
     await expect(target).toHaveClass(/ring-ring/);

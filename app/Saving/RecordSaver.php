@@ -5,12 +5,12 @@ namespace App\Saving;
 use App\Enums\ActivityAction;
 use App\Models\Contracts\LockVersioned;
 use App\Support\ActivityRecorder;
+use App\Support\ReadCommittedTransaction;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Validator as ValidatorInstance;
@@ -25,7 +25,11 @@ use Throwable;
  *
  * `lock_version` is the version the editor's state is based on; `save_id`
  * is made by the editor for this save. The record is locked and everything
- * is applied in one transaction or not at all. Every answer is JSON with an
+ * is applied in one transaction or not at all. That transaction reads the
+ * latest committed data (App\Support\ReadCommittedTransaction): the queue
+ * writes a piece's photographs while it makes their sizes, and a save that
+ * had read them just before was refused by the database and lost (D-157).
+ * Every answer is JSON with an
  * `outcome`, and the HTTP status tells them apart:
  *
  * | Status | outcome   | Meaning                                                                                          |
@@ -94,7 +98,7 @@ final class RecordSaver
         $values = Arr::only($sent, $form->fields());
 
         /** @var array{0: int, 1: string, 2: array<string, mixed>, 3: TRecord, 4: bool} $result */
-        $result = DB::transaction(function () use ($record, $form, $saveId, $lockVersion, $values): array {
+        $result = ReadCommittedTransaction::run(function () use ($record, $form, $saveId, $lockVersion, $values): array {
             $fresh = $this->lock($record);
 
             $level = $form->levelFor($fresh);
@@ -183,7 +187,7 @@ final class RecordSaver
         $saveId = $request->filled('save_id') ? Str::lower($request->string('save_id')->toString()) : null;
 
         /** @var array{0: int, 1: string, 2: array<string, mixed>, 3: TRecord} $result */
-        $result = DB::transaction(function () use ($record, $form, $change, $requires, $action, $refusal, $lockVersion, $saveId): array {
+        $result = ReadCommittedTransaction::run(function () use ($record, $form, $change, $requires, $action, $refusal, $lockVersion, $saveId): array {
             $fresh = $this->lock($record);
 
             // Done before; the editor did not hear the answer.

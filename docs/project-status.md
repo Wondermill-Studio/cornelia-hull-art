@@ -273,6 +273,71 @@ except for the owner's observations of the host.
 | 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                                                                       |
 | 15  | Guide and usability exercise        | Guide written with pictures of made-up pieces ([docs/guide](guide/README.md), `D-156`); facilitator's sheet prepared. **The exercise itself has not been run**: it needs staging |
 
+### Intermittent failures of the merged browser suite (7 December, `D-157`)
+
+After this branch was merged into the Phase 4 branch, the full browser suite
+failed now and then, on different tests each time; each passed alone.
+Three causes were found, one in the application and two in the tests.
+None is classed as resolved because a repeat passed.
+
+1. **A save could fail while the queue finished a photograph (application
+   defect, fixed).** A save of a piece or page reads its photographs and
+   then changes them. If the queue worker wrote one of those photographs
+   in between (the sizes it had just made), MariaDB 11.8 refused the
+   save's next lock on that row: error 1020, “Record has changed since
+   last read in table 'photographs'”, answered as 500 with nothing saved.
+   This is the failure of `D-118` in another place. Captured from the
+   instance's log in a run on the unfixed code
+   (`PageForm::applyDescriptions`, `DescribePhoto::apply`), and
+   reproduced exactly by
+   `tests/Feature/Saving/SaveWhilePhotoSizesAreMadeTest.php`: its three
+   tests (a piece's save, a page's save, Discard changes) fail with error
+   1020 without the fix and pass with it. Fixed by running every save and
+   change of state at READ COMMITTED through the helper of `D-118`
+   (`RecordSaver`, `PhotoOwnerChange`). The two earlier failures in full
+   runs (500 on a piece's save in `artwork-states.spec.ts` and
+   `artwork.spec.ts`) were not captured in a log; they fit this cause
+   (each saves a change to a photograph seconds after adding it) but
+   that is an inference.
+2. **A picture measured, or its page reloaded, before its file had
+   arrived (test defect, fixed).** In `pages-pictures.spec.ts` the trace
+   of the failed run shows the picture's request still open when it was
+   measured (no shape yet, so “shown at its own proportions” was false);
+   in another run a reload cancelled the same request, which
+   `watchForProblems` reported. The file was served correctly both times.
+   The spec's `waitUntilPrepared` now waits until every picture in the
+   text is drawn from its file.
+3. **`dragPhoto()` held the photo at the wrong edge (test defect,
+   fixed).** When only the top 24 pixels of the target tile had come into
+   reach, the helper held the photo at the top of the window instead of
+   the bottom; the page scrolled back and the photo was dropped on the
+   wrong tile. Seen once, with 14 workers; read from the trace's pointer
+   moves. The helper now chooses the edge by where the tile's usable part
+   lies and never drops at a remembered position.
+
+- **Verified:** the PHP test fails without the fix (3 of 3) and passes
+  with it. The three photo specs repeated six times with 14 workers:
+  one run before the fixes, 3 failed of 224 (one of each cause above);
+  two runs after, 224 passed each, no error in the instance's log.
+  The full suite three times in a row after the fixes: 449 passed each
+  time, none failed, no error in the instance's log. `make ci` passes.
+- **Not verified:** how often the application defect would have happened
+  in use. It needs a save that changes a photograph to land in the
+  moment the queue finishes that photograph, typically in the first
+  seconds after it was added, while it says “Preparing…”. The editor's
+  save queue sends a save the server failed again after a pause
+  (`save-queue.ts`), and in the failed browser tests everything after
+  the 500 went on as expected, so nothing she typed would have been
+  lost; Discard changes, which is not sent again, would have shown its
+  refusal. On the unfixed code it showed in two browser runs (twice in
+  one full run, by its symptom; once in a repeated run, by its log) and
+  not in the others. `D-157`'s fallback under a
+  statement-format binary log rests on the reasoning of `D-118`
+  ([hosting check D1](hosting-verification.md)).
+- **Left as it is:** the artwork specs reload or leave a page soon after
+  “Preparing…” goes, while a thumbnail may still be loading; a cancelled
+  thumbnail would be reported as a problem. Not observed in any run.
+
 ### Defects found in earlier work during Phase 3
 
 1. **The rich text sanitizer cut long text without a word.** The library

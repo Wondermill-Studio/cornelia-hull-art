@@ -5,6 +5,7 @@ namespace App\Actions\Photos;
 use App\Models\Contracts\HasPhotographs;
 use App\Models\Exceptions\StaleVersionException;
 use App\Models\Photograph;
+use App\Support\ReadCommittedTransaction;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,7 @@ final class PhotoOwnerChange
      */
     public static function run(Model&HasPhotographs $owner, int $lockVersion, Closure $change): array
     {
-        return DB::transaction(function () use ($owner, $lockVersion, $change): array {
+        return ReadCommittedTransaction::run(function () use ($owner, $lockVersion, $change): array {
             /** @var Model&HasPhotographs $locked */
             $locked = $owner->newQuery()->whereKey($owner->getKey())->lockForUpdate()->firstOrFail();
 

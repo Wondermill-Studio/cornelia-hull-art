@@ -15,7 +15,7 @@ started or blocked, something is verified, or a defect is found.
 | Current phase      | 3, Studio and catalog: plan approved as amended on 5 December 2026 (`D-060`); in progress                             |
 | Working branch     | `phase-3-studio-and-catalog`                                                                                          |
 | `main`             | Phases 1 and 2; CI green                                                                                              |
-| Open pull requests | #10, draft                                                                                                            |
+| Open pull requests | #10 and #11, both draft                                                                                               |
 | Next gate          | Phase 3 acceptance, which needs Cornelia's remote usability exercise (`D-079`)                                        |
 | Blocked on         | The photo pipeline and staging wait on the owner's [hosting checks](hosting-verification.md). Nothing else is blocked |
 
@@ -26,15 +26,38 @@ branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                                 |
-| --------------------- | ----------------------------------------------------- |
-| 1. Foundation         | Done and merged                                       |
-| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`) |
-| 3. Studio and catalog | In progress; see below                                |
-| 4. Public site        | In progress; see below                                |
-| 5. Shop               | Not started                                           |
-| 6. Launch             | Not started                                           |
-| After launch          | Not started                                           |
+| Phase                 | State                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| 1. Foundation         | Done and merged                                                                     |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                               |
+| 3. Studio and catalog | In progress; see below                                                              |
+| 4. Public site        | In progress; see below                                                              |
+| 5. Shop               | Plan proposed, not approved ([plan](plans/phase-5-shop.md), `D-159`); nothing built |
+| Design refinement     | Not started; follows Phase 5 (`D-158`)                                              |
+| 6. Launch             | Not started                                                                         |
+| After launch          | Not started                                                                         |
+
+## What stands in the way (7 December)
+
+Asked for by the owner (`D-159`): the defects and gaps that genuinely
+block an acceptance or the next phase. Everything else recorded in this
+document is known and does not block.
+
+**No known defect in the application blocks Phase 3, Phase 4 or the
+start of Phase 5.** What stands in the way is verification and decisions:
+
+| What                                                                                                                                                                      | Blocks                                   | Whose                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- |
+| The hosting checks ([hosting-verification.md](hosting-verification.md))                                                                                                   | Staging; anything "verified on the host" | Owner                                                         |
+| Approval of the [staging plan](staging-plan.md), once the checks let it be finished                                                                                       | Staging, and so the exercise             | Owner                                                         |
+| Cornelia's usability exercise                                                                                                                                             | Phase 3 acceptance (`D-079`)             | Owner, on staging                                             |
+| Phase 4's criterion "the gallery stays smooth with 142 pieces": not measured. The local site holds 36; `demo:catalog --all` can fill it                                   | Phase 4 acceptance                       | Steward, when the owner wants his local data changed          |
+| Phase 4's criterion "accessibility pass": roles, names, focus and keyboard use are tested, but no automated accessibility checker runs and no screen reader has been used | Phase 4 acceptance                       | Steward; an automated checker is a new development dependency |
+| Firefox and Safari have not been used on any page                                                                                                                         | Phase 4 acceptance, by judgement         | Steward or owner                                              |
+| Decisions 1 to 4 of the [Phase 5 plan](plans/phase-5-shop.md#3-decisions-for-the-owner), and its approval                                                                 | Phase 5                                  | Owner                                                         |
+
+The owner's visual and interaction feedback is held for the design
+refinement milestone after Phase 5 and blocks nothing (`D-158`).
 
 ## Phase 4 progress
 
@@ -69,6 +92,33 @@ only.
 - **Not verified:** the host serving `public/storage`.
 - **Known:** on a phone a very wide piece is drawn whole but small on
   the home page.
+
+### Review of the motion architecture (7 December, `D-160`)
+
+A reviewer who wrote none of it read the motion system against the
+owner's requirements, one by one. **No redesign is needed; nothing about
+how it looks was changed.** Every requirement is met, apart from the
+items already recorded (`D-145`, the right-hand turn waiting for its
+page, Firefox, Safari and screen readers).
+
+- **Two gaps that Phase 5's pages would have met, closed:** a page that
+  read the next page's details while leaving could empty the whole site
+  (reproduced, then fixed with `useOwnPage()`, a lint rule and a boundary
+  round the leaving page); a change of address always rebuilt the page,
+  which a form with one address per step could not survive (reproduced,
+  then fixed with a transition `group`). Described in
+  [motion.md](motion.md).
+- **Verified:** both failed in browser tests before the fix and pass
+  after; `make ci` (1,334 PHP tests); the full browser suite once (452
+  passed, none failed).
+- **Left open:** an error in the _current_ page still empties the site,
+  as before; a boundary there needs an error page, which is a design
+  matter. A timer or a repeated check on a leaving page must still ask
+  `useIsLeavingPage()`; Phase 5's order page must.
+- **For the refinement milestone (`D-158`):** the values themselves;
+  theme overrides do not reach the styleguide's reference; the scenery's
+  timing sits outside the override order; expanding a piece from its
+  gallery tile needs a carrier that does not exist yet.
 
 ### Motion and page transitions (`D-137`)
 
@@ -270,7 +320,7 @@ except for the owner's observations of the host.
 | 11  | People                              | Built, independently reviewed, findings fixed (D-102 to D-104)                                                                                                                   |
 | 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101)                                                                                                                   |
 | 13  | Activity screen                     | Done, reviewed. Artwork entries link to their screen once package 7 exists                                                                                                       |
-| 14  | Private staging                     | Not started; waits on package 0 and the owner's approval of a staging plan                                                                                                       |
+| 14  | Private staging                     | [Plan drafted](staging-plan.md), not approved; nothing deployed. Waits on package 0 and the owner's approval                                                                     |
 | 15  | Guide and usability exercise        | Guide written with pictures of made-up pieces ([docs/guide](guide/README.md), `D-156`); facilitator's sheet prepared. **The exercise itself has not been run**: it needs staging |
 
 ### Intermittent failures of the merged browser suite (7 December, `D-157`)
@@ -987,18 +1037,27 @@ administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
 (`D-107`), the phone toolbar (`D-108`) and the draft pull request
 (`D-109`).
 
-10. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
-    flat US shipping (`D-011`) and our own payment interface rather than an
-    open-source one (`D-004`).
+12. **Phase 5:** the fourteen decisions in the
+    [plan](plans/phase-5-shop.md#3-decisions-for-the-owner), which include
+    re-confirming `D-004`, `D-010` and `D-011`; the first four are needed
+    before work can start. Then the plan's approval.
+13. **The draft [staging plan](staging-plan.md#9-for-the-owner-to-approve-or-decide):**
+    six points, once the hosting checks are in.
 
 ## Next steps
 
 1. The owner runs the hosting checks.
-2. The staging plan, then private staging (package 14), once the host is
-   known and the owner approves.
+2. The [staging plan](staging-plan.md) is drafted; it is finished from
+   the checks' answers, then private staging (package 14) once the
+   owner approves.
 3. Cornelia's usability exercise on staging, from the prepared
    [sheet](guide/usability-exercise.md); then the fixes it calls for.
    Phase 3 is not accepted before it (`D-079`).
+
+4. The owner's decisions on the [Phase 5 plan](plans/phase-5-shop.md);
+   Phase 5 starts only on his word (`D-159`).
+5. After Phase 5, the design refinement milestone (`D-158`); then
+   Phase 6.
 
 Requirements the owner has set for later phases are listed in the
 [brief](project-brief.md#requirements-set-during-review).

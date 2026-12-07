@@ -26,16 +26,16 @@ branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                                                               |
-| --------------------- | ----------------------------------------------------------------------------------- |
-| 1. Foundation         | Done and merged                                                                     |
-| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                               |
-| 3. Studio and catalog | In progress; see below                                                              |
-| 4. Public site        | In progress; see below                                                              |
-| 5. Shop               | Plan proposed, not approved ([plan](plans/phase-5-shop.md), `D-159`); nothing built |
-| Design refinement     | Not started; follows Phase 5 (`D-158`)                                              |
-| 6. Launch             | Not started                                                                         |
-| After launch          | Not started                                                                         |
+| Phase                 | State                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Foundation         | Done and merged                                                                                                                |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                          |
+| 3. Studio and catalog | In progress; see below                                                                                                         |
+| 4. Public site        | In progress; see below                                                                                                         |
+| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop` |
+| Design refinement     | Not started; follows Phase 5 (`D-158`)                                                                                         |
+| 6. Launch             | Not started                                                                                                                    |
+| After launch          | Not started                                                                                                                    |
 
 ## What stands in the way (7 December)
 

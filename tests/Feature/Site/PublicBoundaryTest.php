@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Site\MakesPublicPieces;
+use Tests\Support\Site\WithoutBuiltFiles;
 use Tests\TestCase;
 
 /**
@@ -30,6 +31,7 @@ class PublicBoundaryTest extends TestCase
 {
     use MakesPublicPieces;
     use RefreshDatabase;
+    use WithoutBuiltFiles;
 
     /** @var array<string, string> what => planted value */
     private array $markers = [];
@@ -220,7 +222,7 @@ class PublicBoundaryTest extends TestCase
                 $response = $request->get($address);
                 // The page as sent, and its props written out again without
                 // JSON's escaped slashes, so "/studio" is found either way.
-                $body = (string) $response->getContent()."\n".json_encode($response->viewData('page'), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $body = $this->withoutBuiltFiles((string) $response->getContent())."\n".json_encode($response->viewData('page'), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
                 $this->assertStringContainsString('data-page', $body, "{$address} is an Inertia page");
 
@@ -587,7 +589,7 @@ class PublicBoundaryTest extends TestCase
             $this->assertStringContainsString($prefix, $candidate);
         }
 
-        $body = (string) $response->getContent()."\n".json_encode($response->viewData('page'), JSON_UNESCAPED_SLASHES);
+        $body = $this->withoutBuiltFiles((string) $response->getContent())."\n".json_encode($response->viewData('page'), JSON_UNESCAPED_SLASHES);
         $this->assertStringNotContainsString('/studio', $body);
         $this->assertDoesNotMatchRegularExpression('#/sizes/(thumbnail|gallery|full)#', $body);
         $this->assertStringNotContainsString($placed->source_path, $body);
@@ -605,7 +607,7 @@ class PublicBoundaryTest extends TestCase
 
         foreach (['/', '/'.$page->slug, '/about', '/gallery', '/no-such-page'] as $address) {
             $response = $this->get($address);
-            $body = (string) $response->getContent()."\n".json_encode($response->viewData('page'), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $body = $this->withoutBuiltFiles((string) $response->getContent())."\n".json_encode($response->viewData('page'), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
             foreach ($hidden as $what => $photo) {
                 $this->assertStringNotContainsString((string) $photo->public_token, $body, "The {$what} picture's address appears on {$address}");

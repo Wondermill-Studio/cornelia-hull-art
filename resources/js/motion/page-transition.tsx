@@ -1,3 +1,4 @@
+import type { Page, PageProps, SharedPageProps } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import {
     AnimatePresence,
@@ -65,6 +66,9 @@ type Frame = {
 };
 
 const FrameContext = createContext<Frame | null>(null);
+
+/** The Inertia page a frame was made for (see useOwnPage). */
+const OwnPageContext = createContext<Page<SharedPageProps> | null>(null);
 
 /** The scenery of the page now arriving, for the scenery that is leaving. */
 const ArrivingSceneryContext = createContext<SceneRest | null>(null);
@@ -150,6 +154,39 @@ class ExitPin extends Component<{
     }
 }
 
+/**
+ * Catches a failure in a page that is being left: the page is taken away
+ * at once and the page arriving is untouched. A leaving page is the one
+ * place where a page can meet data that was never meant for it (see
+ * useOwnPage), and it has nothing more to offer the visitor, so nothing
+ * stands in for it. React reports the failure in the console as usual.
+ *
+ * A failure in the page of the address is passed on as if this were not
+ * here: what a visitor should see then is not this layer's to decide.
+ */
+class LeavingPageBoundary extends Component<
+    { present: boolean; children: ReactNode },
+    { failure: { error: unknown } | null }
+> {
+    state: { failure: { error: unknown } | null } = { failure: null };
+
+    static getDerivedStateFromError(error: unknown) {
+        return { failure: { error } };
+    }
+
+    render() {
+        if (!this.state.failure) {
+            return this.props.children;
+        }
+
+        if (this.props.present) {
+            throw this.state.failure.error;
+        }
+
+        return null;
+    }
+}
+
 type PageFrameProps = Omit<Frame, 'hasArrived'> & {
     identity: string;
     children: ReactNode;
@@ -160,6 +197,15 @@ function PageFrame({ identity, children, ...own }: PageFrameProps) {
     const present = useIsPresent();
     const arrived = useRef(false);
     const { halves, scope, tokens, reduced, wait, scenery, sceneryFrom } = own;
+    // This page as Inertia gave it: kept in step while it is the page of
+    // the address (a filter, a form coming back), and held as it last was
+    // from the moment it is left. (State set while rendering, as below.)
+    const current = usePage();
+    const [ownPage, setOwnPage] = useState(current);
+
+    if (present && ownPage !== current) {
+        setOwnPage(current);
+    }
 
     useEffect(() => {
         arrived.current = true;
@@ -189,18 +235,22 @@ function PageFrame({ identity, children, ...own }: PageFrameProps) {
     return (
         <ExitPin present={present} identity={identity}>
             <FrameContext.Provider value={frame}>
-                <MotionDiv
-                    variants={variants}
-                    initial="initial"
-                    animate="enter"
-                    exit="exit"
-                    transformTemplate={perspectiveTemplate(
-                        present ? halves.enter : halves.exit,
-                        tokens,
-                    )}
-                >
-                    {children}
-                </MotionDiv>
+                <OwnPageContext.Provider value={present ? current : ownPage}>
+                    <MotionDiv
+                        variants={variants}
+                        initial="initial"
+                        animate="enter"
+                        exit="exit"
+                        transformTemplate={perspectiveTemplate(
+                            present ? halves.enter : halves.exit,
+                            tokens,
+                        )}
+                    >
+                        <LeavingPageBoundary present={present}>
+                            {children}
+                        </LeavingPageBoundary>
+                    </MotionDiv>
+                </OwnPageContext.Provider>
             </FrameContext.Provider>
         </ExitPin>
     );
@@ -236,8 +286,10 @@ type Visit = {
  * A page is told apart by its component and the path of its address. A
  * visit that keeps both (a gallery filter, another batch of pieces, a form
  * coming back with errors) is the same page with new data: it is shown at
- * once and no transition plays. The first page of a visit to the site is
- * shown as it is, without an entrance.
+ * once and no transition plays. Pages that name a `group` in their
+ * transition are told apart by that instead of the path, so the steps of
+ * one form can each have an address and still be one page. The first page
+ * of a visit to the site is shown as it is, without an entrance.
  */
 export function PageTransition({
     transition,
@@ -245,7 +297,12 @@ export function PageTransition({
     children,
 }: PageTransitionProps) {
     const page = usePage();
-    const identity = `${page.component} ${pathOf(page.url)}`;
+    // A path starts with "/", so a group is never taken for one.
+    const identity = `${page.component} ${
+        transition?.group === undefined
+            ? pathOf(page.url)
+            : `group:${transition.group}`
+    }`;
     const theme = page.props.theme.slug;
     const reduced = useReducedMotion() ?? false;
     // Without the animation code (not here yet, or never coming) every
@@ -331,6 +388,26 @@ export function PageTransition({
             </LazyMotion>
         </ArrivingSceneryContext.Provider>
     );
+}
+
+/**
+ * The Inertia page this component belongs to: what `usePage()` gives,
+ * except in a page that is being left. There `usePage()` already describes
+ * the page that took its place, with that page's address and props; this
+ * goes on giving the page as it was when it was left. Everything in a
+ * public page reads its page through this (the linter says so).
+ *
+ * In the layout around the pages (header, footer) and anywhere outside a
+ * page transition it is the current page, exactly as `usePage()`.
+ */
+export function useOwnPage<TPageProps extends PageProps = PageProps>(): Page<
+    TPageProps & SharedPageProps
+> {
+    const current = usePage<TPageProps>();
+    const own = useContext(OwnPageContext);
+
+    // As with `usePage`, the caller names the props its page has.
+    return (own as typeof current | null) ?? current;
 }
 
 /**

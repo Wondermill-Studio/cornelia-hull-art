@@ -206,6 +206,22 @@ publicPage({
 });
 ```
 
+Pages that are one page to the visitor although their addresses differ
+(the steps of one form, each with its own address) name a `group`:
+
+```tsx
+publicPage({ transition: { group: 'made-to-order' } });
+```
+
+Pages of the same component and the same group are then one page to the
+transition, in place of the path of the address: going from one to
+another plays no transition and the page is not built again. What the
+page holds (a half-filled form) is kept when the visit asks Inertia for
+that too (`preserveState: true`, or a form's own submission); an ordinary
+link, Back and Forward make Inertia build the page's component again,
+still without a transition, exactly as a gallery filter does today. A
+page without a group is told apart by its path, as before.
+
 When the choice depends on what the server sent, `layout` is a function of
 the page's props. `pages/site/page.tsx` does this to give About its turn,
 from a small map by address. A piece or an article naming one of the
@@ -250,7 +266,9 @@ them and finds the marks after five page changes).
 - **What counts as another page:** the page component and the path of
   the address. A gallery filter, more pieces, or a form coming back with
   errors keep both: the new data is shown at once and no transition plays.
-  After a filter the gallery's grid alone fades in (CSS).
+  After a filter the gallery's grid alone fades in (CSS). Pages that name
+  the same `group` ("A page chooses") count as one page whatever their
+  paths.
 - **The first page** of a visit is drawn as it is, with no entrance. It
   does not depend on an animation running to be visible.
 - **Two pages at once.** The new page takes its place in the document
@@ -285,9 +303,35 @@ Inertia notes the scroll position a tenth of a second after scrolling
 stops. A visit begun and answered inside that tenth comes Back to the top.
 That is Inertia's, with or without a transition.
 
+### A page that is being left
+
 A leaving page is still rendered for a moment after Inertia has moved on.
 It keeps its own props, but `usePage()` inside it already describes the
-new page. Public pages should take what they need from their props.
+new page: another address, and props the leaving page never asked for.
+Three things keep that from doing harm.
+
+**`useOwnPage()`, from `@/motion`, in place of `usePage()`.** The frame
+that holds a page keeps the Inertia page it was made for: in step with
+Inertia while it is the page of the address (a filter, a form coming
+back), and held as it last was from the moment it is left.
+`useOwnPage()` gives that page, with the same type as `usePage()`. In the
+layout around the pages (header, footer) and outside a page transition it
+is the current page, so a shared part can use it wherever it is placed.
+The linter refuses `usePage` imported under `resources/js/pages/site` and
+`resources/js/components/site` (`no-restricted-imports`, in
+`vite.config.ts`) and names this hook. A real exception says why on the
+line above: `// oxlint-disable-next-line no-restricted-imports -- reason`.
+The only one is the sample page that makes the mistake on purpose.
+`PageTransition` itself, the themed layout and the styleguide's own
+sections are outside those folders and read the current page.
+
+**A leaving page that fails is taken away, alone.** Each frame catches a
+failure in its page while that page is leaving (an error boundary,
+`LeavingPageBoundary`): the page is removed at once, React reports the
+error in the console, and the page arriving, the header and the footer
+are untouched. Without it one such failure emptied the whole document. A
+failure in the page of the address is passed on unchanged: there is no
+error page, and this layer does not invent one.
 
 **A leaving page must start no visit.** It is `inert`, so a visitor
 cannot press anything in it, but its scripts still run: an observer, a
@@ -403,6 +447,15 @@ presets and playground. `public-gallery.spec.ts` checks Back from a
 piece in the second batch, a piece chosen while a batch is on its way,
 and the grid's places at 320 pixels, after turning the screen and while
 pictures arrive slowly.
+
+Also on desktop, with the sample pages at `/styleguide/page-motion/…`
+(not in production; `StyleguideController::pageMotion`): a page that
+reads `usePage()` and so fails while leaving, after which the gallery
+arrives whole in the same header and footer and the site goes on
+working; a page that reads `useOwnPage()`, which is seen leaving and
+reads its own address and props throughout; three steps in one `group`,
+through which what was typed, the frame and the count of transitions
+stay as they were (on Back: the frame and the count).
 
 Not checked in a browser: the About page's `turn-left` on the real About
 page (the test instance's About is a draft that other tests rely on; the

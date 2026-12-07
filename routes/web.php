@@ -24,6 +24,12 @@ Route::middleware('themed')->group(function () {
 
     Route::get('styleguide', [StyleguideController::class, 'index'])->name('styleguide');
     Route::get('styleguide/home', [StyleguideController::class, 'home'])->name('styleguide.home');
+    Route::get('styleguide/page-motion/steps/{step}', [StyleguideController::class, 'pageMotionStep'])
+        ->whereIn('step', ['1', '2', '3'])
+        ->name('styleguide.page-motion.step');
+    Route::get('styleguide/page-motion/{case}', [StyleguideController::class, 'pageMotion'])
+        ->whereIn('case', ['forgetful', 'own'])
+        ->name('styleguide.page-motion');
 });
 
 require __DIR__.'/studio.php';

@@ -1,4 +1,4 @@
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { ArtworkCard } from '@/components/site/artwork-card';
@@ -14,6 +14,7 @@ import {
     PageScenery,
     useArrivedEarlier,
     useIsLeavingPage,
+    useOwnPage,
 } from '@/motion';
 import type { GalleryFilterOption, PieceCard, PublicPageProps } from '@/types';
 
@@ -88,7 +89,7 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
     const nextHref = pagination.nextHref;
     // The page before the first batch shown, if she did not start at the
     // beginning (pagination.previousHref is the one before the last batch).
-    const { url } = usePage();
+    const { url } = useOwnPage();
     const earlierHref = firstPage > 1 ? pageHref(url, firstPage - 1) : null;
 
     // Where to put the focus when the batch on its way arrives: the first

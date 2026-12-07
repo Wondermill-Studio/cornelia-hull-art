@@ -8,6 +8,7 @@ export {
     PageTransition,
     useArrivedEarlier,
     useIsLeavingPage,
+    useOwnPage,
 } from './page-transition';
 export {
     defaultPreset,

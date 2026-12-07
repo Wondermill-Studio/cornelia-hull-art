@@ -1047,3 +1047,187 @@ test.describe('the motion reference in the styleguide', () => {
         await expect(output).toHaveText(/"preset": "turn-left"\s*}/);
     });
 });
+
+/*
+ * With the sample pages of /styleguide/page-motion (not in production):
+ * pages in the public layout that do what no real page does yet.
+ */
+test.describe('a page that is being left, and steps that are one page', () => {
+    test.beforeEach(async ({ page: _page }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'public-desktop',
+            'behaviour, not layout',
+        );
+    });
+
+    const sample = 'site/styleguide-page-motion';
+
+    test('a page that fails while it is being left takes nothing with it', async ({
+        page,
+    }) => {
+        const failures: string[] = [];
+        page.on('pageerror', (error) => failures.push(String(error)));
+        page.on('console', (message) => {
+            if (message.type() === 'error') {
+                failures.push(message.text());
+            }
+        });
+
+        await page.goto('/styleguide/page-motion/forgetful');
+        await settle(page);
+        await arrived(page, sample);
+        // It reads the page of the address: its own, for now.
+        await expect(page.locator('[data-sample-read]')).toHaveText(
+            'Read: The forgetful sample',
+        );
+        expect(failures).toEqual([]);
+        await markShell(page);
+
+        await page.getByRole('link', { name: 'Go to the gallery' }).click();
+        await expect(page).toHaveURL(/\/gallery$/);
+
+        // The page she went to is there, whole and in use, in the same
+        // header and footer; nothing of the failed page is left.
+        await arrived(page, 'site/gallery');
+        await expect(
+            page.getByRole('heading', { level: 1, name: 'Gallery' }),
+        ).toBeVisible();
+        expect(await shellKept(page)).toBe(true);
+        await expect(page.locator('[data-sample-read]')).toHaveCount(0);
+        // And it did fail: the sample is the mistake it is meant to be.
+        expect(failures.join('\n')).toMatch(/label|undefined/);
+
+        // The site goes on working.
+        await page.locator(heron).first().click();
+        await expect(page).toHaveURL(/\/artwork\/heron-at-first-light$/);
+        await arrived(page, 'site/artwork');
+    });
+
+    test('a page that is being left goes on reading its own page, not the one that replaced it', async ({
+        page,
+    }) => {
+        const problems = watchForProblems(page);
+        const own = {
+            label: 'The own sample',
+            url: '/styleguide/page-motion/own',
+        };
+
+        await page.goto(own.url);
+        await settle(page);
+        await arrived(page, sample);
+        await expect(page.locator('[data-sample-own]')).toHaveAttribute(
+            'data-sample-own-leaving',
+            'no',
+        );
+
+        // Every state the sample is in from here on, as the document has
+        // it after each change: nothing is sampled by the clock.
+        await page.evaluate(() => {
+            const seen: Record<string, string | undefined>[] = [];
+            const note = () => {
+                const part =
+                    document.querySelector<HTMLElement>('[data-sample-own]');
+
+                if (part) {
+                    seen.push({
+                        label: part.dataset.sampleOwn,
+                        url: part.dataset.sampleOwnUrl,
+                        leaving: part.dataset.sampleOwnLeaving,
+                    });
+                }
+            };
+
+            note();
+            new MutationObserver(note).observe(document.body, {
+                subtree: true,
+                childList: true,
+                attributes: true,
+            });
+            Object.assign(window, { sampleSeen: seen });
+        });
+
+        await page.getByRole('link', { name: 'Go to the gallery' }).click();
+        await expect(page).toHaveURL(/\/gallery$/);
+        await arrived(page, 'site/gallery');
+
+        const seen = await page.evaluate(
+            () =>
+                (
+                    window as unknown as {
+                        sampleSeen: Record<string, string | undefined>[];
+                    }
+                ).sampleSeen,
+        );
+        const states = Array.from(
+            new Set(seen.map((state) => JSON.stringify(state))),
+            (state) => JSON.parse(state) as Record<string, string>,
+        );
+
+        // It was seen while leaving, and was its own page throughout.
+        expect(states).toEqual([
+            { ...own, leaving: 'no' },
+            { ...own, leaving: 'yes' },
+        ]);
+        expect(problems).toEqual([]);
+    });
+
+    test('steps in one group are one page: what was typed stays and no transition plays', async ({
+        page,
+    }) => {
+        const problems = watchForProblems(page);
+        const note = page.getByLabel('A note kept from step to step');
+        const kept = () =>
+            page.evaluate(
+                () =>
+                    document.querySelector<HTMLElement>('[data-page-frame]')
+                        ?.dataset.kept,
+            );
+
+        await page.goto('/styleguide/page-motion/steps/1');
+        await settle(page);
+        const before = await arrived(page, sample);
+        await page.evaluate(() => {
+            document.querySelector<HTMLElement>(
+                '[data-page-frame]',
+            )!.dataset.kept = 'yes';
+        });
+        await note.fill('kept from the first step');
+
+        for (const step of [2, 3]) {
+            await page.getByRole('button', { name: 'Next step' }).click();
+            await expect(page).toHaveURL(
+                new RegExp(`/styleguide/page-motion/steps/${step}$`),
+            );
+            await expect(
+                page.getByRole('heading', {
+                    level: 1,
+                    name: `Step ${step} of 3`,
+                }),
+            ).toBeVisible();
+
+            // The same page, still there, with what she typed.
+            const now = await shown(page);
+            expect(now.transitions).toBe(before.transitions);
+            expect(now.frames).toEqual([{ identity: sample, leaving: false }]);
+            expect(now.opacity).toBe(1);
+            expect(await kept()).toBe('yes');
+            await expect(note).toHaveValue('kept from the first step');
+        }
+
+        // Back is the same page too.
+        await page.goBack();
+        await expect(page).toHaveURL(/\/styleguide\/page-motion\/steps\/2$/);
+        await expect(
+            page.getByRole('heading', { level: 1, name: 'Step 2 of 3' }),
+        ).toBeVisible();
+        expect((await shown(page)).transitions).toBe(before.transitions);
+        expect(await kept()).toBe('yes');
+
+        // Another page does count, so the count above means something.
+        await page.getByRole('link', { name: 'Go to the gallery' }).click();
+        await expect(page).toHaveURL(/\/gallery$/);
+        await arrived(page, 'site/gallery');
+        expect((await shown(page)).transitions).toBe(before.transitions + 1);
+        expect(problems).toEqual([]);
+    });
+});

@@ -205,6 +205,14 @@ export type PageTransitionConfig = {
      * take turns and scenery can stay.
      */
     scope?: 'page' | 'parts';
+    /**
+     * Pages of one component that name the same group are one page to the
+     * transition, whatever their addresses: going from one to another
+     * plays no transition and keeps the page in place (the steps of one
+     * form, each with its own address). Without it, a page is told apart
+     * by the path of its address.
+     */
+    group?: string;
 };
 
 function resolveHalf(

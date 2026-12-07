@@ -1,6 +1,6 @@
-import { usePage } from '@inertiajs/react';
 import type { ComponentProps } from 'react';
 import { themeAsset } from '@/lib/theme';
+import { useOwnPage } from '@/motion';
 import type { ThemeAsset } from '@/types';
 
 /**
@@ -26,7 +26,7 @@ type SceneryImageProps = Omit<
  * object-cover in className); artwork never is.
  */
 export function SceneryImage({ file, ...props }: SceneryImageProps) {
-    const { theme } = usePage().props;
+    const { theme } = useOwnPage().props;
 
     return (
         <img

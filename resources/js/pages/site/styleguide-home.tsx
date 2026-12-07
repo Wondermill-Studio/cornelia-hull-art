@@ -1,4 +1,4 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { ArtworkImage } from '@/components/site/artwork-image';
 import { CategoryCard } from '@/components/site/category-card';
 import { Panel } from '@/components/site/panel';
@@ -14,6 +14,7 @@ import {
 } from '@/components/styleguide/sample-content';
 import SiteLayout from '@/layouts/site-layout';
 import { cn } from '@/lib/utils';
+import { useOwnPage } from '@/motion';
 import { styleguide } from '@/routes';
 import { home as styleguideHome } from '@/routes/styleguide';
 import type { SiteNavLink, ThemeScheme } from '@/types';
@@ -76,7 +77,7 @@ function ReviewBar({
 }
 
 export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
-    const { theme } = usePage().props;
+    const { theme } = useOwnPage().props;
     const query = { query: { theme: theme.slug } };
     const galleryHref = `${styleguide.url(query)}#gallery`;
 

@@ -231,6 +231,32 @@ export default defineConfig({
             denyWarnings: true,
             typeAware: true,
         },
+        overrides: [
+            {
+                // A public page goes on rendering while it is being left,
+                // and `usePage()` then describes the page that took its
+                // place (docs/motion.md, "A page that is being left").
+                files: [
+                    'resources/js/pages/site/**',
+                    'resources/js/components/site/**',
+                ],
+                rules: {
+                    'no-restricted-imports': [
+                        'error',
+                        {
+                            paths: [
+                                {
+                                    name: '@inertiajs/react',
+                                    importNames: ['usePage'],
+                                    message:
+                                        "Use useOwnPage() from '@/motion': while a page is being left, usePage() already describes the page that replaced it (docs/motion.md).",
+                                },
+                            ],
+                        },
+                    ],
+                },
+            },
+        ],
     },
     fmt: {
         printWidth: 80,

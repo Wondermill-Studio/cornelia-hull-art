@@ -22,6 +22,8 @@ use Illuminate\Validation\ValidationException;
  *   (App\Http\Controllers\Site\ContactController, SendInquiryRequest).
  * - The stamp: the form must come from a Contact page made at least
  *   min_seconds and at most stamp_hours ago (InquiryStamp).
+ * - posts_per_address_per_hour posts of the form from one network address,
+ *   whatever they hold, counted before anything is checked (countPost).
  * - per_address_per_hour messages from one network address, and per_day
  *   from everyone, each counted atomically before anything is stored
  *   (App\Security\Allowance). The address is only ever a keyed hash in a
@@ -43,6 +45,8 @@ final class ReceiveInquiry
     public const DAY = 86400;
 
     private const SITE_KEY = 'inquiries:site';
+
+    private const TOO_MANY_FROM_ADDRESS = 'Several messages have been sent from your connection in the last hour, so this one was not sent. Please try again later.';
 
     public function __construct(
         private readonly PublicCatalog $catalog,
@@ -70,9 +74,7 @@ final class ReceiveInquiry
         $addressKey = self::addressKey($networkAddress);
 
         if (Allowance::take($addressKey, self::HOUR) > self::perAddressPerHour()) {
-            throw ValidationException::withMessages([
-                'form' => 'Several messages have been sent from your connection in the last hour, so this one was not sent. Please try again later.',
-            ]);
+            throw ValidationException::withMessages(['form' => self::TOO_MANY_FROM_ADDRESS]);
         }
 
         if (Allowance::take(self::SITE_KEY, self::DAY) > self::perDay()) {
@@ -95,6 +97,31 @@ final class ReceiveInquiry
         return $inquiry;
     }
 
+    /**
+     * Counts one post of the form from a network address, whatever it
+     * holds, before it is looked at (SendInquiryRequest). The limits above
+     * count only messages that pass every check; without this one, forms
+     * that are refused could be sent without end. Generous: a person
+     * correcting a form never meets it.
+     *
+     * @throws ValidationException Past posts_per_address_per_hour.
+     */
+    public static function countPost(?string $networkAddress): void
+    {
+        if (Allowance::take(self::addressKey($networkAddress, 'posts'), self::HOUR) > self::postsPerAddressPerHour()) {
+            throw ValidationException::withMessages(['form' => self::TOO_MANY_FROM_ADDRESS]);
+        }
+    }
+
+    /**
+     * Never fewer than the messages one address may send: raising that
+     * number must not be undone by this one.
+     */
+    public static function postsPerAddressPerHour(): int
+    {
+        return max(self::perAddressPerHour(), (int) config('site.inquiries.posts_per_address_per_hour', 30));
+    }
+
     public static function perAddressPerHour(): int
     {
         return max(0, (int) config('site.inquiries.per_address_per_hour', 5));
@@ -109,9 +136,9 @@ final class ReceiveInquiry
      * The limiter's key for a network address: a keyed hash, so the cache
      * never holds the address itself.
      */
-    public static function addressKey(?string $networkAddress): string
+    public static function addressKey(?string $networkAddress, string $counting = 'from'): string
     {
-        return 'inquiries:from:'.hash_hmac('sha256', (string) $networkAddress, (string) config('app.key'));
+        return "inquiries:{$counting}:".hash_hmac('sha256', (string) $networkAddress, (string) config('app.key'));
     }
 
     /**

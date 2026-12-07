@@ -75,6 +75,16 @@ Details:
 - **Large gallery.** The brief asks that the gallery stay smooth with 142
   pieces. Pages of results are loaded as she scrolls, with a plain "More"
   link underneath that works without scripts.
+- **Without scripts (added 6 December, after the independent review).**
+  The filters and "More" are real links with real addresses, so they can
+  be shared, opened in a new tab and gone back from. That they "work
+  without scripts" holds only where pages are rendered on the server:
+  the development site. The test instance and the host (no Node) do not
+  render on the server, so there a browser without scripts gets the
+  title, description and share tags and a plain notice that the site
+  needs JavaScript (`D-151`). Whether to add server rendering or
+  prerendering is the owner's decision
+  ([project-status.md](../project-status.md#pending-owner-decisions)).
 - **Old addresses.** A piece's slug is fixed at first publication
   (Phase 3). Nothing more is needed now.
 - **The sign-in link** is not shown on the public site.

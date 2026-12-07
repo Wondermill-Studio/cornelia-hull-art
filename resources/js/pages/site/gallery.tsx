@@ -9,7 +9,12 @@ import { SceneryImage } from '@/components/site/scenery-image';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { publicPage } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
-import { PageMotion, PageScenery, useArrivedEarlier } from '@/motion';
+import {
+    PageMotion,
+    PageScenery,
+    useArrivedEarlier,
+    useIsLeavingPage,
+} from '@/motion';
 import type { GalleryFilterOption, PieceCard, PublicPageProps } from '@/types';
 
 type GalleryProps = PublicPageProps & {
@@ -59,8 +64,12 @@ function pageHref(url: string, page: number): string {
  * The gallery: filter pills for collection and subject (links with real
  * addresses), and a masonry grid of every public piece. More pieces load
  * as she nears the end of the page; "More pieces" underneath is a plain
- * link to the next page that also works without scripts. They join the
- * one grid, which never moves a piece already on the screen (MasonryGrid).
+ * link with the real address of the next page. They join the one grid,
+ * which never moves a piece already on the screen (MasonryGrid).
+ *
+ * The address stays the one she came to while more pieces load, so each
+ * batch is also written into the browser's history entry (`keep` below):
+ * Back from a piece then shows every batch she had loaded, at her place.
  *
  * It rises into view over the theme's scenery (docs/motion.md). Choosing a
  * filter or loading more pieces is the same page with new data: no page
@@ -87,9 +96,12 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
     // a batch was already loading because she had scrolled near the end).
     const focusAfter = useRef<number | null>(null);
     const inFlight = useRef(false);
+    // Still on the screen for its exit, but no longer the page of the
+    // address: nothing more is loaded (docs/motion.md).
+    const leaving = useIsLeavingPage();
 
     const loadMore = (focusNew: boolean) => {
-        if (!nextHref) {
+        if (!nextHref || leaving) {
             return;
         }
 
@@ -111,11 +123,20 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
             preserveScroll: true,
             preserveState: true,
             preserveUrl: true,
+            // In the background: it neither stops a page she has chosen
+            // meanwhile from arriving nor is applied once she has left
+            // (Inertia cancels it when the page changes).
+            async: true,
             onFinish: () => {
                 inFlight.current = false;
                 setLoading(false);
             },
             onSuccess: () => {
+                // `preserveUrl` leaves the browser's history entry as it
+                // was: with the first batch only. Write the page as it is
+                // now into it, so Back from a piece shows all of this.
+                router.replace({ preserveScroll: true, preserveState: true });
+
                 const first = focusAfter.current;
                 focusAfter.current = null;
 
@@ -139,7 +160,12 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
     useEffect(() => {
         const target = more.current;
 
-        if (!target || !nextHref || !('IntersectionObserver' in window)) {
+        if (
+            !target ||
+            !nextHref ||
+            leaving ||
+            !('IntersectionObserver' in window)
+        ) {
             return;
         }
 
@@ -155,7 +181,7 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
         observer.observe(target);
 
         return () => observer.disconnect();
-    }, [nextHref, loading]);
+    }, [nextHref, loading, leaving]);
 
     const status =
         pagination.total === 0

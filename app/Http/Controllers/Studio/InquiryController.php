@@ -98,8 +98,9 @@ class InquiryController extends Controller
 
     public function markHandled(Inquiry $inquiry): RedirectResponse
     {
-        if (! $inquiry->isHandled()) {
-            $inquiry->forceFill(['handled_at' => now()])->save();
+        // One conditional update, so two people marking at the same moment
+        // change it once and log once.
+        if (Inquiry::query()->whereKey($inquiry->id)->waiting()->update(['handled_at' => now()]) === 1) {
             ActivityRecorder::record(ActivityAction::InquiryHandled, $inquiry, self::summary($inquiry));
         }
 
@@ -108,8 +109,7 @@ class InquiryController extends Controller
 
     public function markWaiting(Inquiry $inquiry): RedirectResponse
     {
-        if ($inquiry->isHandled()) {
-            $inquiry->forceFill(['handled_at' => null])->save();
+        if (Inquiry::query()->whereKey($inquiry->id)->whereNotNull('handled_at')->update(['handled_at' => null]) === 1) {
             ActivityRecorder::record(ActivityAction::InquiryReopened, $inquiry, self::summary($inquiry));
         }
 

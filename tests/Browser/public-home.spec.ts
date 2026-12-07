@@ -95,3 +95,68 @@ test('"Enter the gallery" leads to the gallery', async ({ page }) => {
     ).toBeVisible();
     await expect(page).toHaveTitle('Gallery · Cornelia Hull');
 });
+
+test.describe('without scripts', () => {
+    test.use({ javaScriptEnabled: false });
+
+    /*
+     * Neither this instance nor the host renders pages on the server, so
+     * without scripts there is no page to show. The visitor is told so,
+     * and what a search engine or a link preview reads is all there.
+     */
+    test('the page says that it needs JavaScript, and its head is whole', async ({
+        page,
+    }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'public-desktop',
+            'behaviour, not layout',
+        );
+
+        for (const [address, title] of [
+            ['/gallery', 'Gallery · Cornelia Hull'],
+            ['/artwork/heron-at-first-light', /^Heron at First Light · /],
+        ] as const) {
+            await page.goto(address);
+
+            // Nothing of the page is drawn.
+            await expect(page.locator('main')).toHaveCount(0);
+            await expect(page.locator('h1')).toHaveCount(0);
+
+            // The notice is in the response. (Chromium with scripts
+            // switched off by the test tool still reads <noscript> as
+            // text, unlike a browser whose user turned scripts off; so
+            // its markup is put into the page here to see how it looks.)
+            const markup = await page.locator('noscript').textContent();
+            expect(markup).toContain(
+                'This site needs JavaScript to show its pages.',
+            );
+            await page.locator('noscript').evaluate((element) => {
+                const shown = document.createElement('div');
+                shown.innerHTML = element.textContent ?? '';
+                element.replaceWith(shown);
+            });
+            const notice = page.getByText(
+                'This site needs JavaScript to show its pages.',
+            );
+            await expect(notice).toBeVisible();
+            // In the theme's colours, readable against its background.
+            const colours = await notice.evaluate((element) => ({
+                text: getComputedStyle(element).color,
+                behind: getComputedStyle(document.documentElement)
+                    .backgroundColor,
+            }));
+            expect(colours.text).not.toBe(colours.behind);
+
+            await expect(page).toHaveTitle(title);
+            for (const tag of [
+                'meta[name="description"]',
+                'link[rel="canonical"]',
+                'meta[property="og:title"]',
+                'meta[property="og:image"]',
+                'meta[name="twitter:card"]',
+            ]) {
+                await expect(page.locator(tag), tag).toHaveCount(1);
+            }
+        }
+    });
+});

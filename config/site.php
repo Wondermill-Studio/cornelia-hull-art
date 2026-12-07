@@ -156,6 +156,9 @@ return [
     | min_seconds:          a form sent sooner than this after its page was
     |                       made is asked to try again.
     | stamp_hours:          how long a page's form stays usable.
+    | posts_per_address_per_hour: posts of the form from one network address,
+    |                       accepted or refused, before any is looked at.
+    |                       Never less than per_address_per_hour.
     | per_address_per_hour: messages accepted from one network address.
     | per_day:              messages accepted in a day, from everyone.
     | notices_per_day:      emails to the contact address about new messages;
@@ -168,6 +171,7 @@ return [
     'inquiries' => [
         'min_seconds' => (int) env('SITE_INQUIRY_MIN_SECONDS', 3),
         'stamp_hours' => (int) env('SITE_INQUIRY_STAMP_HOURS', 24),
+        'posts_per_address_per_hour' => (int) env('SITE_INQUIRY_POSTS_PER_ADDRESS_PER_HOUR', 30),
         'per_address_per_hour' => (int) env('SITE_INQUIRIES_PER_ADDRESS_PER_HOUR', 5),
         'per_day' => (int) env('SITE_INQUIRIES_PER_DAY', 100),
         'notices_per_day' => (int) env('SITE_INQUIRY_NOTICES_PER_DAY', 20),

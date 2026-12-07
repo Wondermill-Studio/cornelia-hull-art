@@ -10,6 +10,8 @@ use App\Site\SearchEngines;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Inertia\Ssr\Gateway;
+use Inertia\Ssr\Response as SsrResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Site\MakesPublicPieces;
@@ -81,6 +83,25 @@ class SearchEnginesTest extends TestCase
     }
 
     // The head ---------------------------------------------------------------
+
+    public function test_titles_and_descriptions_cannot_break_out_of_the_head_or_the_page_data(): void
+    {
+        $evil = '</title></script><script>alert(1)</script><!-- "\' onload=x';
+        $contact = $this->publish('contact');
+        $contact->forceFill(['title' => $evil, 'meta_description' => $evil, 'intro' => $evil])->save();
+        $piece = $this->publicPiece(['title' => $evil, 'summary' => $evil.' &lt;script&gt;alert(2)&lt;/script&gt;']);
+        $piece->photographs()->firstOrFail()->forceFill(['alt_text' => $evil])->saveQuietly();
+
+        foreach (['/contact', '/artwork/'.$piece->slug, '/gallery', '/'] as $url) {
+            $html = (string) $this->get($url)->assertOk()->getContent();
+
+            $this->assertStringNotContainsString('<script>alert(', $html, $url);
+            $this->assertStringNotContainsString('" onload', $html, $url);
+            $this->assertSame(1, substr_count($html, '</title>'), $url);
+        }
+
+        $this->assertSame($evil.' · Cornelia Hull', $this->headOf($this->get('/contact'))['title'] ?? null, 'and it is shown as the characters typed');
+    }
 
     public function test_a_piece_page_has_its_own_title_description_address_and_picture(): void
     {
@@ -213,6 +234,42 @@ class SearchEnginesTest extends TestCase
 
         $this->assertStringNotContainsString('og:', $html);
         $this->assertStringNotContainsString('rel="canonical"', $html);
+    }
+
+    /**
+     * Where pages are not rendered on the server (the host), a browser
+     * without scripts gets no page: it is told so, and the head is whole.
+     * Where the server did render the page, there is nothing to say.
+     */
+    public function test_without_server_rendering_the_first_response_says_that_the_site_needs_javascript(): void
+    {
+        $piece = $this->publicPiece(['title' => 'Heron']);
+        $notice = 'This site needs JavaScript to show its pages.';
+
+        foreach (['/', '/gallery', '/artwork/'.$piece->slug, '/no-such-page', '/login'] as $address) {
+            $html = (string) $this->get($address)->getContent();
+
+            $this->assertSame(1, preg_match('#<noscript>\s*<p[^>]*>(.*?)</p>\s*</noscript>#s', $html, $match), $address);
+            $this->assertStringContainsString($notice, $match[1], $address);
+            $this->assertLessThan(strpos($html, '<div id="app">'), strpos($html, '<noscript>'), 'before the empty page');
+        }
+
+        $head = $this->headOf($this->get('/artwork/'.$piece->slug));
+        $this->assertSame('Heron · Cornelia Hull', $head['title']);
+        $this->assertArrayHasKey('description', $head);
+        $this->assertArrayHasKey('og:image', $head);
+
+        $this->app->bind(Gateway::class, fn () => new class implements Gateway
+        {
+            public function dispatch(array $page): SsrResponse
+            {
+                return new SsrResponse('<title>Rendered</title>', '<div id="app">Rendered on the server</div>');
+            }
+        });
+
+        $rendered = (string) $this->get('/gallery')->assertOk()->getContent();
+        $this->assertStringContainsString('Rendered on the server', $rendered);
+        $this->assertStringNotContainsString('<noscript>', $rendered);
     }
 
     public function test_the_head_is_not_worked_out_for_a_partial_reload_that_does_not_ask_for_it(): void

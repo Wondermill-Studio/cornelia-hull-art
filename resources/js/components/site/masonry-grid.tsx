@@ -29,6 +29,20 @@ function sameLayout(a: Layout | null, b: Layout): boolean {
     );
 }
 
+/**
+ * An item's height as laid out, with its fraction of a pixel: whole-pixel
+ * heights added up down a column put the last pieces a pixel or two off,
+ * differently after each change of width. Read from the computed style
+ * (the border box, as every element here is sized), not from
+ * getBoundingClientRect, which a page still scaling into view would
+ * shrink.
+ */
+function heightOf(item: HTMLElement): number {
+    const height = Number.parseFloat(window.getComputedStyle(item).height);
+
+    return Number.isFinite(height) ? height : item.offsetHeight;
+}
+
 /** One column's width, from the grid's own width, columns and gap. */
 const columnWidth =
     'calc((100% - (var(--masonry-columns) - 1) * var(--masonry-gap)) / var(--masonry-columns))';
@@ -90,8 +104,7 @@ export function MasonryGrid({
                 }
 
                 const top = heights[column];
-                heights[column] =
-                    top + (item as HTMLElement).offsetHeight + gap;
+                heights[column] = top + heightOf(item as HTMLElement) + gap;
 
                 return { column, top };
             });
@@ -132,9 +145,10 @@ export function MasonryGrid({
                 className={cn(
                     '[--masonry-columns:1] [--masonry-gap:--spacing(3.5)] @xs:[--masonry-columns:2] @3xl:[--masonry-columns:3] @3xl:[--masonry-gap:--spacing(7)]',
                     'gap-x-(--masonry-gap)',
-                    // Until the places are known (without scripts, and in
-                    // server-rendered HTML): rows of the same columns, so
-                    // the first row is already where it will stay.
+                    // Until the places are known (in HTML rendered on the
+                    // server, where there is any, and for the first
+                    // render): rows of the same columns, so the first row
+                    // is already where it will stay.
                     layout
                         ? 'relative'
                         : 'grid grid-cols-[repeat(var(--masonry-columns),minmax(0,1fr))] items-start gap-y-(--masonry-gap)',

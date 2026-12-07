@@ -7,6 +7,7 @@ export {
     PageScenery,
     PageTransition,
     useArrivedEarlier,
+    useIsLeavingPage,
 } from './page-transition';
 export {
     defaultPreset,
@@ -26,6 +27,7 @@ export type {
     PresetName,
     SpringSettings,
 } from './presets';
+export { loadMotionFeatures, useMotionReady } from './ready';
 export { readMotionTokens, stillTokens, useMotionTokens } from './tokens';
 export type { CubicBezier, MotionTokens } from './tokens';
 export { buildVariants, perspectiveTemplate } from './variants';

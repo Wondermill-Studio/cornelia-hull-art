@@ -4,24 +4,46 @@ namespace App\Http\Requests\Site;
 
 use App\Http\Controllers\Site\ContactController;
 use App\Inquiries\InquiryText;
+use App\Inquiries\ReceiveInquiry;
+use App\Site\PublicCatalog;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * What the public Contact form sends: a name, an email address and a
- * message, all plain text with firm limits. Anyone may send it; the stamp
- * and the limits on how many are for App\Inquiries\ReceiveInquiry.
+ * message, all plain text with firm limits. Anyone may send it while the
+ * Contact page is on the site; the stamp and the limits on how many
+ * messages are taken are for App\Inquiries\ReceiveInquiry.
  *
- * The email address must be one address in the ordinary form, checked two
- * ways (the RFC's grammar and PHP's filter): it becomes the Reply-To of the
- * email to the studio, and neither check lets through a line break, a
- * comma or a second address.
+ * The email address becomes the Reply-To of the email to the studio. The
+ * RFC's grammar and PHP's filter both allow more than that should carry (a
+ * quoted part may hold a comma and a second "@"; a host may be a network
+ * address in brackets), so the address must also have the plain shape of
+ * InquiryText::isPlainEmailAddress(), which allows none of those.
  */
 class SendInquiryRequest extends FormRequest
 {
-    public function authorize(): bool
+    /**
+     * While the Contact page is off the site there is no form: whatever is
+     * sent is "not found", exactly as the page itself is, before anything
+     * is checked or counted (D-146). Otherwise anyone may send, within a
+     * generous number of posts an hour from one network address.
+     */
+    public function authorize(PublicCatalog $catalog): bool
     {
+        if ($catalog->page('contact') === null) {
+            throw new NotFoundHttpException;
+        }
+
+        try {
+            ReceiveInquiry::countPost($this->ip());
+        } catch (ValidationException $refused) {
+            throw $refused->redirectTo($this->getRedirectUrl());
+        }
+
         return true;
     }
 
@@ -45,7 +67,11 @@ class SendInquiryRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:'.InquiryText::NAME_MAX],
-            'email' => ['required', 'string', 'max:'.InquiryText::EMAIL_MAX, 'email:rfc,filter'],
+            'email' => ['required', 'string', 'max:'.InquiryText::EMAIL_MAX, 'email:rfc,filter', function (string $attribute, mixed $value, Closure $fail): void {
+                if (! is_string($value) || ! InquiryText::isPlainEmailAddress($value)) {
+                    $fail('That doesn’t look like an email address. It should look like name@example.com.');
+                }
+            }],
             'message' => ['required', 'string', 'max:'.InquiryText::MESSAGE_MAX, function (string $attribute, mixed $value, Closure $fail): void {
                 if (is_string($value) && InquiryText::links($value) > InquiryText::LINKS_MAX) {
                     $fail('Please include no more than '.InquiryText::LINKS_MAX.' web addresses in your message.');

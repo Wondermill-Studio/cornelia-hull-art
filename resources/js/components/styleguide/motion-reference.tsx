@@ -1,9 +1,4 @@
-import {
-    AnimatePresence,
-    domAnimation,
-    LazyMotion,
-    useReducedMotion,
-} from 'motion/react';
+import { AnimatePresence, LazyMotion, useReducedMotion } from 'motion/react';
 import { div as MotionDiv } from 'motion/react-m';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -14,9 +9,11 @@ import { cn } from '@/lib/utils';
 import {
     buildVariants,
     defaultPreset,
+    loadMotionFeatures,
     perspectiveTemplate,
     presetNames,
     resolveTransition,
+    useMotionReady,
     useMotionTokens,
 } from '@/motion';
 import type {
@@ -99,7 +96,9 @@ type StageProps = {
  * PageTransition.)
  */
 function Stage({ halves, tokens, turn, label }: StageProps) {
-    const reduced = useReducedMotion() ?? false;
+    // As PageTransition: nothing moves until the animation code is here.
+    const ready = useMotionReady();
+    const reduced = (useReducedMotion() ?? false) || !ready;
     const variants = useMemo(
         () => buildVariants(halves, tokens, { reduced }),
         [halves, tokens, reduced],
@@ -619,7 +618,7 @@ export function MotionReference() {
     const reduced = useReducedMotion() ?? false;
 
     return (
-        <LazyMotion features={domAnimation} strict>
+        <LazyMotion features={loadMotionFeatures} strict>
             <div className="flex flex-col gap-12">
                 {reduced && (
                     <p

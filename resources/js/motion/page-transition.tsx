@@ -1,7 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import {
     AnimatePresence,
-    domAnimation,
     LazyMotion,
     useIsPresent,
     useReducedMotion,
@@ -24,6 +23,7 @@ import {
 import type { ComponentProps, ReactNode } from 'react';
 import { halfSeconds, mergeHalf, resolveTransition } from './presets';
 import type { MotionHalf, MotionPreset, PageTransitionConfig } from './presets';
+import { loadMotionFeatures, useMotionReady } from './ready';
 import { useMotionTokens } from './tokens';
 import type { MotionTokens } from './tokens';
 import {
@@ -248,6 +248,9 @@ export function PageTransition({
     const identity = `${page.component} ${pathOf(page.url)}`;
     const theme = page.props.theme.slug;
     const reduced = useReducedMotion() ?? false;
+    // Without the animation code (not here yet, or never coming) every
+    // page is built as for reduced motion: whole, at once (./ready.ts).
+    const still = reduced || !useMotionReady();
     const tokens = useMotionTokens();
     const [visit, setVisit] = useState<Visit>(() => ({
         identity,
@@ -297,7 +300,7 @@ export function PageTransition({
             halves={visit.halves}
             scope={visit.scope}
             tokens={tokens}
-            reduced={reduced}
+            reduced={still}
             wait={visit.wait}
             scenery={visit.scenery}
             sceneryFrom={visit.sceneryFrom}
@@ -308,12 +311,14 @@ export function PageTransition({
 
     return (
         <ArrivingSceneryContext.Provider value={visit.scenery}>
-            <LazyMotion features={domAnimation} strict>
+            <LazyMotion features={loadMotionFeatures} strict>
                 {/* The number of transitions begun since the site loaded. */}
                 <div ref={holder} data-page-transitions={visit.count}>
                     {/*
                      * With reduced motion no page is kept to leave: the
-                     * new one replaces the old in the same frame.
+                     * new one replaces the old in the same frame. (So it
+                     * is without the animation code: a page with nothing
+                     * to animate its exit is removed at once.)
                      */}
                     {reduced ? (
                         frame
@@ -326,6 +331,18 @@ export function PageTransition({
             </LazyMotion>
         </ArrivingSceneryContext.Provider>
     );
+}
+
+/**
+ * Whether the page this component is in is being left: still on the screen
+ * for its exit, but no longer the page of the address. Such a page is out
+ * of reach of pointer and keyboard, yet its own scripts still run (an
+ * observer, a timer, a request coming back). Anything in a page that
+ * starts an Inertia visit by itself must not do so while this is true: the
+ * visit would be applied to the page that has taken its place.
+ */
+export function useIsLeavingPage(): boolean {
+    return !useIsPresent();
 }
 
 /**

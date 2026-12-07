@@ -55,15 +55,37 @@ Measured against what is installed: React 19.3, Inertia 3.11, Tailwind
   transitions, springs and `custom` (for staggering) are the library's own
   way of expressing exactly the overrides asked for, so the layer here
   stays small. It works with the installed React and with Inertia's
-  persistent layouts. Used with `LazyMotion` and the `m` components so
-  that only the animation features are loaded.
+  persistent layouts. Used with `LazyMotion` and the `m` components, and
+  the animation features are loaded after the page (below).
 
-**Cost.** Motion is in a chunk of its own that only public pages and the
-styleguide load: 112.0 kB, 41.5 kB gzipped (the library's own figure for
-`m` with `domAnimation` is 32 kB gzipped before `AnimatePresence` and this
-project's layer). The studio's entry chunk is unchanged (119.0 → 119.2 kB,
-33.8 kB gzipped). The stylesheet grew from 96.6 to 99.1 kB (15.9 → 16.4
-gzipped).
+**Cost.** Only public pages and the styleguide load Motion, in two parts
+(`D-151`): 60.0 kB (22.2 kB gzipped) with the pages' shared code, holding
+this layer, the `m` components and `AnimatePresence`; and 52.8 kB (20.8 kB
+gzipped) of animation features, asked for once the page is on the screen.
+Before `D-151` it was one chunk of 112.0 kB (41.5 kB gzipped), all of it
+needed before a page showed. The studio loads neither (a browser test
+reads the build's manifest and checks). The stylesheet grew from 96.6 to
+99.1 kB (15.9 → 16.4 gzipped) with the motion tokens.
+
+### Without the animation code
+
+No page waits for the animation features, and none depends on them
+(`resources/js/motion/ready.ts`). `LazyMotion` asks for them after the
+first page is drawn. Until they arrive, and for good if the request
+fails, the layer builds everything as it does for reduced motion: "as
+laid out, at once". Pages are whole and change in one frame; nothing is
+left invisible waiting for an entrance. When the features arrive, the
+page on the screen is not rebuilt and does not move; the next change of
+page animates. Two browser tests hold back, and refuse, the features'
+file and go through several pages.
+
+What still stands in front of a page is the 60 kB part: it is in the
+same shared code as the public layout, and is as necessary to a page as
+React or the layout itself. Loading `AnimatePresence` and the `m`
+components late too was considered and not done: when they arrived the
+page on the screen would have to be built again inside them (losing a
+half-written message or the loaded batches of the gallery), or the first
+change of page of every visit would go unanimated.
 
 ## Tokens
 
@@ -267,6 +289,33 @@ A leaving page is still rendered for a moment after Inertia has moved on.
 It keeps its own props, but `usePage()` inside it already describes the
 new page. Public pages should take what they need from their props.
 
+**A leaving page must start no visit.** It is `inert`, so a visitor
+cannot press anything in it, but its scripts still run: an observer, a
+timer, a request coming back. A visit it starts is applied by Inertia to
+the page that has taken its place. `useIsLeavingPage()` from `@/motion`
+says when a page is in that state; anything in a page that starts a
+visit by itself checks it. The gallery does, for loading more pieces
+(`D-152`). Found by the independent review's storm of links, Back and
+Forward: a gallery on its way out loaded its next batch with
+`preserveUrl`, and Inertia then showed the gallery under the address of
+the piece that had replaced it, with the browser's history entry still
+saying "piece", until the next full page load. It was this layer's
+doing, not a race inside Inertia's router: with page transitions
+bypassed, and under reduced motion, where no page is ever kept, the same
+storm left address and page in agreement in every run (0 of 8 failed,
+against 4 of 4 with the transition).
+
+### The gallery's batches and Back
+
+More pieces are loaded with an asynchronous partial visit that keeps the
+address (`preserveUrl`). Inertia then leaves the browser's history entry
+as it was, so the gallery writes the page as now shown into it after
+each batch (`router.replace`, a client-side visit: no request, no
+transition). Back from a piece restores every batch she had loaded and
+her scroll position from that entry. Asynchronous, because an ordinary
+visit for a batch cancelled the visit to a piece she chose meanwhile, and
+Inertia cancels the batch by itself once the page has changed.
+
 ## Components
 
 These take their timing from the tokens. None was rewritten.
@@ -297,13 +346,19 @@ For a visitor who asks for reduced motion nothing animates (`D-050`):
   frame of three page changes under `prefers-reduced-motion` and finds no
   page dimmed, moved or kept.
 
-## Server rendering
+## Server rendering, and no scripts
 
 The development site renders on the server (through Vite); the test
 instance and the host do not. The layer is safe either way: the server
 cannot read the stylesheet, so it draws with "nothing moves" tokens, and
 a page at rest shows no token (the scenery's resting place is plain
 numbers for that reason).
+
+Without scripts, a visitor sees a page only where the server rendered
+it: on the development site. On the test instance and the host the first
+response holds the title, description and share tags and a plain notice
+that the site needs JavaScript (`resources/views/app.blade.php`,
+`D-151`); the notice is left out where the server did render the page.
 
 ## The 3D viewer, later
 
@@ -337,8 +392,17 @@ installed.
 home, gallery, a piece, Back, Back, Forward; quick successive visits; an
 address opened directly; a filter and more pieces without a page
 transition; a slow request; scroll and focus; views and zoom by keyboard
-after arriving from the gallery; one of her own pages; reduced motion;
-the styleguide's presets and playground (desktop only).
+after arriving from the gallery; one of her own pages; reduced motion.
+On desktop only, from the independent review: a storm of links, Back and
+Forward with fixed pauses, six rounds, after each of which one whole
+page must match the address; Back and Forward during an entrance; focus
+on `<main>` and the skip link after a page change; the animation code
+refused, and held back; that the studio loads none of it; the phone
+menu, the zoom and a page change under reduced motion; the styleguide's
+presets and playground. `public-gallery.spec.ts` checks Back from a
+piece in the second batch, a piece chosen while a batch is on its way,
+and the grid's places at 320 pixels, after turning the screen and while
+pictures arrive slowly.
 
 Not checked in a browser: the About page's `turn-left` on the real About
 page (the test instance's About is a draft that other tests rely on; the

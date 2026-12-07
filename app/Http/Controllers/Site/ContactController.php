@@ -70,9 +70,10 @@ final class ContactController extends Controller
         ], canonical: route('contact', absolute: false));
     }
 
-    public function send(SendInquiryRequest $request, PublicCatalog $catalog, ReceiveInquiry $receive): RedirectResponse
+    public function send(SendInquiryRequest $request, ReceiveInquiry $receive): RedirectResponse
     {
-        self::page($catalog);
+        // That the Contact page is on the site was settled before the form
+        // was looked at (SendInquiryRequest::authorize).
 
         // Only a program fills in the hidden field. It is told what a
         // person is told, and nothing is kept, counted or sent.

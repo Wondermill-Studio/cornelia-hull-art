@@ -110,7 +110,9 @@ panel column.
 goes, in order, to the column that is shortest so far. Reading and tab
 order are the order given, which runs roughly across the rows. Items
 added later (more pieces) are placed after the ones already there, which
-do not move, and fade in. Before it has measured, and without JavaScript,
-the items stand in plain rows of the same columns. It used to be CSS
+do not move, and fade in. Before it has measured (the first render, and
+HTML rendered on the server, which only the development site does), the
+items stand in plain rows of the same columns. Heights are added up with
+their fractions of a pixel, so places do not drift down a column. It used to be CSS
 columns, and the gallery drew one list per batch of pieces; each list was
 balanced on its own, which left a hole wherever one batch met the next.

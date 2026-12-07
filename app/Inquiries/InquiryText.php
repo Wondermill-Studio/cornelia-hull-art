@@ -42,6 +42,25 @@ final class InquiryText
         return PersonName::normalize($name);
     }
 
+    /**
+     * Whether this is one email address in the plainest form: letters,
+     * digits and the usual signs before one "@", then a host name with at
+     * least one dot. On purpose narrower than the RFC, because the address
+     * becomes the Reply-To of the email to the studio (D-153): no quoted
+     * part, so no comma, semicolon, space, angle bracket or second "@"
+     * anywhere; no address in square brackets; no host without a dot.
+     *
+     * ASCII only. An internationalised domain is accepted in the form it is
+     * sent in over the network ("xn--…"), not in its own script; a name
+     * before the "@" outside ASCII is refused.
+     */
+    public static function isPlainEmailAddress(string $address): bool
+    {
+        $label = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?';
+
+        return preg_match('/^[A-Za-z0-9!#$%&\'*+\/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&\'*+\/=?^_`{|}~-]+)*@'.$label.'(?:\.'.$label.')+$/D', $address) === 1;
+    }
+
     public static function links(string $text): int
     {
         return (int) preg_match_all('~https?://|\bwww\.~i', $text);

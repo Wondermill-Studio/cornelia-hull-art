@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { newSignedInContext } from './auth';
+import { animationFiles, whole } from './public-support';
 import { createPage, uniqueTitle } from './saving';
 import { settle, watchForProblems } from './support';
 
@@ -439,6 +441,371 @@ test('one of her own pages takes the default transition and comes back whole', a
     ).toBeVisible();
 });
 
+/*
+ * What follows is about behaviour, not layout: on the desktop project only.
+ */
+test.describe('whatever she does on the way', () => {
+    test.beforeEach(async ({ page: _page }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'public-desktop',
+            'behaviour, not layout',
+        );
+    });
+
+    test('a storm of links, Back and Forward leaves one whole page that matches the address', async ({
+        page,
+    }) => {
+        test.setTimeout(240_000);
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(String(error)));
+
+        await page.goto('/');
+        await settle(page);
+
+        const paths = [
+            '/gallery',
+            '/contact',
+            '/',
+            '/artwork/heron-at-first-light',
+            '/gallery?page=2',
+        ];
+        // A fixed sequence of pauses, so a failure can be repeated.
+        const pauses = [0, 15, 40, 90, 150, 230, 320, 5, 60, 480, 25, 120];
+        let step = 0;
+        const pause = () =>
+            page.waitForTimeout(pauses[step++ % pauses.length] ?? 0);
+        const visit = (path: string) =>
+            page.evaluate((path) => {
+                // As a visitor's click on a link of the site: an Inertia visit.
+                const link =
+                    document.querySelector<HTMLAnchorElement>(
+                        `header a[href="${path}"], footer a[href="${path}"], main a[href="${path}"]`,
+                    ) ?? null;
+
+                if (link) {
+                    link.click();
+
+                    return 'link';
+                }
+
+                return 'none';
+            }, path);
+
+        // Back only while there is a page of the site to go back to.
+        const back = async () => {
+            const index = await page
+                .evaluate(
+                    () =>
+                        (
+                            window as unknown as {
+                                navigation?: {
+                                    currentEntry?: { index: number };
+                                };
+                            }
+                        ).navigation?.currentEntry?.index ?? 0,
+                )
+                .catch(() => 0);
+
+            if (index > 1) {
+                await page.goBack({ waitUntil: 'commit' }).catch(() => null);
+            }
+        };
+
+        for (let round = 0; round < 6; round++) {
+            for (const path of paths) {
+                await visit(path);
+                await pause();
+
+                if (step % 3 === 0) {
+                    await back();
+                    await pause();
+                }
+                if (step % 5 === 0) {
+                    await page
+                        .goForward({ waitUntil: 'commit' })
+                        .catch(() => null);
+                    await pause();
+                }
+                if (step % 7 === 0) {
+                    await back();
+                    await back();
+                    await pause();
+                }
+            }
+
+            // (Now and then the storm presses "More pieces" in a gallery that
+            // is on its way out. That page loads nothing more: the batch used
+            // to be applied to the page that had taken its place, which left
+            // the gallery shown under a piece's address for good.)
+            const now = await whole(page).catch(async (error: unknown) => {
+                // What the address bar, the document and Inertia each say.
+                console.log(
+                    'after the storm, round',
+                    round,
+                    JSON.stringify(
+                        await page.evaluate(() => {
+                            const kept = window.history.state as {
+                                page?: { component?: string; url?: string };
+                            } | null;
+
+                            return {
+                                address: location.pathname + location.search,
+                                title: document.title,
+                                heading:
+                                    document.querySelector('main h1')
+                                        ?.textContent ?? null,
+                                frame:
+                                    document.querySelector<HTMLElement>(
+                                        '[data-page-frame]',
+                                    )?.dataset.pageFrame ?? null,
+                                historyComponent:
+                                    typeof kept?.page === 'object'
+                                        ? (kept.page.component ?? null)
+                                        : typeof kept?.page,
+                                historyUrl:
+                                    typeof kept?.page === 'object'
+                                        ? (kept.page.url ?? null)
+                                        : null,
+                            };
+                        }),
+                    ),
+                );
+                throw error;
+            });
+            expect(now.frames).toHaveLength(1);
+            expect(errors).toEqual([]);
+
+            // The pointer works: a link in the header is followed.
+            await page
+                .locator('header')
+                .getByRole('link', { name: 'Gallery' })
+                .first()
+                .click();
+            await expect(page).toHaveURL(/\/gallery$/);
+            await whole(page);
+            // And the keyboard is not trapped: Tab reaches a link.
+            await page.keyboard.press('Tab');
+            expect(
+                await page.evaluate(
+                    () =>
+                        document.activeElement !== null &&
+                        document.activeElement !== document.body &&
+                        !document.activeElement.closest('[inert]'),
+                ),
+            ).toBe(true);
+        }
+    });
+
+    test('Back during an entrance, again and again, ends on the page of the address', async ({
+        page,
+    }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(String(error)));
+
+        await page.goto('/gallery');
+        await settle(page);
+
+        for (const wait of [0, 30, 80, 160, 260, 400]) {
+            await page
+                .locator('main a[href="/artwork/heron-at-first-light"]')
+                .first()
+                .click();
+            await page.waitForURL(/\/artwork\//);
+            await page.waitForTimeout(wait);
+            await page.goBack({ waitUntil: 'commit' });
+            await page.waitForTimeout(wait / 2);
+            await page.goForward({ waitUntil: 'commit' });
+            await page.waitForTimeout(wait / 3);
+            await page.goBack({ waitUntil: 'commit' });
+            await expect(page).toHaveURL(/\/gallery$/);
+            const now = await whole(page);
+            expect(now.title).toContain('Gallery');
+        }
+
+        expect(errors).toEqual([]);
+    });
+
+    test('after a page change the focus is on <main>, and the skip link still works', async ({
+        page,
+    }) => {
+        await page.goto('/gallery');
+        await settle(page);
+
+        const card = page.locator('main a[href^="/artwork/"]').first();
+        await card.focus();
+        await page.keyboard.press('Enter');
+        await page.waitForURL(/\/artwork\//);
+        await whole(page);
+        await expect(page.getByRole('main')).toBeFocused();
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+        // From the header, the skip link goes to the content.
+        await page.locator('header a').first().focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(
+            page.getByRole('link', { name: 'Skip to content' }),
+        ).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(/\/artwork\/[a-z0-9-]+#main$/);
+        await whole(page);
+        await page.keyboard.press('Tab');
+        expect(
+            await page.evaluate(
+                () => document.activeElement?.closest('main') !== null,
+            ),
+        ).toBe(true);
+    });
+});
+
+test.describe('the animation code', () => {
+    test.beforeEach(async ({ page: _page }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'public-desktop',
+            'behaviour, not layout',
+        );
+    });
+
+    test('when it cannot be loaded, pages show their content and change at once', async ({
+        page,
+        request,
+    }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(String(error)));
+        const { lazy } = await animationFiles(request);
+        let refused = 0;
+        await page.route(`**${lazy}`, (route) => {
+            refused++;
+
+            return route.abort();
+        });
+
+        await page.goto('/gallery');
+        await expect(page.locator('main h1')).toBeVisible();
+        await expect(
+            page.locator('main a[href^="/artwork/"]').first(),
+        ).toBeVisible();
+        await expect.poll(() => refused).toBeGreaterThan(0);
+        await whole(page);
+
+        // Pages still change, each whole and in use; nothing waits on an
+        // animation that will never run.
+        await page.locator(heron).first().click();
+        await expect(page).toHaveURL(/\/artwork\/heron-at-first-light$/);
+        await whole(page);
+        await expect(
+            page.getByRole('heading', {
+                level: 1,
+                name: 'Heron at First Light',
+            }),
+        ).toBeVisible();
+        await page.goBack();
+        await expect(page).toHaveURL(/\/gallery$/);
+        await whole(page);
+        await page
+            .getByRole('banner')
+            .getByRole('link', { name: 'Cornelia Hull' })
+            .click();
+        await expect(page).toHaveURL(/\/$/);
+        await whole(page);
+        expect(errors).toEqual([]);
+    });
+
+    test('while it is slow to load, the page is shown and in use, and pages change', async ({
+        page,
+        request,
+    }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(String(error)));
+        const { lazy } = await animationFiles(request);
+        let release = () => {};
+        const held = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        let asked = 0;
+        await page.route(`**${lazy}`, async (route) => {
+            asked++;
+            await held;
+            await route.continue();
+        });
+
+        await page.goto('/gallery');
+        await expect(page.locator('main h1')).toBeVisible();
+        await expect.poll(() => asked).toBeGreaterThan(0);
+        await whole(page);
+
+        await page.locator(heron).first().click();
+        await expect(page).toHaveURL(/\/artwork\/heron-at-first-light$/);
+        await whole(page);
+
+        // It arrives while she is on a page: nothing on it moves or is
+        // built again, and the next change of page is whole as well.
+        await page.evaluate(() => {
+            document.querySelector<HTMLElement>('main h1')!.dataset.kept =
+                'yes';
+        });
+        const arrived = page.waitForResponse((response) =>
+            response.url().endsWith(lazy),
+        );
+        release();
+        await arrived;
+        await whole(page);
+        await expect(page.locator('main h1')).toHaveAttribute(
+            'data-kept',
+            'yes',
+        );
+
+        await page.goBack();
+        await expect(page).toHaveURL(/\/gallery$/);
+        await whole(page);
+        expect(errors).toEqual([]);
+    });
+
+    test('is not loaded by the studio', async ({ browser, request }) => {
+        const { all } = await animationFiles(request);
+        expect(all.length).toBeGreaterThan(1);
+
+        const context = await newSignedInContext(browser, 'owner');
+        const page = await context.newPage();
+        const scripts: string[] = [];
+        page.on('request', (asked) => {
+            if (asked.resourceType() === 'script') {
+                scripts.push(new URL(asked.url()).pathname);
+            }
+        });
+
+        await page.goto('/studio');
+        await settle(page);
+        await page.goto('/studio/messages');
+        await settle(page);
+        const preloads = await page.evaluate(() =>
+            Array.from(
+                document.querySelectorAll<HTMLLinkElement>(
+                    'link[rel="modulepreload"]',
+                ),
+                (link) => new URL(link.href).pathname,
+            ),
+        );
+
+        expect(scripts.length).toBeGreaterThan(3);
+        expect(scripts.filter((path) => all.includes(path))).toEqual([]);
+        expect(preloads.filter((path) => all.includes(path))).toEqual([]);
+        await context.close();
+
+        // The same list does find them on a public page.
+        const visitor = await browser.newPage();
+        const loaded: string[] = [];
+        visitor.on('request', (asked) => {
+            loaded.push(new URL(asked.url()).pathname);
+        });
+        await visitor.goto('/gallery');
+        await settle(visitor);
+        await expect
+            .poll(() => all.filter((path) => !loaded.includes(path)))
+            .toEqual([]);
+        await visitor.close();
+    });
+});
+
 test.describe('with reduced motion', () => {
     test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -505,6 +872,74 @@ test.describe('with reduced motion', () => {
             0,
         );
         expect(problems).toEqual([]);
+    });
+
+    test('the menu, the zoomed picture and the form play no animation and are usable at once', async ({
+        page,
+    }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'public-desktop',
+            'sets its own width',
+        );
+
+        await page.setViewportSize({ width: 390, height: 800 });
+        await page.goto('/');
+        await settle(page);
+
+        const watch = () =>
+            page.evaluate(() => {
+                const seen = { animations: 0, dimmed: 0 };
+                (window as unknown as { seen: typeof seen }).seen = seen;
+                const until = performance.now() + 900;
+                const look = () => {
+                    seen.animations += document
+                        .getAnimations()
+                        .filter(
+                            (animation) => animation.playState === 'running',
+                        ).length;
+                    for (const element of document.querySelectorAll<HTMLElement>(
+                        '[role="dialog"], [data-page-frame]',
+                    )) {
+                        if (Number(getComputedStyle(element).opacity) < 1) {
+                            seen.dimmed++;
+                        }
+                    }
+                    if (performance.now() < until) {
+                        requestAnimationFrame(look);
+                    }
+                };
+                requestAnimationFrame(look);
+            });
+        const seen = async () => {
+            await page.waitForTimeout(1000);
+
+            return page.evaluate(
+                () => (window as unknown as { seen: unknown }).seen,
+            );
+        };
+
+        await watch();
+        await page.getByRole('button', { name: 'Open menu' }).click();
+        const menu = page.getByRole('dialog');
+        await expect(menu).toBeVisible();
+        expect(await seen()).toEqual({ animations: 0, dimmed: 0 });
+
+        await watch();
+        await menu.getByRole('link', { name: 'Gallery' }).click();
+        await expect(page).toHaveURL(/\/gallery$/);
+        expect(await seen()).toEqual({ animations: 0, dimmed: 0 });
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+
+        await page.goto('/artwork/heron-at-first-light');
+        await settle(page);
+        await watch();
+        await page.locator('main a[href*="/storage/photos/"]').first().click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        expect(await seen()).toEqual({ animations: 0, dimmed: 0 });
+        await watch();
+        await page.keyboard.press('Escape');
+        expect(await seen()).toEqual({ animations: 0, dimmed: 0 });
+        await expect(page.getByRole('dialog')).toHaveCount(0);
     });
 });
 

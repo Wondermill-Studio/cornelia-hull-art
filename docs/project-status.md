@@ -6,7 +6,7 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 5 December 2026
+**Last updated:** 6 December 2026
 
 ## Summary
 
@@ -60,17 +60,20 @@ only.
   number on public pages; the subject filter confirming a hidden
   subject) and two test gaps were fixed. Not reviewed: the public
   JavaScript bundle's contents; the web server's caching of photo files.
-- **Not verified:** the pages without JavaScript (there is no server
-  rendering on the test instance, and none on the host without Node, so
-  in production the public pages need JavaScript; title and description
-  are in the first response); the host serving `public/storage`.
+- **Without JavaScript** the public pages show nothing but a plain
+  notice that the site needs it, on the test instance and on the host:
+  neither renders pages on the server (the host has no Node). Title,
+  description and share tags are in the first response. Checked in the
+  browser with scripts off (`D-151`). Whether to add server rendering or
+  prerendering is a pending owner decision.
+- **Not verified:** the host serving `public/storage`.
 - **Known:** on a phone a very wide piece is drawn whole but small on
   the home page.
 
 ### Motion and page transitions (`D-137`)
 
-Built on 6 December, not yet reviewed by the owner or independently:
-motion tokens, named presets and page transitions between the public
+Built on 6 December, not yet reviewed by the owner; reviewed
+independently the same day (see the review below): motion tokens, named presets and page transitions between the public
 pages, a motion section with a playground in the styleguide, and the
 shared components' timing moved to the tokens. Described in
 [motion.md](motion.md); the steward's choices are `D-140` to `D-145`.
@@ -104,13 +107,82 @@ meets the next (`D-144`).
   answer all within that tenth comes Back to the top of the page. This
   is Inertia's behaviour, not the transition's; it was found because a
   test did exactly that.
-- **Known:** the transition code adds a chunk of 112.0 kB (41.5 kB
-  gzipped) to public pages. The studio does not load it.
+- **Known:** Motion adds 60.0 kB (22.2 kB gzipped) to what a public
+  page needs before it shows, and 52.8 kB (20.8 kB gzipped) of animation
+  code loaded afterwards (`D-151`; it was one chunk of 112.0 kB, 41.5 kB
+  gzipped, in front of every page). The studio loads neither.
+
+### Independent review of motion, contact and the head (6 December)
+
+A second reviewer examined commits `30652c1` and `5327a8e` and left
+failing tests. No High finding; three Medium; the rest Low or notes.
+The fixes are in the working tree, not committed; the reviewer's tests
+are now part of the ordinary suites.
+
+- **Medium, fixed: the address and the page shown could disagree for
+  good** after quick links with Back and Forward. Cause found: it was
+  our layer, not Inertia's router. A gallery still on the screen for its
+  exit loaded its next batch, and Inertia applied that batch to the page
+  that had replaced it. With transitions bypassed, and under reduced
+  motion, the same storm never failed (0 of 8 runs, against 4 of 4). A
+  page being left now starts no visit (`D-152`,
+  [motion.md](motion.md#how-pages-change)).
+- **Medium, fixed: Back from a piece lost the batches loaded and her
+  place.** Each batch is now written into the browser's history entry
+  (`D-152`). Found with it and fixed: a batch on its way cancelled the
+  visit to a piece chosen meanwhile, so the click was lost (a new test
+  failed 8 of 8 before the change).
+- **Medium, partly fixed: resilience.** The animation code (52.8 kB)
+  is loaded after the page and pages no longer depend on it; with it
+  refused or held back, pages show and change at once (`D-151`). **Not
+  removed:** Motion's components (in a shared chunk of 60.0 kB with
+  other code of the public pages) are still needed before a page
+  shows, as React and the layout are; the reviewer's test as written
+  (refusing that whole chunk) would still leave a blank page, and was
+  re-aimed at the animation code. Without scripts there is now a plain
+  notice; the false claim in `D-144` and the plan is corrected.
+- **Low, fixed:** a form posted to `/contact` while Contact is off the
+  site is "not found" whatever it holds (`D-154`); email addresses with
+  a quoted part, a comma, a second "@", brackets or no dot in the host
+  are refused (`D-153`).
+- **Notes, done:** 30 posts of the form an hour per network address,
+  refused ones included (`D-154`); marking a message is one conditional
+  update; the grid adds up heights with their fractions, so places stay
+  within a pixel after the screen is turned.
+- **Not fixed, recorded:** every public page preloads the studio's
+  route lists (five chunks, 34 kB before compression) and carries the
+  studio's layouts in the 121.6 kB entry, because the one entry file
+  imports every layout and Laravel preloads everything an entry imports.
+  It is not a configuration switch: it needs a separate entry for the
+  public site, or layouts loaded on demand. A performance item for
+  Phase 6; nothing private is in those files (addresses of studio
+  routes only).
+- **For the host:** the form's limits are per network address as the
+  application sees it; behind a shared proxy every visitor would share
+  them ([hosting-verification.md](hosting-verification.md), row 23).
+- **Automated, after the review (6 December):** `make ci` passes
+  (1323 PHP tests, 19628 assertions). `make e2e` passes (438 passed, 271 skipped by design). The specs that
+  received the reviewer's tests, and the new ones, passed five repeats
+  (355 passed, 150 skipped by design); the storm passed 8 of 8 on four
+  workers, as the reviewer ran it. On the way: one storm run of five
+  failed because the test fixed the page it expected before the last
+  visit had landed, while the page and the address agreed; the check now
+  compares the two at the same moment. The test tool's Chromium does not
+  draw `<noscript>` with scripts switched off, so that test reads the
+  notice from the response and draws it to look at it.
+- **Believed, not measured:** that adding heights with their fractions
+  is what keeps the grid's places within a pixel. The one to two pixels
+  the reviewer saw came, when measured, from pictures further down
+  arriving with proportions a pixel off the stated ones; with every
+  picture loaded first the places are within one pixel.
+- **Not verified:** Firefox and Safari; a real browser with scripts
+  turned off by its user; the form's numbers behind the host's network.
 
 ### Contact, messages, share previews and the sitemap (`D-146` to `D-150`)
 
-Built on 6 December in the working tree, not committed, not yet reviewed
-by the owner or independently. Every choice here is the steward's.
+Built on 6 December (commit `5327a8e`), not yet reviewed by the owner;
+reviewed independently the same day (see the review above). Every choice
+here is the steward's.
 
 - **Contact.** `/contact` shows the Contact page's words and a form
   (name, email address, message) while that page is on the site;
@@ -754,9 +826,18 @@ are to be revisited on staging and in the Phase 6 deployment review.
     how long messages are kept (nothing removes them today); the words
     "Messages", "Waiting for an answer" and "Answered", the form's
     labels, its privacy line and the thank-you; that editors cannot
-    read messages; the limits (5 an hour per address, 100 a day, 20
-    emails a day); no automatic reply; whether link previews need a
-    JPEG picture; whether structured data is wanted.
+    read messages; the limits (5 messages and 30 posts an hour per
+    address, 100 a day, 20 emails a day: one address can use the day's
+    20 emails in four hours, after which new messages appear only in
+    the studio's list until the next day, `D-154`); that an email
+    address in another script must be typed in its ASCII form
+    (`D-153`); no automatic reply; whether link previews need a JPEG
+    picture; whether structured data is wanted.
+11. **Pages without JavaScript** (`D-151`): the host renders nothing on
+    the server, so a browser without scripts gets a notice, not the
+    page. Server rendering needs Node on the host; prerendering at
+    deploy time is the alternative. Neither is built. Related, for
+    Phase 6: public pages preload some studio code.
 
 Decided by the owner on 5 December 2026 and no longer pending: "Remember
 me" and the two-hour session (`D-098`), signing in again in a new tab

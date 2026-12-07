@@ -12,6 +12,7 @@ use App\Models\ActivityLogEntry;
 use App\Models\Artwork;
 use App\Models\Inquiry;
 use App\Models\Page;
+use App\Models\User;
 use App\Notifications\NewInquiry;
 use App\Security\Allowance;
 use App\Security\MailAllowance;
@@ -102,6 +103,56 @@ class ContactFormTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    /**
+     * The form is checked only once the page is known to be there: a form
+     * that would be refused is "not found" too, not sent back with errors.
+     */
+    public function test_posting_while_contact_is_off_the_site_is_not_found_whatever_is_sent(): void
+    {
+        Page::query()->where('slug', 'contact')->firstOrFail()->unpublish();
+        $unknown = $this->post('/no-such-page', []);
+        $unknown->assertNotFound();
+
+        foreach ([
+            'a form that would pass' => [],
+            'a form that fails its checks' => ['email' => 'not-an-address'],
+            'a form with the hidden field filled in' => ['topic' => 'x'],
+            'a form with no stamp' => ['started' => ''],
+        ] as $what => $overrides) {
+            $response = $this->send($overrides);
+
+            $this->assertSame(404, $response->getStatusCode(), $what);
+            $response->assertSessionHasNoErrors()->assertInertia(fn (Assert $page) => $page->component('site/not-found'));
+            $this->assertSame($unknown->headers->get('Content-Type'), $response->headers->get('Content-Type'), $what);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->post('/contact', [])->assertNotFound()->assertSessionHasNoErrors();
+
+        $this->assertSame(0, Inquiry::query()->count());
+        $this->assertSame(0, Allowance::count(ReceiveInquiry::addressKey('203.0.113.7', 'posts')), 'and nothing is counted');
+        Notification::assertNothingSent();
+    }
+
+    public function test_the_contact_page_says_nothing_about_who_is_signed_in(): void
+    {
+        $owner = User::factory()->owner()->create(['name' => 'Olive Owner-Unique', 'email' => 'olive-unique@example.test']);
+
+        $html = (string) $this->actingAs($owner)->get('/contact')->assertOk()->getContent();
+        $this->assertStringNotContainsString('Olive Owner-Unique', $html);
+        $this->assertStringNotContainsString('olive-unique', $html);
+        $this->assertStringNotContainsString('/studio', $html);
+
+        $this->actingAs($owner)->post('/contact', [
+            'name' => 'Vera Visitor', 'email' => 'vera@example.test', 'message' => 'Hello',
+            'topic' => '', 'started' => $this->stamp(), 'piece' => '',
+        ])->assertRedirect('/contact')->assertSessionHasNoErrors();
+
+        $html = (string) $this->actingAs($owner)->get('/contact')->assertOk()->getContent();
+        $this->assertStringNotContainsString('Olive Owner-Unique', $html);
+        $this->assertStringNotContainsString('olive-unique', $html);
+        $this->assertStringNotContainsString('/studio', $html);
+    }
+
     public function test_the_page_carries_a_stamp_that_the_form_accepts_after_a_moment(): void
     {
         $stamp = $this->get('/contact')->viewData('page')['props']['form']['started'];
@@ -188,6 +239,19 @@ class ContactFormTest extends TestCase
             'two addresses' => [['email' => 'vera@example.test, other@example.test'], 'email'],
             'an address with a line break and a header' => [['email' => "vera@example.test\r\nBcc: other@example.test"], 'email'],
             'an address with a name around it' => [['email' => 'Vera <vera@example.test>'], 'email'],
+            'a quoted part holding a comma and a second address' => [['email' => '"someone@elsewhere.test,x"@example.test'], 'email'],
+            'a quoted part' => [['email' => '"vera visitor"@example.test'], 'email'],
+            'a network address in brackets' => [['email' => 'vera@[127.0.0.1]'], 'email'],
+            'a host that is a bare network address' => [['email' => 'vera@127.0.0.1'], 'email'],
+            'a host without a dot' => [['email' => 'vera@localhost'], 'email'],
+            'a semicolon' => [['email' => 'vera@example.test;other@example.test'], 'email'],
+            'a second at sign' => [['email' => 'vera@other@example.test'], 'email'],
+            'a comment' => [['email' => 'vera(comment)@example.test'], 'email'],
+            'a space inside' => [['email' => 'vera visitor@example.test'], 'email'],
+            'a dot at the end of the name' => [['email' => 'vera.@example.test'], 'email'],
+            'a host label that starts with a hyphen' => [['email' => 'vera@-example.test'], 'email'],
+            'a domain in its own script' => [['email' => 'vera@bücher.example'], 'email'],
+            'a name outside ASCII' => [['email' => 'véra@example.test'], 'email'],
             'an address too long' => [['email' => str_repeat('a', 250).'@example.test'], 'email'],
             'no message' => [['message' => " \n "], 'message'],
             'a message too long' => [['message' => str_repeat('m', 3001)], 'message'],
@@ -210,6 +274,27 @@ class ContactFormTest extends TestCase
         $this->assertSame(0, Inquiry::query()->count());
         $this->assertSame(0, MailAllowance::sentToday());
         Notification::assertNothingSent();
+    }
+
+    /**
+     * The address becomes the Reply-To of the email to the studio, so only
+     * the plain shape is taken (InquiryText::isPlainEmailAddress).
+     */
+    public function test_ordinary_email_addresses_are_accepted_as_typed(): void
+    {
+        $ordinary = [
+            'vera@example.test',
+            'Vera.Visitor+art@mail.example.co.uk',
+            "o'brien_42@sub-domain.example.test",
+            'v@xn--bcher-kva.example',
+        ];
+
+        foreach ($ordinary as $index => $address) {
+            $this->send(['email' => "  {$address} "], from: "203.0.113.{$index}")->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame($ordinary, Inquiry::query()->orderBy('id')->pluck('email')->all());
+        $this->assertFalse(InquiryText::isPlainEmailAddress("vera@example.test\n"), 'a line break at the end');
     }
 
     public function test_the_longest_allowed_values_and_two_links_are_accepted(): void
@@ -346,6 +431,40 @@ class ContactFormTest extends TestCase
         $this->assertSame(7, Inquiry::query()->count());
     }
 
+    /**
+     * Forms that are refused are counted too, so they cannot be sent
+     * without end: a generous number an hour from one network address.
+     */
+    public function test_one_network_address_may_post_the_form_thirty_times_an_hour_whatever_it_holds(): void
+    {
+        $this->assertSame(30, ReceiveInquiry::postsPerAddressPerHour());
+        config(['site.inquiries.per_address_per_hour' => 50]);
+        $this->assertSame(50, ReceiveInquiry::postsPerAddressPerHour(), 'never fewer than the messages allowed');
+        config(['site.inquiries.per_address_per_hour' => 5]);
+
+        for ($i = 1; $i <= 10; $i++) {
+            $this->send(['email' => 'nope'])->assertSessionHasErrors('email');
+            $this->send(['started' => 'not-a-stamp'])->assertSessionHasErrors('started');
+            $this->send(['topic' => 'x'])->assertSessionHas(ContactController::SENT, true);
+        }
+
+        // The thirty-first is told so honestly, whatever it holds, and
+        // goes back to the page it came from.
+        $piece = $this->publicPiece(['title' => 'Heron']);
+        $this->send(['email' => 'nope', 'piece' => $piece->slug])
+            ->assertRedirect('/contact?piece='.$piece->slug)
+            ->assertSessionHasErrors(['form' => 'Several messages have been sent from your connection in the last hour, so this one was not sent. Please try again later.'])
+            ->assertSessionDoesntHaveErrors('email');
+        $this->send()->assertRedirect('/contact')->assertSessionHasErrors('form')->assertSessionMissing(ContactController::SENT);
+        $this->assertSame(0, Inquiry::query()->count());
+
+        // Someone else is not held up, and the hour passes.
+        $this->send(from: '203.0.113.200')->assertSessionHasNoErrors();
+        $this->travel(61)->minutes();
+        $this->send()->assertSessionHasNoErrors();
+        $this->assertSame(2, Inquiry::query()->count());
+    }
+
     public function test_the_site_accepts_a_bounded_number_of_messages_a_day_whoever_sends_them(): void
     {
         config(['site.inquiries.per_day' => 3]);
@@ -366,6 +485,7 @@ class ContactFormTest extends TestCase
     {
         $this->assertSame(3, InquiryStamp::minSeconds());
         $this->assertSame(24 * 3600, InquiryStamp::maxSeconds());
+        $this->assertSame(30, ReceiveInquiry::postsPerAddressPerHour());
         $this->assertSame(5, ReceiveInquiry::perAddressPerHour());
         $this->assertSame(100, ReceiveInquiry::perDay());
         $this->assertSame(20, MailAllowance::inquiryNoticesPerDay());

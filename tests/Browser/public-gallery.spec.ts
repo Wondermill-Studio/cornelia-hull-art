@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { whole } from './public-support';
 import {
     findCroppedArtwork,
     loadEverything,
@@ -238,4 +239,318 @@ test('the grid has no hole where one batch of pieces meets the next', async ({
     for (const column of columns) {
         expect(lowest - column.bottom).toBeLessThanOrEqual(tallest + gap);
     }
+});
+
+/*
+ * What follows is about behaviour, or sets its own width: on the desktop
+ * project only.
+ */
+test.describe('her place in the gallery', () => {
+    test.beforeEach(async ({ page: _page }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'public-desktop',
+            'behaviour, not layout',
+        );
+    });
+
+    test('Back from a piece restores the batches that were loaded and her place', async ({
+        page,
+    }) => {
+        await page.goto('/gallery');
+        await settle(page);
+
+        const cards = page.locator('main a[href^="/artwork/"]');
+        await expect(cards).toHaveCount(24);
+        await page.getByRole('link', { name: 'More pieces' }).click();
+        await expect.poll(() => cards.count()).toBeGreaterThan(40);
+        const loaded = await cards.count();
+
+        const card = cards.nth(30);
+        await card.scrollIntoViewIfNeeded();
+        const place = await page.evaluate(() => window.scrollY);
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    () =>
+                        (
+                            window.history.state as {
+                                documentScrollPosition?: { top: number };
+                            } | null
+                        )?.documentScrollPosition?.top ?? 0,
+                ),
+            )
+            .toBe(place);
+        await card.click();
+        await page.waitForURL(/\/artwork\//);
+        await whole(page);
+
+        // The batches come back from the browser's history: the gallery is
+        // not asked for again, from the start or for the batch she had.
+        const asked: string[] = [];
+        page.on('request', (request) => {
+            const address = new URL(request.url());
+
+            if (address.pathname === '/gallery') {
+                asked.push(address.search || '(none)');
+            }
+        });
+        await page.goBack();
+        await expect(page).toHaveURL(/\/gallery$/);
+        await whole(page);
+        expect(await cards.count()).toBeGreaterThanOrEqual(loaded);
+        expect(
+            asked.filter((query) => /^(\(none\)|\?page=2)$/.test(query)),
+        ).toEqual([]);
+        await expect
+            .poll(() => page.evaluate(() => window.scrollY))
+            .toBeGreaterThan(place - 4);
+        expect(await page.evaluate(() => window.scrollY)).toBeLessThan(
+            place + 4,
+        );
+    });
+
+    test('a piece chosen while more pieces are on their way still opens', async ({
+        page,
+    }) => {
+        let release = () => {};
+        const held = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        await page.route(/\/gallery\?page=\d+$/, async (route) => {
+            await held;
+            await route.continue();
+        });
+
+        await page.goto('/gallery');
+        await settle(page);
+        const cards = page.locator('main a[href^="/artwork/"]');
+        await expect(cards).toHaveCount(24);
+
+        // Near the end the next batch is asked for, and is slow.
+        const more = page.getByRole('link', { name: /[Mm]ore pieces/ });
+        await more.scrollIntoViewIfNeeded();
+        await expect(more).toHaveAttribute('aria-busy', 'true');
+
+        // She does not wait for it.
+        const card = cards.nth(22);
+        const href = await card.getAttribute('href');
+        await card.click();
+        await expect(page).toHaveURL(new RegExp(`${href}$`));
+        await whole(page);
+
+        // The batch arriving late changes nothing on the page she is on now.
+        release();
+        await page.waitForTimeout(500);
+        await expect(page).toHaveURL(new RegExp(`${href}$`));
+        const now = await whole(page);
+        expect(now.title).not.toContain('Gallery');
+    });
+});
+
+type Tile = {
+    index: number;
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+};
+
+function tiles(page: Page): Promise<Tile[]> {
+    return page.evaluate(() =>
+        Array.from(
+            document.querySelectorAll<HTMLElement>(
+                'main ul[aria-label^="Pieces"] > li',
+            ),
+            (item, index) => {
+                const box = item.getBoundingClientRect();
+
+                return {
+                    index,
+                    left: Math.round(box.left),
+                    top: Math.round(box.top + window.scrollY),
+                    right: Math.round(box.right),
+                    bottom: Math.round(box.bottom + window.scrollY),
+                };
+            },
+        ),
+    );
+}
+
+/** Tiles that are not where they were, give or take whole-pixel rounding. */
+function moved(now: Tile[], before: Tile[], within: number): string[] {
+    return now
+        .filter((tile, index) => {
+            const was = before[index];
+
+            return (
+                !was ||
+                tile.left !== was.left ||
+                Math.abs(tile.top - was.top) > within ||
+                Math.abs(tile.bottom - was.bottom) > within
+            );
+        })
+        .map(
+            (tile) =>
+                `piece ${tile.index}: top ${before[tile.index]?.top} to ${tile.top}, bottom ${before[tile.index]?.bottom} to ${tile.bottom}`,
+        );
+}
+
+function overlaps(all: Tile[]): string[] {
+    const found: string[] = [];
+
+    for (const a of all) {
+        for (const b of all) {
+            if (
+                a.index < b.index &&
+                a.left < b.right - 1 &&
+                b.left < a.right - 1 &&
+                a.top < b.bottom - 1 &&
+                b.top < a.bottom - 1
+            ) {
+                found.push(`${a.index} and ${b.index}`);
+            }
+        }
+    }
+
+    return found;
+}
+
+test.describe('the places of the pieces', () => {
+    test.beforeEach(async ({ page: _page }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'public-desktop',
+            'sets its own width, or does not depend on it',
+        );
+    });
+
+    test('the gallery grid at 320 pixels: whole pictures, no overlap, no sideways scroll, and the same places after turning the screen', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.goto('/gallery');
+        await settle(page);
+        const cards = page.locator('main a[href^="/artwork/"]');
+        await expect(cards).toHaveCount(24);
+        // Every picture first, also those further down that would load
+        // as she scrolls: a picture's own proportions can differ from the
+        // stated ones by a pixel, which is not what is measured here.
+        await page.evaluate(() => {
+            for (const image of document.querySelectorAll<HTMLImageElement>(
+                'main img',
+            )) {
+                image.loading = 'eager';
+            }
+        });
+        await page.waitForFunction(() =>
+            Array.from(
+                document.querySelectorAll<HTMLImageElement>('main img'),
+            ).every((image) => image.complete),
+        );
+
+        const first = await tiles(page);
+        expect(overlaps(first)).toEqual([]);
+        expect(
+            await page.evaluate(
+                () =>
+                    document.documentElement.scrollWidth -
+                    document.documentElement.clientWidth,
+            ),
+        ).toBeLessThanOrEqual(0);
+
+        // Proportions: what is drawn against the file itself.
+        const distorted = await page.evaluate(() =>
+            Array.from(
+                document.querySelectorAll<HTMLImageElement>(
+                    'main ul[aria-label^="Pieces"] img',
+                ),
+            )
+                .filter((image) => image.complete && image.naturalWidth > 0)
+                .map((image) => {
+                    const box = image.getBoundingClientRect();
+                    const fit = getComputedStyle(image).objectFit;
+
+                    return {
+                        name: image.alt,
+                        fit,
+                        drawn: box.width / box.height,
+                        natural: image.naturalWidth / image.naturalHeight,
+                    };
+                })
+                .filter(
+                    (image) =>
+                        image.fit !== 'contain' &&
+                        Math.abs(image.drawn / image.natural - 1) > 0.03,
+                ),
+        );
+        expect(distorted).toEqual([]);
+
+        // Turned on its side and back: the same places as before.
+        await page.setViewportSize({ width: 640, height: 320 });
+        await page.waitForTimeout(400);
+        expect(overlaps(await tiles(page))).toEqual([]);
+        await page.setViewportSize({ width: 1024, height: 700 });
+        await page.waitForTimeout(400);
+        expect(overlaps(await tiles(page))).toEqual([]);
+        await page.setViewportSize({ width: 320, height: 640 });
+        // (Within a pixel: the places are rounded to whole pixels here. The
+        // grid adds up the heights with their fractions, so they do not
+        // drift apart down a column.)
+        await expect
+            .poll(async () => moved(await tiles(page), first, 1))
+            .toEqual([]);
+    });
+
+    test('the grid: reading order against what the eye sees', async ({
+        page,
+    }) => {
+        await page.goto('/gallery');
+        await settle(page);
+        await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(24);
+
+        const all = await tiles(page);
+        // The next piece in reading (and Tab) order should never be far above
+        // the one before it: at most one tile's height up the page.
+        const heights = all.map((tile) => tile.bottom - tile.top);
+        const tallest = Math.max(...heights);
+        const jumps = all
+            .slice(1)
+            .map((tile, index) => ({
+                from: index,
+                to: index + 1,
+                up: all[index].top - tile.top,
+            }))
+            .filter((jump) => jump.up > tallest);
+
+        expect(jumps).toEqual([]);
+    });
+
+    test('pictures that arrive slowly do not move the pieces already placed', async ({
+        page,
+    }) => {
+        let release = () => {};
+        const held = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        await page.route(/\/storage\/photos\//, async (route) => {
+            await held;
+            await route.continue();
+        });
+
+        await page.goto('/gallery');
+        const cards = page.locator('main a[href^="/artwork/"]');
+        await expect(cards).toHaveCount(24);
+        await page.waitForTimeout(500);
+        const before = await tiles(page);
+        expect(overlaps(before)).toEqual([]);
+        expect(before.every((tile) => tile.bottom - tile.top > 40)).toBe(true);
+
+        release();
+        await page.waitForFunction(() =>
+            Array.from(document.querySelectorAll<HTMLImageElement>('main img'))
+                .filter((image) => image.getBoundingClientRect().top < 2000)
+                .every((image) => image.complete && image.naturalWidth > 0),
+        );
+        await page.waitForTimeout(400);
+        expect(moved(await tiles(page), before, 2)).toEqual([]);
+    });
 });

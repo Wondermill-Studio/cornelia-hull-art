@@ -82,6 +82,26 @@ class InquiriesScreenTest extends TestCase
         $this->assertNull($inquiry->refresh()->handled_at);
     }
 
+    public function test_a_disabled_account_reaches_no_message_and_changes_none(): void
+    {
+        $inquiry = Inquiry::factory()->create(['name' => 'Private Person-Unique']);
+        $disabled = User::factory()->owner()->disabled()->create();
+
+        foreach ([
+            ['get', '/studio/messages'],
+            ['get', "/studio/messages/{$inquiry->id}"],
+            ['post', "/studio/messages/{$inquiry->id}/answered"],
+        ] as [$method, $url]) {
+            $response = $this->actingAs($disabled)->{$method}($url);
+
+            $this->assertContains($response->getStatusCode(), [302, 401, 403], "{$method} {$url}");
+            $this->assertStringNotContainsString('Private Person-Unique', (string) $response->getContent());
+        }
+
+        $this->assertNull($inquiry->refresh()->handled_at);
+        $this->assertSame(0, ActivityLogEntry::query()->where('action', ActivityAction::InquiryHandled)->count());
+    }
+
     // The list -----------------------------------------------------------------
 
     public function test_an_empty_list_says_so(): void
@@ -239,6 +259,42 @@ class InquiriesScreenTest extends TestCase
         );
     }
 
+    /**
+     * Two people press "Mark as answered" at the same moment: the second
+     * request read the message while it was still waiting. The change is
+     * one conditional update, so it is made and logged once.
+     */
+    public function test_marking_is_made_and_logged_once_when_someone_else_marked_it_a_moment_before(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $admin = $this->administrator();
+        $inquiry = Inquiry::factory()->create();
+        $first = now()->subSeconds(2);
+
+        // The other person's request lands between this one reading the
+        // message and writing to it.
+        Inquiry::retrieved(function (Inquiry $read) use ($first): void {
+            DB::table('inquiries')->where('id', $read->id)->whereNull('handled_at')->update(['handled_at' => $first]);
+        });
+
+        $this->actingAs($admin)->post("/studio/messages/{$inquiry->id}/answered")->assertRedirect("/studio/messages/{$inquiry->id}");
+        Inquiry::flushEventListeners();
+
+        $this->assertSame($first->toDateTimeString(), DB::table('inquiries')->where('id', $inquiry->id)->value('handled_at'), 'the first mark stands');
+        $this->assertSame(0, ActivityLogEntry::query()->count(), 'the second request logs nothing');
+
+        // And the same the other way round.
+        Inquiry::retrieved(function (Inquiry $read): void {
+            DB::table('inquiries')->where('id', $read->id)->update(['handled_at' => null]);
+        });
+
+        $this->actingAs($admin)->post("/studio/messages/{$inquiry->id}/not-answered")->assertRedirect();
+        Inquiry::flushEventListeners();
+
+        $this->assertNull($inquiry->refresh()->handled_at);
+        $this->assertSame(0, ActivityLogEntry::query()->count());
+    }
+
     public function test_marking_never_changes_what_the_visitor_wrote(): void
     {
         $inquiry = Inquiry::factory()->create(['name' => 'Vera', 'email' => 'vera@example.test', 'message' => 'As typed']);
@@ -257,6 +313,8 @@ class InquiriesScreenTest extends TestCase
         $admin = $this->administrator();
 
         $this->actingAs($admin)->delete("/studio/messages/{$inquiry->id}")->assertStatus(405);
+        $this->actingAs($admin)->put("/studio/messages/{$inquiry->id}")->assertStatus(405);
+        $this->actingAs($admin)->patch("/studio/messages/{$inquiry->id}")->assertStatus(405);
         $this->assertDatabaseHas('inquiries', ['id' => $inquiry->id]);
 
         $this->expectException(LogicException::class);

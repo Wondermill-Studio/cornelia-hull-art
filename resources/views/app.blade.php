@@ -119,6 +119,20 @@
         </x-inertia::head>
     </head>
     <body @class(['antialiased', 'font-body' => $siteTheme, 'font-sans' => ! $siteTheme])>
+        {{--
+            Where pages are not rendered on the server (the host has no
+            Node; only the development site renders them), the page is
+            drawn by its scripts, and without them there would be nothing
+            here at all. Say so plainly, in the theme's colours. The head
+            above is complete either way.
+        --}}
+        @unless (app(\Inertia\Ssr\SsrState::class)->dispatch())
+            <noscript>
+                <p class="mx-auto max-w-xl px-6 py-16 text-center text-foreground">
+                    This site needs JavaScript to show its pages. Please turn on JavaScript in your browser, then load this page again.
+                </p>
+            </noscript>
+        @endunless
         <x-inertia::app />
     </body>
 </html>

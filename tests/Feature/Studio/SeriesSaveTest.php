@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\Photos\WorksWithPhotos;
@@ -473,6 +474,7 @@ class SeriesSaveTest extends TestCase
         $this->act($series, 'publish')->assertOk();
 
         $this->actingAs(User::factory()->administrator()->create())->get('/studio/activity')->assertOk()
-            ->assertSee('/studio/made-to-order/'.$series->id.'/edit', false);
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('entries.0.url', fn (?string $url): bool => str_ends_with((string) $url, '/studio/made-to-order/'.$series->id.'/edit')));
     }
 }

@@ -1,5 +1,10 @@
 import { mkdirSync } from 'node:fs';
-import type { Locator, Page } from '@playwright/test';
+import type {
+    APIRequestContext,
+    Browser,
+    Locator,
+    Page,
+} from '@playwright/test';
 import { expect } from '@playwright/test';
 import type { ImageFile } from './artwork-support';
 import {
@@ -12,6 +17,17 @@ import {
     waitUntilPrepared,
 } from './artwork-support';
 import { signedInAs, test } from './auth';
+import { latestEmailTo, linkIn } from './mailpit';
+import { whole } from './public-support';
+import {
+    closeShop,
+    makePiece,
+    makeSeries,
+    open,
+    openShop,
+    pictures,
+} from './shop-support';
+import type { ShopPiece } from './shop-support';
 import { settle } from './support';
 
 /**
@@ -20,9 +36,18 @@ import { settle } from './support';
  * `make guide-screenshots`; it is left out of `make e2e`.
  *
  * Nothing real is shown. The pieces are made here under made-up names, their
- * photographs are painted in code (paintedStone below), and the person
- * signed in is the fixture administrator, "Ada Administrator". No screen
- * taken here shows a password, a code, a sign-in link or a real address.
+ * photographs are painted in code (paintedStone below, or the fixtures' own
+ * sample pictures), and the person signed in is the fixture administrator,
+ * "Ada Administrator". No screen taken here shows a password, a code, a
+ * sign-in link or a real address.
+ *
+ * The shop's pictures come last ("the shop" below): the shop is turned on
+ * for them and off again afterwards. Their buyers and requesters are
+ * made up (BUYERS, REQUESTERS), with addresses that do not exist, and
+ * every payment goes through the test payment page, which takes no
+ * money. An order's, a request's and a quote's own page are known only
+ * by their address, so those tests keep no trace and never open such an
+ * address with page.goto; a picture of the page never shows its address.
  *
  * The tests run one after another, in this order, on a freshly reset
  * instance, so each picture shows the same thing every time (dates such as
@@ -32,6 +57,12 @@ import { settle } from './support';
 const IMAGES = 'docs/guide/images';
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
+
+// An order's, a request's and a quote's own page are known only by their
+// address (the shop's pictures, below). So this file keeps no trace, picture
+// or film of a failure, which would name the address: the pictures it takes
+// itself are of the page alone.
+test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
 test.beforeAll(() => {
     mkdirSync(IMAGES, { recursive: true });
@@ -208,6 +239,23 @@ async function hideMessages(page: Page, hidden: boolean): Promise<void> {
     }, hidden);
 }
 
+/** The bar that stays at the bottom of the window, for shot()'s `bar`. */
+async function hideActionBar(page: Page, hidden: boolean): Promise<void> {
+    await page.evaluate((hide) => {
+        let style = document.getElementById('guide-hide-bar');
+
+        if (!style) {
+            style = document.createElement('style');
+            style.id = 'guide-hide-bar';
+            document.head.append(style);
+        }
+
+        style.textContent = hide
+            ? '[data-slot="action-bar"] { display: none !important; }'
+            : '';
+    }, hidden);
+}
+
 /**
  * Takes one picture for the guide: of the window as she sees it, or of one
  * part of the screen (`of`).
@@ -220,16 +268,24 @@ async function shot(
         messages = false,
         top = false,
         jpeg = false,
+        bar = true,
     }: {
         of?: Locator;
         messages?: boolean;
         top?: boolean;
         /** For a screen that is mostly painting: far smaller than a PNG. */
         jpeg?: boolean;
+        /**
+         * False for a part of the screen taller than the window: the bar
+         * that stays at the bottom of the window ("Saved", "Save changes")
+         * would otherwise be drawn across the middle of it.
+         */
+        bar?: boolean;
     } = {},
 ): Promise<void> {
     await settle(page);
     await hideMessages(page, !messages);
+    await hideActionBar(page, !bar);
 
     if (top) {
         await page.evaluate(() => window.scrollTo({ top: 0 }));
@@ -239,6 +295,8 @@ async function shot(
     await page.evaluate(() =>
         (document.activeElement as HTMLElement | null)?.blur(),
     );
+    // Nor a button drawn as if the pointer were resting on it.
+    await page.mouse.move(0, 0);
 
     if (of) {
         await of.scrollIntoViewIfNeeded();
@@ -678,5 +736,760 @@ test.describe('the studio', () => {
         failing = false;
         await sentence.fill('A heron standing quite still in the shallows.');
         await waitForSaved(page);
+    });
+});
+
+// The shop -----------------------------------------------------------------
+
+type MadeUpBuyer = {
+    name: string;
+    email: string;
+    line1: string;
+    line2: string;
+    city: string;
+    state: string;
+    postal_code: string;
+};
+
+/** People who do not exist, at addresses that do not either. */
+const BUYERS: Record<'grace' | 'sam' | 'lee', MadeUpBuyer> = {
+    grace: {
+        name: 'Grace Sample',
+        email: 'grace.sample@example.com',
+        line1: '22 Sample Avenue',
+        line2: 'Apartment 3',
+        city: 'Sampleton',
+        state: 'OR',
+        postal_code: '00001',
+    },
+    sam: {
+        name: 'Sam Example',
+        email: 'sam.example@example.com',
+        line1: '7 Example Lane',
+        line2: '',
+        city: 'Exampleville',
+        state: 'IL',
+        postal_code: '00000',
+    },
+    lee: {
+        name: 'Lee Sample',
+        email: 'lee.sample@example.com',
+        line1: '3 Sample Court',
+        line2: '',
+        city: 'Sampleton',
+        state: 'OR',
+        postal_code: '00001',
+    },
+};
+
+const REQUESTERS = {
+    robin: { name: 'Robin Example', email: 'robin.example@example.com' },
+    pat: { name: 'Pat Sample', email: 'pat.sample@example.com' },
+    jo: { name: 'Jo Example', email: 'jo.example@example.com' },
+};
+
+type Visitor = { page: Page; close: () => Promise<void> };
+
+/** A visitor in a browser of her own, signed in to nothing. */
+async function visitor(browser: Browser): Promise<Visitor> {
+    const context = await browser.newContext({
+        storageState: { cookies: [], origins: [] },
+    });
+    const page = await context.newPage();
+
+    return { page, close: () => context.close() };
+}
+
+async function addToCart(page: Page, path: string, button: string) {
+    await open(page, path);
+    await page.getByRole('button', { name: button }).click();
+    await expect(
+        page.locator('[data-test="cart-answer"] [role="status"]'),
+    ).toContainText('in your cart');
+}
+
+/** "Check out" in the cart, as far as the test payment page. */
+async function toThePaymentPage(page: Page): Promise<void> {
+    await open(page, '/cart');
+    await pictures(page);
+    await page.getByRole('button', { name: 'Check out' }).click();
+    await page.waitForURL(/\/fake-gateway\/pay\//);
+    await settle(page);
+}
+
+/** Types the made-up buyer into the test payment page. */
+async function fillBuyer(page: Page, buyer: MadeUpBuyer): Promise<void> {
+    await page.getByLabel('Name', { exact: true }).fill(buyer.name);
+    await page.getByLabel('Email address', { exact: true }).fill(buyer.email);
+    await page.getByLabel('Address', { exact: true }).fill(buyer.line1);
+    await page
+        .getByLabel('Address, second line (optional)', { exact: true })
+        .fill(buyer.line2);
+    await page.getByLabel('City', { exact: true }).fill(buyer.city);
+    await page.getByLabel('State', { exact: true }).fill(buyer.state);
+    await page.getByLabel('ZIP code', { exact: true }).fill(buyer.postal_code);
+}
+
+/** Pays on the test payment page and waits for the order's own page to say so. */
+async function pay(page: Page, buyer: MadeUpBuyer): Promise<string> {
+    await fillBuyer(page, buyer);
+    await page
+        .getByRole('button', { name: /^Pay \$[\d.,]+ \(test\)$/ })
+        .click();
+    await page.waitForURL(/\/order\/[A-Za-z0-9]{64}$/);
+    await expect(
+        page.getByRole('heading', {
+            level: 1,
+            name: 'Thank you. Your order is paid.',
+        }),
+    ).toBeVisible({ timeout: 30_000 });
+    await settle(page);
+    await whole(page);
+
+    return orderNumber(page);
+}
+
+async function orderNumber(page: Page): Promise<string> {
+    const number = /Order (\d{4}-\d{4})/.exec(
+        await page.locator('main').innerText(),
+    )?.[1];
+
+    expect(number, 'the page names its order').toBeTruthy();
+
+    return number as string;
+}
+
+/** The studio's page for the order of that number. */
+async function openOrder(page: Page, number: string): Promise<void> {
+    await page.goto(`/studio/orders?search=${number}`);
+    await settle(page);
+    await page
+        .getByRole('list', { name: 'Orders' })
+        .getByRole('listitem')
+        .filter({ hasText: `Order ${number}` })
+        .getByRole('link')
+        .first()
+        .click();
+    await page.waitForURL(/\/studio\/orders\/\d+$/);
+    await settle(page);
+}
+
+/** The studio's page for the request of the person named. */
+async function openRequest(page: Page, name: string): Promise<void> {
+    await page.goto('/studio/requests?show=all');
+    await settle(page);
+    await page
+        .getByRole('list', { name: 'Requests' })
+        .getByRole('listitem')
+        .filter({ hasText: name })
+        .getByRole('link')
+        .first()
+        .click();
+    await page.waitForURL(/\/studio\/requests\/\d+$/);
+    await settle(page);
+}
+
+const thanks = (page: Page) =>
+    page.getByRole('heading', {
+        name: 'Thank you. Your request has been sent.',
+    });
+
+/**
+ * Presses "Send request" until the request is taken: a form sent within a
+ * few seconds of its page being made is asked to be sent again, and a
+ * test types faster than a person (as in shop-requests.spec.ts).
+ */
+async function sendRequest(page: Page): Promise<void> {
+    const send = page.getByRole('button', { name: 'Send request' });
+
+    await expect(async () => {
+        if (await thanks(page).isVisible()) {
+            return;
+        }
+
+        await expect(send).toBeEnabled();
+        const answered = page.waitForResponse(
+            (response) => response.request().method() === 'POST',
+        );
+        await send.click();
+        await answered;
+        await expect(thanks(page).or(send)).toBeVisible();
+        await expect(thanks(page)).toBeVisible({ timeout: 250 });
+    }).toPass({ timeout: 30_000 });
+}
+
+async function fillWho(
+    page: Page,
+    who: { name: string; email: string },
+): Promise<void> {
+    await page.getByLabel('Your name').fill(who.name);
+    await page.getByLabel('Your email address').fill(who.email);
+    await page
+        .getByLabel(
+            'I understand that Cornelia sends within the United States only.',
+        )
+        .check();
+}
+
+/** The commission form filled in, not yet sent. */
+async function fillCommission(
+    page: Page,
+    who: { name: string; email: string },
+    kind: string,
+    subject: string,
+    message: string,
+): Promise<void> {
+    await open(page, '/commissions');
+    await page.getByLabel(kind).check();
+    await page.getByLabel(/^What should it show/).fill(subject);
+    await page.getByLabel(/^About how big/).selectOption('small');
+    await page.getByLabel(/^Your budget/).selectOption('100-250');
+    await page.getByLabel('Tell Cornelia about it').fill(message);
+    await fillWho(page, who);
+}
+
+/** Presses the button of a confirmation and waits for the server's answer. */
+async function confirm(page: Page, label: string): Promise<void> {
+    const answered = page.waitForResponse(
+        (response) => response.request().method() === 'POST',
+        { timeout: 60_000 },
+    );
+    await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: label })
+        .click();
+    expect((await answered).status()).toBeLessThan(400);
+    await settle(page);
+}
+
+type QuoteWords = {
+    title: string;
+    description: string;
+    price: string;
+    shipping: string;
+    leadTime: string;
+    conditions: string;
+};
+
+async function fillQuote(page: Page, quote: QuoteWords): Promise<void> {
+    const form = page.locator('[data-test="quote-form"]');
+    await form.getByRole('textbox', { name: /^Title/ }).fill(quote.title);
+    await form
+        .getByRole('textbox', { name: /^What you will make/ })
+        .fill(quote.description);
+    await form
+        .getByRole('textbox', { name: /^Price, in dollars/ })
+        .fill(quote.price);
+    await form
+        .getByRole('textbox', { name: /^Shipping, in dollars/ })
+        .fill(quote.shipping);
+    await form
+        .getByRole('textbox', { name: /^How long it takes/ })
+        .fill(quote.leadTime);
+    await form
+        .getByRole('textbox', { name: /^Anything else the buyer should know/ })
+        .fill(quote.conditions);
+}
+
+async function sendQuote(page: Page): Promise<void> {
+    await page
+        .locator('[data-test="quote-form"]')
+        .getByRole('button', { name: 'Send to the buyer…' })
+        .click();
+    await confirm(page, 'Send the quote');
+    await expect(page.locator('[data-test="request-answer"]')).toContainText(
+        'The quote has been sent to',
+        { timeout: 20_000 },
+    );
+}
+
+/**
+ * Opens a page known only by its address. Not with page.goto, whose
+ * address the report would name (as in shop-requests.spec.ts).
+ */
+async function openSecret(page: Page, path: string): Promise<void> {
+    await page.goto('/cart');
+    await settle(page);
+    await page.evaluate((target) => {
+        setTimeout(() => window.location.assign(target), 0);
+    }, path);
+    await expect
+        .poll(() => new URL(page.url()).pathname.length, { timeout: 30_000 })
+        .toBeGreaterThan(60);
+    await page.waitForLoadState('load');
+    await settle(page);
+    await whole(page);
+}
+
+/** Three pages of made-up words for the shop's settings to point at. */
+async function policyPages(request: APIRequestContext): Promise<void> {
+    for (const title of ['Shipping', 'Returns', 'Privacy']) {
+        const response = await request.post('/e2e/fixtures/pages', {
+            data: {
+                title,
+                status: 'published',
+                body: '<p>A sample page, made up for the guide.</p>',
+            },
+        });
+
+        expect(response.ok()).toBe(true);
+    }
+}
+
+test.describe('the shop', () => {
+    test.use({ storageState: signedInAs('administrator') });
+
+    test.beforeAll(async ({ request }) => {
+        await openShop(request);
+    });
+
+    test.afterAll(async ({ request }) => {
+        await closeShop(request);
+    });
+
+    test('shop settings', async ({ page, request }, testInfo) => {
+        test.skip(onPhone(testInfo.project.name), 'laptop only');
+        await policyPages(request);
+
+        await page.goto('/studio/site-settings');
+        const shop = page.locator('[data-test="shop-settings"]');
+        await expect(shop).toBeVisible();
+
+        // Where the studio is told of a new order: an address that does
+        // not exist, so that an order's history reads as it will for her.
+        await page
+            .getByLabel(/^Your email address for messages/)
+            .fill('studio@example.com');
+
+        for (const title of ['Shipping', 'Returns', 'Privacy']) {
+            await shop
+                .getByLabel(new RegExp(`^${title} page`))
+                .selectOption({ label: title });
+        }
+
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(
+            page.locator('[data-slot="save-state"]').first(),
+        ).toHaveAttribute('data-status', 'saved', { timeout: 20_000 });
+        await expect(shop.locator('[data-test="shop-checks"]')).toHaveCount(0);
+
+        const commissions = shop.locator('fieldset').filter({
+            has: page.getByText('Take commission requests', { exact: true }),
+        });
+        await shot(page, 'shop-commissions', { of: commissions, bar: false });
+
+        // The rest of the section, without the part pictured above.
+        await commissions.evaluate((part) => {
+            (part as HTMLElement).style.display = 'none';
+        });
+        await shot(page, 'shop-settings', { of: shop, bar: false });
+    });
+
+    test('selling, orders and what a buyer sees', async ({
+        page,
+        browser,
+        request,
+    }, testInfo) => {
+        test.skip(onPhone(testInfo.project.name), 'laptop only');
+        test.setTimeout(420_000);
+
+        const heron = await makePiece(request, 'Sample heron stone', 12000);
+        const fox = await makePiece(request, 'Sample fox on slate', 9500, [
+            { label: 'A4', price: 4500, stock: 10 },
+        ]);
+        const owl = await makePiece(request, 'Sample owl stone', 15000);
+        const wren = await makePiece(request, 'Sample wren pebble', 8000);
+        const otter = await makePiece(request, 'Sample otter stone', 11000);
+        const hare = await makePiece(request, 'Sample hare stone', 13000);
+        const print = (piece: ShopPiece) =>
+            `Add the A4 print of ${piece.title} to cart`;
+
+        const grace = await visitor(browser);
+        const sam = await visitor(browser);
+        const lee = await visitor(browser);
+        const waiting = await visitor(browser);
+        const odd = await visitor(browser);
+
+        try {
+            // Grace buys an original and a print of another piece.
+            await addToCart(
+                grace.page,
+                `/artwork/${heron.slug}`,
+                `Add ${heron.title} to cart`,
+            );
+            await addToCart(grace.page, `/artwork/${fox.slug}`, print(fox));
+            await open(grace.page, '/cart');
+            await shot(grace.page, 'shop-cart', { top: true, jpeg: true });
+            await toThePaymentPage(grace.page);
+            const graceOrder = await pay(grace.page, BUYERS.grace);
+            await shot(grace.page, 'shop-buyer-order', {
+                top: true,
+                jpeg: true,
+            });
+
+            // Sam's order will be sent; Lee's will not.
+            await addToCart(
+                sam.page,
+                `/artwork/${owl.slug}`,
+                `Add ${owl.title} to cart`,
+            );
+            await toThePaymentPage(sam.page);
+            const samOrder = await pay(sam.page, BUYERS.sam);
+
+            await addToCart(
+                lee.page,
+                `/artwork/${wren.slug}`,
+                `Add ${wren.title} to cart`,
+            );
+            await toThePaymentPage(lee.page);
+            const leeOrder = await pay(lee.page, BUYERS.lee);
+
+            // Someone is at the payment page and has not paid.
+            await addToCart(
+                waiting.page,
+                `/artwork/${otter.slug}`,
+                `Add ${otter.title} to cart`,
+            );
+            await addToCart(waiting.page, `/artwork/${fox.slug}`, print(fox));
+            await toThePaymentPage(waiting.page);
+
+            // A payment that does not match its order.
+            await addToCart(
+                odd.page,
+                `/artwork/${hare.slug}`,
+                `Add ${hare.title} to cart`,
+            );
+            await toThePaymentPage(odd.page);
+            await odd.page
+                .getByRole('button', { name: 'Pay a wrong amount' })
+                .click();
+            await odd.page.waitForURL(/\/order\/[A-Za-z0-9]{64}$/);
+            await settle(odd.page);
+            const oddOrder = await orderNumber(odd.page);
+
+            // In the studio. Sam's parcel has gone.
+            await openOrder(page, samOrder);
+            const sending = page.getByRole('region', { name: 'Mark as sent' });
+            await sending.getByLabel(/^Carrier/).fill('USPS');
+            await sending
+                .getByLabel(/^Tracking number/)
+                .fill('9400 1000 0000 22');
+            await sending.getByRole('button', { name: 'Mark as sent' }).click();
+            await expect(
+                page.locator('[data-test="order-answer"]'),
+            ).toContainText('Marked as sent.');
+
+            // Lee's piece will not be sent after all.
+            await openOrder(page, leeOrder);
+            await page
+                .getByRole('button', { name: 'This will not be sent…' })
+                .click();
+            const declining = page.getByRole('alertdialog');
+            await expect(declining).toBeVisible();
+            await shot(page, 'order-will-not-be-sent', { of: declining });
+            const declined = page.waitForResponse(
+                (response) => response.request().method() === 'POST',
+            );
+            await declining
+                .getByRole('button', { name: 'It will not be sent' })
+                .click();
+            await declined;
+            await expect(
+                page.locator('[data-slot="order-status"]').first(),
+            ).toHaveText('To refund');
+            await shot(page, 'order-to-refund', { top: true });
+
+            // The list, with one of each.
+            await page.goto('/studio/orders');
+            await settle(page);
+            await expect(
+                page.locator('[data-test="orders-to-do"]'),
+            ).toContainText('3 orders need something from you.');
+            await shot(page, 'orders-list', { of: page.locator('main') });
+
+            // Grace's order, to send.
+            await openOrder(page, graceOrder);
+            await expect(
+                page.locator('[data-slot="order-status"]').first(),
+            ).toHaveText('To send');
+            await shot(page, 'order-to-send', { top: true });
+            await shot(page, 'order-buyer', {
+                of: page.getByRole('region', { name: 'The buyer' }),
+            });
+
+            // The print goes later: one parcel now, with the stone in it.
+            const parcel = page.getByRole('region', { name: 'Mark as sent' });
+            await parcel.getByLabel(/Sample fox on slate/).uncheck();
+            await parcel.getByLabel(/^Carrier/).fill('USPS');
+            await parcel
+                .getByLabel(/^Tracking number/)
+                .fill('9400 1000 0000 37');
+            await shot(page, 'order-mark-as-sent', { of: parcel });
+            await parcel.getByRole('button', { name: 'Mark as sent' }).click();
+            await expect(
+                page.locator('[data-test="order-answer"]'),
+            ).toContainText('Marked as sent.');
+            await expect(
+                page.locator('[data-test="order-parcel"]'),
+            ).toHaveCount(1);
+            await shot(page, 'order-part-sent', {
+                of: page.getByRole('region', { name: 'What has been sent' }),
+            });
+            await shot(page, 'order-history', {
+                of: page.getByRole('region', { name: 'What has happened' }),
+            });
+
+            // The order that needs a person.
+            await openOrder(page, oddOrder);
+            const attention = page.locator('[data-test="order-attention"]');
+            await expect(attention).toBeVisible();
+            await shot(page, 'order-attention', { of: attention });
+
+            // The pieces themselves, under Selling.
+            await page.goto(editUrl(fox.id));
+            const selling = page.locator('#section-selling');
+            await expect(
+                selling.locator('[data-test="print-counted"]').first(),
+            ).toContainText('1 sold, 1 being paid for, 8 left.');
+            await shot(page, 'shop-piece-selling', { of: selling, bar: false });
+
+            await page.goto(editUrl(otter.id));
+            await expect(
+                page.locator('[data-test="piece-in-shop"]'),
+            ).toBeVisible();
+            await shot(page, 'shop-piece-on-hold', {
+                of: page.locator('#section-selling'),
+                bar: false,
+            });
+        } finally {
+            await Promise.all(
+                [grace, sam, lee, waiting, odd].map((one) => one.close()),
+            );
+        }
+    });
+
+    test('made to order', async ({ page, browser, request }, testInfo) => {
+        test.skip(onPhone(testInfo.project.name), 'laptop only');
+        test.setTimeout(240_000);
+
+        const animals = await makeSeries(
+            request,
+            'Sample felted farm animals',
+            {
+                price: 8500,
+                lead_time: 'About three weeks',
+                styles: [
+                    { label: 'Pig' },
+                    { label: 'Sheep', adds: 1000 },
+                    { label: 'Chicken', adds: -500 },
+                ],
+                photos: [
+                    { label: 'Pig', shows: ['Pig'] },
+                    { label: 'Sheep', shows: ['Sheep'] },
+                    { label: 'All three', shows: ['Pig', 'Sheep', 'Chicken'] },
+                ],
+            },
+        );
+        await makeSeries(request, 'Sample river scenes on stone', {
+            price: 14000,
+            direct: false,
+            lead_time: 'About five weeks',
+            styles: [{ label: 'Morning' }, { label: 'Evening' }],
+            photos: [{ label: 'Morning', shows: ['Morning'] }],
+        });
+
+        await page.goto('/studio/made-to-order');
+        await settle(page);
+        await expect(
+            page.getByRole('heading', { level: 1, name: 'Made to order' }),
+        ).toBeVisible();
+        await shot(page, 'series-list', { top: true });
+
+        await page.goto(`/studio/made-to-order/${animals.id}/edit`);
+        await expect(page.locator('#section-styles')).toBeVisible();
+        await waitUntilPrepared(page, 3);
+        // The fixture's sentence says it was made for a test: hers would not.
+        await page
+            .getByRole('textbox', { name: /^A sentence about it/ })
+            .fill('Small felted animals, each made by hand when you order it.');
+        await page.getByRole('button', { name: 'Save changes' }).click();
+        await waitForSaved(page);
+        await shot(page, 'series-styles', {
+            of: page.locator('#section-styles'),
+            bar: false,
+        });
+        await shot(page, 'series-photo', {
+            of: photoTiles(page).nth(2),
+            bar: false,
+        });
+        await shot(page, 'series-buying', {
+            of: page.locator('#section-buying'),
+            bar: false,
+        });
+
+        // As a visitor sees it, with a style chosen.
+        const guest = await visitor(browser);
+
+        try {
+            await open(
+                guest.page,
+                `/made-to-order/${animals.slug}?style=sheep`,
+            );
+            await shot(guest.page, 'series-on-site', { top: true, jpeg: true });
+        } finally {
+            await guest.close();
+        }
+    });
+
+    test('requests and quotes', async ({
+        page,
+        browser,
+        request,
+    }, testInfo) => {
+        test.skip(onPhone(testInfo.project.name), 'laptop only');
+        test.setTimeout(300_000);
+
+        const scenes = await makeSeries(
+            request,
+            'Sample garden birds on slate',
+            {
+                price: 12000,
+                direct: false,
+                lead_time: 'About four weeks',
+                styles: [{ label: 'Robin' }, { label: 'Wren' }],
+                photos: [{ label: 'Robin', shows: ['Robin'] }],
+            },
+        );
+
+        const robin = await visitor(browser);
+        const pat = await visitor(browser);
+        const jo = await visitor(browser);
+
+        try {
+            // Robin asks for a commission: the form as a visitor fills it in.
+            await fillCommission(
+                robin.page,
+                REQUESTERS.robin,
+                'A painted stone',
+                'Our old cat, asleep',
+                'A stone for the mantelpiece, of our grey cat curled up asleep. I can send a photograph.',
+            );
+            await shot(robin.page, 'commission-form', {
+                of: robin.page.locator(
+                    'section[aria-labelledby="commission-form-title"]',
+                ),
+                jpeg: true,
+            });
+            await sendRequest(robin.page);
+
+            // Jo asks too, and stays new.
+            await fillCommission(
+                jo.page,
+                REQUESTERS.jo,
+                'A painting or drawing',
+                'A lighthouse',
+                'A small painting of a lighthouse for my father’s birthday.',
+            );
+            await sendRequest(jo.page);
+
+            // Pat asks for a piece from a series that is agreed first.
+            await open(
+                pat.page,
+                `/made-to-order/${scenes.slug}/request?style=wren`,
+            );
+            await pat.page.getByLabel('How many').fill('2');
+            await pat.page
+                .getByRole('textbox', { name: /\(optional\)$/ })
+                .fill('One for each grandchild, please.');
+            await fillWho(pat.page, REQUESTERS.pat);
+            await sendRequest(pat.page);
+
+            // In the studio: Pat is sent a quote and waits to pay.
+            await openRequest(page, REQUESTERS.pat.name);
+            await fillQuote(page, {
+                title: 'Two wrens on slate',
+                description:
+                    'Two wrens on slate, each about 10 x 15 cm, made by hand to order.',
+                price: '240',
+                shipping: '15',
+                leadTime: 'Ready to send in about four weeks',
+                conditions: '',
+            });
+            await sendQuote(page);
+
+            // Robin's request, as it arrives.
+            await openRequest(page, REQUESTERS.robin.name);
+            await expect(
+                page.locator('[data-slot="request-status"]').first(),
+            ).toHaveText('New');
+            await shot(page, 'request-new', { top: true });
+
+            // A quote being written, then saved without sending.
+            await fillQuote(page, {
+                title: 'Grey cat asleep, on a river stone',
+                description:
+                    'A river stone about the size of a hand, painted with your grey cat curled up asleep, from the photograph you sent. Sealed, and signed on the back.',
+                price: '180',
+                shipping: '15',
+                leadTime: 'Ready to send in about four weeks',
+                conditions:
+                    'I will send you a photograph before I seal it, so that you can tell me if anything should change.',
+            });
+            const form = page.locator('[data-test="quote-form"]');
+            await shot(page, 'request-quote-form', { of: form, bar: false });
+            await form
+                .getByRole('button', { name: 'Save without sending' })
+                .click();
+            await expect(
+                page.locator('[data-test="request-answer"]'),
+            ).toContainText('The quote is saved.');
+
+            // The list: one new, one written and not sent, one waiting.
+            await page.goto('/studio/requests');
+            await settle(page);
+            await expect(
+                page
+                    .getByRole('list', { name: 'Requests' })
+                    .getByRole('listitem'),
+            ).toHaveCount(3);
+            await shot(page, 'requests-list', { of: page.locator('main') });
+
+            // Sent: what the studio shows, and what the buyer sees.
+            await openRequest(page, REQUESTERS.robin.name);
+            await sendQuote(page);
+            const sent = page.locator('[data-test="sent-quote"]');
+            await expect(sent).toBeVisible();
+            await shot(page, 'request-quote-sent', { of: sent });
+
+            const email = await latestEmailTo(
+                REQUESTERS.robin.email,
+                /^Your quote from/,
+            );
+            await openSecret(robin.page, linkIn(email, '/quote/'));
+            await expect(
+                robin.page.getByRole('heading', {
+                    level: 1,
+                    name: 'Your quote from Cornelia',
+                }),
+            ).toBeVisible();
+            await shot(robin.page, 'quote-as-the-buyer-sees-it', {
+                of: robin.page.locator('main article').first(),
+                jpeg: true,
+            });
+
+            // Declining Jo's, kindly.
+            await openRequest(page, REQUESTERS.jo.name);
+            const ending = page.getByRole('region', {
+                name: 'Decline or close',
+            });
+            await ending
+                .getByRole('textbox', { name: /^A message to the requester/ })
+                .fill(
+                    'Thank you for thinking of me. I am sorry: I do not paint buildings, and I would not do your lighthouse justice.',
+                );
+            await shot(page, 'request-decline', { of: ending });
+        } finally {
+            await Promise.all([robin, pat, jo].map((one) => one.close()));
+        }
     });
 });

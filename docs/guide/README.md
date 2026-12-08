@@ -1,8 +1,8 @@
 # Your studio: a short guide
 
 The studio is the private part of your site. It is where you add your
-pieces, change the words on your pages and choose how the site looks.
-Visitors never see it.
+pieces, change the words on your pages, choose how the site looks, and
+look after what you sell. Visitors never see it.
 
 Two things to know before you start:
 
@@ -11,7 +11,8 @@ Two things to know before you start:
   from.
 - **The pictures in this guide are samples.** They show a made-up person,
   "Ada", and made-up pieces with drawn pictures in place of photographs.
-  Your studio will show your name and your own work.
+  The buyers in them, and their addresses, are made up too. Your studio
+  will show your name and your own work.
 
 The words in **bold** are the words you will see on the screen.
 
@@ -27,6 +28,19 @@ The words in **bold** are the words you will see on the screen.
 10. [The look of your site](#10-the-look-of-your-site)
 11. [What the save messages mean](#11-what-the-save-messages-mean)
 12. [Who to ask](#12-who-to-ask)
+
+**Selling from your site.** These chapters are pages of their own:
+
+13. [Selling from your site](selling.md): turning the shop on and off,
+    shipping, prices, prints, and what a buyer sees.
+14. [Orders](orders.md): finding an order, sending it, refunds, and what
+    to do when an order needs your attention.
+15. [Made to order](made-to-order.md): series, their styles and prices,
+    and the buyer's note.
+16. [Requests and commissions](requests-and-commissions.md): reading a
+    request, writing a quote, and saying no.
+17. [The shop at a glance](shop-at-a-glance.md): one page to keep by the
+    computer.
 
 ## 1. Signing in
 
@@ -64,13 +78,17 @@ again. That is normal, and nothing you typed is lost.
 ![The studio home](images/home.png)
 
 - **Needs your attention** lists the pieces you have started and not yet
-  put on the site. Press one to carry on with it.
+  put on the site. Press one to carry on with it. Orders and requests are
+  not listed here: look under **Orders** and **Requests** for those.
 - **What would you like to do?** has the three things you will do most:
   **Add a piece**, **Edit my About page** and **Find a piece**.
 - The menu on the left is always there: **Home**, **Artwork** (all your
-  pieces), **Pages** (About and Contact), **Site settings**, **People**
-  and **Activity**. Below it are **My account**, **View the site** and
-  **Sign out**.
+  pieces), **Made to order** ([chapter 15](made-to-order.md)), **Pages**
+  (About, Contact and any others you write), **Messages**, **Orders**
+  ([chapter 14](orders.md)), **Requests**
+  ([chapter 16](requests-and-commissions.md)), **Site settings**,
+  **People** and **Activity**. Below it are **My account**, **View the
+  site** and **Sign out**.
 
 On a phone the menu is folded away. Press **Menu** at the top to open it.
 
@@ -111,8 +129,12 @@ picture.
 - **Details**: **Year**, **Size**, **Made with**, **Painted on**, and a
   longer **Description** if you want to tell its story. Leave empty
   whatever you do not know; empty things are simply not shown.
-- **Selling**: under **For sale?** choose **Not for sale**, **Available**
-  or **Sold**. An **Available** piece needs a **Price**.
+- **Selling**: under **How is it offered?** choose **For sale at a set
+  price** or **Shown only**, and under **For sale?** choose **Not for
+  sale**, **Available** or **Sold**. A piece that is for sale at a set
+  price and **Available** needs a **Price**.
+  [Chapter 13](selling.md#putting-a-piece-up-for-sale) says what each
+  choice does once the shop is on.
 
 **Check and finish** shows the piece as visitors will read it. Under
 **Before it can go on the site** the studio lists anything still missing;
@@ -241,6 +263,10 @@ empty when there is no limit. **Add another print** adds a second size.
 **Move up** and **Move down** change the order they are listed in, and
 **Remove** takes one away.
 
+Once the shop is on, the studio counts how many of each size are sold and
+how many are left:
+[Prints, and how many are left](selling.md#prints-and-how-many-are-left).
+
 ## 9. Your About page
 
 Press **Edit my About page** on the home page (or **Pages**, then
@@ -287,6 +313,9 @@ empty to use the one that comes with the look.
 Nothing on this page changes your site until you press **Save** at the
 bottom.
 
+Further down the same page, **Shop** is where the shop is turned on and
+off ([chapter 13](selling.md#turning-the-shop-on-and-off)).
+
 ## 11. What the save messages mean
 
 The bottom of every piece and page tells you where your work stands.
@@ -309,6 +338,9 @@ anything in this guide. Tell them straight away if:
 
 - you cannot sign in;
 - you see **This change could not be saved**;
+- an order says **Needs your attention** and you are not sure what its
+  steps mean, or a buyer's bank disputes a payment
+  ([chapter 14](orders.md#when-an-order-needs-your-attention));
 - something on the screen does not match this guide, or you are not sure
   what a button will do.
 
@@ -320,6 +352,8 @@ A photo of the screen taken with your phone is perfect.
 _For whoever maintains this guide: the pictures are taken from the
 browser-testing instance by `make guide-screenshots`
 (`tests/Browser/guide-screenshots.spec.ts`), with made-up pieces and drawn
-pictures only. Retake them when a screen's words change. The usability
+pictures only, and for the shop chapters made-up buyers at example.com
+addresses paying on the test payment page. Retake them when a screen's
+words change. The usability
 exercise that this guide accompanies is described in
 [usability-exercise.md](usability-exercise.md)._

@@ -177,6 +177,20 @@ pictures drawn in code. Nothing real may appear in those pictures: no
 photograph of artwork, no real person or address, no code, token or
 sign-in link. Look at each picture before committing a retake.
 
+The shop chapters' pictures come from the last group in that file, "the
+shop", which runs in the laptop window only. It turns the shop on for the
+instance and off again afterwards, writes its own shipping, returns and
+privacy pages, and plays its buyers and requesters itself: made-up people
+at `example.com` addresses who pay on the fake gateway's test payment
+page with that page's made-up address. Quote links are read from the
+e2e instance's own mail catcher and never appear in a picture. The file
+keeps no trace, screenshot or video of its own, so a failed run leaves
+nothing behind that shows a link. `shot()` hides the editor's bar for the
+laptop pictures of a part taller than the window (`bar: false`), because
+the bar would otherwise be drawn across the picture.
+`make guide-screenshots ARGS='--project=guide -g "the shop"'` retakes the
+shop pictures alone.
+
 ### The automated accessibility check
 
 `public-a11y.spec.ts` and `a11y-studio.spec.ts` run

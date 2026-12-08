@@ -48,7 +48,15 @@ export function useUnsavedChangesGuard(dirty: boolean): LeaveQuestion | null {
     const [question, setQuestion] = useState<LeaveQuestion | null>(null);
     const dirtyRef = useRef(dirty);
     // This screen's history entry, to put back when Back is stopped.
-    const entry = useRef({ state: window.history.state as unknown, url: '' });
+    // Read only in the browser: where the page is first drawn on the
+    // server (local development) there is no window.
+    const entry = useRef({
+        state:
+            typeof window === 'undefined'
+                ? null
+                : (window.history.state as unknown),
+        url: '',
+    });
 
     useEffect(() => {
         dirtyRef.current = dirty;

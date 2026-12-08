@@ -56,6 +56,7 @@ class UpdateSiteSettingsRequest extends FormRequest
             'shipping_policy_page' => ['sometimes', 'nullable', 'integer', $pages],
             'returns_policy_page' => ['sometimes', 'nullable', 'integer', $pages],
             'privacy_policy_page' => ['sometimes', 'nullable', 'integer', $pages],
+            'commissions_enabled' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -72,6 +73,7 @@ class UpdateSiteSettingsRequest extends FormRequest
             'contact_email.email' => 'That doesn\'t look like an email address. It should look like name@example.com.',
             'contact_email.max' => 'That email address is too long.',
             'shop_enabled.boolean' => 'The shop is either on or off.',
+            'commissions_enabled.boolean' => 'Commission requests are either taken or not.',
             'shipping_rate.string' => self::NOT_A_RATE,
             'shipping_rate.max' => self::NOT_A_RATE,
             'shipping_policy_page.integer' => self::NOT_A_PAGE,

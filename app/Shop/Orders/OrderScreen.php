@@ -91,6 +91,8 @@ final class OrderScreen
                 'note' => $item->customer_note,
                 'toMake' => $item->isMadeToOrder(),
                 'leadTime' => $item->leadTime(),
+                // Paid from a quote: what was agreed, as the quote said it.
+                'agreed' => $item->agreed(),
                 'state' => self::itemState($order, $item),
                 'image' => self::picture($item),
                 'pieceUrl' => $mayEditArtwork && $item->artwork !== null && ! $item->artwork->trashed()
@@ -127,6 +129,11 @@ final class OrderScreen
                 'buyerTold' => $shipment->buyer_told_at !== null,
                 'canTakeBack' => $shipment->canBeTakenBack(),
             ])->all()),
+            // Made from a quote: the way back to the request it answers.
+            'request' => $order->quote_id !== null && ($quote = $order->quote) !== null ? [
+                'title' => $quote->request->inWords(),
+                'url' => route('studio.requests.show', $quote->request_id),
+            ] : null,
             'history' => OrderHistory::of($order),
             'note' => (string) $order->studio_note,
             'attention' => $order->needsAttention() ? [

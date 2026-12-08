@@ -95,6 +95,20 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(4)->by('order-cancel|order|'.hash('sha256', (string) $request->route('token'))),
         ]);
 
+        // "Pay for this" on a quote's page: a press that finds the
+        // quote's order writes nothing, but each may ask the payment
+        // provider for a page.
+        RateLimiter::for('quote-pay', fn (Request $request): array => [
+            Limit::perMinute(max(1, (int) config('shop.quotes.pay_per_minute', 12)))->by('quote-pay|'.$request->ip()),
+            Limit::perMinute(max(1, (int) config('shop.quotes.pay_per_minute', 12)))->by('quote-pay|quote|'.hash('sha256', (string) $request->route('token'))),
+        ]);
+
+        // "Send to the buyer" and "Withdraw this quote" in the studio: each
+        // may email a stranger and ask the payment provider to close a
+        // page. Counted per person, apart from every other limit.
+        RateLimiter::for('quote-send', fn (Request $request): Limit => Limit::perMinute(max(1, (int) config('shop.quotes.sends_per_minute', 20)))
+            ->by('quote-send|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         // The emails that follow an order being paid, refunded or in need
         // of attention (plan section 12).
         Event::subscribe(SendOrderEmails::class);

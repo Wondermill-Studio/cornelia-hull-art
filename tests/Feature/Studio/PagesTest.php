@@ -429,8 +429,10 @@ class PagesTest extends TestCase
         $this->get('/studio/pages')->assertInertia(fn (Assert $inertia) => $inertia
             ->where('pages.0.title', 'About')
             ->where('pages.0.isSystem', true)
-            ->where('pages.1.title', 'Contact')
-            ->where('pages.1.isSystem', true));
+            ->where('pages.1.title', 'Commissions')
+            ->where('pages.1.isSystem', true)
+            ->where('pages.2.title', 'Contact')
+            ->where('pages.2.isSystem', true));
     }
 
     public function test_edit_my_about_page_leads_to_the_about_editor(): void

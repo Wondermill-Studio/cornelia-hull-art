@@ -362,6 +362,26 @@ yet. What runs today, in the dev stack:
   `SHOP_ORDER_EMAILS_PER_DAY` (40). The studio is told of every paid
   order whatever the count. To run the orders browser tests alone:
   `make e2e ARGS="--project=shop-desktop --no-deps tests/Browser/shop-orders.spec.ts"`.
+- **Requests and quotes.** A series whose pieces Cornelia agrees first
+  has a request form at `/made-to-order/{series}/request` while the shop
+  is on. `/commissions` and its form exist while "Take commission
+  requests" is on under Site settings, "Shop" (off until she turns it
+  on; it does not need the shop). Requests are under Requests in the
+  studio, for owners and administrators. To try one locally: send a
+  request, write a quote there and press "Send to the buyer" (the shop
+  must be on); the invitation is in Mailpit (`:8025`), and its link opens
+  `/quote/{token}`, which pays through the test payment page. How many
+  requests are taken is the Contact form's limit, shared with it. The
+  email telling a requester that her request arrived has its own
+  ceiling, `SHOP_REQUEST_ACKNOWLEDGEMENTS_PER_DAY` (20), and a quote is
+  good for `SHOP_QUOTE_VALID_DAYS` (14) unless she chooses another date
+  (`config/shop.php`). "Pay for this" is limited to
+  `SHOP_QUOTE_PAYS_PER_MINUTE` (12) per network address and per quote,
+  and sending or withdrawing quotes to `SHOP_QUOTE_SENDS_PER_MINUTE` (20)
+  per person; the browser-test instance raises both, since every test
+  there is one address and one administrator. To run the browser tests
+  alone:
+  `make e2e ARGS="--project=shop-desktop --no-deps tests/Browser/shop-requests.spec.ts"`.
 
 - **The fake gateway** takes payment wherever no Stripe key is set
   (`config/shop.php`). It takes no money, needs no keys and cannot be
@@ -378,8 +398,11 @@ yet. What runs today, in the dev stack:
   stored messages that were never applied, recovers payment pages that
   were made and never recorded, closes pages whose time has passed, and
   asks again, once a day, about recently paid orders (a refund or a
-  dispute whose message never came). It never gives up what an order
-  holds because the gateway could not be asked. `--order=1234-5678`
+  dispute whose message never came). The same run settles quotes
+  (`App\Shop\Requests\Quotes::sweep()`): it finishes a withdrawal that
+  could not close the buyer's payment page when it was asked for, and
+  marks as run out the quotes whose last day has passed. It never gives
+  up what an order holds because the gateway could not be asked. `--order=1234-5678`
   checks one order. The scheduler discards its output; what it could not
   settle is in the log.
 - **What follows a change to an order** (it was paid, not completed,
@@ -412,8 +435,8 @@ Usable now, locally:
   filters, artwork pages with the view selector and zoom, her pages, and
   a themed "not found". It shows only published pieces from the studio.
 
-Not built yet (the rest of Phase 5): the studio's order screens, emails
-to buyers, refunds from the studio, made-to-order and commissions, and
+Requests, quotes and invitations to pay are built (work package 7; see
+"Requests and quotes" above). Not built yet (the rest of Phase 5):
 Stripe. Prices show on the public site exactly while the shop is on
 (`D-131`); adding a page in code is described in
 [adding-pages.md](adding-pages.md).

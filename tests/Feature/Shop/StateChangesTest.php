@@ -182,12 +182,16 @@ class StateChangesTest extends TestCase
 
     public function test_a_replaced_quote_names_the_one_that_replaced_it(): void
     {
+        // A request has one quote at a time (the database's own rule), so
+        // the earlier one gives way first and is told which followed it.
         $old = Quote::factory()->create();
-        $new = Quote::factory()->create(['request_id' => $old->request_id]);
-
-        $this->assertTrue($old->markReplacedBy($new));
-        $this->assertSame($new->id, $old->fresh()?->replaced_by_id);
+        $this->assertTrue($old->markReplaced());
         $this->assertFalse($old->isOpen());
+        $new = Quote::factory()->create(['request_id' => $old->request_id]);
+        $old->noteReplacement($new);
+
+        $this->assertSame($new->id, $old->fresh()?->replaced_by_id);
+        $this->assertSame(QuoteState::Replaced, $old->fresh()?->state);
         $this->assertTrue($new->isOpen());
 
         // Paid before it could be withdrawn: the payment stands (plan section 9).

@@ -60,6 +60,13 @@ class StartSession extends LaravelStartSession
         'order.show',
         'order.check',
         'order.pay',
+        'order.cancel',
+        // A requester's own page, and a quote's invitation to pay
+        // (App\Http\Controllers\Shop\RequestPageController, QuoteController).
+        'request.show',
+        'quote.show',
+        'quote.pay',
+        'quote.cancel',
     ];
 
     /** What she reads when a request could not have its turn. */

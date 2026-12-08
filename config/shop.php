@@ -297,6 +297,49 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Requests and quotes
+    |--------------------------------------------------------------------------
+    |
+    | A visitor asks for a piece from a series that Cornelia agrees first,
+    | or for an individual commission; Cornelia answers with a quote and an
+    | invitation to pay (plan section 9, App\Shop\Requests).
+    |
+    | quotes.valid_days:      how long a quote can be paid after it is sent,
+    |                         unless she chooses another date for it.
+    | quotes.max_valid_days:  the furthest date she can choose.
+    | quotes.pay_per_minute:  presses of "Pay for this" on one quote's page
+    |                         from one network address in a minute. A press
+    |                         that finds the quote's order goes back to it
+    |                         and writes nothing new.
+    | quotes.sends_per_minute: presses of "Send to the buyer" and "Withdraw
+    |                         this quote" by one person in the studio in a
+    |                         minute.
+    | requests.acknowledgements_per_day: emails to requesters saying their
+    |                         request arrived. A stranger causes each, to an
+    |                         address of her choosing, so each also counts in
+    |                         site.mail.outsider_daily_limit; past either,
+    |                         the request is kept and listed all the same,
+    |                         and its acknowledgement page still shown.
+    |
+    | How many requests are taken at all is the Contact form's limit, shared
+    | with it (config/site.php, `inquiries`): a request is a message from a
+    | stranger like any other (D-147).
+    |
+    */
+
+    'quotes' => [
+        'valid_days' => max(1, (int) (env('SHOP_QUOTE_VALID_DAYS') ?: 14)),
+        'max_valid_days' => 90,
+        'pay_per_minute' => max(1, (int) (env('SHOP_QUOTE_PAYS_PER_MINUTE') ?: 12)),
+        'sends_per_minute' => max(1, (int) (env('SHOP_QUOTE_SENDS_PER_MINUTE') ?: 20)),
+    ],
+
+    'requests' => [
+        'acknowledgements_per_day' => max(0, (int) (in_array(env('SHOP_REQUEST_ACKNOWLEDGEMENTS_PER_DAY'), [null, ''], true) ? 20 : env('SHOP_REQUEST_ACKNOWLEDGEMENTS_PER_DAY'))),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Tax
     |--------------------------------------------------------------------------
     |

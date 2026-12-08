@@ -31,7 +31,8 @@ use Inertia\Response;
  *
  * Navigation is Home and Gallery, then "Made to order" while at least one
  * series is on the site (whether or not the shop is on: with it off the
- * series are shown without prices or buttons), then About and Contact
+ * series are shown without prices or buttons), then "Commissions" while
+ * commission requests are taken, then About and Contact
  * when they are on the site, then the cart while the shop is on; the footer adds her other
  * published pages (the shipping, returns and privacy pages among them,
  * being pages of hers). There is no sign-in link on the public site.
@@ -47,6 +48,9 @@ final class PublicPage
 
     /** The name of the made-to-order pages, in the navigation and as their title. */
     public const MADE_TO_ORDER = 'Made to order';
+
+    /** The name of the commission request page in the navigation, and its title until she gives her page another. */
+    public const COMMISSIONS = 'Commissions';
 
     public static function siteName(): string
     {
@@ -122,6 +126,8 @@ final class PublicPage
             new LinkView('Gallery', route('gallery', absolute: false)),
             // Only while a series is on the site; shop on or off.
             $this->catalog->hasSeries() ? new LinkView(self::MADE_TO_ORDER, route('made-to-order', absolute: false)) : null,
+            // Only while commission requests are taken (Site settings).
+            $this->settings->commissionsEnabled() ? new LinkView(self::COMMISSIONS, route('commissions', absolute: false)) : null,
             $system['about'] ?? null,
             $system['contact'] ?? null,
         ]));

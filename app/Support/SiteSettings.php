@@ -100,6 +100,16 @@ final class SiteSettings
         return $this->get(SettingKey::ShopEnabled) === '1';
     }
 
+    /**
+     * Whether requests for an individual commission are taken: the
+     * Commissions page and its form are on the site only then (D-172).
+     * Apart from the shop: a request takes no payment.
+     */
+    public function commissionsEnabled(): bool
+    {
+        return $this->get(SettingKey::CommissionsEnabled) === '1';
+    }
+
     /** The one flat shipping rate for an order, in whole cents (D-164). */
     public function shippingFlatCents(): int
     {

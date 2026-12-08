@@ -23,6 +23,7 @@ export type ShopPiece = {
 };
 
 export async function openShop(request: APIRequestContext): Promise<void> {
+    // "Take commission requests" goes on and off with the shop here.
     const response = await request.put('/e2e/fixtures/shop', {
         data: { enabled: true, shipping },
     });
@@ -259,7 +260,7 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
  * watchForProblems() for a page that goes to the payment page and back.
  * Going from the site to the payment provider is a whole new page, which
  * Inertia asks for with the answer 409 and the address to go to
- * (Inertia::location). Those answers, at the three addresses that send a
+ * (Inertia::location). Those answers, at the four addresses that send a
  * buyer to or from the payment page, are the visit working, and are
  * expected. Everything else still counts.
  */
@@ -280,6 +281,9 @@ export function watchShop(page: Page): string[] {
             { status: 409, path: '/checkout' },
             { status: 409, path: /^\/fake-gateway\/pay\/[A-Za-z0-9_]+$/ },
             { status: 409, path: /^\/order\/[A-Za-z0-9]{64}\/pay$/ },
+            // "Pay for this" on a quote's page (work package 7): the same
+            // answer, at the fourth address that sends a buyer to payment.
+            { status: 409, path: /^\/quote\/[A-Za-z0-9]{64}\/pay$/ },
         ],
     });
 }

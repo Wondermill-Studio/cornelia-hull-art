@@ -59,6 +59,14 @@ enum ActivityAction: string
     case OrderItemNotDeclined = 'order_item_not_declined';
     case OrderPutBackOnSale = 'order_put_back_on_sale';
     case OrderBuyerDetailsRemoved = 'order_buyer_details_removed';
+    case RequestNoteSaved = 'request_note_saved';
+    case RequestDeclined = 'request_declined';
+    case RequestClosed = 'request_closed';
+    case RequestReopened = 'request_reopened';
+    case QuoteDraftSaved = 'quote_draft_saved';
+    case QuoteSent = 'quote_sent';
+    case QuoteWithdrawn = 'quote_withdrawn';
+    case RequesterDetailsRemoved = 'requester_details_removed';
 
     public function label(): string
     {
@@ -111,6 +119,14 @@ enum ActivityAction: string
             self::OrderItemNotDeclined => 'Said an item of an order will be sent after all',
             self::OrderPutBackOnSale => 'Put something from an order back on sale',
             self::OrderBuyerDetailsRemoved => 'Removed a buyer’s details from an order',
+            self::RequestNoteSaved => 'Changed the private note on a request',
+            self::RequestDeclined => 'Declined a request',
+            self::RequestClosed => 'Closed a request',
+            self::RequestReopened => 'Opened a request again',
+            self::QuoteDraftSaved => 'Saved a quote that is being written',
+            self::QuoteSent => 'Sent a quote to its buyer',
+            self::QuoteWithdrawn => 'Withdrew a quote',
+            self::RequesterDetailsRemoved => 'Removed a person’s details from a request',
         };
     }
 }

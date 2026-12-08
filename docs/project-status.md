@@ -67,15 +67,16 @@ On branch `phase-5-shop`, made from the Phase 4 branch
 gateway. **The Stripe implementation is not written and nothing has been
 tried against Stripe.**
 
-| #     | Package                                                                                     | State                                                                                                                                             |
-| ----- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Data model, states, gateway interface, fake gateway                                         | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                        |
-| 2     | Checkout lifecycle, webhook, reconciliation                                                 | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7)      |
-| 3     | Independent security review of 1 and 2                                                      | Done; every finding fixed and re-tested (`D-183`)                                                                                                 |
-| 4     | Cart, artwork page, checkout, the buyer's page, shop settings, pages added in code          | Built (`D-184`); bought end to end in the browser against the test payment page, on three window sizes                                            |
-| 5     | Orders in the studio, parcels, a buyer cancelling her own unpaid order, emails about orders | Built (`D-185` to `D-188`); the journey from purchase to "Sent" run in the browser                                                                |
-| 6     | Made-to-order series with styles and photographs, the buyer's note, buying directly         | Built (`D-189` to `D-193`); a series made in the studio and bought from in the browser. Series approved first hand off to Contact until package 7 |
-| 7 – 9 | Requests, quotes and commissions; Stripe; final review                                      | Not started                                                                                                                                       |
+| #     | Package                                                                                                    | State                                                                                                                                             |
+| ----- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Data model, states, gateway interface, fake gateway                                                        | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                        |
+| 2     | Checkout lifecycle, webhook, reconciliation                                                                | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7)      |
+| 3     | Independent security review of 1 and 2                                                                     | Done; every finding fixed and re-tested (`D-183`)                                                                                                 |
+| 4     | Cart, artwork page, checkout, the buyer's page, shop settings, pages added in code                         | Built (`D-184`); bought end to end in the browser against the test payment page, on three window sizes                                            |
+| 5     | Orders in the studio, parcels, a buyer cancelling her own unpaid order, emails about orders                | Built (`D-185` to `D-188`); the journey from purchase to "Sent" run in the browser                                                                |
+| 6     | Made-to-order series with styles and photographs, the buyer's note, buying directly                        | Built (`D-189` to `D-193`); a series made in the studio and bought from in the browser. Series approved first hand off to Contact until package 7 |
+| 7     | Requests for a series piece and for a commission, quotes with an invitation to pay, Requests in the studio | Built (`D-194` to `D-198`); request to quote to payment to order run in the browser                                                               |
+| 8 – 9 | Stripe; guide, usability exercise and final review                                                         | Not started                                                                                                                                       |
 
 - **Verified for package 1:** `make ci` (1,476 PHP tests); two database
   connections trying to hold one original: the second waits, then is
@@ -130,6 +131,31 @@ tried against Stripe.**
   shop's addresses "not found"). The automated accessibility check on
   the new pages in three themes: no finding left. Screens looked at by
   the builder at three widths.
+- **Package 7 verified:** `make ci` (1,892 PHP tests), including real
+  processes at once: six presses of "Send" write one quote and one
+  email; several presses of "Pay" make one order; a withdrawal against a
+  payment never leaves a withdrawn quote with a live order. The full
+  browser suite green on its sixth run (615 passed). In the browser: a
+  request for a series piece, a quote written and sent, the invitation
+  read from the test mail catcher, paid on the test payment page, the
+  order linked to its request; a commission declined with a message;
+  replaced and withdrawn quotes. Twelve of the new screens were looked
+  at by the builder at three widths.
+- **Open after package 7:** (1) **Two unexplained timeouts recurred
+  under the full suite and are not resolved:**
+  `account-security.spec.ts:376` (phone window, dark; seen twice now;
+  that spec keeps no trace) and `public-gallery.spec.ts:185` (phone
+  window). Each was the only failure of its run and passed in the runs
+  around it. (2) The first four other runs failed for known reasons:
+  changed facts in older specs, and the 1020 fault of `D-198`, found
+  and fixed. (3) How a "too many tries" refusal looks to a buyer or in
+  the studio has not been looked at. (4) The Commissions page of her
+  words is made when the site is deployed; on the owner's dev site it
+  does not exist yet, and `/commissions` works without it. (5) The
+  page shown after a request is sent links to the requester's own page
+  and is not marked "do not store". (6) Studio routes with an unnamed
+  rate limit share one counter per person. (7) The email texts were
+  read as plain text, not in a real mail program.
 - **Package 6 verified:** `make ci` (1,821 PHP tests); the full browser
   suite green on its third run (597 passed). In the browser, at three
   widths: the studio makes a series with two styles and photographs and

@@ -25,6 +25,12 @@ enum QuoteState: string
     case Expired = 'expired';
     case Paid = 'paid';
 
+    /** Whether a request's one place for a quote is taken by this one: it can be paid, may still turn out paid, or was. */
+    public function isLive(): bool
+    {
+        return in_array($this, [self::Sent, self::BeingWithdrawn, self::Paid], true);
+    }
+
     public function label(): string
     {
         return match ($this) {

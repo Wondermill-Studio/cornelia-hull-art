@@ -61,12 +61,38 @@ final class ReceiveInquiry
      */
     public function __invoke(array $fields, mixed $stamp, ?string $piece, ?string $networkAddress): Inquiry
     {
+        self::admit($stamp, $networkAddress);
+
+        $inquiry = Inquiry::query()->create([
+            'name' => $fields['name'],
+            'email' => $fields['email'],
+            'message' => $fields['message'],
+            'artwork_id' => $piece !== null ? $this->catalog->pieces()->where('artworks.slug', $piece)->value('artworks.id') : null,
+        ]);
+
+        $this->tellTheStudio($inquiry);
+
+        return $inquiry;
+    }
+
+    /**
+     * The stamp and the limits, for anything a stranger sends through a
+     * form of the site: a Contact message, and a request for a piece or a
+     * commission (App\Shop\Requests\ReceiveRequest), which count together
+     * (plan section 12). Counts it when it passes.
+     *
+     * @param  string  $thing  What was being sent, for the words of a refusal: "message", "request".
+     *
+     * @throws ValidationException When the stamp or a limit refuses it.
+     */
+    public static function admit(mixed $stamp, ?string $networkAddress, string $thing = 'message'): void
+    {
         match (InquiryStamp::check($stamp)) {
             InquiryStamp::UNUSABLE => throw ValidationException::withMessages([
-                'started' => 'This page has been open for a long time, so your message was not sent. What you wrote is still here: please press Send again.',
+                'started' => 'This page has been open for a long time, so your '.$thing.' was not sent. What you wrote is still here: please press Send again.',
             ]),
             InquiryStamp::TOO_SOON => throw ValidationException::withMessages([
-                'form' => 'That was very quick, so your message was not sent yet. Please read it through and press Send again.',
+                'form' => 'That was very quick, so your '.$thing.' was not sent yet. Please read it through and press Send again.',
             ]),
             default => null,
         };
@@ -84,17 +110,6 @@ final class ReceiveInquiry
                 'form' => 'A great many messages have arrived today, so this one was not sent. Please try again tomorrow.',
             ]);
         }
-
-        $inquiry = Inquiry::query()->create([
-            'name' => $fields['name'],
-            'email' => $fields['email'],
-            'message' => $fields['message'],
-            'artwork_id' => $piece !== null ? $this->catalog->pieces()->where('artworks.slug', $piece)->value('artworks.id') : null,
-        ]);
-
-        $this->tellTheStudio($inquiry);
-
-        return $inquiry;
     }
 
     /**

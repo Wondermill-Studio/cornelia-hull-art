@@ -11,7 +11,9 @@ use InvalidArgumentException;
  * ("1" or "0"); the flat shipping rate for an order, in whole cents; and
  * which of her pages are the shipping, returns and privacy pages, each by
  * the page's number (a page keeps its number whatever its title or address
- * becomes) or nothing while none is chosen.
+ * becomes) or nothing while none is chosen; and whether requests for an
+ * individual commission are taken ("1" or "0"), which puts the
+ * Commissions page and its form on the site.
  */
 enum SettingKey: string
 {
@@ -24,6 +26,7 @@ enum SettingKey: string
     case ShippingPolicyPage = 'shipping_policy_page';
     case ReturnsPolicyPage = 'returns_policy_page';
     case PrivacyPolicyPage = 'privacy_policy_page';
+    case CommissionsEnabled = 'commissions_enabled';
 
     /** The most the flat shipping rate may be: $9,999.99. */
     public const SHIPPING_MAX_CENTS = 999_999;
@@ -46,6 +49,8 @@ enum SettingKey: string
             self::ShopEnabled => config('site.defaults.shop_enabled') === true ? '1' : '0',
             self::ShippingFlatCents => (string) max(0, min(self::SHIPPING_MAX_CENTS, (int) config('site.defaults.shipping_flat_cents', 0))),
             self::ShippingPolicyPage, self::ReturnsPolicyPage, self::PrivacyPolicyPage => null,
+            // Off until she turns it on.
+            self::CommissionsEnabled => '0',
         };
     }
 
@@ -63,7 +68,7 @@ enum SettingKey: string
             self::HomeText => 600,
             // The longest an email address may be.
             self::ContactEmail => 254,
-            self::ShopEnabled => 1,
+            self::ShopEnabled, self::CommissionsEnabled => 1,
             self::ShippingFlatCents => strlen((string) self::SHIPPING_MAX_CENTS),
             // A page's number.
             self::ShippingPolicyPage, self::ReturnsPolicyPage, self::PrivacyPolicyPage => 20,
@@ -75,7 +80,7 @@ enum SettingKey: string
      */
     public function isOptional(): bool
     {
-        return ! in_array($this, [self::Theme, self::ShopEnabled, self::ShippingFlatCents], true);
+        return ! in_array($this, [self::Theme, self::ShopEnabled, self::ShippingFlatCents, self::CommissionsEnabled], true);
     }
 
     /**
@@ -124,6 +129,7 @@ enum SettingKey: string
         return in_array($this, [
             self::ShopEnabled, self::ShippingFlatCents,
             self::ShippingPolicyPage, self::ReturnsPolicyPage, self::PrivacyPolicyPage,
+            self::CommissionsEnabled,
         ], true);
     }
 
@@ -135,11 +141,11 @@ enum SettingKey: string
      */
     private function normalizeForTheShop(mixed $value): ?string
     {
-        if ($this === self::ShopEnabled) {
+        if ($this === self::ShopEnabled || $this === self::CommissionsEnabled) {
             return match (true) {
                 $value === true, $value === 1, $value === '1' => '1',
                 $value === false, $value === 0, $value === '0', $value === null, $value === '' => '0',
-                default => throw new InvalidArgumentException('The shop is either on or off.'),
+                default => throw new InvalidArgumentException($this === self::ShopEnabled ? 'The shop is either on or off.' : 'Commission requests are either taken or not.'),
             };
         }
 

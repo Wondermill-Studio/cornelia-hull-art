@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Shop\CartController;
-use App\Models\Series;
 use App\Site\PublicCatalog;
 use App\Site\PublicPage;
 use App\Site\PublicPresenter;
@@ -17,7 +16,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * Made to order (plan sections 9 and 10; docs/adding-pages.md): the list
  * of the series on the site, and one series' page with its photographs,
  * its styles and, when a piece can be bought directly, its price, the
- * buyer's note and "Add to cart".
+ * buyer's note and "Add to cart"; when Cornelia agrees each piece first,
+ * the way to its request form ("Ask for one").
  *
  * Both exist only while there is something to show. With no series on the
  * site the list is "not found", like Contact before she publishes it; an
@@ -77,15 +77,12 @@ final class MadeToOrderController extends Controller
                     ? ['message' => $added, 'href' => route('cart', absolute: false)]
                     : null,
             ] : []),
-            // For a series made by request, and for questions: the
-            // Contact form with the series named, when Contact is on
-            // the site. (Work package 7 puts the request form here.)
-            'askHref' => self::askHref($catalog, $series),
+            // For a series Cornelia agrees first: the way to its request
+            // form, which exists while the shop is on
+            // (SeriesRequestController).
+            'requestHref' => PublicPresenter::showsPrices() && ! $series->isOrderedDirectly()
+                ? SeriesRequestController::address($slug, $detail->style)
+                : null,
         ], canonical: PublicPresenter::seriesHref($detail->slug), piece: $series);
-    }
-
-    private static function askHref(PublicCatalog $catalog, Series $series): ?string
-    {
-        return $catalog->page('contact') !== null ? route('contact', ['series' => $series->slug], absolute: false) : null;
     }
 }

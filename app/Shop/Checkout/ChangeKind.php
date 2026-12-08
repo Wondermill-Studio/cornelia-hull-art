@@ -52,4 +52,12 @@ enum ChangeKind: string
 
     /** The series no longer takes a note, and the line has one. */
     case NoteNotOffered = 'note_not_offered';
+
+    // From a quote (work package 7).
+
+    /**
+     * The quote is not open to be paid: it was withdrawn or replaced, is
+     * being withdrawn, has run out, or was paid already.
+     */
+    case QuoteClosed = 'quote_closed';
 }

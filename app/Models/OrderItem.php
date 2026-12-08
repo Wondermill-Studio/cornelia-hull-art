@@ -165,11 +165,33 @@ class OrderItem extends Model
         return match ($this->kind) {
             OrderItemKind::Original => 'Original',
             OrderItemKind::Print => is_string($this->options['print_size'] ?? null) ? 'Print, '.$this->options['print_size'] : 'Print',
-            // "Made to order, Pig": the style as the order kept it.
-            OrderItemKind::MadeToOrder => is_string($this->options['style'] ?? null) && trim($this->options['style']) !== ''
+            // An individual commission, paid from a quote (D-171).
+            OrderItemKind::MadeToOrder => $this->isCommission() ? 'Commission' : (is_string($this->options['style'] ?? null) && trim($this->options['style']) !== ''
                 ? 'Made to order, '.trim($this->options['style'])
-                : 'Made to order',
+                : 'Made to order'),
         };
+    }
+
+    /** An individual commission, as against a piece from a series: the order's own copy says which. */
+    public function isCommission(): bool
+    {
+        return $this->kind === OrderItemKind::MadeToOrder && ($this->options['kind'] ?? null) === 'commission';
+    }
+
+    /**
+     * What Cornelia agreed to make, in her words, and her conditions:
+     * only on an item paid from a quote, as the quote said them.
+     *
+     * @return array{description: string, conditions: string|null}|null
+     */
+    public function agreed(): ?array
+    {
+        $words = $this->options['agreed'] ?? null;
+        $conditions = $this->options['conditions'] ?? null;
+
+        return is_string($words) && trim($words) !== ''
+            ? ['description' => $words, 'conditions' => is_string($conditions) && trim($conditions) !== '' ? $conditions : null]
+            : null;
     }
 
     /** Made for the buyer after she pays, then sent. */

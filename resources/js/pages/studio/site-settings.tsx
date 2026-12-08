@@ -104,7 +104,8 @@ export default function SiteSettings({
         shopValues.shippingRate !== shop.shippingRate ||
         shopValues.shippingPage !== shop.shippingPage ||
         shopValues.returnsPage !== shop.returnsPage ||
-        shopValues.privacyPage !== shop.privacyPage;
+        shopValues.privacyPage !== shop.privacyPage ||
+        shopValues.commissions !== shop.commissions;
     const leaving = useUnsavedChangesGuard(dirty);
 
     // When a save is refused, take her to the first thing to put right.
@@ -151,6 +152,7 @@ export default function SiteSettings({
                 shipping_policy_page: shopValues.shippingPage,
                 returns_policy_page: shopValues.returnsPage,
                 privacy_policy_page: shopValues.privacyPage,
+                commissions_enabled: shopValues.commissions,
             },
             {
                 errorBag: 'settings',

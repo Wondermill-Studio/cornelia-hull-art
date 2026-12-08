@@ -29,6 +29,8 @@ type OrderLine = {
     toMake?: boolean;
     /** How long making it takes, in Cornelia's words when it was ordered. */
     leadTime?: string;
+    /** Paid from a quote: what Cornelia agreed to make, as the quote said it. */
+    agreed?: { description: string; conditions: string | null };
     /** The studio could not make or send this one. */
     declined?: boolean;
     href?: string;
@@ -432,6 +434,17 @@ export default function Order({
                                     >
                                         Your note: {line.note}
                                     </p>
+                                )}
+                                {line.agreed && (
+                                    <div
+                                        data-test="order-line-agreed"
+                                        className="flex flex-col gap-1 text-small wrap-anywhere whitespace-pre-line text-muted-foreground"
+                                    >
+                                        <p>{line.agreed.description}</p>
+                                        {line.agreed.conditions && (
+                                            <p>{line.agreed.conditions}</p>
+                                        )}
+                                    </div>
                                 )}
                                 {line.toMake && !line.declined && (
                                     <p className="text-small text-muted-foreground">

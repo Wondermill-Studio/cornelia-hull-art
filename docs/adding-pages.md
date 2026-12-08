@@ -21,7 +21,7 @@ what the public site already has.
    part is missing from the list.
 2. **Reserve a planned address before it is built** as well, in the same
    list, so she cannot take it meanwhile (`made-to-order`, `commissions`
-   and `quote` are there for that reason).
+   and `quote` were there before they were built for that reason).
 3. **Register the route in `routes/web.php` above her pages.** Her pages
    are the fallback route at the end of the file: every route written
    before it wins. Name the route; build every link from the name
@@ -100,10 +100,13 @@ what the public site already has.
   never kept in a session as "the page before".
 - **Sitemap.** `App\Site\SearchEngines::addresses()` lists what is
   published. Add a page there only if it is for everyone and has a
-  canonical address. None of the shop's addresses is listed.
+  canonical address. Of the shop's addresses only `/commissions` is
+  listed, while commission requests are taken; a cart, an order, a
+  request and a quote never are.
 - **Navigation.** The header lists her published pages; a page added in
   code is not in it unless `App\Site\PublicPage` adds it on purpose, as it
-  does the cart's link while the shop is on. Footer links the same way.
+  does the cart's link while the shop is on, and "Commissions" while
+  commission requests are taken. Footer links the same way.
 
 ## 5. Permissions
 
@@ -133,7 +136,8 @@ rich text, pictures, drafts and publishing.
 3. The controller reads it with `PublicCatalog::page('the-key')`, which
    returns it only once she has put it on the site. Decide what the page
    does without her words (Contact is "not found" until she publishes it;
-   another page may simply show nothing in that place).
+   Commissions, which a setting turns on, shows its form under its title
+   alone until she has put her words on the site).
 4. `tests/Feature/Catalog/SystemPagesTest.php` proves the rule by
    provisioning twice over an edited, a published and a trashed page.
    A new key needs no new test of that; it needs a test that the page

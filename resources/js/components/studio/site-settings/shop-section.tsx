@@ -10,6 +10,8 @@ export type ShopValues = {
     shippingPage: number | null;
     returnsPage: number | null;
     privacyPage: number | null;
+    /** Whether the Commissions page and its request form are on the site. */
+    commissions: boolean;
 };
 
 export type ShopChecks = {
@@ -30,6 +32,7 @@ export const SHOP_FIELD_IDS = {
     shipping_policy_page: 'site-shipping-page',
     returns_policy_page: 'site-returns-page',
     privacy_policy_page: 'site-privacy-page',
+    commissions_enabled: 'site-commissions-off',
 } as const;
 
 const policies: {
@@ -55,8 +58,9 @@ const policies: {
 ];
 
 /**
- * The shop's part of Site settings: on or off, the flat shipping rate, and
- * which of her pages explain shipping, returns and privacy. Saved with the
+ * The shop's part of Site settings: on or off, the flat shipping rate,
+ * which of her pages explain shipping, returns and privacy, and whether
+ * commission requests are taken. Saved with the
  * rest of the form by its one Save. The server decides whether the shop
  * may be on (App\Shop\ShopReadiness) and says why not.
  */
@@ -260,6 +264,68 @@ export function ShopSection({
                     </select>
                 </Field>
             ))}
+
+            <fieldset
+                data-slot="studio-field"
+                data-invalid={errors.commissions_enabled ? true : undefined}
+                aria-describedby="site-commissions-hint"
+                className={cn(
+                    'grid gap-2',
+                    errors.commissions_enabled &&
+                        'border-l-4 border-destructive pl-4',
+                )}
+            >
+                <legend className="mb-2 text-xl font-semibold">
+                    Take commission requests
+                </legend>
+                <p
+                    id="site-commissions-hint"
+                    className="text-base text-muted-foreground"
+                >
+                    While this is on, your site has a Commissions page with a
+                    form for asking you to make an individual piece. Requests
+                    arrive under Requests in the studio, and you get an email.
+                    Nothing is paid until you send a quote. Write your own words
+                    for the page under Pages. This does not depend on the shop
+                    being open, but a quote can only be sent while it is.
+                </p>
+                {errors.commissions_enabled && (
+                    <p className="text-base font-medium text-destructive-foreground">
+                        {errors.commissions_enabled}
+                    </p>
+                )}
+                <div className="grid gap-2 sm:grid-cols-2">
+                    {(
+                        [
+                            [false, 'Off'],
+                            [true, 'On'],
+                        ] as const
+                    ).map(([state, label]) => (
+                        <label
+                            key={label}
+                            className={cn(
+                                'flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-input px-4 py-2 text-base has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
+                                values.commissions === state &&
+                                    'border-primary bg-accent',
+                            )}
+                        >
+                            <input
+                                id={
+                                    state
+                                        ? 'site-commissions-on'
+                                        : SHOP_FIELD_IDS.commissions_enabled
+                                }
+                                type="radio"
+                                name="commissions_enabled"
+                                checked={values.commissions === state}
+                                onChange={() => onChange('commissions', state)}
+                                className="size-5 shrink-0 accent-primary"
+                            />
+                            <span>{label}</span>
+                        </label>
+                    ))}
+                </div>
+            </fieldset>
         </section>
     );
 }

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\QuoteState;
 use App\Security\LinkToken;
 use App\Shop\StateChange;
+use Carbon\CarbonInterface;
 use Database\Factories\QuoteFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -36,8 +37,12 @@ use LogicException;
  * @property string $description
  * @property array<int|string, mixed>|null $options
  * @property int $price_cents
+ * @property int $shipping_cents
  * @property string $currency
  * @property string|null $conditions
+ * @property string|null $lead_time
+ * @property Carbon|null $first_opened_at
+ * @property int|null $live_request_id Set by the database: the request, while this quote is sent, being withdrawn or paid.
  * @property Carbon $valid_until
  * @property string $token_hash
  * @property QuoteState $state
@@ -58,10 +63,13 @@ class Quote extends Model
     /** @use HasFactory<QuoteFactory> */
     use HasFactory;
 
-    /** What was agreed: written once. */
-    public const TERMS = ['request_id', 'title', 'description', 'options', 'price_cents', 'currency', 'conditions', 'valid_until'];
+    /** How long after the end (UTC) of its last day a quote stays open: see lastDay(). */
+    public const HOURS_PAST_THE_LAST_DAY = 12;
 
-    protected $guarded = [];
+    /** What was agreed: written once. */
+    public const TERMS = ['request_id', 'title', 'description', 'options', 'price_cents', 'shipping_cents', 'currency', 'conditions', 'lead_time', 'valid_until'];
+
+    protected $guarded = ['id', 'live_request_id'];
 
     /** @var list<string> */
     protected $hidden = ['token_hash'];
@@ -82,6 +90,8 @@ class Quote extends Model
         return [
             'options' => 'array',
             'price_cents' => 'integer',
+            'shipping_cents' => 'integer',
+            'first_opened_at' => 'datetime',
             'valid_until' => 'datetime',
             'state' => QuoteState::class,
             'being_withdrawn_at' => 'datetime',
@@ -176,6 +186,57 @@ class Quote extends Model
     public function markReplacedBy(Quote $newer): bool
     {
         return $this->become(QuoteState::Replaced, 'replaced_at', ['replaced_by_id' => $newer->id]);
+    }
+
+    /**
+     * It gives way to a newer quote that is about to be written: a
+     * request has one quote at a time, so this one ends first and is
+     * told which replaced it afterwards (noteReplacement()).
+     */
+    public function markReplaced(): bool
+    {
+        return $this->become(QuoteState::Replaced, 'replaced_at');
+    }
+
+    /** Which quote took this one's place. Not a term and not a state: said once. */
+    public function noteReplacement(Quote $newer): void
+    {
+        self::query()->whereKey($this->id)->whereNull('replaced_by_id')
+            ->toBase()->update(['replaced_by_id' => $newer->id]);
+        $this->forceFill(['replaced_by_id' => $newer->id])->syncOriginalAttribute('replaced_by_id');
+    }
+
+    /** The first time its invitation's page was opened: noted once. */
+    public function noteOpened(): void
+    {
+        if ($this->first_opened_at === null) {
+            $now = now();
+            self::query()->whereKey($this->id)->whereNull('first_opened_at')->toBase()->update(['first_opened_at' => $now]);
+            $this->forceFill(['first_opened_at' => $now])->syncOriginalAttribute('first_opened_at');
+        }
+    }
+
+    /**
+     * The last day it can be paid, as the buyer and Cornelia are told
+     * it. The quote itself stays open until noon (UTC) of the day after,
+     * so that the named day lasts to its end wherever in the United
+     * States the buyer is (QuoteDraft::validUntilMoment()).
+     */
+    public function lastDay(): CarbonInterface
+    {
+        return $this->valid_until->copy()->subHours(self::HOURS_PAST_THE_LAST_DAY)->subSecond()->startOfDay();
+    }
+
+    /** Price and shipping together: what the buyer pays before any tax. */
+    public function totalCents(): int
+    {
+        return $this->price_cents + $this->shipping_cents;
+    }
+
+    /** Sent, and past its date: it can no longer be opened to pay. */
+    public function hasRunOut(): bool
+    {
+        return $this->state === QuoteState::Expired || ($this->state === QuoteState::Sent && ! $this->valid_until->isFuture());
     }
 
     public function expire(): bool

@@ -112,7 +112,7 @@ final class CartWords
     /** A series that was bought directly and is now made by request. */
     public static function needsApproval(?string $what): string
     {
-        return ($what ?? self::NOT_NAMED).' is now made by request: Cornelia agrees each one before it is paid for. Please remove it from your cart, and ask for one from its page.';
+        return ($what ?? self::NOT_NAMED).' is now made by request: Cornelia agrees each one before it is paid for. Please remove it from your cart, and ask for one from its page with “Ask for one”.';
     }
 
     public static function styleUnavailable(?string $what): string
@@ -152,6 +152,8 @@ final class CartWords
             ChangeKind::StyleUnavailable => self::styleUnavailable($what),
             ChangeKind::NoteRefused => self::noteRefused($what),
             ChangeKind::NoteNotOffered => self::noteNotOffered($what),
+            // Never met from a cart: a quote is paid from its own page.
+            ChangeKind::QuoteClosed => 'This quote is no longer open.',
         };
     }
 }

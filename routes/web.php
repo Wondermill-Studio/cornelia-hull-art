@@ -4,12 +4,16 @@ use App\Http\Controllers\Shop\CartController;
 use App\Http\Controllers\Shop\CheckoutController;
 use App\Http\Controllers\Shop\FakeGatewayController;
 use App\Http\Controllers\Shop\OrderController;
+use App\Http\Controllers\Shop\QuoteController;
+use App\Http\Controllers\Shop\RequestPageController;
 use App\Http\Controllers\Site\ArtworkController;
+use App\Http\Controllers\Site\CommissionController;
 use App\Http\Controllers\Site\ContactController;
 use App\Http\Controllers\Site\GalleryController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\MadeToOrderController;
 use App\Http\Controllers\Site\PageController;
+use App\Http\Controllers\Site\SeriesRequestController;
 use App\Http\Controllers\StyleguideController;
 use App\Shop\ShopAddresses;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +41,30 @@ Route::middleware('themed')->group(function () {
     Route::get('made-to-order/{slug}', [MadeToOrderController::class, 'show'])
         ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
         ->name('made-to-order.show');
+
+    // "Ask for one": the request form of a series that Cornelia agrees
+    // first (work package 7). Nothing is paid here. How many may be sent
+    // is decided inside, with the Contact form's own limits.
+    Route::get('made-to-order/{slug}/request', [SeriesRequestController::class, 'show'])
+        ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+        ->name('made-to-order.request');
+    Route::post('made-to-order/{slug}/request', [SeriesRequestController::class, 'send'])
+        ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+        ->name('made-to-order.request.send');
+
+    // Commissions: her words and the guided request form, while "Take
+    // commission requests" is on in Site settings (D-172).
+    Route::get('commissions', [CommissionController::class, 'show'])->name('commissions');
+    Route::post('commissions', [CommissionController::class, 'send'])->name('commissions.send');
+
+    // The requester's own page for her request, and a quote's invitation
+    // to pay. Each address is the secret (the controllers).
+    Route::get(ShopAddresses::REQUEST_PATH.'/{token}', [RequestPageController::class, 'show'])->where('token', '[A-Za-z0-9]{64}')->name('request.show');
+    Route::get(ShopAddresses::QUOTE_PATH.'/{token}', [QuoteController::class, 'show'])->where('token', '[A-Za-z0-9]{64}')->name('quote.show');
+    Route::post(ShopAddresses::QUOTE_PATH.'/{token}/pay', [QuoteController::class, 'pay'])->where('token', '[A-Za-z0-9]{64}')
+        ->middleware('throttle:quote-pay')->name('quote.pay');
+    Route::post(ShopAddresses::QUOTE_PATH.'/{token}/cancel', [QuoteController::class, 'cancel'])->where('token', '[A-Za-z0-9]{64}')
+        ->middleware('throttle:order-cancel')->name('quote.cancel');
 
     Route::get(ShopAddresses::CART_PATH, [CartController::class, 'show'])->name('cart');
     Route::post('cart/items', [CartController::class, 'add'])->name('cart.add');

@@ -72,6 +72,18 @@ export function componentFor(path: string): string {
     if (path.startsWith('/artwork/')) {
         return 'site/artwork';
     }
+    if (path === '/commissions') {
+        return 'site/commissions';
+    }
+    if (path.startsWith('/request/')) {
+        return 'site/request';
+    }
+    if (path.startsWith('/quote/')) {
+        return 'site/quote';
+    }
+    if (/^\/made-to-order\/[^/]+\/request$/.test(path)) {
+        return 'site/series-request';
+    }
     if (path === '/made-to-order') {
         return 'site/made-to-order';
     }

@@ -431,8 +431,21 @@ final class ApplyPayment
     /**
      * An order made from a quote was paid: so is the quote (plan section
      * 9), in the same transaction. The quote's row is the last thing
-     * locked. If the quote was withdrawn, replaced or ran out before the
-     * payment arrived, the payment stands and a person decides.
+     * locked.
+     *
+     * - The quote was open ("sent"): paid, and nothing more to say. That
+     *   includes a payment that completes on a page opened before the
+     *   quote's date passed: the buyer paid what she was offered, in the
+     *   half hour her payment page stayed open. A quote that has such a
+     *   page open is not marked as run out until the page is closed
+     *   (App\Shop\Requests\Quotes::sweep()).
+     * - The quote was being withdrawn or replaced, and the buyer paid
+     *   before her payment page could be closed: the payment stands on
+     *   the terms she saw, the quote is paid, and a person decides what
+     *   follows (needs attention).
+     * - The quote was over already (which the order of things above does
+     *   not allow, so something else went wrong): the same, and a person
+     *   decides.
      */
     private function payTheQuote(Order $order): void
     {
@@ -442,13 +455,22 @@ final class ApplyPayment
 
         $quote = Quote::query()->whereKey($order->quote_id)->lockForUpdate()->first();
 
-        if ($quote === null || $quote->markPaid() || $quote->state === QuoteState::Paid) {
+        if ($quote === null || $quote->state === QuoteState::Paid) {
             return;
         }
 
-        $this->attention($order, AttentionReason::QuoteWithdrawn, 'This order was paid, but its quote was no longer open when the payment '
-            .'arrived ('.mb_strtolower($quote->state->label()).'). The order is marked paid, because the money was taken. '
-            .'Decide whether to make the piece or to refund the buyer.');
+        $was = $quote->state;
+
+        if ($quote->markPaid() && $was === QuoteState::Sent) {
+            return;
+        }
+
+        $this->attention($order, AttentionReason::QuoteWithdrawn, $was === QuoteState::BeingWithdrawn
+            ? 'The buyer paid this order while its quote was being withdrawn or replaced, before the payment page could be closed. '
+                .'The order is marked paid, because the money was taken, on the terms the buyer saw. '
+                .'Decide whether to make the piece or to refund the buyer.'
+            : 'This order was paid, but its quote was no longer open when the payment arrived ('.mb_strtolower($was->label()).'). '
+                .'The order is marked paid, because the money was taken. Decide whether to make the piece or to refund the buyer.');
     }
 
     /**

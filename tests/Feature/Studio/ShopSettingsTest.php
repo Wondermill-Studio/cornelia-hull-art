@@ -66,7 +66,7 @@ class ShopSettingsTest extends TestCase
         app(SiteSettings::class)->setMany([SettingKey::ShippingFlatCents->value => 1250, SettingKey::ShippingPolicyPage->value => $shipping->id]);
 
         $this->get('/studio/site-settings')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('shop', ['enabled' => false, 'shippingRate' => '12.50', 'shippingPage' => $shipping->id, 'returnsPage' => null, 'privacyPage' => null])
+            ->where('shop', ['enabled' => false, 'shippingRate' => '12.50', 'shippingPage' => $shipping->id, 'returnsPage' => null, 'privacyPage' => null, 'commissions' => false])
             ->where('policyPages', fn ($pages) => collect($pages)->pluck('title')->all() === ['Privacy', 'Returns', 'Shipping'])
             ->where('shopChecks.blocking', [])
             ->where('shopChecks.policiesRequired', false)

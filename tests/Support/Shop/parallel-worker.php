@@ -14,6 +14,8 @@
 use App\Events\Shop\OrderPaid;
 use App\Listeners\Shop\SendOrderEmails;
 use App\Models\Order;
+use App\Models\PieceRequest;
+use App\Models\Quote;
 use App\Models\User;
 use App\Payments\Fake\FakeGateway;
 use App\Payments\Fake\FakeGatewayControl;
@@ -26,6 +28,7 @@ use App\Shop\Checkout\StartCheckout;
 use App\Shop\Orders\PutBackOnSale;
 use App\Shop\Orders\RemoveBuyerDetails;
 use App\Shop\Orders\Sending;
+use App\Shop\Requests\Quotes;
 use App\Support\ReadCommittedTransaction;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -157,6 +160,19 @@ try {
 
             return ['done' => app(PutBackOnSale::class)->item($order, $order->items()->firstOrFail(), User::query()->findOrFail((int) $arguments['by']))];
         })(),
+        // Requests and quotes (work package 7).
+        'quote-pay' => (function () use ($app, $arguments): array {
+            $request = Request::create('/quote/'.$arguments['token'].'/pay', 'POST', [], [], [], ['REMOTE_ADDR' => '203.0.113.'.random_int(1, 250)]);
+            $response = $app->make(HttpKernel::class)->handle($request);
+
+            return ['http' => $response->getStatusCode(), 'to' => (string) ($response->headers->get('X-Inertia-Location') ?? $response->headers->get('Location'))];
+        })(),
+        'quote-send' => (function () use ($arguments): array {
+            $sending = app(Quotes::class)->send(PieceRequest::query()->findOrFail((int) $arguments['request']), User::query()->findOrFail((int) $arguments['by']));
+
+            return ['status' => $sending->status, 'quote' => $sending->quote?->id, 'email' => $sending->email];
+        })(),
+        'quote-withdraw' => ['withdrawal' => app(Quotes::class)->withdraw(Quote::query()->findOrFail((int) $arguments['quote']), User::query()->findOrFail((int) $arguments['by']))->name],
         'remove-details' => ['removed' => app(RemoveBuyerDetails::class)->from(Order::query()->findOrFail((int) $arguments['order']))],
         default => throw new InvalidArgumentException('No such action.'),
     };

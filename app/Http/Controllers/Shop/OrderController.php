@@ -105,6 +105,8 @@ final class OrderController extends Controller
                         // Made to order: made for her first, then sent.
                         'toMake' => $item->isMadeToOrder() ? true : null,
                         'leadTime' => $item->leadTime(),
+                        // Paid from a quote: what Cornelia agreed to make.
+                        'agreed' => $item->agreed(),
                         'declined' => $item->declined_at !== null ? true : null,
                         // Only of a piece that is on the site today.
                         'href' => $piece?->slug !== null ? PublicPresenter::pieceHref($piece->slug) : null,

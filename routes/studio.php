@@ -17,6 +17,7 @@ use App\Http\Controllers\Studio\PageController;
 use App\Http\Controllers\Studio\PeopleController;
 use App\Http\Controllers\Studio\PhotoController;
 use App\Http\Controllers\Studio\ReferenceController;
+use App\Http\Controllers\Studio\RequestController;
 use App\Http\Controllers\Studio\SecureAccountController;
 use App\Http\Controllers\Studio\SeriesController;
 use App\Http\Controllers\Studio\SessionController;
@@ -328,6 +329,29 @@ Route::prefix('studio')
                         Route::post('will-be-sent', [OrderController::class, 'undecline'])->name('studio.orders.items.undecline');
                         Route::post('back-on-sale', [OrderController::class, 'putBack'])->name('studio.orders.items.put-back');
                     });
+                });
+            });
+
+        // Requests and quotes (work package 7): what visitors asked for,
+        // from a series or as a commission, and what was agreed. Owners
+        // and administrators only, like orders: a request holds a
+        // person's name and address (D-164, D-181).
+        Route::prefix('requests')
+            ->middleware($needs(StudioPermission::ManageOrders))
+            ->group(function () {
+                Route::get('/', [RequestController::class, 'index'])->name('studio.requests.index');
+
+                Route::prefix('{request}')->whereNumber('request')->group(function () {
+                    Route::get('/', [RequestController::class, 'show'])->name('studio.requests.show');
+                    Route::put('note', [RequestController::class, 'note'])->name('studio.requests.note');
+                    Route::put('quote', [RequestController::class, 'saveDraft'])->name('studio.requests.quote.save');
+                    Route::delete('quote', [RequestController::class, 'discardDraft'])->name('studio.requests.quote.discard');
+                    // Each of these two may ask the payment provider to close a page.
+                    Route::post('quote/send', [RequestController::class, 'send'])->middleware('throttle:quote-send')->name('studio.requests.quote.send');
+                    Route::post('quote/withdraw', [RequestController::class, 'withdraw'])->middleware('throttle:quote-send')->name('studio.requests.quote.withdraw');
+                    Route::post('decline', [RequestController::class, 'decline'])->name('studio.requests.decline');
+                    Route::post('close', [RequestController::class, 'close'])->name('studio.requests.close');
+                    Route::post('reopen', [RequestController::class, 'reopen'])->name('studio.requests.reopen');
                 });
             });
 

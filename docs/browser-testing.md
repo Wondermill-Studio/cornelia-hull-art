@@ -271,6 +271,20 @@ rule below exists because breaking it caused a real failure.
   is tried with `xxx`, an entry of `config/shop.php`'s `notes.refused`.
   The spec writes full-page pictures of its screens at each width to
   `storage/app/browser/screenshots/made-to-order/` (not in git).
+- **Requests and quotes.** `shop-requests.spec.ts`. The shop fixture
+  (`PUT /e2e/fixtures/shop`) turns "Take commission requests" on and off
+  with the shop, since it adds "Commissions" to every page's menu. Each
+  test sends its own request through the real form as a made-up
+  requester (`requester()`), finds it in the studio by her name under
+  `/studio/requests?show=all` (newest first), and reads the invitation
+  from the test instance's mail catcher (`latestEmailTo(…, { containing
+  })`). A request form sent within a few seconds of its page being made
+  is asked to be sent again, as the Contact form is: `sendRequest()`
+  presses again after that refusal and no other. A quote's address is a
+  secret: open it with `openQuote()`, which, like `openSecretLink()`,
+  does not use `page.goto` (the report would name the address). The
+  spec writes full-page pictures of its screens at each width to
+  `storage/app/browser/screenshots/requests/` (not in git).
 - **A visitor in a signed-in test.** A context made with
   `browser.newContext()` in a test that starts signed in inherits that
   session. For a visitor pass
@@ -280,7 +294,9 @@ rule below exists because breaking it caused a real failure.
   asked for. Nothing else is excused.
 - **Going to the payment page.** That is a whole new page, which Inertia
   asks for with the answer 409 (`Inertia::location`); `watchShop()` in
-  `shop-support.ts` lists those three addresses as expected. The page
+  `shop-support.ts` lists those four addresses as expected (the cart's
+  "Check out", the test payment page, "Go to the payment page" on an
+  order, and "Pay for this" on a quote). The page
   being left may still be fetching a small picture, which the browser
   then cancels and `watchForProblems` reports: `checkOut()` and `open()`
   wait for the pictures first (`pictures()`), and a test does the same

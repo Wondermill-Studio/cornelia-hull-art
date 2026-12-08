@@ -62,6 +62,7 @@ test.describe('signed in', () => {
         // The list; one order's page, which needs an order, is checked
         // with the shop on (shop-orders.spec.ts).
         ['Orders', '/studio/orders', 'Orders'],
+        ['Requests', '/studio/requests', 'Requests'],
     ] as const) {
         test(name, async ({ page }) => {
             await page.goto(path);

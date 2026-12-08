@@ -72,7 +72,9 @@ final class OrderHistory
         $people = User::query()->whereKey(array_filter([$order->cancelled_by, $order->attention_resolved_by, $ended?->ended_by]))->pluck('name', 'id');
         $who = fn (?int $id): string => $id === null ? 'Someone' : (string) ($people[$id] ?? 'Someone who is no longer here');
 
-        $add($order->created_at, 'The order was started on the website.');
+        $add($order->created_at, $order->quote_id !== null
+            ? 'The buyer started paying for a quote on the website.'
+            : 'The order was started on the website.');
 
         foreach ($checkouts as $checkout) {
             if ($checkout->state === CheckoutState::Failed) {

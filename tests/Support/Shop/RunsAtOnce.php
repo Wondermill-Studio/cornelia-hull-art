@@ -17,9 +17,10 @@ trait RunsAtOnce
      * Run the given actions in as many processes, all released together.
      *
      * @param  list<array{0: string, 1: array<string, mixed>}>  $jobs
+     * @param  array<string, string>  $environment  What a worker's environment differs in: the cache in the database, as on the site, where the usual array store is each process's own.
      * @return list<array<string, mixed>>
      */
-    protected function atOnce(array $jobs): array
+    protected function atOnce(array $jobs, array $environment = []): array
     {
         $startAt = microtime(true) + 2.0;
         $processes = [];
@@ -33,6 +34,7 @@ trait RunsAtOnce
                     'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array', 'SESSION_DRIVER' => 'array',
                     'SHOP_GATEWAY' => 'fake', 'APP_URL' => 'https://shop.example.test', 'LOG_CHANNEL' => 'null',
                     'PULSE_ENABLED' => 'false', 'TELESCOPE_ENABLED' => 'false', 'NIGHTWATCH_ENABLED' => 'false',
+                    ...$environment,
                 ],
             );
             $process->setTimeout(90);

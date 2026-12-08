@@ -129,8 +129,8 @@ final class AttentionGuide
                 ] : [self::SETTLE_NOW],
             ],
             AttentionReason::QuoteWithdrawn => [
-                'This order was made from a quote, and the buyer paid it at the moment the quote was being withdrawn or replaced, or had just run out.',
-                'The money was taken, so the site marked the order as paid. Nothing else was changed.',
+                'This order was made from a quote, and the buyer paid it at the moment the quote was being withdrawn or replaced, before the site could close the payment page.',
+                'The money was taken, so the site marked the order as paid, on the terms the buyer saw, and the quote shows as paid. Nothing else was changed. (A buyer who finishes paying just after a quote’s date has passed, on a payment page opened before it, is simply a paid order and is not brought here.)',
                 [
                     'Decide whether to make and send the piece on the terms the buyer saw, or to refund the buyer.',
                     'To refund: '.lcfirst(self::DASHBOARD).' Refund it there. This page shows the refund once the provider confirms it.',

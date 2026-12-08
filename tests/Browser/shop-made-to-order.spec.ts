@@ -535,7 +535,7 @@ test.describe('a visitor', () => {
         expect(problems).toEqual([]);
     });
 
-    test('a series she agrees first shows no way to pay, and leads to a message about it', async ({
+    test('a series she agrees first shows no way to pay, and leads to its request form', async ({
         page,
         request,
     }, testInfo) => {
@@ -543,7 +543,6 @@ test.describe('a visitor', () => {
         const project = testInfo.project.name;
         const problems = watchShop(page);
         const title = titleFor(testInfo, 'Portrait Stones');
-        await request.post('/e2e/fixtures/contact');
         const series = await animals(request, title, { direct: false });
 
         await open(page, `/made-to-order/${series.slug}`);
@@ -568,21 +567,22 @@ test.describe('a visitor', () => {
         await shot(page, 'series-by-request', project);
         await loadEverything(page);
         await ask.getByRole('link', { name: 'Ask for one' }).click();
+        // Its own request form, with the style she was looking at
+        // (shop-requests.spec.ts follows a request from there).
         await expect(page).toHaveURL(
-            new RegExp(`/contact\\?series=${series.slug}$`),
+            new RegExp(`/made-to-order/${series.slug}/request\\?style=sheep$`),
         );
         await settle(page);
         await expect(
             page.getByRole('heading', {
-                name: 'Ask about a made-to-order piece',
+                level: 1,
+                name: `Ask for a piece from ${title}`,
             }),
         ).toBeVisible();
         await expect(page.locator('[data-test="asked-series"]')).toContainText(
             title,
         );
-        await expect(
-            page.getByRole('textbox', { name: /^Your message/ }),
-        ).toHaveValue(new RegExp(`made-to-order piece from “${title}”`));
+        await expect(page.getByLabel('Which style')).toHaveValue('sheep');
         await expectNoSidewaysScroll(page);
 
         expect(problems).toEqual([]);

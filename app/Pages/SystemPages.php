@@ -41,6 +41,8 @@ final class SystemPages
     public const PAGES = [
         'about' => 'About',
         'contact' => 'Contact',
+        // Her words above the commission request form (D-172).
+        'commissions' => 'Commissions',
     ];
 
     /** Served as her own page at /about, by the pages' fallback route. */

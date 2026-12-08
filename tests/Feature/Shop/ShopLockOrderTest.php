@@ -187,7 +187,11 @@ class ShopLockOrderTest extends TestCase
         $levels = [];
         Control::pay($this->referenceOf($order));
         app(ApplyPayment::class)->apply('fake', app(FakeGateway::class)->facts($this->referenceOf($order)));
-        $this->assertSame(['SET TRANSACTION ISOLATION LEVEL READ COMMITTED'], $levels, 'Applying a payment is one transaction, at READ COMMITTED.');
+        // The emails that follow a payment are sent in this test's own
+        // process and are counted at READ COMMITTED too (OrderEmails), so
+        // more than one transaction is seen: none at any other level.
+        $this->assertNotSame([], $levels);
+        $this->assertSame(['SET TRANSACTION ISOLATION LEVEL READ COMMITTED'], array_values(array_unique($levels)), 'Applying a payment, and what follows it, runs at READ COMMITTED.');
 
         // On a server where it may not be set, the shop goes on, and says
         // what that means for the shop: not for sign-in and saves.

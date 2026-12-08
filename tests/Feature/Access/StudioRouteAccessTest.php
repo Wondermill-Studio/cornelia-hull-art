@@ -14,6 +14,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Page;
 use App\Models\Photograph;
+use App\Models\PieceRequest;
 use App\Models\Series;
 use App\Models\Shipment;
 use App\Models\Subject;
@@ -129,6 +130,15 @@ class StudioRouteAccessTest extends TestCase
         'studio.inquiries.show' => ['inquiry' => 'inquiry'],
         'studio.inquiries.handled' => ['inquiry' => 'inquiry'],
         'studio.inquiries.waiting' => ['inquiry' => 'handled inquiry'],
+        'studio.requests.show' => ['request' => 'request'],
+        'studio.requests.note' => ['request' => 'request'],
+        'studio.requests.quote.save' => ['request' => 'request'],
+        'studio.requests.quote.discard' => ['request' => 'request'],
+        'studio.requests.quote.send' => ['request' => 'request'],
+        'studio.requests.quote.withdraw' => ['request' => 'request'],
+        'studio.requests.decline' => ['request' => 'request'],
+        'studio.requests.close' => ['request' => 'request'],
+        'studio.requests.reopen' => ['request' => 'request'],
         'studio.orders.show' => ['order' => 'order'],
         'studio.orders.send' => ['order' => 'order'],
         'studio.orders.unsend' => ['order' => 'order', 'shipment' => 'shipment'],
@@ -155,6 +165,9 @@ class StudioRouteAccessTest extends TestCase
      * @var array<string, array<string, mixed>>
      */
     private const PAYLOADS = [
+        'studio.requests.note' => ['note' => 'A note', 'was' => null],
+        'studio.requests.quote.save' => ['title' => 'A heron', 'description' => 'On a stone', 'price' => '100', 'shipping' => '10', 'valid_until' => '2099-01-01'],
+        'studio.requests.decline' => ['message' => 'Not this year'],
         'studio.orders.send' => ['items' => [1], 'tell_buyer' => false],
         'studio.orders.end' => ['reason' => 'No payment page was ever made', 'understood' => true],
         'studio.orders.settle' => ['done' => 'Looked at it with the provider'],
@@ -263,7 +276,10 @@ class StudioRouteAccessTest extends TestCase
             'studio/orders/{order}/cancel', 'studio/orders/{order}/end', 'studio/orders/{order}/check',
             'studio/orders/{order}/settled', 'studio/orders/{order}/note',
             'studio/orders/{order}/items/{item}/will-not-be-sent', 'studio/orders/{order}/items/{item}/will-be-sent',
-            'studio/orders/{order}/items/{item}/back-on-sale'] as $expected) {
+            'studio/orders/{order}/items/{item}/back-on-sale',
+            'studio/requests', 'studio/requests/{request}', 'studio/requests/{request}/note', 'studio/requests/{request}/quote',
+            'studio/requests/{request}/quote/send', 'studio/requests/{request}/quote/withdraw',
+            'studio/requests/{request}/decline', 'studio/requests/{request}/close', 'studio/requests/{request}/reopen'] as $expected) {
             $this->assertContains($expected, $uris);
         }
     }
@@ -553,6 +569,8 @@ class StudioRouteAccessTest extends TestCase
             'order' => Order::factory()->paid()->withBuyer()->create(),
             'order item' => OrderItem::factory()->for($this->recordOf('order', Order::class))->create(),
             'shipment' => Shipment::factory()->for($this->recordOf('order', Order::class))->create(),
+            // Waiting, with a quote written and not sent: every action would do something.
+            'request' => PieceRequest::factory()->create(['draft' => ['title' => 'A heron', 'description' => 'On a stone', 'price_cents' => 10000, 'shipping_cents' => 1000, 'lead_time' => null, 'conditions' => null, 'valid_until' => '2099-01-01']]),
             'artwork' => Artwork::factory()->create(),
             'trashed artwork' => Artwork::factory()->trashed()->create(),
             'artwork photo' => $this->photoWithFiles(Photograph::factory()->ready()->for($this->record('artwork'))),

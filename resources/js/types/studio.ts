@@ -198,6 +198,8 @@ export type OrderLine = {
     total: string;
     /** The buyer's note on something made to order: plain text. */
     note: string | null;
+    /** Paid from a quote: what was agreed, as the quote said it. */
+    agreed: { description: string; conditions: string | null } | null;
     /** Made for the buyer first, then sent. */
     toMake: boolean;
     /** How long making it takes, in her words as they stood at the order. */
@@ -249,6 +251,8 @@ export type OrderDetail = {
         page: string;
     };
     shipments: OrderParcel[];
+    /** Made from a quote: the request it answers. */
+    request: { title: string; url: string } | null;
     history: { at: string; text: string }[];
     note: string;
     attention: {
@@ -265,3 +269,106 @@ export type OrderDetail = {
 
 /** What came of an action on an order, said on its page. */
 export type OrderAnswer = { type: 'success' | 'warning'; message: string };
+
+export type RequestStatusView = {
+    key:
+        | 'new'
+        | 'draft'
+        | 'being_withdrawn'
+        | 'ran_out'
+        | 'withdrawn'
+        | 'quoted'
+        | 'paid'
+        | 'declined'
+        | 'closed';
+    label: string;
+    /** What to do next, in a sentence. */
+    next: string;
+    /** Whether it waits for her. */
+    toDo: boolean;
+};
+
+export type RequestRow = {
+    id: number;
+    kind: 'series' | 'commission';
+    kindLabel: string;
+    /** ISO 8601. */
+    at: string;
+    name: string;
+    what: string;
+    excerpt: string;
+    status: RequestStatusView;
+};
+
+/** The fields of a quote's form, as text. */
+export type QuoteForm = {
+    title: string;
+    description: string;
+    price: string;
+    shipping: string;
+    lead_time: string;
+    conditions: string;
+    /** YYYY-MM-DD. */
+    valid_until: string;
+};
+
+export type SentQuote = {
+    state:
+        | 'sent'
+        | 'being_withdrawn'
+        | 'withdrawn'
+        | 'replaced'
+        | 'expired'
+        | 'paid';
+    stateLabel: string;
+    title: string;
+    kind: string;
+    description: string;
+    leadTime: string | null;
+    conditions: string | null;
+    price: string;
+    shipping: string;
+    total: string;
+    /** The last day it can be paid, in words. */
+    payUntil: string;
+    sent: string;
+    opened: string | null;
+    /** The buyer started paying and has not finished. */
+    paying: boolean;
+    order: { number: string; url: string } | null;
+};
+
+export type RequestDetail = {
+    id: number;
+    kind: 'series' | 'commission';
+    title: string;
+    at: string;
+    status: RequestStatusView;
+    name: string;
+    email: string | null;
+    detailsRemoved: boolean;
+    mailSubject: string;
+    asked: { label: string; value: string }[];
+    series: { title: string; url: string | null; trashed: boolean } | null;
+    /** What the requester wrote: plain text. */
+    message: string | null;
+    note: string | null;
+    declineNote: string | null;
+    /** The quote she is writing and has not sent. */
+    draft: QuoteForm | null;
+    /** What a new quote's form starts with. */
+    suggested: QuoteForm;
+    /** The last quote sent. */
+    quote: SentQuote | null;
+    earlier: { sent: string; total: string; state: string }[];
+    can: {
+        writeQuote: boolean;
+        replaces: boolean;
+        withdraw: boolean;
+        decline: boolean;
+        close: boolean;
+        reopen: boolean;
+    };
+    canBePaid: boolean;
+    history: { at: string; text: string }[];
+};

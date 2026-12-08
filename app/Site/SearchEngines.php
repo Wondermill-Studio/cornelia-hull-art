@@ -4,6 +4,7 @@ namespace App\Site;
 
 use App\Models\Page;
 use App\Support\ReservedPaths;
+use App\Support\SiteSettings;
 use Generator;
 
 /**
@@ -57,6 +58,8 @@ final class SearchEngines
         '/cart',
         '/checkout',
         '/order',
+        '/quote',
+        '/request',
         '/fake-gateway',
     ];
 
@@ -119,6 +122,11 @@ final class SearchEngines
             } elseif (ReservedPaths::couldBePage((string) $page->slug)) {
                 yield self::absolute(PublicPresenter::pageHref((string) $page->slug));
             }
+        }
+
+        // The commission request page, while requests are taken.
+        if (app(SiteSettings::class)->commissionsEnabled()) {
+            yield self::absolute(route('commissions', absolute: false));
         }
 
         $series = $this->catalog->seriesQuery()->whereNotNull('series.slug')->inListOrder()->pluck('series.slug');

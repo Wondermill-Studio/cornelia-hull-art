@@ -51,6 +51,7 @@ class SiteSettingsController extends Controller
                 'shippingPage' => $settings->policyPageId(SettingKey::ShippingPolicyPage),
                 'returnsPage' => $settings->policyPageId(SettingKey::ReturnsPolicyPage),
                 'privacyPage' => $settings->policyPageId(SettingKey::PrivacyPolicyPage),
+                'commissions' => $settings->commissionsEnabled(),
             ],
             // Her pages that are on the site, to choose the policy pages from.
             'policyPages' => PolicyPages::choices()->map(fn (Page $page): array => ['id' => $page->id, 'title' => $page->title])->all(),

@@ -19,6 +19,8 @@ const everything = [
     'Messages',
     // Orders hold buyers' details: owners and administrators only (D-164).
     'Orders',
+    // Requests and quotes hold requesters' details: the same people.
+    'Requests',
     'Site settings',
     'People',
     'Activity',

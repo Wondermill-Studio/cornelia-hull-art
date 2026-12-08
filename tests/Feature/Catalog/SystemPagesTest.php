@@ -20,7 +20,7 @@ class SystemPagesTest extends TestCase
 
     public function test_it_makes_each_page_once_as_an_empty_draft_marked_as_part_of_the_site(): void
     {
-        $this->assertSame(['about', 'contact'], SystemPages::provision());
+        $this->assertSame(['about', 'contact', 'commissions'], SystemPages::provision());
 
         foreach (SystemPages::PAGES as $key => $title) {
             $page = Page::query()->where('slug', $key)->sole();
@@ -29,14 +29,14 @@ class SystemPagesTest extends TestCase
         }
 
         $this->assertSame([], SystemPages::provision(), 'a second run makes nothing');
-        $this->assertSame(2, Page::withTrashed()->count());
+        $this->assertSame(3, Page::withTrashed()->count());
     }
 
     public function test_running_it_again_over_her_edited_published_and_trashed_pages_changes_nothing(): void
     {
         // A page added in code, at an address the application keeps for itself.
         $pages = [...SystemPages::PAGES, 'quote' => 'Asking for a quote'];
-        $this->assertSame(['about', 'contact', 'quote'], SystemPages::provision($pages));
+        $this->assertSame(['about', 'contact', 'commissions', 'quote'], SystemPages::provision($pages));
 
         // She retitles and writes one and puts it on the site; edits another
         // and leaves it a draft; and the third is in the trash.
@@ -56,7 +56,7 @@ class SystemPagesTest extends TestCase
         $this->seed(PageSeeder::class);
 
         $this->assertSame($before, Page::withTrashed()->orderBy('id')->get()->map->getAttributes()->all(), 'not a column of any page changed');
-        $this->assertSame(3, Page::withTrashed()->count(), 'and none was made again, not even for the one in the trash');
+        $this->assertSame(4, Page::withTrashed()->count(), 'and none was made again, not even for the one in the trash');
         $this->assertSame('<p>My own words.</p>', Page::query()->where('slug', 'about')->value('body'));
     }
 

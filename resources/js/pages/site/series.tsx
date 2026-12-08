@@ -18,8 +18,8 @@ import type { PublicLink, PublicPageProps, SeriesDetail } from '@/types';
 type SeriesProps = PublicPageProps & {
     series: SeriesDetail;
     breadcrumbs: PublicLink[];
-    /** The Contact form with this series named, when Contact is on the site. */
-    askHref: string | null;
+    /** The request form of a series Cornelia agrees first, while the shop is on. */
+    requestHref: string | null;
     /** Said once after "Add to cart": what is in the cart now, and the way to it. */
     added?: { message: string; href: string } | null;
 };
@@ -55,7 +55,7 @@ type Refusals = Partial<Record<'cart' | 'quantity' | 'style' | 'note', string>>;
 export default function Series({
     series,
     breadcrumbs,
-    askHref,
+    requestHref,
     added,
 }: SeriesProps) {
     const refused = (useOwnPage().props.errors ?? {}) as Refusals;
@@ -218,49 +218,31 @@ export default function Series({
                         />
                     )}
 
-                    {series.byRequest && (
+                    {series.byRequest && requestHref && (
                         <div
                             data-test="series-by-request"
                             className="flex flex-col items-start gap-4 rounded-tile border border-border bg-card p-4 text-card-foreground sm:p-5"
                         >
                             <p className="text-body">
                                 Cornelia agrees each piece from this series with
-                                you before anything is paid.{' '}
-                                {askHref
-                                    ? 'Tell her what you would like, and she will write back.'
-                                    : ''}
+                                you before anything is paid. Tell her what you
+                                would like, and she will write back with a
+                                quote.
                             </p>
-                            {askHref && (
-                                <Button
-                                    asChild
-                                    size="lg"
-                                    className="text-small tracking-caps uppercase"
-                                >
-                                    <SiteLink href={askHref}>
-                                        Ask for one
-                                    </SiteLink>
-                                </Button>
-                            )}
+                            <Button
+                                asChild
+                                size="lg"
+                                className="text-small tracking-caps uppercase"
+                            >
+                                <SiteLink href={requestHref}>
+                                    Ask for one
+                                </SiteLink>
+                            </Button>
                         </div>
                     )}
 
                     {series.description && (
                         <RichTextContent html={series.description} />
-                    )}
-
-                    {askHref && !series.byRequest && (
-                        <div className="border-t border-border pt-5">
-                            <Button
-                                asChild
-                                variant="outline"
-                                size="lg"
-                                className="text-small tracking-caps uppercase"
-                            >
-                                <SiteLink href={askHref}>
-                                    Ask about this series
-                                </SiteLink>
-                            </Button>
-                        </div>
                     )}
                 </PageMotion>
             </article>

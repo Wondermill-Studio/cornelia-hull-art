@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Order;
 use App\Shop\Checkout\Reconcile;
+use App\Shop\Requests\Quotes;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -16,6 +17,8 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
  * Scheduled each minute; safe to run at any time, any number of times,
  * and at the same moment as itself.
  *
+ * The same run settles quotes (App\Shop\Requests\Quotes::sweep()).
+ *
  * It never gives up what an order holds because the gateway could not be
  * asked: it says so here, and tries again on the next run.
  *
@@ -27,7 +30,7 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 #[Description('Check payments with the payment gateway: apply stored messages, recover and close payment pages')]
 class ReconcilePayments extends Command
 {
-    public function handle(Reconcile $reconcile): int
+    public function handle(Reconcile $reconcile, Quotes $quotes): int
     {
         $number = $this->option('order');
 
@@ -43,6 +46,16 @@ class ReconcilePayments extends Command
             $report = $reconcile->order($order);
         } else {
             $report = $reconcile->run();
+
+            // Quotes (plan section 9): withdrawals that could not be
+            // finished when they were asked for, and quotes past their
+            // date. After the payments, so that a page closed just now
+            // is seen as closed.
+            $swept = $quotes->sweep();
+
+            if (array_sum($swept) > 0) {
+                $this->line(sprintf('Quotes: %d withdrawn, %d still being withdrawn, %d ran out.', $swept['withdrawn'], $swept['waiting'], $swept['ranOut']));
+            }
         }
 
         $this->line($report->summary());

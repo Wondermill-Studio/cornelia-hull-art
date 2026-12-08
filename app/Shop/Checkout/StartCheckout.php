@@ -13,6 +13,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Photograph;
 use App\Models\PrintOption;
+use App\Models\Quote;
 use App\Models\Reservation;
 use App\Payments\CheckoutLine;
 use App\Payments\CheckoutRequest;
@@ -89,6 +90,13 @@ use LogicException;
  * that depends on the isolation level. If the transaction has to give way
  * to another it is run again; if that does not help the visitor is asked
  * to try again, and nothing was written.
+ *
+ * **From a quote** (plan section 9). The submission names its quote, and
+ * the line and the shipping are the quote's own copy, given as they are
+ * (App\Http\Controllers\Shop\QuoteController). Step 2 locks the quote's
+ * row and makes an order only while the quote is open; a quote has one
+ * order that is paid or may still be paid, by the database's own rule
+ * (`orders.live_quote_id`), and a second press finds that order.
  *
  * **One visitor cannot hold the shop** (`shop.holds`). A submission may
  * say which visitor it comes from (CheckoutSubmission::$source: whatever
@@ -301,7 +309,10 @@ final class StartCheckout
             allowedCountry: (string) config('shop.checkout.country'),
             closesAt: CarbonImmutable::parse($checkout->closes_at),
             successUrl: ShopAddresses::order($order),
-            cancelUrl: ShopAddresses::cart(),
+            // An order made from a quote has no cart to go back to: its
+            // own page says where it stands and offers the way back to
+            // paying. (The quote's address is not kept anywhere.)
+            cancelUrl: $order->quote_id !== null ? ShopAddresses::order($order) : ShopAddresses::cart(),
             tax: $this->gateways->taxStrategy(),
             customerEmail: $order->email,
         );
@@ -382,11 +393,25 @@ final class StartCheckout
         $sizes = $sizeIds === [] ? new Collection : PrintOption::query()
             ->whereKey($sizeIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
-        // The same form, a moment ago, while this one waited for the locks.
-        $existing = Order::query()->where('submission_key', $submission->key)->first();
+        // The quote, for an order made from one: locked last, as
+        // everywhere (App\Shop\ShopTransaction), and read under its lock.
+        // Withdrawing, replacing and running out all change it under
+        // that lock (App\Shop\Requests\Quotes), so a quote that is not
+        // open now makes no order, and one that is open cannot stop
+        // being so before this order is committed.
+        $quote = $submission->quoteId === null ? null
+            : Quote::query()->whereKey($submission->quoteId)->lockForUpdate()->first();
+
+        // The same form, a moment ago, while this one waited for the
+        // locks; or another form for the same quote.
+        $existing = Order::query()->where('submission_key', $submission->key)->first() ?? $this->orderOfQuote($submission);
 
         if ($existing !== null) {
             return $existing;
+        }
+
+        if ($submission->quoteId !== null && ($quote === null || ! $quote->isOpen())) {
+            return [new LineChange(ChangeKind::QuoteClosed)];
         }
 
         $changes = [];
@@ -406,7 +431,9 @@ final class StartCheckout
             }
         }
 
-        $shipping = $this->settings->shippingFlatCents();
+        // A quote's shipping was agreed with it; anything else is sent at
+        // the site's flat rate as it stands now.
+        $shipping = $submission->shippingCents ?? $this->settings->shippingFlatCents();
 
         if ($submission->shownShippingCents !== null && $submission->shownShippingCents !== $shipping) {
             $changes[] = new LineChange(ChangeKind::ShippingChanged, wasCents: $submission->shownShippingCents, nowCents: $shipping);

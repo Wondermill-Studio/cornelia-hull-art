@@ -3,6 +3,7 @@
 namespace App\Shop;
 
 use App\Models\Order;
+use App\Models\PieceRequest;
 
 /**
  * The addresses the shop gives to the payment gateway: where a buyer comes
@@ -25,10 +26,29 @@ final class ShopAddresses
 
     public const CART_PATH = 'cart';
 
+    public const REQUEST_PATH = 'request';
+
+    public const QUOTE_PATH = 'quote';
+
     /** The buyer's own page for her order, which cannot be guessed. */
     public static function order(Order $order): string
     {
         return self::root().'/'.self::ORDER_PATH.'/'.$order->public_token;
+    }
+
+    /** The requester's own page for her request, which cannot be guessed. */
+    public static function request(PieceRequest $request): string
+    {
+        return self::root().'/'.self::REQUEST_PATH.'/'.$request->public_token;
+    }
+
+    /**
+     * A quote's invitation to pay. The token is not kept anywhere: this
+     * can only be written when the quote is, for its email.
+     */
+    public static function quote(string $token): string
+    {
+        return self::root().'/'.self::QUOTE_PATH.'/'.$token;
     }
 
     public static function cart(): string

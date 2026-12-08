@@ -262,12 +262,15 @@ final class BrowserFixturesController
      * settings would store them. The shop changes every public page (the
      * cart link, the prices), so the tests of the shop run after all the
      * others (playwright.config.ts) and turn it off when they are done.
+     * "Take commission requests" goes on and off with it: it adds
+     * "Commissions" to every page's menu.
      */
     public function setShop(Request $request): JsonResponse
     {
         app(SiteSettings::class)->setMany([
             SettingKey::ShopEnabled->value => $request->boolean('enabled'),
             SettingKey::ShippingFlatCents->value => max(0, $request->integer('shipping', 1500)),
+            SettingKey::CommissionsEnabled->value => $request->boolean('enabled'),
         ]);
 
         return new JsonResponse(['enabled' => (new SiteSettings)->shopEnabled(), 'shipping' => (new SiteSettings)->shippingFlatCents()]);

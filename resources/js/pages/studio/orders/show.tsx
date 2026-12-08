@@ -298,6 +298,18 @@ export default function OrderShow({ order, limits }: Props) {
                     >
                         {order.payment} {order.sending}
                     </p>
+                    {order.request && (
+                        <p className="text-base">
+                            This order pays for a quote you sent.{' '}
+                            <Link
+                                href={order.request.url}
+                                data-test="order-request"
+                                className={linkClass}
+                            >
+                                Open the request: {order.request.title}
+                            </Link>
+                        </p>
+                    )}
 
                     {answer && (
                         <p
@@ -463,6 +475,23 @@ export default function OrderShow({ order, limits }: Props) {
                                         >
                                             The buyer’s note: {line.note}
                                         </p>
+                                    )}
+                                    {line.agreed && (
+                                        <div
+                                            data-test="order-line-agreed"
+                                            className="grid gap-1 text-base wrap-anywhere whitespace-pre-line"
+                                        >
+                                            <p>
+                                                What you agreed to make:{' '}
+                                                {line.agreed.description}
+                                            </p>
+                                            {line.agreed.conditions && (
+                                                <p>
+                                                    Your notes to the buyer:{' '}
+                                                    {line.agreed.conditions}
+                                                </p>
+                                            )}
+                                        </div>
                                     )}
                                     {line.leadTime && (
                                         <p className="text-base wrap-anywhere text-muted-foreground">

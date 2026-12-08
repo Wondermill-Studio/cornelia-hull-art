@@ -237,20 +237,18 @@ class MadeToOrderTest extends TestCase
         $this->assertArrayNotHasKey('cart', $page['series']);
         $this->assertSame('From $120', $page['series']['price']);
         $this->assertArrayNotHasKey('price', $page['series']['styles'][0]);
-        $this->assertNull($page['askHref'], 'Contact is not on the site yet');
+        // "Ask for one" leads to the series' own request form (RequestFormsTest).
+        $this->assertSame('/made-to-order/'.$series->slug.'/request', $page['requestHref']);
+        $this->assertSame('/made-to-order/'.$series->slug.'/request?style=small-stone', $this->seriesPage($series, 'small-stone')['requestHref']);
 
         $this->addFromSeries($series, 'small-stone')->assertSessionHasErrors('cart');
         $this->assertSame([], $this->cartPage()['lines']);
 
-        // With Contact on the site, "Ask for one" leads to its form with the series named.
+        // The Contact form no longer takes a series (D-192 is over): the address is plain Contact.
         Page::query()->where('slug', 'contact')->firstOrFail()->publish();
-        $this->assertSame('/contact?series='.$series->slug, $this->seriesPage($series)['askHref']);
-
         $contact = $this->get('/contact?series='.$series->slug)->assertOk()->viewData('page')['props'];
-        $this->assertSame('Pet Portraits', $contact['about']['title']);
-        $this->assertSame('/made-to-order/'.$series->slug, $contact['about']['href']);
-        $this->assertStringContainsString('“Pet Portraits”', $contact['about']['message']);
-        $this->assertNull($this->get('/contact?series=never-was')->assertOk()->viewData('page')['props']['about']);
+        $this->assertArrayNotHasKey('about', $contact);
+        $this->assertStringNotContainsString('Pet Portraits', (string) json_encode($contact));
 
         // Without a price she gave, none is shown.
         $series->forceFill(['base_price_cents' => null])->save();

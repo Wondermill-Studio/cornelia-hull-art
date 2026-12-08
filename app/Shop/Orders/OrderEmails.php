@@ -8,10 +8,10 @@ use App\Models\OrderEmail;
 use App\Security\Allowance;
 use App\Security\MailOnlyTo;
 use App\Support\ActivityRecorder;
+use App\Support\ReadCommittedTransaction;
 use App\Support\SiteSettings;
 use Illuminate\Notifications\Notification as Email;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
@@ -142,7 +142,11 @@ final class OrderEmails
      */
     private function once(Order $order, string $kind, string $recipient, string $marker, callable $send): ?string
     {
-        return DB::transaction(function () use ($order, $kind, $recipient, $marker, $send): ?string {
+        // At READ COMMITTED, as App\Shop\Requests\RequestEmails::once()
+        // does and for its reason: the day's count is kept in the database
+        // too, and at the default level a count committed by another
+        // request in between fails this one (1020).
+        return ReadCommittedTransaction::run(function () use ($order, $kind, $recipient, $marker, $send): ?string {
             // INSERT IGNORE: whoever comes second waits here for the first
             // to finish, then finds the marker taken.
             $first = OrderEmail::query()->insertOrIgnore([

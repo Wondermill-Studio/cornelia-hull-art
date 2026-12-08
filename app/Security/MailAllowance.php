@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Cache;
  * | Signing in with a code is paused        | the password, then wrong codes   | SIGN_IN_NOTICES_PER_DAY      |
  * | A trusted device is no longer trusted   | wrong passwords from her device  | SIGN_IN_NOTICES_PER_DAY      |
  * | A new message from the Contact form     | a visitor sending the form       | (for the site) inquiryNoticesPerDay() |
+ * | A new request (series or commission)    | a visitor sending a request form | the same count as the line above      |
+ * | "Your request has arrived"              | the same, to the address typed   | (for the site) requestAcknowledgementsPerDay() |
  *
  * Each also takes one from the site's daily allowance for such emails
  * (config site.mail.outsider_daily_limit). Every other email (invitations,
@@ -52,6 +54,8 @@ final class MailAllowance
     public const DEFAULT_INQUIRY_NOTICES_PER_DAY = 20;
 
     private const INQUIRY_KEY = 'mail:inquiry-notices:site';
+
+    private const ACKNOWLEDGEMENT_KEY = 'mail:request-acknowledgements:site';
 
     private const SITE_KEY = 'mail:site';
 
@@ -139,6 +143,48 @@ final class MailAllowance
 
         if (Allowance::take(self::SITE_KEY, self::WINDOW_SECONDS) > self::outsiderLimit()) {
             Allowance::giveBack(self::INQUIRY_KEY);
+            self::noteSiteHeld();
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** How many "your request has arrived" emails go to requesters in a day. */
+    public static function requestAcknowledgementsPerDay(): int
+    {
+        return max(0, (int) config('shop.requests.acknowledgements_per_day', 20));
+    }
+
+    /**
+     * Whether a visitor who sent a request (for a piece from a series, or
+     * a commission) may be emailed that it arrived: an email a stranger
+     * causes, to an address she typed, which need not be hers. Takes one
+     * from the day's allowance for these, then one from the site's;
+     * answers false, and notes it once, when either is used up. The
+     * request is stored and listed either way, and the page she is shown
+     * says the same.
+     */
+    public static function forRequestAcknowledgement(): bool
+    {
+        $perDay = self::requestAcknowledgementsPerDay();
+
+        if (Allowance::take(self::ACKNOWLEDGEMENT_KEY, self::WINDOW_SECONDS) > $perDay) {
+            if (Cache::add('mail-held-noted:'.self::ACKNOWLEDGEMENT_KEY, true, max(1, Allowance::secondsLeft(self::ACKNOWLEDGEMENT_KEY)))) {
+                ActivityRecorder::record(
+                    ActivityAction::EmailsHeldBack,
+                    null,
+                    sprintf('No more emails telling visitors that their request arrived for a day (%d a day). New requests are still listed in the studio', $perDay),
+                    null,
+                );
+            }
+
+            return false;
+        }
+
+        if (Allowance::take(self::SITE_KEY, self::WINDOW_SECONDS) > self::outsiderLimit()) {
+            Allowance::giveBack(self::ACKNOWLEDGEMENT_KEY);
             self::noteSiteHeld();
 
             return false;

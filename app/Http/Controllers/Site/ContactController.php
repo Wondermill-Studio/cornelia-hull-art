@@ -28,10 +28,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * the piece the message is about. Only a public piece is shown or
  * attached; any other address answers exactly as /contact does without
  * one.
- *
- * `?series={address}` (from a made-to-order series' page) starts the
- * message with a sentence naming that series, which the visitor may
- * change; nothing else is attached. Only a public series is named.
  */
 final class ContactController extends Controller
 {
@@ -50,10 +46,6 @@ final class ContactController extends Controller
         $piece = self::pieceAddress($request->query('piece'));
         $asked = $piece !== null ? $catalog->piece($piece) : null;
         $card = $asked !== null ? $presenter->card($asked) : null;
-        // From a made-to-order series' page: the series is named in the
-        // message she starts with, which she may change. Only a public
-        // series is ever named.
-        $series = $card === null && ($address = self::pieceAddress($request->query('series'))) !== null ? $catalog->series($address) : null;
 
         return $page->render('site/contact', $stored->title, $stored->meta_description ?? $stored->intro ?? $stored->body, [
             'page' => $presenter->page($stored)->toArray(),
@@ -74,11 +66,6 @@ final class ContactController extends Controller
                 'title' => $card->title,
                 'href' => $card->href,
                 'image' => $card->image->decorative()->toArray(),
-            ] : null,
-            'about' => $series !== null ? [
-                'title' => $series->title,
-                'href' => PublicPresenter::seriesHref((string) $series->slug),
-                'message' => 'I would like to ask about a made-to-order piece from “'.$series->title.'”.'."\n\n",
             ] : null,
         ], canonical: route('contact', absolute: false));
     }

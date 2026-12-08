@@ -230,4 +230,44 @@ return [
 
     'serialization' => 'json',
 
+    /*
+    |--------------------------------------------------------------------------
+    | One Request At A Time Per Session
+    |--------------------------------------------------------------------------
+    |
+    | A session is read when a request starts and written whole when it ends.
+    | Two requests of one browser at once (two tabs, an autosave, the
+    | studio's session check) would each write what they read, and the later
+    | write would wipe out the earlier one's changes: a validation error, a
+    | message, a sign-in step. So every request with a session waits for the
+    | one before it to finish, holding a lock in the cache store
+    | (CACHE_STORE; the database in development and on the browser-testing
+    | instance, the array store in PHP tests). The store must support
+    | atomic locks.
+    |
+    | A request waits at most block_wait_seconds (10) for its turn; one that
+    | cannot get it in time is answered "try again"
+    | (App\Http\Middleware\StartSession), never half done.
+    |
+    | The lock lasts block_lock_seconds (30) and is let go as soon as the
+    | request ends. If a request were still running when it expired, the next
+    | one would start alongside it, and the protection would be gone. Emails
+    | are sent during the request, so the slowest request is one that waits
+    | on the mail server: each step of talking to it may take up to
+    | mail.mailers.smtp.timeout (MAIL_TIMEOUT, 5 seconds; config/mail.php).
+    | 30 seconds covers that with room to spare. Outside local development
+    | and the PHP tests the application does not start unless the lock
+    | outlasts both the wait and the mail timeout by a margin
+    | (App\Support\SecurityConfiguration).
+    |
+    */
+
+    'block' => env('SESSION_BLOCK', true),
+
+    'block_store' => env('SESSION_BLOCK_STORE'),
+
+    'block_lock_seconds' => (int) env('SESSION_BLOCK_LOCK_SECONDS', 30),
+
+    'block_wait_seconds' => 10,
+
 ];

@@ -1,0 +1,343 @@
+<?php
+
+namespace App\Testing;
+
+use App\Enums\ActivityAction;
+use App\Enums\ListingStatus;
+use App\Enums\PageStatus;
+use App\Enums\UserRole;
+use App\Models\Artwork;
+use App\Models\Category;
+use App\Models\Page;
+use App\Models\Photograph;
+use App\Models\TrustedDevice;
+use App\Models\User;
+use App\Photos\PhotoPublisher;
+use App\Security\SetUpLinks;
+use App\Security\TrustedDevices;
+use App\Support\ActivityRecorder;
+use App\Support\StudioRoles;
+use Database\Seeders\BrowserTestingSeeder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Fortify;
+use Laravel\Fortify\RecoveryCode;
+
+/**
+ * Lets a browser test make the records it needs under names of its own, and
+ * read what is stored, in the isolated browser-testing instance and nowhere
+ * else (docs/browser-testing.md: "each test creates what it needs").
+ *
+ * The routes exist only when the application is that instance
+ * (BrowserTestingServiceProvider, after BrowserTestingInstance has checked
+ * that its databases and storage are its own). All but two carry no
+ * session, so they sign no one in and change nothing about anyone's
+ * account; copySession() works only on a session already signed in, and
+ * holdSession() only reads and writes back the caller's own.
+ */
+final class BrowserFixturesController
+{
+    public static function routes(): void
+    {
+        Route::prefix('e2e/fixtures')->group(function () {
+            Route::post('pages', [self::class, 'createPage']);
+            Route::get('pages/{id}', [self::class, 'showPage'])->whereNumber('id');
+            Route::patch('pages/{id}', [self::class, 'changePage'])->whereNumber('id');
+            Route::post('artwork', [self::class, 'createArtwork']);
+            Route::get('artwork/{id}', [self::class, 'showArtwork'])->whereNumber('id');
+            Route::delete('settings', [self::class, 'resetSettings']);
+            Route::post('activity', [self::class, 'addActivity']);
+            Route::post('people', [self::class, 'createPerson']);
+            Route::get('people/{id}/trusted-devices', [self::class, 'trustedDevices'])->whereNumber('id');
+            // The one fixture route with a session (and so with its CSRF
+            // check): it works on the caller's own session.
+            Route::post('session/copy', [self::class, 'copySession'])->middleware('web');
+            // A slow request in the caller's own session, for the test of
+            // two requests at once (session-turns.spec.ts).
+            Route::get('session/hold', [self::class, 'holdSession'])->middleware('web');
+        });
+    }
+
+    /**
+     * Gives the browser that asks a copy of its own signed-in session under a
+     * new id, and leaves the original as it was.
+     *
+     * global-setup.ts signs in once per fixture account through the real
+     * form, and every test starts from that saved session. Tests run in
+     * parallel, and Laravel writes a session whole at the end of each
+     * request, so two tests in one session lose each other's flashed data:
+     * a validation error flashed for one test was read, or overwritten, by
+     * another test's request, and the page took the save as a success
+     * (site-settings.spec.ts). With a copy each, no test shares a session.
+     *
+     * Signs no one in: without a signed-in session it refuses, so it only
+     * copies a sign-in the caller already has, and needs the session's own
+     * CSRF token like any other form.
+     */
+    public function copySession(Request $request): Response
+    {
+        abort_unless(Auth::guard('web')->check(), 403);
+
+        // A new id for the same data, without destroying the original; it
+        // is saved under the new id when this request ends.
+        $request->session()->migrate(false);
+
+        return response()->noContent();
+    }
+
+    /**
+     * Takes up to three seconds in the caller's session, then answers: what
+     * any slow request does, such as another tab's page or the editor's
+     * autosave on a slow connection. A browser test starts it, sends a form
+     * in the same session while it runs, and sees whether the form's answer
+     * survives it. Changes nothing in the session itself.
+     */
+    public function holdSession(Request $request): JsonResponse
+    {
+        usleep(1000 * min(3000, max(0, $request->integer('ms'))));
+
+        return response()->json(['held' => true]);
+    }
+
+    /** What a page put on the site through a fixture says, unless told otherwise. */
+    public const PUBLISHED_BODY = '<p>Words on the page.</p>';
+
+    /**
+     * A page with the given title, introduction and main text, on the site
+     * if asked. A page on the site gets a main text if none is given, as it
+     * could not have been put there without one.
+     */
+    public function createPage(Request $request): JsonResponse
+    {
+        $publish = $request->input('status') === PageStatus::Published->value;
+
+        $page = Page::query()->create([
+            'title' => $request->string('title', 'Browser test page')->toString(),
+            'intro' => $request->input('intro'),
+            'body' => $request->input('body', $publish ? self::PUBLISHED_BODY : null),
+            'meta_description' => $request->input('meta_description'),
+        ]);
+
+        if ($publish) {
+            $page->publish();
+        }
+
+        return $this->row($page->id, 201);
+    }
+
+    /**
+     * The page's row exactly as stored, to compare before and after.
+     */
+    public function showPage(int $id): JsonResponse
+    {
+        return $this->row($id);
+    }
+
+    /**
+     * Changes a page as someone else would, somewhere else.
+     */
+    public function changePage(Request $request, int $id): JsonResponse
+    {
+        $page = Page::query()->findOrFail($id);
+        $page->fill($request->only(['title', 'intro', 'body', 'meta_description']))->save();
+
+        return $this->row($id);
+    }
+
+    /**
+     * A piece with the given title, in the first collection, as a draft or
+     * on the site. One made on the site has no photographs: Artwork::publish()
+     * does not ask, and a test adds them through the editor.
+     */
+    public function createArtwork(Request $request): JsonResponse
+    {
+        $artwork = Artwork::query()->create([
+            'title' => $request->string('title', 'Browser test piece')->toString(),
+            'category_id' => Category::query()->orderBy('sort_order')->orderBy('id')->value('id'),
+        ]);
+
+        if ($request->input('status') === ListingStatus::Published->value) {
+            $artwork->publish();
+        }
+
+        return $this->showArtwork($artwork->id, 201);
+    }
+
+    /**
+     * The piece's row as stored (without the private note), its
+     * photographs, removed ones included, each with the address its small
+     * size has, or would have, on the public site, and its prints.
+     */
+    public function showArtwork(int $id, int $status = 200): JsonResponse
+    {
+        $row = DB::table('artworks')->where('id', $id)->first();
+
+        abort_if($row === null, 404);
+
+        $photos = $this->photosOf('artwork_id', $id);
+
+        return new JsonResponse([
+            ...collect((array) $row)->except('private_note')->all(),
+            'photos' => $photos,
+            'prints' => DB::table('print_options')->where('artwork_id', $id)->orderBy('sort_order')
+                ->get(['id', 'label', 'price_cents', 'stock', 'sort_order'])->all(),
+        ], $status);
+    }
+
+    /**
+     * Puts every site setting back to what it is before anyone has saved
+     * one: the registry's default theme, the theme's own headline, no words
+     * and no contact email. A test that saves settings (they are shared by
+     * every test, so only one at a time; see tests/Browser/settings-lock.ts)
+     * calls this when it is done.
+     */
+    public function resetSettings(): Response
+    {
+        DB::table('settings')->delete();
+
+        return response()->noContent();
+    }
+
+    /**
+     * Writes lines in the activity log as the system (no person), so a test
+     * can have more than a page of them.
+     */
+    public function addActivity(Request $request): JsonResponse
+    {
+        $count = min(max($request->integer('count', 1), 1), 100);
+        $summary = $request->string('summary', 'Browser test entry')->toString();
+
+        foreach (range(1, $count) as $number) {
+            ActivityRecorder::record(ActivityAction::Created, null, "{$summary} {$number}", actor: null);
+        }
+
+        return new JsonResponse(['added' => $count], 201);
+    }
+
+    /**
+     * A person of their own for a test that signs in, out and in again, so
+     * it neither shares the fixture accounts' limit of five sign-ins a
+     * minute nor reuses their codes. With an authenticator app unless
+     * `twoFactor` is false (then the studio holds them on the set-up
+     * screen), and disabled if `disabled` is true (to be refused). Returns the test-only password's account, its app key and
+     * recovery codes: this instance's throw-away values, like the password.
+     *
+     * A person without an app also gets a set-up link (setUpUrl), made by the
+     * real App\Security\SetUpLinks, as an owner's reset would email it: the
+     * password alone does not sign such an account in (security review
+     * finding M-5), so a test opens the link first. It is returned here
+     * instead of emailed, like the app key.
+     */
+    public function createPerson(Request $request): JsonResponse
+    {
+        $request->validate([
+            'role' => ['sometimes', Rule::enum(UserRole::class)],
+            'twoFactor' => ['sometimes', 'boolean'],
+            'disabled' => ['sometimes', 'boolean'],
+            'trustedDevices' => ['sometimes', 'array', 'max:20'],
+            'trustedDevices.*' => ['string', 'max:100'],
+        ]);
+
+        StudioRoles::ensure();
+
+        $fixtures = json_decode((string) file_get_contents(base_path(BrowserTestingSeeder::ACCOUNTS_FILE)), true);
+        $password = is_array($fixtures) && is_string($fixtures['password'] ?? null) ? $fixtures['password'] : '';
+        abort_if($password === '', 500, 'The fixture password could not be read.');
+
+        $secret = $request->boolean('twoFactor', true)
+            ? app(TwoFactorAuthenticationProvider::class)->generateSecretKey()
+            : null;
+        $codes = $secret === null ? [] : Collection::times(8, fn () => RecoveryCode::generate())->all();
+
+        $person = new User;
+        $person->forceFill([
+            'name' => $request->string('name', 'Browser Person')->toString(),
+            'email' => 'person-'.Str::lower(Str::random(12)).'@studio.e2e.test',
+            'password' => Hash::make($password),
+            'email_verified_at' => now(),
+            'two_factor_secret' => $secret === null ? null : Fortify::currentEncrypter()->encrypt($secret),
+            'two_factor_recovery_codes' => $secret === null ? null : Fortify::currentEncrypter()->encrypt((string) json_encode($codes)),
+            'two_factor_confirmed_at' => $secret === null ? null : now(),
+            'disabled_at' => $request->boolean('disabled') ? now() : null,
+        ])->save();
+        $person->syncRoles([$request->enum('role', UserRole::class, UserRole::Editor)->value]);
+
+        // Devices trusted elsewhere, to fill the list. Their tokens are
+        // made and thrown away here: no browser holds them.
+        foreach ((array) $request->input('trustedDevices', []) as $index => $label) {
+            TrustedDevice::query()->create([
+                'user_id' => $person->id,
+                'token_hash' => TrustedDevices::hash(TrustedDevices::newToken()),
+                'label' => (string) $label,
+                'ip_address' => '192.0.2.'.($index + 1),
+                'last_used_at' => $index % 2 === 0 ? now()->subDays($index + 1) : null,
+                'expires_at' => now()->addDays(TrustedDevices::DAYS - $index),
+            ]);
+        }
+
+        return new JsonResponse([
+            'id' => $person->id,
+            'name' => $person->name,
+            'email' => $person->email,
+            'totpSecret' => $secret,
+            'recoveryCodes' => $codes,
+            'setUpUrl' => $secret === null ? SetUpLinks::issue($person) : null,
+        ], 201);
+    }
+
+    /**
+     * A person's trusted devices as stored: no token, only what the row
+     * holds, so a test can check that revoking removed them.
+     */
+    public function trustedDevices(int $id): JsonResponse
+    {
+        return new JsonResponse(
+            DB::table('trusted_devices')->where('user_id', $id)->orderBy('id')
+                ->get(['id', 'label', 'last_used_at', 'expires_at'])
+                ->all(),
+        );
+    }
+
+    /**
+     * The page's row as stored, and its pictures, removed ones included,
+     * each with the address its small size has, or would have, on the
+     * public site.
+     */
+    private function row(int $id, int $status = 200): JsonResponse
+    {
+        $row = DB::table('pages')->where('id', $id)->first();
+
+        abort_if($row === null, 404);
+
+        return new JsonResponse([...(array) $row, 'photos' => $this->photosOf('page_id', $id)], $status);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function photosOf(string $column, int $id): array
+    {
+        $publisher = app(PhotoPublisher::class);
+
+        return array_values(Photograph::withTrashed()->where($column, $id)->orderBy('position')->orderBy('id')->get()
+            ->map(fn (Photograph $photo) => [
+                'id' => $photo->id,
+                'state' => $photo->state->value,
+                'position' => $photo->position,
+                'label' => $photo->label,
+                'alt_text' => $photo->alt_text,
+                'sizes_state' => $photo->sizes_state->value,
+                'removed' => $photo->trashed(),
+                'public_thumbnail' => $publisher->disk()->url($publisher->publicPath($photo->public_token, 'thumbnail')),
+            ])->all());
+    }
+}

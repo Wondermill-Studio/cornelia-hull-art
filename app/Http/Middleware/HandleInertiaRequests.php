@@ -2,6 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\StudioPermission;
+use App\Enums\UserRole;
+use App\Models\User;
+use App\Security\MailOnlyTo;
 use App\Support\Themes;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -46,11 +50,56 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'auth' => [
-                'user' => $request->user(),
-            ],
+            'auth' => $this->auth($request),
             'theme' => fn (): array => (ApplySiteTheme::themeOf($request) ?? app(Themes::class)->forRequest($request))->toInertia(),
-            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'mailToListedOnly' => fn (): bool => $this->tellsOfMailList($request),
+        ];
+    }
+
+    /**
+     * Whether the studio's frame says that this site only sends email to
+     * listed addresses (App\Security\MailOnlyTo, for a private staging
+     * site): only with a list, and only to an owner or administrator, who
+     * are the ones who invite people. Who is on the list is never shared.
+     * Always shared, true or false: shared values outlive a request where
+     * the application does (tests, a long-running server), so one left out
+     * would keep the last person's answer.
+     */
+    private function tellsOfMailList(Request $request): bool
+    {
+        $user = $request->user();
+
+        return $user instanceof User
+            && ! $user->isDisabled()
+            && in_array($user->studioRole(), [UserRole::Owner, UserRole::Administrator], true)
+            && app(MailOnlyTo::class)->isOn();
+    }
+
+    /**
+     * The signed-in person, their role and what they may do, for the menu to
+     * reflect. The server enforces every permission itself; these only decide
+     * what is shown.
+     *
+     * @return array{user: User|null, role: string|null, roleLabel: string|null, permissions: array<string, bool>}
+     */
+    private function auth(Request $request): array
+    {
+        $user = $request->user();
+        $user = $user instanceof User ? $user : null;
+
+        $permissions = [];
+
+        foreach (StudioPermission::cases() as $permission) {
+            $permissions[$permission->key()] = $user?->holds($permission) ?? false;
+        }
+
+        $role = $user?->isDisabled() ? null : $user?->studioRole();
+
+        return [
+            'user' => $user,
+            'role' => $role?->value,
+            'roleLabel' => $role?->label(),
+            'permissions' => $permissions,
         ];
     }
 }

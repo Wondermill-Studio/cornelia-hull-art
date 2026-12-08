@@ -1,0 +1,325 @@
+# Your studio: a short guide
+
+The studio is the private part of your site. It is where you add your
+pieces, change the words on your pages and choose how the site looks.
+Visitors never see it.
+
+Two things to know before you start:
+
+- **You cannot lose anything here.** Nothing in the studio deletes a piece
+  or a photograph. Whatever you remove waits somewhere you can get it back
+  from.
+- **The pictures in this guide are samples.** They show a made-up person,
+  "Ada", and made-up pieces with drawn pictures in place of photographs.
+  Your studio will show your name and your own work.
+
+The words in **bold** are the words you will see on the screen.
+
+1. [Signing in](#1-signing-in)
+2. [The studio home](#2-the-studio-home)
+3. [Adding a piece](#3-adding-a-piece)
+4. [When your changes are saved](#4-when-your-changes-are-saved)
+5. [Putting a piece on the site, and taking it off](#5-putting-a-piece-on-the-site-and-taking-it-off)
+6. [Changing the photographs](#6-changing-the-photographs)
+7. [Removing things, and getting them back](#7-removing-things-and-getting-them-back)
+8. [Prints](#8-prints)
+9. [Your About page](#9-your-about-page)
+10. [The look of your site](#10-the-look-of-your-site)
+11. [What the save messages mean](#11-what-the-save-messages-mean)
+12. [Who to ask](#12-who-to-ask)
+
+## 1. Signing in
+
+Open the studio's address in your browser. The person who looks after the
+site gave it to you; it is worth keeping as a bookmark.
+
+![The sign-in page, with "Sign in with a passkey" at the top](images/sign-in.png)
+
+1. Press **Sign in with a passkey**.
+2. Your computer asks you to confirm it is you, with your fingerprint,
+   your face or its PIN. That small window belongs to your computer, not
+   to the studio. While it waits, the button says **Waiting for your
+   passkey…**
+3. You arrive at the studio home.
+
+**If the passkey does not work**
+
+- If you see "The passkey was not used", the small window was probably
+  closed or waited too long. Press **Sign in with a passkey** again.
+- A passkey lives on the computer where it was made. On a different
+  computer or phone there is none yet, and the passkey button cannot let
+  you in there.
+- If you also set up an authenticator app on your phone, you can type your
+  **Email address** and **Password**, press **Sign in**, and then type the
+  6-digit code the app shows.
+- If none of that gets you in, tell the person who looks after the site.
+  They can send you an email with a link for setting up how you sign in
+  afresh. Nothing in your studio is affected.
+
+If you leave the studio alone for a couple of hours it asks you to sign in
+again. That is normal, and nothing you typed is lost.
+
+## 2. The studio home
+
+![The studio home](images/home.png)
+
+- **Needs your attention** lists the pieces you have started and not yet
+  put on the site. Press one to carry on with it.
+- **What would you like to do?** has the three things you will do most:
+  **Add a piece**, **Edit my About page** and **Find a piece**.
+- The menu on the left is always there: **Home**, **Artwork** (all your
+  pieces), **Pages** (About and Contact), **Site settings**, **People**
+  and **Activity**. Below it are **My account**, **View the site** and
+  **Sign out**.
+
+On a phone the menu is folded away. Press **Menu** at the top to open it.
+
+<img src="images/phone-home.png" alt="The studio home on a phone" width="260"> <img src="images/phone-menu.png" alt="The menu, opened on a phone" width="260">
+
+## 3. Adding a piece
+
+Press **Add a piece** on the home page. The studio takes you through five
+steps: **Photos**, **What it is**, **Details**, **Selling**, and **Check
+and finish**. You can go back to an earlier step at any time by pressing
+its name at the top.
+
+![The first step of adding a piece](images/add-start.png)
+
+**Photos come first.** Press **Choose photos** and pick the photographs of
+the piece. You can pick several at once. Each one is sent to the studio
+(you see **Sending…**, then **Preparing…** for a moment) and then appears
+in a box of its own:
+
+![One photo with its label and description](images/add-photo.png)
+
+- The first photo is marked **Cover**. It is the one visitors see first.
+- **Label** says which view this is: Front, Reverse, Detail. You can leave
+  it empty.
+- **What the photo shows** is one sentence describing the photo in words.
+  Some visitors cannot see pictures, and their computer reads this
+  sentence aloud to them instead. Describe what is there, as you would to
+  a friend on the telephone: "The front of the stone: a fox asleep in long
+  grass." A piece cannot go on the site until each photo has one.
+
+Photographs are always shown whole. The studio never cuts the edges off a
+picture.
+
+**Then the words.** Press **Next** at the bottom to move on:
+
+- **What it is**: its **Title**, which **Collection** it belongs to, its
+  **Subjects**, and **A sentence about it**.
+- **Details**: **Year**, **Size**, **Made with**, **Painted on**, and a
+  longer **Description** if you want to tell its story. Leave empty
+  whatever you do not know; empty things are simply not shown.
+- **Selling**: under **For sale?** choose **Not for sale**, **Available**
+  or **Sold**. An **Available** piece needs a **Price**.
+
+**Check and finish** shows the piece as visitors will read it. Under
+**Before it can go on the site** the studio lists anything still missing;
+press a line and it takes you to the place.
+
+![The last step, Check and finish](images/add-check.png)
+
+- **Put on the site** makes it visible to visitors.
+- **Save as a draft** keeps it in the studio, unseen, for later.
+
+You can stop at any step and close the window. The piece is kept as a
+draft, and you will find it on the home page under **Needs your
+attention**. When you open it again, everything is on one long page rather
+than in steps; the parts and the words are the same.
+
+**Adding photos from your phone** works the same way.
+
+<img src="images/phone-add-photos.jpg" alt="Adding a photo on a phone" width="260">
+
+If the studio says a photo is a "HEIC photo", your phone saved it in a
+form the studio cannot read yet. Share it from the phone as "Most
+compatible" or as a JPEG, and add that one instead.
+
+## 4. When your changes are saved
+
+There are two cases, and the studio always tells you which one you are in
+at the top of the piece.
+
+**A draft saves itself.** A draft is a piece that is not on the site yet.
+Whatever you type or change is saved a moment later, without your doing
+anything. The bottom of the screen says **Saved**.
+
+![A draft: "Your changes save themselves as you work"](images/piece-draft.png)
+
+**A piece on the site waits for you.** Once a piece is on the site, your
+changes stay in the studio until you press **Save changes**. Visitors go on
+seeing the piece as it was, so you can take your time. This includes
+photographs you add, remove or move.
+
+![A piece on the site with a change waiting](images/piece-on-site-unsaved.png)
+
+- **Save changes** puts your changes on the site.
+- **Discard changes** throws your changes away and leaves the piece on the
+  site exactly as it was. If you press it by mistake, a message offers
+  **Bring them back**.
+
+If you try to leave with changes waiting, the studio asks first.
+
+To correct a title or a price, or to mark a piece **Sold**: open
+**Artwork**, press the piece, change it, and (if it is on the site) press
+**Save changes**.
+
+## 5. Putting a piece on the site, and taking it off
+
+Open the piece and press **Put on the site** at the bottom. If something
+is still missing, the studio says what and takes you there.
+
+![Just after putting a piece on the site](images/put-on-site.png)
+
+The message that appears offers **Take it off again**, in case you pressed
+it too soon. On the list of pieces (**Artwork** in the menu), the ones
+visitors can see are marked **On the site**.
+
+![The list of pieces](images/artwork-list.png)
+
+To take a piece off later, open it and go to the bottom of the page:
+
+![Taking it off the site](images/take-off-site.png)
+
+- **Take off the site** makes it a draft again, so you can work on it
+  unseen.
+- **Hide it** keeps it in the studio for your records without showing it.
+  It is marked **Hidden**.
+
+Either way, nothing you wrote and none of its photos are lost, and **Put
+on the site** (for a hidden piece, **Put back on the site**) brings it
+back. If these buttons are grey, you have changes waiting: save or discard
+them first.
+
+## 6. Changing the photographs
+
+Open the piece. Each photo has its own row of buttons.
+
+![A photo that has just been replaced](images/photo-replaced.png)
+
+- **Move up** and **Move down** change the order. The photo at the top is
+  the **Cover**. You can also drag a photo by its picture and drop it on
+  another one.
+- **Replace** swaps the photograph for a better one of the same view. The
+  new one keeps the place, the label and the description of the old one.
+- **Choose photos**, at the top, adds more.
+
+On a piece that is on the site, a new or replaced photo is marked **Not
+on the site until you save**. Press **Save changes** when you are happy.
+
+If you add a photograph the piece already has, the studio asks **Keep
+both?** so you do not end up with the same picture twice by accident.
+
+## 7. Removing things, and getting them back
+
+**A photo.** Press **Remove** beside it. It moves to **Removed photos** at
+the bottom of the photos. Open that, and **Restore** puts it back. A photo
+you replaced waits there too.
+
+![Removed photos, with Restore](images/removed-photos.png)
+
+**A whole piece.** Open the piece and press **Move to trash** at the
+bottom of the page. The studio checks with you first:
+
+![Move this piece to the trash?](images/move-to-trash.png)
+
+To get it back, open **Artwork**, press **Trash**, and press **Restore**
+beside the piece. It comes back just as it was.
+
+![The trash, with Restore](images/trash.png)
+
+## 8. Prints
+
+If you sell prints of a piece, open the piece and go to **Selling**. Press
+**Offer prints of this piece**, type the **Size** (such as A4) and the
+**Price in dollars**, and press **Add this print**. Leave **How many**
+empty when there is no limit. **Add another print** adds a second size.
+
+![Prints of a piece](images/prints.png)
+
+**Move up** and **Move down** change the order they are listed in, and
+**Remove** takes one away.
+
+## 9. Your About page
+
+Press **Edit my About page** on the home page (or **Pages**, then
+**About**). The page has a **Title**, a short **Introduction** and the
+**Main text**.
+
+![The About page, with a picture in the text](images/page-about.png)
+
+Type in the main text as you would in a letter. The buttons above it make
+a **Heading**, **Bold** or **Italic** words, a list (**Bullets**,
+**Numbers**), a **Quote** or a **Link**. **Undo** takes back the last
+thing you did.
+
+**To put a picture in the text:**
+
+1. Click in the text where the picture should go.
+2. Press **Picture**.
+3. Choose the picture, and say **What the picture shows** (the same idea
+   as for a photo of a piece).
+4. Press **Add the picture**.
+
+![Add a picture](images/page-add-picture.png)
+
+Further down, **How it will look** shows the page as visitors will read
+it. Pages follow the same rule as pieces: a page that is not on the site
+saves itself, and a page that is on the site waits for **Save changes**.
+
+## 10. The look of your site
+
+Open **Site settings**.
+
+![Choosing the look of the site](images/site-settings-look.jpg)
+
+**Choose the look of your site** offers three looks. Press one to choose
+it; **See it on the site** under each opens a sample home page in that
+look, in a new tab, so you can compare them first.
+
+Below that, **Words on the home page** holds the **Headline** visitors
+read first, and **A few words under the headline**. Leave the headline
+empty to use the one that comes with the look.
+
+![The headline](images/site-settings-words.png)
+
+Nothing on this page changes your site until you press **Save** at the
+bottom.
+
+## 11. What the save messages mean
+
+The bottom of every piece and page tells you where your work stands.
+
+| You see                                                                                                           | It means                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Saved](images/save-saved.png)                                                                                   | **Saved.** Everything is stored. You can close the window.                                                                                                                                                                                                                                    |
+| **Saving…**                                                                                                       | It is being stored right now. Give it a second.                                                                                                                                                                                                                                               |
+| **Not saved yet** Your changes aren't on the site until you save them.                                            | The piece is on the site and is waiting for you to press **Save changes**.                                                                                                                                                                                                                    |
+| ![Not saved yet. Trying again…](images/save-not-saved.png)                                                        | **Not saved yet. Trying again…** The studio cannot reach the internet. Keep the window open and carry on; it saves by itself when the connection is back. **Try now** makes it try at once.                                                                                                   |
+| ![This piece was changed somewhere else.](images/save-changed-elsewhere.png)                                      | The same piece was saved in another window, or by someone else, after you opened it. **Show me the latest** shows you that newer version (and then offers **Bring mine back**). **Keep my version** saves yours over it. If you are not sure, choose **Show me the latest**; nothing is lost. |
+| "You have changes from 3:42 pm that weren't saved."                                                               | Last time, the window was closed before something could be saved. The studio kept it. **Restore them** brings it back; **Discard** forgets it.                                                                                                                                                |
+| "You were signed out, so your changes are not saved yet."                                                         | Press **Sign in again**. A new tab opens; sign in there, come back, and your changes are saved.                                                                                                                                                                                               |
+| ![This change could not be saved. Please tell the person who looks after the site.](images/save-tell-someone.png) | Something is wrong that you cannot fix. What you typed is still safe in the window. Please tell the person who looks after the site what you were doing when it appeared. You can go on working in the meantime.                                                                              |
+
+## 12. Who to ask
+
+The person who looks after the site set up your studio and can help with
+anything in this guide. Tell them straight away if:
+
+- you cannot sign in;
+- you see **This change could not be saved**;
+- something on the screen does not match this guide, or you are not sure
+  what a button will do.
+
+It helps to say which piece or page you were on and what the screen said.
+A photo of the screen taken with your phone is perfect.
+
+---
+
+_For whoever maintains this guide: the pictures are taken from the
+browser-testing instance by `make guide-screenshots`
+(`tests/Browser/guide-screenshots.spec.ts`), with made-up pieces and drawn
+pictures only. Retake them when a screen's words change. The usability
+exercise that this guide accompanies is described in
+[usability-exercise.md](usability-exercise.md)._

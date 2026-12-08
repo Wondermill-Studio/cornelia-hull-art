@@ -13,8 +13,14 @@ export type RichTextFeature =
     | 'orderedList'
     | 'blockquote'
     | 'link'
-    /** Pictures. The button also needs the `onImageUpload` prop. */
+    /** Pictures by address. The button also needs the `onImageUpload` prop. */
     | 'image'
+    /**
+     * The record's own photographs, placed by number
+     * (`<figure data-photo="12"></figure>`, App\Support\PictureNodes). The
+     * button and the pictures shown need the `pictures` prop.
+     */
+    | 'picture'
     | 'undoRedo';
 
 /** Named feature sets: `default` is everything, `minimal` is bold, italic, link. */
@@ -33,6 +39,45 @@ export type RichTextImageUploadResult = {
 export type RichTextImageUpload = (
     file: File,
 ) => Promise<RichTextImageUploadResult>;
+
+/** How one placed photograph looks in the editor. */
+export type RichTextPictureView = {
+    /** A studio address of one of its sizes; null while none is made yet. */
+    src: string | null;
+    width: number;
+    height: number;
+    /** What the picture shows (its alt text); '' when not said yet. */
+    alt: string;
+    /** "Picture 2": how it is named in the editor. */
+    name: string;
+    /** Shown under it in the editor, e.g. "Preparing…" or a warning. */
+    note: string | null;
+};
+
+/** The `picture` feature: the record's own photographs, placed by number. */
+export type RichTextPictures = {
+    /** How a photograph looks in the editor, or null if it is not one of the record's. */
+    view: (photo: number) => RichTextPictureView | null;
+    /**
+     * The Picture button. Call `place(photo)` once a photograph is ready to
+     * be placed: it goes after the paragraph where the cursor was when the
+     * button was pressed.
+     */
+    onAdd: (place: (photo: number) => void) => void;
+};
+
+/** A block of shown rich text (App\Pages\PageBodyRenderer). */
+export type RichTextBlock =
+    | { type: 'text'; html: string }
+    | {
+          type: 'picture';
+          src: string;
+          srcset: string;
+          width: number;
+          height: number;
+          alt: string;
+          caption: string | null;
+      };
 
 export type RichTextEditorProps = Pick<
     AriaAttributes,
@@ -70,6 +115,8 @@ export type RichTextEditorProps = Pick<
      * when this is provided (and `image` is among the features).
      */
     onImageUpload?: RichTextImageUpload;
+    /** The `picture` feature's photographs and its button. */
+    pictures?: RichTextPictures;
     className?: string;
 };
 

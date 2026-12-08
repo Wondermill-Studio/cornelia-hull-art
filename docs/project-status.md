@@ -6,36 +6,435 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 5 December 2026
+**Last updated:** 7 December 2026
 
 ## Summary
 
-|                    |                                                                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | 2, Design system: accepted by the owner on 5 December 2026; pull request open with CI green, awaiting his authorisation to merge |
-| Working branch     | `phase-2-design-system`                                                                                                          |
-| `main`             | Phase 1, MariaDB everywhere, and one round of dependency upgrades; CI green                                                      |
-| Open pull requests | The Phase 2 pull request into `main`                                                                                             |
-| Next gate          | The owner authorises the merge. Separately, he approves the [Phase 3 plan](plans/phase-3-studio-and-catalog.md)                  |
-| Blocked on         | The owner's authorisation to merge; his decisions on the Phase 3 plan                                                            |
+|                    |                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | 3, Studio and catalog: plan approved as amended on 5 December 2026 (`D-060`); in progress                             |
+| Working branch     | `phase-3-studio-and-catalog`                                                                                          |
+| `main`             | Phases 1 and 2; CI green                                                                                              |
+| Open pull requests | #10, draft                                                                                                            |
+| Next gate          | Phase 3 acceptance, which needs Cornelia's remote usability exercise (`D-079`)                                        |
+| Blocked on         | The photo pipeline and staging wait on the owner's [hosting checks](hosting-verification.md). Nothing else is blocked |
 
-Do not merge or start Phase 3 until the owner says so.
+Do not merge Phase 3 without the owner's say. The hosting checks no
+longer block local work (`D-123`): they gate staging, production and any
+claim about the host. Phase 4's public pages may be built locally on a
+branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                               |
-| --------------------- | --------------------------------------------------- |
-| 1. Foundation         | Done and merged                                     |
-| 2. Design system      | Accepted by the owner (`D-059`); pull request open  |
-| 3. Studio and catalog | Not started. A plan is proposed and awaits approval |
-| 4. Public site        | Not started                                         |
-| 5. Shop               | Not started                                         |
-| 6. Launch             | Not started                                         |
-| After launch          | Not started                                         |
+| Phase                 | State                                                 |
+| --------------------- | ----------------------------------------------------- |
+| 1. Foundation         | Done and merged                                       |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`) |
+| 3. Studio and catalog | In progress; see below                                |
+| 4. Public site        | Not started                                           |
+| 5. Shop               | Not started                                           |
+| 6. Launch             | Not started                                           |
+| After launch          | Not started                                           |
+
+## Phase 3 progress
+
+Work packages are defined in the
+[plan](plans/phase-3-studio-and-catalog.md#12-work-packages). Checkpoint 1
+(catalog assessment, hosting verification, refined plan) is complete
+except for the owner's observations of the host.
+
+| #   | Package                             | State                                                                                                                                                                            |
+| --- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —   | Plan amended and decisions recorded | Done: `D-060` to `D-085`                                                                                                                                                         |
+| —   | Catalog assessment                  | Done, read-only: [catalog-assessment.md](catalog-assessment.md)                                                                                                                  |
+| 0   | Verify the host                     | Checklist written from public documentation; **nothing observed on the account yet**                                                                                             |
+| 1   | Data model                          | Done, reviewed. `media`, invitations and trusted devices come with their own packages                                                                                            |
+| 2   | Access                              | Done, reviewed. Two-factor is not yet required; that is package 12                                                                                                               |
+| 3   | Studio shell                        | Done, reviewed; screens looked at by the steward at laptop, tablet and phone widths                                                                                              |
+| 4   | Isolated browser tests, CI gate     | Instance, lock and gate done and reviewed. **The CI job has not run on GitHub yet**: CI runs only on pull requests and `main`                                                    |
+| 5   | Save mechanism                      | Done, reviewed. Proven on a page's title and intro before any large form uses it                                                                                                 |
+| 6   | Photo pipeline                      | Built locally and independently reviewed; findings fixed (`D-125` to `D-128`). Nothing verified on the host                                                                      |
+| 7   | Artwork                             | Built: list, editor, wizard, drafts, staged edits, trash (`D-129`). Browser-tested; independently reviewed, findings fixed (`D-134`)                                             |
+| 8   | Prints                              | Built inside Selling, with package 7                                                                                                                                             |
+| 9   | Pages                               | Done, including pictures in the text (`D-133`). Independently reviewed with package 7 (`D-134`)                                                                                  |
+| 10  | Site settings                       | Done, reviewed                                                                                                                                                                   |
+| 11  | People                              | Built, independently reviewed, findings fixed (D-102 to D-104)                                                                                                                   |
+| 12  | Account security                    | Built, independently reviewed, findings fixed (D-095 to D-101)                                                                                                                   |
+| 13  | Activity screen                     | Done, reviewed. Artwork entries link to their screen once package 7 exists                                                                                                       |
+| 14  | Private staging                     | [Plan drafted](staging-plan.md), not approved; nothing deployed. The list of addresses staging may write to is built (`D-161`). Waits on package 0 and the owner's approval      |
+| 15  | Guide and usability exercise        | Guide written with pictures of made-up pieces ([docs/guide](guide/README.md), `D-156`); facilitator's sheet prepared. **The exercise itself has not been run**: it needs staging |
+
+### Intermittent failures of the merged browser suite (7 December, `D-157`)
+
+After this branch was merged into the Phase 4 branch, the full browser suite
+failed now and then, on different tests each time; each passed alone.
+Three causes were found, one in the application and two in the tests.
+None is classed as resolved because a repeat passed.
+
+1. **A save could fail while the queue finished a photograph (application
+   defect, fixed).** A save of a piece or page reads its photographs and
+   then changes them. If the queue worker wrote one of those photographs
+   in between (the sizes it had just made), MariaDB 11.8 refused the
+   save's next lock on that row: error 1020, “Record has changed since
+   last read in table 'photographs'”, answered as 500 with nothing saved.
+   This is the failure of `D-118` in another place. Captured from the
+   instance's log in a run on the unfixed code
+   (`PageForm::applyDescriptions`, `DescribePhoto::apply`), and
+   reproduced exactly by
+   `tests/Feature/Saving/SaveWhilePhotoSizesAreMadeTest.php`: its three
+   tests (a piece's save, a page's save, Discard changes) fail with error
+   1020 without the fix and pass with it. Fixed by running every save and
+   change of state at READ COMMITTED through the helper of `D-118`
+   (`RecordSaver`, `PhotoOwnerChange`). The two earlier failures in full
+   runs (500 on a piece's save in `artwork-states.spec.ts` and
+   `artwork.spec.ts`) were not captured in a log; they fit this cause
+   (each saves a change to a photograph seconds after adding it) but
+   that is an inference.
+2. **A picture measured, or its page reloaded, before its file had
+   arrived (test defect, fixed).** In `pages-pictures.spec.ts` the trace
+   of the failed run shows the picture's request still open when it was
+   measured (no shape yet, so “shown at its own proportions” was false);
+   in another run a reload cancelled the same request, which
+   `watchForProblems` reported. The file was served correctly both times.
+   The spec's `waitUntilPrepared` now waits until every picture in the
+   text is drawn from its file.
+3. **`dragPhoto()` held the photo at the wrong edge (test defect,
+   fixed).** When only the top 24 pixels of the target tile had come into
+   reach, the helper held the photo at the top of the window instead of
+   the bottom; the page scrolled back and the photo was dropped on the
+   wrong tile. Seen once, with 14 workers; read from the trace's pointer
+   moves. The helper now chooses the edge by where the tile's usable part
+   lies and never drops at a remembered position.
+
+- **Verified:** the PHP test fails without the fix (3 of 3) and passes
+  with it. The three photo specs repeated six times with 14 workers:
+  one run before the fixes, 3 failed of 224 (one of each cause above);
+  two runs after, 224 passed each, no error in the instance's log.
+  The full suite three times in a row after the fixes: 449 passed each
+  time, none failed, no error in the instance's log. `make ci` passes.
+- **Not verified:** how often the application defect would have happened
+  in use. It needs a save that changes a photograph to land in the
+  moment the queue finishes that photograph, typically in the first
+  seconds after it was added, while it says “Preparing…”. The editor's
+  save queue sends a save the server failed again after a pause
+  (`save-queue.ts`), and in the failed browser tests everything after
+  the 500 went on as expected, so nothing she typed would have been
+  lost; Discard changes, which is not sent again, would have shown its
+  refusal. On the unfixed code it showed in two browser runs (twice in
+  one full run, by its symptom; once in a repeated run, by its log) and
+  not in the others. `D-157`'s fallback under a
+  statement-format binary log rests on the reasoning of `D-118`
+  ([hosting check D1](hosting-verification.md)).
+- **Left as it is:** the artwork specs reload or leave a page soon after
+  “Preparing…” goes, while a thumbnail may still be loading; a cancelled
+  thumbnail would be reported as a problem. Not observed in any run.
+
+### Defects found in earlier work during Phase 3
+
+1. **The rich text sanitizer cut long text without a word.** The library
+   truncates input over 20,000 bytes by default, so the end of a long text
+   was lost on save and the length rule never saw it. Cleaning no longer
+   shortens anything, and size is refused by validation first. Found in
+   package 9; this was a Phase 2 defect.
+2. **Pages took their permanent address when created**, so a page added
+   untitled would have been `page` for ever. A page now gets its address
+   when first put on the site, as a piece does.
+3. **The starter kit let a person delete their own account**, including
+   the last owner. Removed (`D-086`).
+
+### Known limits of Phase 3 work so far
+
+- Two first publications of the same title at the very same moment can
+  collide on the unique address and fail; the save is retried. Not fixed.
+- The editor and the sanitizer write a few characters differently (`<br>`
+  and `<br />`, for example), so typing a letter and deleting it on a
+  published page marks it unsaved although nothing visible changed.
+- Signing in again after a session expires opens the sign-in form in a
+  new tab (`D-091`); a blocked pop-up is not handled.
+- Site settings have no version check: if two people save them at the same
+  moment, the later save wins.
+- After a restart of the machine the compose provider could not inspect a
+  stale test-instance container; removing the four disposable `e2e-*`
+  containers by hand cleared it. Noted in case it recurs.
+- **Account security (package 12) and its review.** A separate reviewer,
+  not given the author's assessment, found one High and five Medium
+  issues and proved six with failing tests; all but the set-up link
+  (package 11) are fixed, and those tests now pass. The reviewer broke 27
+  protections in turn: 24 were caught by tests, and the three that were
+  not are now pinned separately. Steward re-ran: 502 PHP tests, lint,
+  types and the browser gate. The author ran the full browser suite,
+  including a passkey journey on Chromium's virtual authenticator.
+- **Not verified in account security:** a real fingerprint or Windows
+  Hello passkey; Safari and Firefox; scanning the QR code with a real
+  phone; real mail delivery; the production session lifetime; whether a
+  proxy sits in front of the host (it changes what "per address" means
+  for the sign-in limits; no trusted proxies are configured).
+- Anyone who knows a person's email address can keep password sign-in
+  paused for her by sending 20 wrong passwords an hour. Her passkey and
+  her trusted devices still work, and she is emailed.
+- The address-taken message on the email-change form tells a signed-in
+  studio user that an address is registered. Accepted.
+- **People (package 11) and its review.** A second independent review
+  found no way for an administrator to become, create or take over an
+  owner, one Medium issue (a planted session could accept an invitation)
+  and five Low ones; seven were proven with failing tests, all now
+  passing. Six processes accepting one invitation at the same moment
+  made exactly one account. 24 protections were broken in turn: 21 were
+  caught, and the other three now have tests. Steward re-ran: 593 PHP
+  tests, lint, types and the browser gate. The author's last full browser
+  run passed (246); the one before had two failures the author believes
+  are flakes (a cancelled font request; two tests touching shared site
+  settings), not proven.
+- **Not verified in People:** real mail delivery; the production
+  `APP_URL`, which every emailed link now depends on; the reset form's
+  wrong-input path in a browser; truly simultaneous address collisions.
+- Invitation and set-up tokens appear once in the web server's access
+  log. The development mail driver writes emails, links included, to
+  `storage/logs`.
+- CI uploads browser traces from a public repository; they hold
+  throw-away test tokens and fixture passwords only.
+- The plain-words wording of the emails and security screens has not been
+  reviewed by the owner.
+- **Browser suite reliability (5 December).** Three failures were traced
+  to causes and reproduced on purpose before being fixed: parallel tests
+  sharing one server session (lost validation errors); a font request
+  cancelled by the test's own navigation (ordinary browser behaviour);
+  parallel sign-ins as one fixture account (each code works once). A
+  fourth, an offline autosave test, was the test giving up after five
+  seconds while the queue's second save was still on its way; no text was
+  lost. The GitHub browser job passed on the draft pull request (#10).
+- **Not established:** why the test instance's server stalled for about
+  four seconds once; two earlier autosave failures on the signed-out
+  paths, whose run folders were pruned before they could be examined.
+  Neither has recurred. By the owner's direction they are not
+  pursued further unless they recur or new evidence appears.
+- **Two application defects found by the reliability work, fixed**
+  (`D-111`, `D-112`): a refused save could be shown as "Saved"; every font
+  was downloaded twice. Each has tests that fail on the old code.
+- **Not verified for `D-111`:** the production cache store's locks; real
+  use in several tabs by a person; Firefox and Safari. The sign-in,
+  reset and profile screens have no positive confirmation: a lost message
+  there shows nothing rather than a false success. A page opened in
+  another tab at the exact moment between a refused save and its answer
+  can still use the message up; the form then says it may not have been
+  saved.
+- **Security remediation and its verification (checkpoint 4 closeout).**
+  A fresh People review, a verification of the fixes and a review of
+  session turns were each done by a reviewer who wrote none of the code,
+  with deliberate breakages and real parallel processes. Findings
+  corrected: a copied device cookie reopening password guessing
+  (`D-114`); limits that parallel requests could exceed (`D-115`);
+  no test on the passkey path of the first-factor rule; an enrolment
+  outliving a reset; the last second step removable by a race; mail an
+  outsider could exhaust (`D-116`); settings that failed open (`D-117`);
+  an owner's reset or turn-off made to fail by the session it ends
+  (`D-118`, found by the verifier); line breaks in names (`D-119`);
+  false confirmation of a cancelled invitation (`D-120`); a request able
+  to outlast its session turn; three subject actions shown as done
+  without confirmation. The owner-only rule (`D-105`) held on 210
+  combinations of actor, target and action through the real routes.
+- **Not verified, or accepted, after the remediation:**
+    - The last pass of small corrections (mail time limit, lock length,
+      the extra tests) was checked by the steward's test runs, not by a
+      further independent reviewer.
+    - `D-118` on MySQL 8 or older MariaDB, and its fallback under a
+      statement-format binary log, rest on reasoning.
+    - A request longer than its turn was derived from the code, never
+      reproduced. The mail limit bounds each step, not a whole send.
+    - An outsider who knows her address can use up her five reset links
+      for a day; an administrator re-sending invitations can fill the
+      site's daily count and hold back reset links. Not corrected.
+    - Sign-in answers faster for an unknown address than a known one.
+      Older than this work; not corrected.
+    - Wrong passwords at "Confirm it's you" and "Change password" do not
+      count toward the account's limit.
+    - `cache:clear` on a serving site wipes the limits and the
+      replaced-session markers; the deploy must not use it.
+- **Required of the photograph upload when it is built:** it must not
+  hold the session turn while a file is sent or processed (a session-less
+  route with a short-lived signed token, or a route that never writes
+  the session); work inside the request limited to storing the file,
+  all conversion queued; sent in pieces that can each be retried;
+  authorisation that survives a new session id; "uploaded" shown only
+  when the server confirms that file; limits checked against the web
+  server's own time limit.
+- **Photo pipeline (package 6) and its review.** A separate reviewer
+  found no way to forge or misuse an upload ticket, and two Medium and
+  six Low defects elsewhere, all fixed with tests that fail without the
+  fix (`D-128`). **Not verified:** anything on the host (image library,
+  upload size, memory, cron, queue, the web server's own body limit on
+  the upload address, folder listings off); the browser side of the
+  upload until the artwork editor uses it; colour accuracy beyond the
+  tests; a progressive 60-megapixel JPEG's memory use inside the upload
+  request. Behind a proxy all uploads would share one rate limit until
+  trusted proxies are configured.
+- **Artwork and prints (packages 7 and 8).** The wizard was run in the
+  browser from two photographs to a published piece whose public
+  address answers; a staged photograph on a published piece was shown to
+  stay private until Save. On 7 December the states that had only been
+  tested on Pages were exercised on a piece, a draft and one on the site
+  (`artwork-states.spec.ts`, 11 tests, repeated five times): a save
+  refused because the piece was changed in another tab, with both
+  answers; the connection cut; changes offered back after a reload,
+  photo order included, and on a piece on the site reaching the site
+  only at Save; the notice after five failed saves; reordering by
+  dragging with the mouse and by keyboard, kept after a reload, and on a
+  piece on the site only after Save; Replace on a piece on the site (the
+  old public file answers unchanged, byte for byte, until Save; the new
+  one has no public address until then; label, description and place
+  kept); the duplicate question for one piece and not across pieces.
+  **Not verified for artwork:** dragging by touch, which was not
+  attempted (photos are moved by the browser's own drag and drop, and
+  the test browser is not a phone; the Move buttons are tested by touch
+  on the phone viewport instead); dragging in Firefox or Safari;
+  whether "Discard" on leaving always reaches the server (if not, the
+  photographs show next time as added but not saved). Browser tests add
+  pieces to the shared instance, so specs find seeded pieces by name.
+- **Defect found by that work, fixed.** After Save changes on a piece on
+  the site, a photo that had replaced another went on saying "Not on the
+  site until you save" until the page was reloaded, although it was on
+  the site. The editor kept the note of which photo it replaced after
+  the save had carried the swap out. It now forgets it once the stored
+  piece lists the new photo and not the old
+  (`use-artwork-editor.ts`, `settleReplacements`). The Replace test
+  failed on the old code and passes on the new.
+- **A PHP test that depended on the machine, corrected.**
+  `TrustedDevicesTest` ("the raw token never reaches the database…")
+  listed the tables of every database the account can see and then read
+  each from the test database. It failed on 7 December once the
+  development database held a table the test database does not
+  (`inquiries`, from the other branch's migrations). It now lists only
+  the test database's own tables. No application code was involved.
+- **Found, not changed** (for the owner; see also package 15 below):
+    - Each photo's box is about 550 pixels tall, so on a laptop only one
+      fits in the window. Dragging one photo onto another works only by
+      holding it at the window's edge while the page scrolls, and it
+      cannot be dropped on the part the bar at the bottom covers. Move
+      up and Move down are the practical way.
+    - An upload refused for coming too fast (the per-minute limit) says
+      "the studio could not be reached". Try again works.
+    - The photo box says "up to 26 MB"; the limit is 25 MB by the
+      computer's count (26.2 million bytes), and `D-127` says 25.
+    - The duplicate question counts removed photos too (read in the
+      code), and is also asked when a photo is replaced by the very same
+      file (seen), where "Keep both?" does not fit.
+    - The browser tests had been running into the upload limit when a
+      spec was repeated; the test instance now raises it (`D-155`).
+- **Pictures in pages.** In the browser: a picture added to a draft
+  survives a reload; on a page on the site its public address answers
+  only after Save. **Not verified:** dragging a picture within the text;
+  Replace in the browser; a screen reader on the picture. **Known:**
+  leaving while a picture is still sending leaves it on the page but not
+  in the text, listed as such; a page picture added twice is not
+  questioned as a duplicate.
+- **Guide and usability exercise (package 15).** The guide
+  ([docs/guide/README.md](guide/README.md)) uses the words on the
+  screens, read from the components, and 26 pictures retaken by
+  `make guide-screenshots` from the browser-testing instance (made-up
+  pieces, drawn photographs, the fixture administrator; 1.8 MB in all,
+  none over 170 kB). The agent looked at every picture: none shows a
+  code, token, sign-in link, real address or real photograph. The
+  facilitator's sheet is
+  [docs/guide/usability-exercise.md](guide/usability-exercise.md).
+  **Not done:** the exercise (needs staging); a reading of the guide by
+  the owner or by Cornelia; the guide's sign-in section against a real
+  passkey window.
+- **Wording and behaviour the guide-writing showed up**, not changed:
+    - After a passkey fails, the message says "use your password"; with
+      only a passkey the password is answered "This account signs in
+      with a passkey". For her that is a circle with no way out but the
+      owner.
+    - A draft opened from Home or the list is one long page; the steps
+      she added it in are gone. The guide says so; the plan's task 3
+      will show whether it matters.
+    - iPhones save HEIC by default, which the studio refuses with
+      advice. Likely to be her first obstacle when adding from a phone.
+    - The message after "Put on the site" is squeezed to five short
+      lines beside its button on a laptop.
+    - The looks in Site settings are described with the names of their
+      lettering ("Lora and Mulish"), which mean nothing to her.
+    - "What the photo shows" is two lines tall; a sentence on a phone
+      does not fit without scrolling inside the box.
+    - "Hide it" and "Take off the site" sit side by side and differ
+      only in the status that results (Hidden, Draft).
+    - The bar at the bottom of a piece on the site grows to two rows
+      (130 pixels) when it says "Not saved yet. Your changes aren't on
+      the site until you save them." Whether a field reached with the
+      Tab key can end up behind it was not checked.
+- Two preloaded font weights are unused on some pages (Instrument Sans
+  600 on sign-in, Cormorant 600 on the Alpine dusk home).
+- **Plain-language review (`D-113`).** Every sign-in, security, People
+  and email text she can see was reworded; the agent looked at 112
+  screenshots and read each email whole. The steward looked at the set-up
+  choice and the code screen. Not seen: the wording beside a real Windows
+  Hello window; the production password hint.
+- Session expiry was simulated by clearing the cookie, not by waiting out
+  a real session. Firefox and Safari are untested.
+- On a phone the page editor's toolbar is four rows (231px). Options are
+  listed under pending decisions; nothing was changed.
+
+### Verified in Phase 3 so far
+
+- **The archive was read, not changed.** Its ledgers were parsed and image
+  headers scanned in place; nothing was written there or copied into the
+  project.
+- **The data model fits the catalog.** Counts, fill rates, formats and
+  sizes in the assessment are observed values. The category mapping is an
+  inference (`D-085`).
+- **Data model** (package 1). `make test` passes: 270 PHP tests on
+  MariaDB at the last run, covering first-publication slugs, the
+  `published` scope, the default order including unset positions last,
+  the version check inside the UPDATE, rich text cleaning and the length
+  rule, the ban on permanent deletion, and idempotent seeding.
+- **Access** (package 2). 68 tests, including one per ownership rule and a
+  test that walks every `/studio` route as each role, as a disabled person
+  and signed out, and fails if a route names no permission. The steward
+  re-ran the suite and read the policy, the actions and the middleware.
+- **Isolated browser tests** (package 4). The steward ran `make e2e-gate`:
+  19 passed. The building agent ran the full suite twice (141 passed, 45
+  skipped by design), showed that a second simultaneous run is refused,
+  that the instance refuses a database not ending in `_test`, and that the
+  development database and storage were unchanged by a run.
+- **Studio shell** (package 3). The steward viewed Home, Artwork, My
+  account and the parts reference at laptop, tablet and phone widths in
+  light and dark. The browser gate now covers owner sign-in and the
+  editor's boundary.
+- **Save mechanism** (package 5). Each row of the plan's autosave table
+  has a named browser or PHP test: out-of-order answers, two tabs,
+  publishing with a save pending, offline, signed out, validation, reload
+  recovery, stale recovery data, another user's data, seven-day expiry.
+  Discarding an edit of a published page leaves the stored row identical
+  in every column, checked against the database.
+- **Pages** (package 9). The persistence round trip runs in the browser
+  gate: every kind of formatting written in the editor, the stored row
+  read back from the database, the editor and the preview compared after
+  a reload, and an unchanged re-save leaving the bytes and the version
+  alone. Hostile and over-long content sent straight to the server is
+  cleaned or refused. `make test`: 346 passed at the last run by the
+  steward; the full browser suite passed twice for the building agent
+  (200 passed, 133 skipped by design).
+- **Site settings and Activity** (packages 10 and 13). The saved look
+  drives the public pages (asserted on the rendered page), production
+  ignores the `?theme=` preview, and settings entries in the activity log
+  name what changed without the words themselves. `make test`: 391 passed
+  and the browser gate passed when the steward re-ran them; the building
+  agent ran the full browser suite twice (225 passed, 159 skipped by
+  design). The steward viewed the Site settings screen on a laptop.
+- **`make down` and `make up` with the test-instance services** were run
+  for real on 5 December after a restart of the machine, and work.
+- **Not verified:** two requests at truly the same moment against the
+  people lock (the lock's presence and the re-check are tested, not two
+  live connections). A real passkey sign-in (the cryptographic check is
+  faked in tests). The CI browser job on GitHub.
+- **Not verified:** anything about the host. The "Documented" column of
+  the hosting checklist is Hostinger's public documentation, read on 5
+  December, not this account.
 
 ## What exists
 
 ### On `main`
+
+Everything below, from Phases 1 and 2.
 
 - Laravel 13 + Inertia React starter kit: sign-in, TOTP, passkeys, settings
   pages, shadcn components.
@@ -43,10 +442,10 @@ Do not merge or start Phase 3 until the owner says so.
   scheduler, MariaDB, Mailpit. See [development.md](development.md).
 - Doppler wiring; CI (lint and static analysis, tests on MariaDB,
   production build); issue and pull request templates; CODEOWNERS.
-- Dependencies for later phases installed but not wired: media library,
+- Dependencies for later phases installed but not wired:
   permissions, Stripe, HTML sanitizer, Tiptap.
 
-### Added on `phase-2-design-system`
+### Added in Phase 2
 
 - **Theme system:** three themes as CSS-variable files, per-theme fonts and
   scenery, a registry, and a `themed` route middleware. `?theme=slug`
@@ -64,16 +463,15 @@ Do not merge or start Phase 3 until the owner says so.
 - **Browser testing:** Playwright in a dedicated container. See
   [browser-testing.md](browser-testing.md).
 - **Local address** `http://corneliahull.localhost:8000`.
-- **Quieter Dependabot** configuration. `main` still has the old weekly
-  configuration until this branch merges.
+- **Quieter Dependabot** configuration (`D-026`).
 - **Project documentation:** brief, this status document, decision
   register, agent instructions.
 
 ### Still the starter kit's
 
-`/` is the kit's welcome page. `/dashboard`, settings and sign-in pages are
-the kit's. Public registration is still enabled and must be turned off in
-Phase 3 (`D-006`).
+`/` is the kit's welcome page and the sign-in pages are the kit's. The
+signed-in area now lives under `/studio`. Public registration is off
+(`D-006`).
 
 ### Local-only material
 
@@ -92,7 +490,7 @@ mistake before the correct one was known. It is the owner's to delete.
 
 ## Verification
 
-Results for Phase 2 as of the last update. "Verified" means observed in
+Results for Phase 2 at its acceptance. "Verified" means observed in
 headless Chromium or produced by an automated run, not inferred.
 
 ### Automated
@@ -293,7 +691,7 @@ Accepted by the owner as they are (`D-059`).
 
 ### Technical limitations
 
-- Browser tests are not in CI.
+- The CI browser gate exists but has not yet run on GitHub.
 - Scenery SVGs are 0.5–0.9 MB each; conversion is planned for Phase 6.
 - The editor chunk is 436 kB (139 kB gzipped), loaded only where an editor
   appears.
@@ -307,10 +705,8 @@ Accepted by the owner as they are (`D-059`).
 - `config/site.php` names the default theme twice; unify when settings
   arrive in Phase 3.
 - The page-load progress bar colour in `app.tsx` is a colour literal.
-- Running `make e2e` twice at once makes the runs delete each other's trace
-  files.
 - Branch protection for `main` is described in `CONTRIBUTING.md` but not
-  configured on GitHub.
+  configured on GitHub; not to be changed without the owner (`D-078`).
 - On a phone the default editor toolbar is four to five rows tall.
 
 ## Assumptions introduced in Phase 2
@@ -322,51 +718,62 @@ the documented differences from the boards, when he accepted the phase
 
 ## Hosting capabilities
 
-Nothing about the owner's actual Hostinger plan has been verified yet.
-Verify before the photo pipeline is finalised in Phase 3.
+Tracked in [hosting-verification.md](hosting-verification.md): what the
+site needs, what Hostinger documents, and what has been observed on the
+owner's account. **Nothing has been observed yet.**
 
-| Capability                           | State                                | Needed for                              |
-| ------------------------------------ | ------------------------------------ | --------------------------------------- |
-| PHP 8.4 available                    | Assumed                              | Everything                              |
-| MariaDB version                      | Unknown; dev and CI use `mariadb:11` | Matching dev to production              |
-| `imagick` or `gd` with WebP support  | Assumed                              | Image sizes                             |
-| Upload size and memory limits        | Unknown                              | Large photographs                       |
-| SSH access                           | Assumed                              | Deployment                              |
-| Cron, and how often                  | Assumed every minute                 | Queue and scheduler                     |
-| Document root can point at `public/` | Assumed                              | Deployment layout                       |
-| Outbound HTTPS and inbound webhooks  | Assumed                              | Stripe                                  |
-| Sending mail (SMTP details)          | Unknown                              | Order and inquiry emails                |
-| Disk space and inode limits          | Unknown                              | Source photographs and three sizes each |
-| Off-host backup destination          | Undecided                            | Backups                                 |
+One assumption in the brief is already contradicted by the documentation:
+on shared hosting the document root of a main domain is fixed and cannot
+be pointed at `public/`. The deploy layout must be settled on the account
+before staging is planned.
 
 ## Pending owner decisions
 
-1. **Merging the Phase 2 pull request.**
-2. _(Resolved: the owner accepted the remaining differences from the boards.)_
-3. **The Phase 3 plan**,
-   [plans/phase-3-studio-and-catalog.md](plans/phase-3-studio-and-catalog.md),
-   and the fourteen questions in its section 13.
-4. **Repository visibility.** It is public. Is that intended?
-5. **Doppler workplace.** Is the workplace the CLI is logged into the right
-   home for this project?
-6. **Branch protection** for `main`: turn it on?
-7. **Dependabot:** push the quieter configuration to `main` now rather than
-   with the Phase 2 merge?
-8. **Hostinger facts:** the table above, MariaDB version first.
-9. **Launch date:** is there a target?
-10. **Backups:** where should off-host backups go?
-11. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
+Decisions the steward made that the owner may wish to overrule are
+`D-086` to `D-104` in the register. The owner accepted checkpoint 4 and
+approved `D-114` to `D-120` on 5 December 2026 (`D-122`). The residual
+limits listed under "Not verified, or accepted, after the remediation"
+are to be revisited on staging and in the Phase 6 deployment review.
+
+1. **Hosting checks.** Run the steps in
+   [hosting-verification.md](hosting-verification.md#2-how-to-check) and
+   pass back the output. Gates the photo pipeline and staging.
+2. **Staging plan.** To be written once the host is known, then approved
+   by the owner before anything external is created (`D-071`). Includes
+   whether `staging.corneliahull.com` is the address.
+3. **Repository visibility.** Undecided; treated as public (`D-078`).
+4. **Doppler workplace.** Is the workplace the CLI is logged into the right
+   home for this project? Not to be changed without approval (`D-078`).
+5. **Branch protection** for `main`: described in `CONTRIBUTING.md` but
+   not configured. Not to be changed without approval (`D-078`).
+6. **Category mapping for the import** (`D-085`): confirm before Phase 6.
+7. **Launch date:** is there a target?
+8. **Backups:** where should off-host backups go? Needed for Phase 6, and
+   informally for staging (`D-077`).
+9. **Wording** of the sign-in screens and emails: being reviewed for
+   plain language; what needs watching in person goes to the usability
+   exercise.
+
+Decided by the owner on 5 December 2026 and no longer pending: "Remember
+me" and the two-hour session (`D-098`), signing in again in a new tab
+(`D-091`), the page text limit (`D-092`), administrators and
+administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
+(`D-107`), the phone toolbar (`D-108`) and the draft pull request
+(`D-109`).
+
+10. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
     flat US shipping (`D-011`) and our own payment interface rather than an
     open-source one (`D-004`).
 
 ## Next steps
 
-1. _(Done: GitHub CI passes on the Phase 2 pull request.)_
-2. The owner authorises the merge.
-3. _(Done: the pull request is open.)_
-4. The owner reviews the Phase 3 plan and answers its questions. Phase 3
-   starts only when he approves the plan, on a new branch.
-5. First in Phase 3: verify the Hostinger capabilities above.
+1. The owner runs the hosting checks.
+2. The [staging plan](staging-plan.md) is drafted; it is finished from
+   the checks' answers, then private staging (package 14) once the
+   owner approves.
+3. Cornelia's usability exercise on staging, from the prepared
+   [sheet](guide/usability-exercise.md); then the fixes it calls for.
+   Phase 3 is not accepted before it (`D-079`).
 
 Requirements the owner has set for later phases are listed in the
 [brief](project-brief.md#requirements-set-during-review).

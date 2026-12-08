@@ -1,0 +1,126 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\SettingKey;
+use App\Models\Setting;
+use Illuminate\Container\Attributes\Scoped;
+use InvalidArgumentException;
+
+/**
+ * The site's owner-editable settings, over the `settings` table.
+ *
+ * Only the keys in SettingKey exist; asking for or writing any other key is an
+ * error. A key with no stored value reads as its default. The table is read
+ * once per request (the container shares one instance per request) and the
+ * copy is refreshed whenever a value is written here.
+ *
+ * Themes::active() reads the theme from here; the default theme is named once,
+ * in config/site.php.
+ */
+#[Scoped]
+final class SiteSettings
+{
+    /** @var array<string, string|null>|null */
+    private ?array $stored = null;
+
+    public function get(SettingKey|string $key): ?string
+    {
+        $key = self::key($key);
+        $stored = $this->load();
+
+        return array_key_exists($key->value, $stored) ? $stored[$key->value] : $key->default();
+    }
+
+    /**
+     * Store one value, checked and tidied by its key's rules.
+     *
+     * @throws InvalidArgumentException For an unknown key or an unacceptable value.
+     */
+    public function set(SettingKey|string $key, mixed $value): void
+    {
+        $this->setMany([self::key($key)->value => $value]);
+    }
+
+    /**
+     * Store several values, all or none: every value is checked first.
+     *
+     * @param  array<string, mixed>  $values  Keyed by setting key.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function setMany(array $values): void
+    {
+        $rows = [];
+
+        foreach ($values as $key => $value) {
+            $key = self::key($key);
+            $rows[] = ['key' => $key->value, 'value' => json_encode($key->normalize($value), JSON_THROW_ON_ERROR)];
+        }
+
+        if ($rows === []) {
+            return;
+        }
+
+        Setting::query()->upsert($rows, ['key'], ['value']);
+
+        $this->stored = null;
+    }
+
+    public function theme(): string
+    {
+        return (string) $this->get(SettingKey::Theme);
+    }
+
+    /**
+     * The headline typed in Site settings, or null when there is none, in
+     * which case the theme's own is used (Themes::homeHeadline()).
+     */
+    public function homeHeadline(): ?string
+    {
+        return $this->get(SettingKey::HomeHeadline);
+    }
+
+    public function homeText(): string
+    {
+        return (string) $this->get(SettingKey::HomeText);
+    }
+
+    public function contactEmail(): ?string
+    {
+        return $this->get(SettingKey::ContactEmail);
+    }
+
+    /**
+     * Forget what was read, so the next read asks the database again.
+     */
+    public function flush(): void
+    {
+        $this->stored = null;
+    }
+
+    private static function key(SettingKey|string $key): SettingKey
+    {
+        return $key instanceof SettingKey
+            ? $key
+            : SettingKey::tryFrom($key) ?? throw new InvalidArgumentException("Unknown setting [{$key}].");
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    private function load(): array
+    {
+        if ($this->stored === null) {
+            $this->stored = [];
+
+            foreach (Setting::query()->get() as $row) {
+                if (is_string($row->value) || $row->value === null) {
+                    $this->stored[$row->key] = $row->value;
+                }
+            }
+        }
+
+        return $this->stored;
+    }
+}

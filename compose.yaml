@@ -47,11 +47,40 @@ x-app: &app # Built by `make image` from containers/app/Containerfile.
         MAIL_PASSWORD:
         MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-studio@localhost.test}
         MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Cornelia Hull}
+        MAIL_ONLY_TO:
         STRIPE_KEY:
         STRIPE_SECRET:
         STRIPE_WEBHOOK_SECRET:
         PASSKEYS_USER_HANDLE_SECRET:
         VITE_APP_NAME: ${APP_NAME:-Cornelia Hull}
+
+# The isolated browser-testing instance (docs/browser-testing.md), behind the
+# `browser` profile like the browser itself. Same image and project mount as
+# the dev app, but isolated from it: Laravel reads the committed, secret-free
+# .env.e2e (APP_ENV=e2e) instead of .env, so nothing from Doppler reaches it;
+# its database is cornelia_e2e_test; storage/ is its own named volume (which
+# also makes the relative public/storage link resolve to that volume); and
+# bootstrap/cache is a per-container tmpfs, so it never reads the dev app's
+# cached config or routes. containers/e2e/entrypoint.sh checks all of this.
+x-e2e: &e2e
+    image: localhost/cornelia-hull-art-dev:latest
+    pull_policy: never
+    profiles: [browser]
+    network_mode: service:db
+    working_dir: /app
+    entrypoint: ['sh', '/app/containers/e2e/entrypoint.sh']
+    volumes:
+        - .:/app
+        - e2e-storage:/app/storage
+    tmpfs:
+        - /app/bootstrap/cache:notmpcopyup
+    # Fixed values only: no ${VAR} here, so no Doppler value is passed in.
+    environment: &e2e-env
+        APP_ENV: e2e
+        E2E_ROLE: worker
+        # Read by Vite during `npm run build`, ahead of any .env file.
+        VITE_APP_NAME: Cornelia Hull
+        NPM_CONFIG_UPDATE_NOTIFIER: 'false'
 
 services:
     db:
@@ -70,6 +99,7 @@ services:
             - '127.0.0.1:${VITE_PORT:-5173}:${VITE_PORT:-5173}' # vite + HMR
             - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025' # mailpit inbox
             - '127.0.0.1:${DB_FORWARD_PORT:-3306}:3306' # database clients
+            - '127.0.0.1:${E2E_PORT:-8100}:8100' # browser-testing instance
         healthcheck:
             test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
             interval: 5s
@@ -130,8 +160,71 @@ services:
             db:
                 condition: service_started
 
+    # Isolated browser-testing instance; see x-e2e above. `make e2e` removes
+    # and recreates these containers for every run.
+    e2e-app:
+        <<: *e2e
+        environment:
+            <<: *e2e-env
+            E2E_ROLE: primary
+            PHP_CLI_SERVER_WORKERS: '4'
+        # PHP's built-in server with Laravel's router script, which is what
+        # `artisan serve` runs, minus its log parser: that can crash on
+        # multi-line output when there are several workers. The router
+        # script expects to start in public/.
+        command:
+            - sh
+            - -c
+            - cd public && exec php -S 0.0.0.0:8100 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'test -f /tmp/home/.e2e-ready && curl -fsS -o /dev/null http://127.0.0.1:8100/up',
+                ]
+            interval: 2s
+            timeout: 5s
+            retries: 150
+            start_period: 5s
+        depends_on:
+            db:
+                condition: service_healthy
+            e2e-mail:
+                condition: service_started
+
+    e2e-queue:
+        <<: *e2e
+        command: php artisan queue:work --tries=3 --timeout=900
+        restart: unless-stopped
+        depends_on:
+            e2e-app:
+                condition: service_healthy
+
+    e2e-scheduler:
+        <<: *e2e
+        command: php artisan schedule:work
+        restart: unless-stopped
+        depends_on:
+            e2e-app:
+                condition: service_healthy
+
+    # The instance's own mail catcher: SMTP on 1026, web interface and API on
+    # 8026, both on 127.0.0.1 inside the shared network namespace only.
+    # Messages are kept in memory and discarded with the container.
+    e2e-mail:
+        image: docker.io/axllent/mailpit:latest
+        profiles: [browser]
+        network_mode: service:db
+        environment:
+            MP_SMTP_BIND_ADDR: 127.0.0.1:1026
+            MP_UI_BIND_ADDR: 127.0.0.1:8026
+        depends_on:
+            db:
+                condition: service_started
+
     # Headless browser for end-to-end tests and screenshots. Not started by
-    # `make up`; run on demand with `make e2e` or `make screenshots`. The
+    # `make up`; run on demand with `make e2e` or `make screenshots`, always
+    # against the browser-testing instance above, never the dev app. The
     # official Playwright image carries the browsers, so nothing is added to
     # the app image or the host. Its version must match @playwright/test in
     # package.json.
@@ -144,13 +237,16 @@ services:
         volumes:
             - .:/app
         environment:
-            PLAYWRIGHT_BASE_URL: ${APP_URL:-http://corneliahull.localhost:8000}
+            E2E_MAILPIT_URL: http://127.0.0.1:8026
             HOME: /tmp/home
+            NPM_CONFIG_UPDATE_NOTIFIER: 'false'
         command: npx playwright test
         depends_on:
-            app:
+            e2e-app:
                 condition: service_healthy
 
 volumes:
     db-data:
         name: cornelia-hull-art-db-data
+    e2e-storage:
+        name: cornelia-hull-art-e2e-storage

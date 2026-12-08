@@ -1,5 +1,6 @@
 import type { Auth } from '@/types/auth';
 import type { SiteTheme } from '@/types/theme';
+import type { FlashToast } from '@/types/ui';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -12,9 +13,17 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
-            sidebarOpen: boolean;
             theme: SiteTheme;
+            /**
+             * True only on a test site that sends email to listed addresses
+             * alone, and only for an owner or administrator
+             * (HandleInertiaRequests::tellsOfMailList).
+             */
+            mailToListedOnly: boolean;
             [key: string]: unknown;
+        };
+        flashDataType: {
+            toast?: FlashToast;
         };
     }
 }

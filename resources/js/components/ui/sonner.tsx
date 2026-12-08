@@ -11,7 +11,11 @@ function Toaster({ ...props }: ToasterProps) {
         <Sonner
             theme={appearance}
             className="toaster group"
-            position="bottom-right"
+            // Centred and lifted clear of the studio's ActionBar, so a
+            // message never covers the Save button.
+            position="bottom-center"
+            offset={{ bottom: '6.5rem' }}
+            mobileOffset={{ bottom: '6.5rem' }}
             style={
                 {
                     '--normal-bg': 'var(--popover)',

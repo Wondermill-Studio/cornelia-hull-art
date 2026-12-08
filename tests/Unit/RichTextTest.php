@@ -169,4 +169,26 @@ class RichTextTest extends TestCase
 
         $this->assertSame($once, RichText::clean($once));
     }
+
+    public function test_long_text_is_never_cut_short(): void
+    {
+        // The sanitizer's own default silently cut input after 20,000 bytes.
+        $html = '<p>'.str_repeat('word ', 30_000).'</p><h2>The end</h2>';
+
+        $clean = RichText::clean($html);
+
+        $this->assertStringEndsWith('<h2>The end</h2>', $clean);
+        $this->assertSame(strlen($html), strlen($clean));
+    }
+
+    public function test_without_pictures_the_same_cleaning_drops_pictures_only(): void
+    {
+        $html = '<h2>A</h2><p>Hi <strong>b</strong> <a href="https://example.com" target="_blank">x</a></p><p><img src="/a.jpg" alt="a"></p>';
+
+        $this->assertSame(
+            '<h2>A</h2><p>Hi <strong>b</strong> <a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a></p><p></p>',
+            RichText::clean($html, pictures: false),
+        );
+        $this->assertStringContainsString('<img src="/a.jpg" alt="a"', RichText::clean($html));
+    }
 }

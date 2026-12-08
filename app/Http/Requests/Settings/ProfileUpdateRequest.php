@@ -3,21 +3,27 @@
 namespace App\Http\Requests\Settings;
 
 use App\Concerns\ProfileValidationRules;
+use App\Support\PersonName;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Str;
 
+/**
+ * The name only. The email address is changed on its own screen, after fresh
+ * authentication and a link to the new address (EmailChangeRequest); an
+ * `email` sent here is ignored.
+ */
 class ProfileUpdateRequest extends FormRequest
 {
     use ProfileValidationRules;
 
     /**
-     * Prepare the data for validation.
+     * The name on one line, as invitees' names are (PersonName): it goes
+     * into emails, where a line break would become a heading or a paragraph.
      */
     protected function prepareForValidation(): void
     {
-        if (config('fortify.lowercase_usernames') && is_string($this->input('email'))) {
-            $this->merge(['email' => Str::lower($this->input('email'))]);
+        if (is_string($this->input('name'))) {
+            $this->merge(['name' => PersonName::normalize($this->input('name'))]);
         }
     }
 
@@ -28,6 +34,8 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        return [
+            'name' => $this->nameRules(),
+        ];
     }
 }

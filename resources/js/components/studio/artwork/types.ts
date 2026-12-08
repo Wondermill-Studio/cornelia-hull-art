@@ -1,0 +1,87 @@
+import type { StudioPhoto } from '@/lib/photos/upload';
+import type { RecordState } from '@/lib/saving/transport';
+
+/** One photograph in the order she arranged (App\Saving\ArtworkForm). */
+export type PhotoItem = {
+    id: number;
+    label: string;
+    alt_text: string;
+    /** The photograph this one takes the place of (Replace), until saved. */
+    replaces: number | null;
+};
+
+/** One print offered: its size, price and, if limited, how many. */
+export type PrintRow = {
+    /** Null until it is first saved. */
+    id: number | null;
+    /**
+     * Made here for a row added in this editor, so the number the server
+     * gives it can be matched to it (and its messages stay with it). Not
+     * stored; the server ignores it.
+     */
+    key?: string;
+    label: string;
+    /** What she typed, in dollars: "45" or "45.50". */
+    price: string;
+    /** A whole number, or "" for no limit. */
+    stock: string;
+};
+
+/** The whole intended state of a piece, as the save contract carries it. */
+export type ArtworkValues = {
+    photos: PhotoItem[];
+    removed_photos: number[];
+    title: string;
+    category_id: number | null;
+    subjects: number[];
+    summary: string;
+    year: string;
+    medium: string;
+    support: string;
+    dimensions: string;
+    /** Rich text (HTML). */
+    description: string;
+    availability: string;
+    price: string;
+    prints: PrintRow[];
+    is_featured: boolean;
+    private_note: string;
+};
+
+export type ArtworkField = keyof ArtworkValues;
+
+export type PhotoDetails = { photos: StudioPhoto[]; removed: StudioPhoto[] };
+
+/** The stored piece, as the editor receives it and every save answers. */
+export type ArtworkRecord = RecordState<ArtworkValues> & {
+    slug?: string | null;
+    published_at?: string | null;
+    photo_details?: PhotoDetails;
+};
+
+export type PieceProps = ArtworkRecord & { id: number };
+
+export type ArtworkOptions = {
+    categories: { id: number; name: string; singular: string }[];
+    subjects: { id: number; name: string }[];
+    availability: { value: string; label: string }[];
+    labelSuggestions: string[];
+};
+
+/** The server's limits (App\Saving\ArtworkForm), one source for each. */
+export type ArtworkLimits = {
+    title: number;
+    summary: number;
+    year: number;
+    detail: number;
+    description: number;
+    privateNote: number;
+    photos: number;
+    prints: number;
+    printLabel: number;
+    photoLabel: number;
+    altText: number;
+    photoBytes: number;
+};
+
+export type WizardStep = 'photos' | 'about' | 'details' | 'selling' | 'review';

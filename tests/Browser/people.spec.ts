@@ -294,7 +294,7 @@ test.describe('journeys', () => {
                 editorRow.getByRole('button', { name: /^Turn off/ }),
             ).toBeVisible();
             await expect(
-                editorRow.getByRole('button', { name: /Change .* role/ }),
+                editorRow.getByRole('button', { name: /^Change role/ }),
             ).toHaveCount(0);
             await expect(editorRow).toContainText(
                 'Only an owner can change someone’s role.',
@@ -353,7 +353,7 @@ test.describe('journeys', () => {
             hers.getByText(/email address or password is not right/).first(),
         ).toBeVisible();
 
-        await row.getByRole('button', { name: /Turn .* back on/ }).click();
+        await row.getByRole('button', { name: /^Turn back on/ }).click();
         await page
             .getByRole('alertdialog')
             .getByRole('button', { name: 'Turn it back on' })
@@ -553,7 +553,7 @@ for (const scheme of ['light', 'dark'] as Scheme[]) {
         await page.screenshot({ path: `${SHOTS}/people-invite-${where}.png` });
 
         await rowOf(page, long)
-            .getByRole('button', { name: /Change .* role/ })
+            .getByRole('button', { name: /^Change role/ })
             .click();
         await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1');
         await settle(page);

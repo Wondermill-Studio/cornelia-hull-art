@@ -17,11 +17,12 @@ server and its installed dependencies.
 | `make e2e`                                                     | Runs every browser test on three viewports                                              |
 | `make e2e ARGS="tests/Browser/smoke.spec.ts --project=mobile"` | Passes options through to Playwright: a file, a project, `-g "name"`, `--repeat-each=3` |
 | `make e2e-gate`                                                | Runs only the tests tagged `@gate`, the set CI runs                                     |
+| `make e2e-browsers`                                            | Runs a focused selection in Firefox and WebKit ([below](#firefox-and-webkit))           |
 | `make screenshots`                                             | Writes a full-page screenshot of each styleguide page, theme and viewport               |
 | `make guide-screenshots`                                       | Retakes the pictures in the [guide](guide/README.md) into `docs/guide/images/`          |
 | `make browser-image`                                           | Fetches the browser image if it is missing; the commands above do this for you          |
 
-All four test commands take the same path (`containers/e2e/run.sh`):
+All five test commands take the same path (`containers/e2e/run.sh`):
 
 1. **Lock.** A second run started while one is in progress stops at once
    with a message saying so; it never resets the instance under the first.
@@ -140,7 +141,8 @@ into `docs/` and commit it. Do not commit the output folders.
 | `tablet`  | 820 × 1180                 | Tablet, portrait   |
 | `mobile`  | Pixel 7 (412 × 915, touch) | Phone              |
 
-All three run Chromium.
+All three run Chromium. Firefox and WebKit are a separate, opt-in run
+([below](#firefox-and-webkit)).
 
 ## Writing tests
 
@@ -175,6 +177,39 @@ pictures drawn in code. Nothing real may appear in those pictures: no
 photograph of artwork, no real person or address, no code, token or
 sign-in link. Look at each picture before committing a retake.
 
+### The automated accessibility check
+
+`public-a11y.spec.ts` and `a11y-studio.spec.ts` run
+[axe-core](https://github.com/dequelabs/axe-core) (Deque's
+`@axe-core/playwright`, a development dependency only, never shipped) on
+every kind of public page and on the studio's main screens, against WCAG
+2.1 levels A and AA. `accessibilityFindings(page)` in `a11y-support.ts`
+runs it on the page as it is at that moment and returns one line per
+failing element; a test expects that list to be empty.
+
+- **It supplements a person; it does not replace one.** A program finds
+  missing names, wrong roles and ARIA, contrast and landmarks: roughly a
+  third of what WCAG asks. Whether the keyboard order makes sense, whether
+  a screen reader says something useful, whether a description describes:
+  only a person with a keyboard and a screen reader can tell. Passing this
+  check is not an accessibility pass.
+- **Check a state, not a moment.** Open the dialog, send the form empty,
+  then check. The public pages are checked with reduced motion and once
+  the page is whole (`whole()`): a part still fading in has no contrast to
+  measure.
+- **Public pages:** each theme on the laptop window (the themes change
+  every colour), the first theme on the phone (layout and menu differ).
+  **Studio:** laptop and phone, as the owner.
+- **A finding whose repair would change how the site looks is not
+  repaired in passing.** It is recorded in
+  [project-status.md](project-status.md) and listed in the spec's `known`
+  table by rule and element, with where it is recorded. Only that rule on
+  that element is let through: the same rule elsewhere, and any other rule
+  there, still fails. Remove the entry when the finding is repaired. A
+  missing name, role or label is repaired, never listed.
+- They run in `make e2e`, not in the CI gate: see
+  [Continuous integration](#continuous-integration).
+
 ### Keeping parallel tests apart
 
 The suite runs in parallel, and everything on the instance is shared. Each
@@ -199,6 +234,15 @@ rule below exists because breaking it caused a real failure.
 - **Site settings and subjects.** A test that changes them takes the lock
   in `tests/Browser/settings-lock.ts` and the settings are put back
   afterwards.
+- **The Contact form.** `public.setup.ts` puts the Contact page on the
+  site once per run. A test writes as a visitor of its own
+  (`contact-support.ts`). The form refuses anything sent within three
+  seconds of its page being made, which a test does: send with
+  `sendUntilTaken()`, which presses Send again after that refusal and no
+  other. The contact address is a site setting, so only
+  `public-contact-mail.spec.ts` sets it, under the settings lock; while
+  it is set, other tests' messages are emailed there too, so find an
+  email by its visitor's name (`latestMessageTo(…, { containing })`).
 - **Waiting.** When the application has to finish a sequence of requests,
   wait for the specific request and its answer, not for a fixed time. The
   save queue re-sends an unanswered save unchanged before it sends newer
@@ -224,6 +268,55 @@ rule below exists because breaking it caused a real failure.
   as a person must. The page keeps moving while the photo is held: the
   helper drops only where the target is at that moment.
 
+## Firefox and WebKit
+
+`make e2e-browsers` runs a focused selection in Firefox and then in WebKit
+(`ENGINES="webkit"` for one): every public page's test, and the studio
+journeys most likely to differ between engines (signing in, a piece with
+photographs including upload and drag and drop, a page, the save states,
+the accessibility check). Both engines are already in the browser image;
+nothing is installed. It is never part of `make e2e` or of CI.
+
+- `playwright.browsers.config.ts` holds the selection. One engine per run,
+  named in `E2E_ENGINE`, each on a freshly reset instance; the projects
+  keep the names `desktop`, `public-desktop` and `public-mobile`, because
+  tests choose where they run by those names. WebKit also runs the public
+  pages as an iPhone; Firefox has no phone emulation in Playwright.
+- **Playwright's WebKit is not Safari.** It is the WebKit engine built for
+  Linux, without Apple's font rendering, media and form controls, the
+  address bar that changes the window's height, or iOS's handling of the
+  keyboard and of touch. It finds engine differences early. Real Safari,
+  on a Mac and on an iPhone, must still be used before launch.
+- A test skipped or changed for an engine says why at the skip. Today:
+    - The passkey test needs the virtual authenticator of Chromium's
+      DevTools protocol; Playwright has none for Firefox or WebKit.
+    - The accessibility check does not run in Firefox: axe and Playwright's
+      Firefox crash the page, cause not known (`firefoxCrashes` in
+      `a11y-support.ts` has what was seen). No page crashes without axe.
+    - Playwright cannot make Firefox a phone, so the phone-sized tests of
+      the empty site are skipped there.
+    - Only Playwright's Chromium scrolls the page while a photo is held at
+      the window's edge; its Firefox and WebKit do not. `dragPhoto()`
+      makes the window tall enough there, so taking, dropping and the new
+      order are tested and scrolling with a photo in hand is not. That
+      real Firefox and Safari scroll then is believed, not checked.
+    - Unexplained, not resolved: "leaving while a photo is still being
+      sent" is skipped in WebKit. There the photo reached the server empty
+      in 4 or 5 runs of 12, only when a link had been pressed and refused
+      while the test held the upload; never in Chromium or Firefox.
+      Whether WebKit or Playwright's hold loses the file is not known. To
+      be tried in real Safari: start a large photo, press "All pieces",
+      choose to stay, and see that the photo arrives.
+    - The two tests that rely on a trusted device are skipped in WebKit:
+      its cookie is `Secure`, and WebKit keeps such a cookie only over
+      HTTPS, where Chromium and Firefox also keep it for
+      `http://localhost`. To be checked in real Safari on staging.
+- A failure here is one of three things: a defect in the application in
+  that engine (repair or record it), a test written to Chromium's
+  behaviour (make it engine-neutral, or skip it for that engine with the
+  reason), or not yet understood. A failure that passes when run again is
+  not thereby understood.
+
 ## Continuous integration
 
 The `browser` job in `.github/workflows/ci.yml` is the browser gate. It
@@ -239,6 +332,14 @@ test('name', { tag: '@gate' }, async ({ page }) => {
 
 Add only tests that are fast and have never been flaky. Today the gate is
 the smoke tests.
+
+The accessibility check is not in the gate (7 December 2026). The public
+pages' half needs the sample pieces, whose making takes a minute or two
+that the gate, which is the smoke tests, does not otherwise spend. And the
+specs are new: a test earns its place in the gate
+by a record of never having failed for no reason, which these do not have
+yet. They run in every `make e2e`. The studio half needs no samples and
+takes seconds; it is the candidate for the gate once it has that record.
 
 CI runs on GitHub's Ubuntu 24.04 runners, not Podman, but follows the
 local instance wherever it can: the same `.env.e2e` (through

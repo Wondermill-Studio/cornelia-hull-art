@@ -5,6 +5,7 @@ import { SceneryImage } from '@/components/site/scenery-image';
 import { SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { PageMotion, PageScenery } from '@/motion';
 
 type SceneryHeroProps = {
     /** The display headline. */
@@ -51,23 +52,30 @@ export function SceneryHero({
             aria-labelledby={titleId}
             className={cn('relative isolate overflow-hidden', className)}
         >
-            <SceneryImage
-                file="hero.svg"
-                loading={priority ? 'eager' : 'lazy'}
-                fetchPriority={priority ? 'high' : 'auto'}
-                className="absolute inset-0 -z-20 size-full object-cover object-top"
-            />
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-56 bg-linear-to-b from-transparent to-background to-70%"
-            />
+            {/*
+             * On a page with a transition the scenery and the words are
+             * separate parts: the scenery stays while the words come and
+             * go (docs/motion.md). Elsewhere both are plain blocks.
+             */}
+            <PageScenery className="pointer-events-none absolute inset-0 -z-10">
+                <SceneryImage
+                    file="hero.svg"
+                    loading={priority ? 'eager' : 'lazy'}
+                    fetchPriority={priority ? 'high' : 'auto'}
+                    className="size-full object-cover object-top"
+                />
+                <div
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-56 bg-linear-to-b from-transparent to-background to-70%"
+                />
+            </PageScenery>
             {/*
              * The section keeps the scenery's own proportions (1440 × 940)
              * from 832px up to 1920px wide, so the sky stays behind the
              * text. Wider than that, the bottom (which fades out) is
              * cropped; narrower, the sides are.
              */}
-            <div className="mx-auto flex min-h-[clamp(34rem,65.3vw,78.375rem)] max-w-7xl flex-col items-center gap-3.5 px-5 pt-32 pb-24 text-center text-shadow-scenery sm:px-10 lg:pt-37.5">
+            <PageMotion className="mx-auto flex min-h-[clamp(34rem,65.3vw,78.375rem)] max-w-7xl flex-col items-center gap-3.5 px-5 pt-32 pb-24 text-center text-shadow-scenery sm:px-10 lg:pt-37.5">
                 {eyebrow && (
                     <Eyebrow className="text-small tracking-eyebrow text-foreground sm:text-[0.9375rem] sm:tracking-[0.26em]">
                         {eyebrow}
@@ -94,7 +102,7 @@ export function SceneryHero({
                     </Button>
                 )}
                 {children}
-            </div>
+            </PageMotion>
         </section>
     );
 }

@@ -179,7 +179,7 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
                                     type="button"
                                     variant="outline"
                                     disabled={busy}
-                                    aria-label={`Turn ${person.name}’s account back on…`}
+                                    aria-label={`Turn back on ${person.name}’s account…`}
                                 >
                                     <Power aria-hidden="true" />
                                     Turn back on…
@@ -206,7 +206,7 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
                                     type="button"
                                     variant="outline"
                                     disabled={busy}
-                                    aria-label={`Reset ${person.name}’s second step…`}
+                                    aria-label={`Reset second step for ${person.name}…`}
                                 >
                                     <KeyRound aria-hidden="true" />
                                     Reset second step…
@@ -234,7 +234,7 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
                                     type="button"
                                     variant="outline"
                                     disabled={busy}
-                                    aria-label={`Send ${person.name} a new set-up link…`}
+                                    aria-label={`Send a new set-up link to ${person.name}…`}
                                 >
                                     <Mail aria-hidden="true" />
                                     Send a new set-up link…
@@ -300,7 +300,7 @@ function RoleDialog({
                     type="button"
                     variant="outline"
                     disabled={busy}
-                    aria-label={`Change ${person.name}’s role…`}
+                    aria-label={`Change role of ${person.name}…`}
                 >
                     <UserCog aria-hidden="true" />
                     Change role…

@@ -1032,7 +1032,12 @@ test.describe('the session expires', () => {
     test('closing the new tab without signing in keeps everything waiting, and she can try again (trusted device: password only)', async ({
         browser,
         request,
+        browserName,
     }, testInfo) => {
+        test.skip(
+            browserName === 'webkit',
+            'the cookie that marks a trusted device is Secure, and WebKit keeps a Secure cookie only over HTTPS (Chromium and Firefox also keep it for http://localhost, where these tests run); needs real Safari on an HTTPS site',
+        );
         // She trusted this browser, so signing in again asks only for her
         // password (D-098).
         const { context, page, person } = await signedInPerson(

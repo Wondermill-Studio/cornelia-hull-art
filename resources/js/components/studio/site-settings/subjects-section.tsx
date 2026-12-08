@@ -385,7 +385,7 @@ function SubjectItem({
                         variant="outline"
                         disabled={busy || index === 0}
                         data-move={`${subject.id}:up`}
-                        aria-label={`Move ${subject.name} up`}
+                        aria-label={`Move up: ${subject.name}`}
                         onClick={() => onMove('up')}
                     >
                         <ArrowUp aria-hidden="true" />
@@ -396,7 +396,7 @@ function SubjectItem({
                         variant="outline"
                         disabled={busy || index === count - 1}
                         data-move={`${subject.id}:down`}
-                        aria-label={`Move ${subject.name} down`}
+                        aria-label={`Move down: ${subject.name}`}
                         onClick={() => onMove('down')}
                     >
                         <ArrowDown aria-hidden="true" />

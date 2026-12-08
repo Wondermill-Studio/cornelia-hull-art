@@ -15,7 +15,7 @@ started or blocked, something is verified, or a defect is found.
 | Current phase      | 3, Studio and catalog: plan approved as amended on 5 December 2026 (`D-060`); in progress                             |
 | Working branch     | `phase-3-studio-and-catalog`                                                                                          |
 | `main`             | Phases 1 and 2; CI green                                                                                              |
-| Open pull requests | #10, draft                                                                                                            |
+| Open pull requests | #10 and #11, both draft                                                                                               |
 | Next gate          | Phase 3 acceptance, which needs Cornelia's remote usability exercise (`D-079`)                                        |
 | Blocked on         | The photo pipeline and staging wait on the owner's [hosting checks](hosting-verification.md). Nothing else is blocked |
 
@@ -26,15 +26,320 @@ branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                                 |
-| --------------------- | ----------------------------------------------------- |
-| 1. Foundation         | Done and merged                                       |
-| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`) |
-| 3. Studio and catalog | In progress; see below                                |
-| 4. Public site        | Not started                                           |
-| 5. Shop               | Not started                                           |
-| 6. Launch             | Not started                                           |
-| After launch          | Not started                                           |
+| Phase                 | State                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Foundation         | Done and merged                                                                                                                |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                          |
+| 3. Studio and catalog | In progress; see below                                                                                                         |
+| 4. Public site        | In progress; see below                                                                                                         |
+| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop` |
+| Design refinement     | Not started; follows Phase 5 (`D-158`)                                                                                         |
+| 6. Launch             | Not started                                                                                                                    |
+| After launch          | Not started                                                                                                                    |
+
+## What stands in the way (7 December)
+
+Asked for by the owner (`D-159`): the defects and gaps that genuinely
+block an acceptance or the next phase. Everything else recorded in this
+document is known and does not block.
+
+**No known defect in the application blocks Phase 3, Phase 4 or the
+start of Phase 5.** What stands in the way is verification and decisions:
+
+| What                                                                                                                                                                                                                                                                | Blocks                                       | Whose                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------- |
+| The hosting checks ([hosting-verification.md](hosting-verification.md))                                                                                                                                                                                             | Staging; anything "verified on the host"     | Owner                                  |
+| Approval of the [staging plan](staging-plan.md), once the checks let it be finished                                                                                                                                                                                 | Staging, and so the exercise                 | Owner                                  |
+| Cornelia's usability exercise                                                                                                                                                                                                                                       | Phase 3 acceptance (`D-079`)                 | Owner, on staging                      |
+| Phase 4's criterion "the gallery stays smooth with 142 pieces": **measured on 7 December** with the whole archive (below). Collection size is not a cost. Scrolling under the glass panel's blur, and page weight on a slow phone, are to be judged on real devices | Phase 4 acceptance, by the owner's judgement | Owner                                  |
+| Phase 4's criterion "accessibility pass": the automated check now runs and finds no violation (below). A person has still to use the keyboard and a screen reader, and to judge contrast over the scenery, which the checker could not                              | Phase 4 acceptance                           | Owner or steward with him              |
+| Firefox and WebKit were run in the container (below); real Safari and real Firefox have not been used. Required before launch                                                                                                                                       | Launch                                       | Owner                                  |
+| The business matters of `D-168` (Stripe account, tax, printing, retention, policy text)                                                                                                                                                                             | Live commerce, not local work                | Owner                                  |
+| A boundary and a presentation for an error in the current page (`D-163`)                                                                                                                                                                                            | Launch                                       | Steward, with the refinement milestone |
+
+The owner's visual and interaction feedback is held for the design
+refinement milestone after Phase 5 and blocks nothing (`D-158`).
+
+## Phase 4 progress
+
+On branch `phase-4-public-site`, made from the Phase 3 branch
+([plan](plans/phase-4-public-site.md), `D-124`). Built: home, gallery with
+collection and subject filters, artwork pages with view selector and
+zoom, her pages, themed "not found", sample artwork command (`D-130` to
+`D-132`). On 6 December the owner authorised the rest (`D-136`): contact and
+inquiries, the motion system and page transitions (`D-137`), share
+images, the sitemap, and development data drawn from the real archive
+(`D-138`). The work is planned in sections 10 to 12 of the plan.
+Built since: `demo:catalog` (`D-139`), run for real on the owner's
+machine with 36 pieces and 78 photographs; a repeat run changed nothing.
+Its `--all`, `--remove` and `--restore` are tested on a made-up archive
+only.
+
+- **Verified:** a marker planted in every private field appears in no
+  public response; each state of piece and photograph is shown or "not
+  found" as the rule says; the browser suite on three viewports, home in
+  all three themes. The steward looked at the home page screenshots.
+- **Independent review of the boundary:** nine deliberate breakages of
+  the boundary were all caught. Two Low findings (a photograph's record
+  number on public pages; the subject filter confirming a hidden
+  subject) and two test gaps were fixed. Not reviewed: the public
+  JavaScript bundle's contents; the web server's caching of photo files.
+- **Without JavaScript** the public pages show nothing but a plain
+  notice that the site needs it, on the test instance and on the host:
+  neither renders pages on the server (the host has no Node). Title,
+  description and share tags are in the first response. Checked in the
+  browser with scripts off (`D-151`). Whether to add server rendering or
+  prerendering is a pending owner decision.
+- **Not verified:** the host serving `public/storage`.
+- **Known:** on a phone a very wide piece is drawn whole but small on
+  the home page.
+
+### Phase 4 measurements (7 December, `D-162`, `D-179`)
+
+- **Whole archive imported locally.** 142 pieces and 267 photographs
+  (106 and 189 new) in 4.5 minutes, about 0.9 GB under `storage/`, none
+  of it in git. A second run changed nothing. The archive's 1,121 files
+  were listed before and after and are unchanged; it is mounted
+  read-only. The 36 earlier pieces are byte-identical. No piece made by
+  hand existed, so that protection rests on the made-up-archive test.
+  **Inferred details:** no piece was given a year, dimensions, price or
+  description; all are "not for sale". What was inferred is marked in
+  each piece's private note under its own heading. The studio's list and
+  the public pages carry no marker: acceptable only because this data
+  never leaves the owner's machine (`D-139`).
+- **Gallery with 142 pieces**, against a production build, on a laptop
+  window, a phone, and a phone slowed four times on a slow network.
+  Further batches (0.1 – 0.2 s), filtering, layout (about 1 ms), memory
+  and Back with the scroll position restored do not get worse from 24
+  pieces to 142; the server makes the same 17 – 19 queries whatever the
+  page. **One defect fixed:** phones were downloading pictures about
+  three times too wide (3.41 MB to 455 KB of artwork on first load).
+  **Open, not changed:** the scenery's weight (`hero.svg`, 930 KB before
+  compression; whether the host compresses is unknown); scrolling at
+  13 – 20 frames a second on the laptop window under the glass panel's
+  blur, in software rendering only, the same with 24 pieces as with 142
+  and unverified on real hardware; on a slow network the footer shows
+  before the next pieces arrive; after choosing a filter by keyboard,
+  focus goes to the top of the page.
+- **Automated accessibility check** (axe-core): every kind of public
+  page in three themes, and ten studio screens, in every `make e2e`.
+  Public pages: no violation. Studio: one rule failed on two screens and
+  was fixed by rewording eight spoken labels. Nothing is excluded. The
+  checker could not judge contrast on 4 to 31 elements per public page
+  (words over the scenery and the glass panels); a person must.
+- **Firefox and WebKit** (`make e2e-browsers`, by choice only): Firefox
+  142 passed, WebKit 215 passed; no defect of the application was
+  confirmed. **Two things are unexplained and skipped, not resolved:**
+  the checker crashes pages in Playwright's Firefox; and in Playwright's
+  WebKit a photograph being sent arrives empty about twice in five when
+  a link is pressed and refused meanwhile. If the second is WebKit's
+  doing, a Safari user would have to choose that photograph again.
+- **Still for a person, before launch:** keyboard and screen reader;
+  contrast over the scenery; real Safari on HTTPS (trusted device, an
+  interrupted upload, dragging a photograph); real Firefox; scrolling on
+  a real phone and laptop.
+
+### Review of the motion architecture (7 December, `D-160`)
+
+A reviewer who wrote none of it read the motion system against the
+owner's requirements, one by one. **No redesign is needed; nothing about
+how it looks was changed.** Every requirement is met, apart from the
+items already recorded (`D-145`, the right-hand turn waiting for its
+page, Firefox, Safari and screen readers).
+
+- **Two gaps that Phase 5's pages would have met, closed:** a page that
+  read the next page's details while leaving could empty the whole site
+  (reproduced, then fixed with `useOwnPage()`, a lint rule and a boundary
+  round the leaving page); a change of address always rebuilt the page,
+  which a form with one address per step could not survive (reproduced,
+  then fixed with a transition `group`). Described in
+  [motion.md](motion.md).
+- **Verified:** both failed in browser tests before the fix and pass
+  after; `make ci` (1,334 PHP tests); the full browser suite once (452
+  passed, none failed).
+- **Left open:** an error in the _current_ page still empties the site,
+  as before; a boundary there needs an error page, which is a design
+  matter. A timer or a repeated check on a leaving page must still ask
+  `useIsLeavingPage()`; Phase 5's order page must.
+- **For the refinement milestone (`D-158`):** the values themselves;
+  theme overrides do not reach the styleguide's reference; the scenery's
+  timing sits outside the override order; expanding a piece from its
+  gallery tile needs a carrier that does not exist yet.
+
+### Motion and page transitions (`D-137`)
+
+Built on 6 December, not yet reviewed by the owner; reviewed
+independently the same day (see the review below): motion tokens, named presets and page transitions between the public
+pages, a motion section with a playground in the styleguide, and the
+shared components' timing moved to the tokens. Described in
+[motion.md](motion.md); the steward's choices are `D-140` to `D-145`.
+The gallery's grid no longer leaves a hole where one batch of pieces
+meets the next (`D-144`).
+
+- **Verified in the browser suite** (`public-motion.spec.ts`, desktop,
+  tablet and phone, repeated five times): after home, gallery, a piece,
+  Back, Back and Forward exactly one page is shown, whole and usable, in
+  the same header and footer; quick successive visits end on the last
+  page only; an address opened directly is visible with no entrance; a
+  filter and "More pieces" play no page transition; while a slow answer
+  is on its way the page stays in use; scroll goes to the top of a new
+  page and back to the visitor's place on Back; focus leaves the page
+  that went; views and zoom work by keyboard after arriving from the
+  gallery; under reduced motion no frame shows a page dimmed, moved or
+  kept; every preset and the playground in the styleguide.
+- **Automated, 6 December:** `make ci` passes (1217 PHP tests, 16057
+  assertions); `make e2e` passes (405 passed, 243 skipped by design).
+  The first `make ci` failed one boundary test: the page's address had
+  been written into the server-rendered markup, so a hidden piece's "not
+  found" differed from an unknown address. The address was removed.
+- **Looked at:** frame sequences of home to gallery, gallery to a piece,
+  Back, and gallery to home on desktop and phone, and the two turning
+  presets in the styleguide, on the local site with the archive's pieces.
+- **Not verified:** the About page's turn on a real About page (none is
+  published locally, and the test instance's is a draft other tests rely
+  on); Firefox and Safari; a screen reader; a slow device.
+- **Known:** Inertia notes the scroll position a tenth of a second after
+  scrolling stops, so a visitor who scrolls, follows a link and gets the
+  answer all within that tenth comes Back to the top of the page. This
+  is Inertia's behaviour, not the transition's; it was found because a
+  test did exactly that.
+- **Known:** Motion adds 60.0 kB (22.2 kB gzipped) to what a public
+  page needs before it shows, and 52.8 kB (20.8 kB gzipped) of animation
+  code loaded afterwards (`D-151`; it was one chunk of 112.0 kB, 41.5 kB
+  gzipped, in front of every page). The studio loads neither.
+
+### Independent review of motion, contact and the head (6 December)
+
+A second reviewer examined commits `30652c1` and `5327a8e` and left
+failing tests. No High finding; three Medium; the rest Low or notes.
+The fixes are in the working tree, not committed; the reviewer's tests
+are now part of the ordinary suites.
+
+- **Medium, fixed: the address and the page shown could disagree for
+  good** after quick links with Back and Forward. Cause found: it was
+  our layer, not Inertia's router. A gallery still on the screen for its
+  exit loaded its next batch, and Inertia applied that batch to the page
+  that had replaced it. With transitions bypassed, and under reduced
+  motion, the same storm never failed (0 of 8 runs, against 4 of 4). A
+  page being left now starts no visit (`D-152`,
+  [motion.md](motion.md#how-pages-change)).
+- **Medium, fixed: Back from a piece lost the batches loaded and her
+  place.** Each batch is now written into the browser's history entry
+  (`D-152`). Found with it and fixed: a batch on its way cancelled the
+  visit to a piece chosen meanwhile, so the click was lost (a new test
+  failed 8 of 8 before the change).
+- **Medium, partly fixed: resilience.** The animation code (52.8 kB)
+  is loaded after the page and pages no longer depend on it; with it
+  refused or held back, pages show and change at once (`D-151`). **Not
+  removed:** Motion's components (in a shared chunk of 60.0 kB with
+  other code of the public pages) are still needed before a page
+  shows, as React and the layout are; the reviewer's test as written
+  (refusing that whole chunk) would still leave a blank page, and was
+  re-aimed at the animation code. Without scripts there is now a plain
+  notice; the false claim in `D-144` and the plan is corrected.
+- **Low, fixed:** a form posted to `/contact` while Contact is off the
+  site is "not found" whatever it holds (`D-154`); email addresses with
+  a quoted part, a comma, a second "@", brackets or no dot in the host
+  are refused (`D-153`).
+- **Notes, done:** 30 posts of the form an hour per network address,
+  refused ones included (`D-154`); marking a message is one conditional
+  update; the grid adds up heights with their fractions, so places stay
+  within a pixel after the screen is turned.
+- **Not fixed, recorded:** every public page preloads the studio's
+  route lists (five chunks, 34 kB before compression) and carries the
+  studio's layouts in the 121.6 kB entry, because the one entry file
+  imports every layout and Laravel preloads everything an entry imports.
+  It is not a configuration switch: it needs a separate entry for the
+  public site, or layouts loaded on demand. A performance item for
+  Phase 6; nothing private is in those files (addresses of studio
+  routes only).
+- **For the host:** the form's limits are per network address as the
+  application sees it; behind a shared proxy every visitor would share
+  them ([hosting-verification.md](hosting-verification.md), row 23).
+- **Automated, after the review (6 December):** `make ci` passes
+  (1323 PHP tests, 19628 assertions). `make e2e` passes (438 passed, 271 skipped by design). The specs that
+  received the reviewer's tests, and the new ones, passed five repeats
+  (355 passed, 150 skipped by design); the storm passed 8 of 8 on four
+  workers, as the reviewer ran it. On the way: one storm run of five
+  failed because the test fixed the page it expected before the last
+  visit had landed, while the page and the address agreed; the check now
+  compares the two at the same moment. The test tool's Chromium does not
+  draw `<noscript>` with scripts switched off, so that test reads the
+  notice from the response and draws it to look at it.
+- **Believed, not measured:** that adding heights with their fractions
+  is what keeps the grid's places within a pixel. The one to two pixels
+  the reviewer saw came, when measured, from pictures further down
+  arriving with proportions a pixel off the stated ones; with every
+  picture loaded first the places are within one pixel.
+- **Not verified:** Firefox and Safari; a real browser with scripts
+  turned off by its user; the form's numbers behind the host's network.
+
+### Contact, messages, share previews and the sitemap (`D-146` to `D-150`)
+
+Built on 6 December (commit `5327a8e`), not yet reviewed by the owner;
+reviewed independently the same day (see the review above). Every choice
+here is the steward's.
+
+- **Contact.** `/contact` shows the Contact page's words and a form
+  (name, email address, message) while that page is on the site;
+  artwork pages then offer "Ask about this piece", which leads to the
+  same form with the piece shown. Messages are stored as plain text.
+  A piece that is not on the site cannot be attached and answers
+  exactly as no piece.
+- **Protection** (`D-147`): a hidden field, a signed time (3 seconds to
+  24 hours), 5 messages an hour per network address and 100 a day in
+  all, length limits, at most 2 web addresses. One queued email per
+  message to the contact address, at most 20 a day inside the 40-a-day
+  ceiling; past that the message is kept and the email is not sent.
+- **Studio.** A Messages screen for owners and administrators: list,
+  number waiting, one message, "Mark as answered" and back, a link to
+  the piece, and the number waiting on the studio's home (`D-150`).
+- **Search engines and link previews** (`D-148`, `D-149`): title,
+  description, canonical address and share tags in the first response
+  of every public page; the share picture is a published size of the
+  piece's first photograph; `/sitemap.xml` and `/robots.txt` from the
+  application; `SITE_ALLOW_INDEXING`, off outside production.
+
+- **Verified by automated tests:** validation and what is stored; the
+  hidden field, the time and both limits; the email ceilings with the
+  message still kept; a hidden, draft, trashed or photo-less piece
+  answering exactly as an unknown one; markup in a message escaped in
+  the studio and in the email; each role's access to Messages; the
+  activity log; the head of each kind of page, "not found" and the
+  indexing switch; the sitemap by state of piece and page; the planted
+  private markers absent from every head, the sitemap and robots.txt.
+- **Verified in the browser** (`public-contact.spec.ts`,
+  `public-contact-mail.spec.ts`; desktop, tablet and phone; repeated
+  five times): a message sent with the keyboard alone; a refused form
+  keeps what was typed and moves to the field at fault; the thank-you
+  is announced, takes focus and plays no page transition; asking about
+  a piece from its page; the studio's list, one message and marking it
+  answered and not answered; an editor is refused; the email arrives in
+  the test mail catcher with Reply-To set to the visitor.
+- **Automated, 6 December:** `make ci` passes (1302 PHP tests, 19303
+  assertions). `make e2e` passes (425 passed, 245 skipped by design) on
+  its second run: the first failed five tests of the studio menu, whose
+  exact list of items did not yet have "Messages"; the list was
+  corrected. The two new specs passed five repeats (105 passed, 10
+  skipped) after the email numbers of the test instance were raised.
+- **Looked at** by the steward in screenshots, in all three themes on
+  desktop and phone: the Contact page, its errors, asking about a
+  piece, the thank-you, the artwork page's button; and the studio's
+  home, list and message.
+- **Found by the browser tests and fixed:** the thank-you was shown for
+  a form that had been refused as too quick (it was flashed before the
+  message was taken); the thank-you lost the piece, so "Back to" the
+  piece was missing; with a theme being previewed a refusal reloaded
+  the page and lost what was typed. In the tests themselves: on the
+  test instance other tests' messages were emailed to the address one
+  test had set, which used up the 20 emails a day in a repeated run, so
+  the instance's numbers are raised (`.env.e2e`).
+- **Not verified:** the queue on the host (the email is as late as cron
+  is); whether the services people share links on show a WebP picture;
+  how search engines treat the pages; Firefox and Safari; a screen
+  reader's speech; a real spam run against the form.
+- **Not built:** structured data (JSON-LD); a JPEG share size; deleting
+  or expiring messages (see the pending decisions).
 
 ## Phase 3 progress
 
@@ -754,6 +1059,23 @@ are to be revisited on staging and in the Phase 6 deployment review.
    plain language; what needs watching in person goes to the usability
    exercise.
 
+10. **Messages from visitors** (`D-146` to `D-150`, all the steward's):
+    how long messages are kept (nothing removes them today); the words
+    "Messages", "Waiting for an answer" and "Answered", the form's
+    labels, its privacy line and the thank-you; that editors cannot
+    read messages; the limits (5 messages and 30 posts an hour per
+    address, 100 a day, 20 emails a day: one address can use the day's
+    20 emails in four hours, after which new messages appear only in
+    the studio's list until the next day, `D-154`); that an email
+    address in another script must be typed in its ASCII form
+    (`D-153`); no automatic reply; whether link previews need a JPEG
+    picture; whether structured data is wanted.
+11. **Pages without JavaScript** (`D-151`): the host renders nothing on
+    the server, so a browser without scripts gets a notice, not the
+    page. Server rendering needs Node on the host; prerendering at
+    deploy time is the alternative. Neither is built. Related, for
+    Phase 6: public pages preload some studio code.
+
 Decided by the owner on 5 December 2026 and no longer pending: "Remember
 me" and the two-hour session (`D-098`), signing in again in a new tab
 (`D-091`), the page text limit (`D-092`), administrators and
@@ -761,9 +1083,12 @@ administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
 (`D-107`), the phone toolbar (`D-108`) and the draft pull request
 (`D-109`).
 
-10. **Before Phase 5:** re-confirm pay in full for made-to-order (`D-010`),
-    flat US shipping (`D-011`) and our own payment interface rather than an
-    open-source one (`D-004`).
+12. **Phase 5:** the fourteen decisions in the
+    [plan](plans/phase-5-shop.md#3-decisions-for-the-owner), which include
+    re-confirming `D-004`, `D-010` and `D-011`; the first four are needed
+    before work can start. Then the plan's approval.
+13. **The draft [staging plan](staging-plan.md#9-for-the-owner-to-approve-or-decide):**
+    six points, once the hosting checks are in.
 
 ## Next steps
 
@@ -774,6 +1099,11 @@ administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
 3. Cornelia's usability exercise on staging, from the prepared
    [sheet](guide/usability-exercise.md); then the fixes it calls for.
    Phase 3 is not accepted before it (`D-079`).
+
+4. The owner's decisions on the [Phase 5 plan](plans/phase-5-shop.md);
+   Phase 5 starts only on his word (`D-159`).
+5. After Phase 5, the design refinement milestone (`D-158`); then
+   Phase 6.
 
 Requirements the owner has set for later phases are listed in the
 [brief](project-brief.md#requirements-set-during-review).

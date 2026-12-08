@@ -89,7 +89,7 @@ export function InvitationItem({ invitation, busy, onBusy, onRefused }: Props) {
                             type="button"
                             variant="outline"
                             disabled={busy}
-                            aria-label={`Send the invitation to ${invitation.name} again`}
+                            aria-label={`Send again: the invitation to ${invitation.name}`}
                             onClick={() =>
                                 router.post(
                                     resend.url(invitation.id),
@@ -112,7 +112,7 @@ export function InvitationItem({ invitation, busy, onBusy, onRefused }: Props) {
                                     type="button"
                                     variant="outline"
                                     disabled={busy}
-                                    aria-label={`Cancel the invitation to ${invitation.name}…`}
+                                    aria-label={`Cancel invitation to ${invitation.name}…`}
                                 >
                                     <X aria-hidden="true" />
                                     Cancel invitation…

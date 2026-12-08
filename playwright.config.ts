@@ -13,6 +13,19 @@ import { defineConfig, devices } from '@playwright/test';
 process.env.E2E_RUN_ID ??= new Date().toISOString().replace(/[:.]/g, '-');
 const output = `storage/app/browser/runs/${process.env.E2E_RUN_ID}`;
 
+export const viewports = {
+    desktop: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+    },
+    tablet: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 820, height: 1180 },
+    },
+    mobile: { ...devices['Pixel 7'] },
+};
+export const viewportNames = ['desktop', 'tablet', 'mobile'] as const;
+
 export default defineConfig({
     testDir: 'tests/Browser',
     // Not tests of behaviour: `make screenshots`, `make guide-screenshots`.
@@ -34,23 +47,38 @@ export default defineConfig({
         screenshot: 'only-on-failure',
     },
     projects: [
+        // 1. The public pages of a site with nothing on it, before any test
+        //    puts a piece on the site (public-empty.spec.ts).
         {
-            name: 'desktop',
-            use: {
-                ...devices['Desktop Chrome'],
-                viewport: { width: 1440, height: 900 },
-            },
+            name: 'public-empty',
+            testMatch: /public-empty\.spec\.ts$/,
+            use: viewports.desktop,
         },
+        // 2. Every other test, once the empty site has been seen.
+        ...viewportNames.map((name) => ({
+            name,
+            use: viewports[name],
+            testIgnore: [
+                '**/screenshots.spec.ts',
+                '**/guide-screenshots.spec.ts',
+                /public-.*\.spec\.ts$/,
+                /public\.setup\.ts$/,
+            ],
+            dependencies: ['public-empty'],
+        })),
+        // 3. The sample pieces of `demo:artwork`, then the public pages'
+        //    tests (public-*.spec.ts), alongside the others.
         {
-            name: 'tablet',
-            use: {
-                ...devices['Desktop Chrome'],
-                viewport: { width: 820, height: 1180 },
-            },
+            name: 'public-samples',
+            testMatch: /public\.setup\.ts$/,
+            use: viewports.desktop,
+            dependencies: ['public-empty'],
         },
-        {
-            name: 'mobile',
-            use: { ...devices['Pixel 7'] },
-        },
+        ...viewportNames.map((name) => ({
+            name: `public-${name}`,
+            use: viewports[name],
+            testMatch: /public-(?!empty).*\.spec\.ts$/,
+            dependencies: ['public-samples'],
+        })),
     ],
 });

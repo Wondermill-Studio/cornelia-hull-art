@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Site\PublicPage;
 use App\Support\Theme;
 use App\Support\Themes;
 use Inertia\Inertia;
@@ -35,6 +36,48 @@ class StyleguideController extends Controller
 
         return Inertia::render('site/styleguide-home', [
             'themes' => $this->themeOptions($themes),
+        ]);
+    }
+
+    /**
+     * Sample public pages for the browser tests of page transitions
+     * (docs/motion.md, tests/Browser/public-motion.spec.ts): pages in the
+     * public layout that do what no real page does yet.
+     *
+     * - `forgetful`: reads the current page where it should read its own,
+     *   and so fails while it is being left.
+     * - `own`: reads its own page, and says what it read.
+     * - `steps`: one address per step, all of them one page to the
+     *   transition (a `group`).
+     */
+    public function pageMotion(PublicPage $page, string $case): Response
+    {
+        abort_if(app()->isProduction(), 404);
+
+        return $this->pageMotionSample($page, $case, "The {$case} sample");
+    }
+
+    /**
+     * One of the three steps of the `steps` sample.
+     */
+    public function pageMotionStep(PublicPage $page, int $step): Response
+    {
+        abort_if(app()->isProduction(), 404);
+
+        return $this->pageMotionSample($page, 'steps', "Step {$step} of 3", $step);
+    }
+
+    private function pageMotionSample(PublicPage $page, string $case, string $label, ?int $step = null): Response
+    {
+        return $page->render('site/styleguide-page-motion', 'Page motion sample', null, [
+            'sample' => [
+                'case' => $case,
+                'label' => $label,
+                'step' => $step,
+                'nextHref' => $step !== null && $step < 3
+                    ? route('styleguide.page-motion.step', ['step' => $step + 1], absolute: false)
+                    : null,
+            ],
         ]);
     }
 

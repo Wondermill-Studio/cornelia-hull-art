@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Site;
+
+use App\Models\Artwork;
+use App\Models\Page;
+use App\Site\Views\LinkView;
+use App\Site\Views\ShareImage;
+use App\Support\ReservedPaths;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Renders a public page with what every public page shares: the site's
+ * name, its navigation and footer links, and what the document head says
+ * about the page (resources/views/app.blade.php puts it in the first
+ * response, so it is there for a search engine or a link preview that
+ * runs no scripts).
+ *
+ * The head (D-148): the title and description; the page's one true
+ * address (`canonical`, absolute, from the configured site address, never
+ * from the request); a picture for link previews; and "noindex" when the
+ * page is not one to list ("not found") or the site is not to be listed at
+ * all (SearchEngines::allowed()). The picture is a published size of a
+ * piece's first photograph, exactly as PhotoPublisher serves it: the
+ * piece's own on its page, otherwise the first featured piece's. A site
+ * with no public piece has none.
+ *
+ * Navigation is Home and Gallery, then About and Contact when they are on
+ * the site; the footer adds her other published pages. There is no sign-in
+ * link on the public site.
+ */
+final class PublicPage
+{
+    public function __construct(
+        private readonly PublicCatalog $catalog,
+        private readonly PublicPresenter $presenter,
+    ) {}
+
+    public static function siteName(): string
+    {
+        $name = config('site.defaults.site_name');
+
+        return is_string($name) && $name !== '' ? $name : 'Cornelia Hull';
+    }
+
+    /**
+     * @param  array<string, mixed>  $props
+     * @param  string|null  $canonical  The page's own address on the site ("/gallery"); null for a page that has none ("not found"), which is then not to be listed.
+     * @param  Artwork|null  $piece  The public piece the page is about: its first photograph is the picture for link previews.
+     */
+    public function render(string $component, string $title, ?string $description, array $props = [], ?string $canonical = null, ?Artwork $piece = null): Response
+    {
+        return Inertia::render($component, [
+            ...$props,
+            'site' => fn () => $this->chrome(),
+            'meta' => fn () => array_filter([
+                'title' => $title === '' ? self::siteName() : $title.' · '.self::siteName(),
+                'description' => PublicPresenter::description($description),
+                'canonical' => $canonical !== null ? SearchEngines::absolute($canonical) : null,
+                'robots' => $canonical === null || ! SearchEngines::allowed() ? SearchEngines::NOINDEX : null,
+                'image' => $canonical !== null ? $this->shareImage($piece)?->toArray() : null,
+            ], fn ($value) => $value !== null),
+        ]);
+    }
+
+    /**
+     * The picture for link previews: the piece's first photograph, or the
+     * first featured piece's when the page is not about one piece.
+     */
+    private function shareImage(?Artwork $piece): ?ShareImage
+    {
+        $piece ??= $this->catalog->featured(1)->first();
+
+        return $piece !== null ? $this->presenter->shareImage($piece) : null;
+    }
+
+    /**
+     * @return array{name: string, nav: list<LinkView>, footer: list<LinkView>}
+     */
+    public function chrome(): array
+    {
+        $pages = $this->catalog->pages();
+        $system = [];
+        $others = [];
+
+        foreach ($pages as $page) {
+            // Contact has a route of its own, for its form.
+            if ($page->is_system && $page->slug === 'contact') {
+                $system['contact'] = new LinkView($page->title, route('contact', absolute: false));
+
+                continue;
+            }
+
+            // A page whose address belongs to the application is never linked.
+            if (! ReservedPaths::couldBePage((string) $page->slug)) {
+                continue;
+            }
+
+            $link = new LinkView($page->title, PublicPresenter::pageHref((string) $page->slug));
+
+            if ($page->is_system && $page->slug === 'about') {
+                $system['about'] = $link;
+            } else {
+                $others[] = $link;
+            }
+        }
+
+        $main = array_values(array_filter([
+            new LinkView('Home', route('home', absolute: false)),
+            new LinkView('Gallery', route('gallery', absolute: false)),
+            $system['about'] ?? null,
+            $system['contact'] ?? null,
+        ]));
+
+        return [
+            'name' => self::siteName(),
+            'nav' => $main,
+            'footer' => [...array_slice($main, 1), ...$others],
+        ];
+    }
+
+    /**
+     * The About page, if it is on the site.
+     */
+    public function about(): ?Page
+    {
+        return $this->catalog->page('about');
+    }
+}

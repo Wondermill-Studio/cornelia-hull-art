@@ -85,6 +85,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Prices on the public site
+    |--------------------------------------------------------------------------
+    |
+    | Whether the public pages show the price of a piece and of its prints.
+    | Off until the owner decides otherwise (Phase 4 plan, question 1):
+    | nothing can be bought before the shop exists, so the pages show only
+    | whether a piece is available, sold or not for sale. While off, no
+    | price leaves the server at all (App\Site). One setting.
+    |
+    */
+
+    'show_prices' => (bool) env('SITE_SHOW_PRICES', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Two-factor "remember this device"
     |--------------------------------------------------------------------------
     |
@@ -120,6 +135,53 @@ return [
         // an email left with nobody is not sent. See
         // App\Security\MailOnlyTo.
         'only_to' => env('MAIL_ONLY_TO'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Search engines
+    |--------------------------------------------------------------------------
+    |
+    | Whether search engines may list the site. On in production unless
+    | switched off; off everywhere else. While off, /robots.txt asks every
+    | crawler to stay away and every public page says "noindex". A staging
+    | site that runs with APP_ENV=production must set SITE_ALLOW_INDEXING=false
+    | (docs/hosting-verification.md). See App\Site\SearchEngines.
+    |
+    */
+
+    'allow_indexing' => (bool) env('SITE_ALLOW_INDEXING', env('APP_ENV', 'production') === 'production'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Messages from the Contact form
+    |--------------------------------------------------------------------------
+    |
+    | The limits on the public Contact form (App\Inquiries\ReceiveInquiry,
+    | D-147). No outside service is used.
+    |
+    | min_seconds:          a form sent sooner than this after its page was
+    |                       made is asked to try again.
+    | stamp_hours:          how long a page's form stays usable.
+    | posts_per_address_per_hour: posts of the form from one network address,
+    |                       accepted or refused, before any is looked at.
+    |                       Never less than per_address_per_hour.
+    | per_address_per_hour: messages accepted from one network address.
+    | per_day:              messages accepted in a day, from everyone.
+    | notices_per_day:      emails to the contact address about new messages;
+    |                       each also counts in mail.outsider_daily_limit.
+    |                       Messages past it are kept and shown in the
+    |                       studio, just not emailed.
+    |
+    */
+
+    'inquiries' => [
+        'min_seconds' => (int) env('SITE_INQUIRY_MIN_SECONDS', 3),
+        'stamp_hours' => (int) env('SITE_INQUIRY_STAMP_HOURS', 24),
+        'posts_per_address_per_hour' => (int) env('SITE_INQUIRY_POSTS_PER_ADDRESS_PER_HOUR', 30),
+        'per_address_per_hour' => (int) env('SITE_INQUIRIES_PER_ADDRESS_PER_HOUR', 5),
+        'per_day' => (int) env('SITE_INQUIRIES_PER_DAY', 100),
+        'notices_per_day' => (int) env('SITE_INQUIRY_NOTICES_PER_DAY', 20),
     ],
 
 ];

@@ -99,6 +99,30 @@
     --font-heading: var(--heading-font);
     --font-body: var(--body-font);
 
+    /*
+     * Motion tokens as utilities (docs/motion.md). For a transition:
+     * `duration-fast`, `duration-base`, `duration-slow`, `duration-slower`.
+     * For a tw-animate-css animation (`animate-in`, `animate-out`):
+     * `animation-duration-fast` and so on, which leave the element's
+     * transitions alone (`duration-*` on an element without a
+     * `transition-*` utility makes every property of it transition).
+     * For both: `ease-enter`, `ease-exit`, `ease-standard`.
+     */
+    --animation-duration-fast: var(--motion-duration-fast);
+    --animation-duration-base: var(--motion-duration-base);
+    --animation-duration-slow: var(--motion-duration-slow);
+    --animation-duration-slower: var(--motion-duration-slower);
+    --transition-duration-fast: var(--motion-duration-fast);
+    --transition-duration-base: var(--motion-duration-base);
+    --transition-duration-slow: var(--motion-duration-slow);
+    --transition-duration-slower: var(--motion-duration-slower);
+    /* Every `transition-*` utility without a duration or easing of its own. */
+    --default-transition-duration: var(--motion-duration-fast);
+    --default-transition-timing-function: var(--motion-ease-standard);
+    --ease-standard: var(--motion-ease-standard);
+    --ease-enter: var(--motion-ease-enter);
+    --ease-exit: var(--motion-ease-exit);
+
     /* Type scale. Headings take the theme's heading weight. */
     --text-display: var(--display-size);
     --text-display--line-height: 1.05;
@@ -182,6 +206,44 @@
     --body-font: var(--font-sans);
     --heading-weight: 600;
     --display-size: clamp(2.75rem, 1.5rem + 4vw, 4.5rem);
+
+    /*
+     * Motion tokens (docs/motion.md). One identity for every theme; a theme
+     * may set any of them in its own stylesheet. CSS reads them through the
+     * utilities above, and the script layer (resources/js/motion) reads the
+     * same values from the page, so nothing is defined twice. Easings must
+     * be written as cubic-bezier(); the script layer reads the four numbers.
+     */
+    /* Hover, colour and other small changes of state. */
+    --motion-duration-fast: 150ms;
+    /* Menus, dialogs, a picture changing; a page leaving. */
+    --motion-duration-base: 220ms;
+    /* A page arriving. */
+    --motion-duration-slow: 420ms;
+    /* Long travel: the gallery rising, scenery settling. */
+    --motion-duration-slower: 640ms;
+    /* Between the parts of a page that arrive one after another. */
+    --motion-stagger: 80ms;
+    /* Colour, opacity and small changes in place. */
+    --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+    /* Arriving: quick at first, a long settle (from the approved boards). */
+    --motion-ease-enter: cubic-bezier(0.2, 0.7, 0.2, 1);
+    /* Leaving (from the approved boards). */
+    --motion-ease-exit: cubic-bezier(0.3, 0.6, 0.2, 1);
+    /* How far things travel. */
+    --motion-distance-sm: 8px;
+    --motion-distance-md: 16px;
+    --motion-distance-lg: 40px;
+    --motion-distance-xl: 96px;
+    /* Sizes things grow from, or shrink to. */
+    --motion-scale-subtle: 0.985;
+    --motion-scale-reveal: 0.94;
+    /* A pane turning into view, and how far away the viewer stands. */
+    --motion-rotate-turn: 14deg;
+    --motion-perspective: 1400px;
+    /* The default spring, where a preset asks for one. */
+    --motion-spring-stiffness: 260;
+    --motion-spring-damping: 30;
 
     /* The quiet zone round a QR code: white in light and dark alike, as
        phone cameras expect dark squares on light. Not overridden in .dark. */

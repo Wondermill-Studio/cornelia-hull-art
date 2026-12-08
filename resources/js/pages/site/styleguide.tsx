@@ -1,7 +1,8 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { MoreLink } from '@/components/site/site-link';
 import { styleguideSections } from '@/components/styleguide/sections';
 import { cn } from '@/lib/utils';
+import { useOwnPage } from '@/motion';
 import { styleguide } from '@/routes';
 import { home as styleguideHome } from '@/routes/styleguide';
 import type { ThemeScheme } from '@/types';
@@ -14,7 +15,7 @@ type ThemeOption = {
 };
 
 export default function Styleguide({ themes }: { themes: ThemeOption[] }) {
-    const { theme } = usePage().props;
+    const { theme } = useOwnPage().props;
     const current = themes.find((option) => option.slug === theme.slug);
 
     return (

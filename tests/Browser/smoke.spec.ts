@@ -21,7 +21,8 @@ test(
     },
 );
 
-for (const path of ['/styleguide', '/styleguide/home']) {
+// The public home page and gallery, whatever is on the site when this runs.
+for (const path of ['/', '/gallery', '/styleguide', '/styleguide/home']) {
     for (const theme of themes) {
         test(`${path} loads cleanly in ${theme}`, gate, async ({ page }) => {
             const problems = watchForProblems(page);

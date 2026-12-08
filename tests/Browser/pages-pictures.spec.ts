@@ -5,7 +5,12 @@ import { drawnImage, heicFile, holdUploads } from './artwork-support';
 import { signedInAs, test } from './auth';
 import { createPage, editUrl, storedPage, uniqueTitle } from './saving';
 import type { StoredPage } from './saving';
-import { settle, watchForProblems } from './support';
+import {
+    findCroppedArtwork,
+    loadEverything,
+    settle,
+    watchForProblems,
+} from './support';
 
 /**
  * Pictures in a page's main text (work package 9): added with the editor's
@@ -249,6 +254,27 @@ test('a picture added to a page on the site is not public until Save changes', a
         '<p>Words on the site.</p>' + figure(row.photos[0].id),
     );
     expect((await request.get(address)).status()).toBe(200);
+
+    // On the site, the picture is in the text by its public address only,
+    // whole (App\Pages\PageBodyRenderer::forSite through RichTextBlocks).
+    await page.goto(`/${row.slug}`);
+    await settle(page);
+    await loadEverything(page);
+    const shown = page.locator('main article .rich-text figure img');
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toBeVisible();
+    await expect(shown).toHaveAttribute('alt', 'A drawn circle on blue');
+    await expect(shown).toHaveAttribute(
+        'src',
+        /\/storage\/photos\/[^/]+\/gallery\.webp$/,
+    );
+    expect(await page.content()).not.toContain('/studio/pages/');
+    // And names no record: the photograph's number stays on the server.
+    await expect(page.locator('main article .rich-text figure')).toHaveCount(1);
+    expect(await page.content()).not.toContain('data-photo');
+    expect(
+        await findCroppedArtwork(page, 'main article .rich-text figure img'),
+    ).toEqual({ count: 1, found: [] });
     expect(problems).toEqual([]);
 });
 

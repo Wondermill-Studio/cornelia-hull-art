@@ -73,6 +73,12 @@ Under `prefers-reduced-motion`, `app.css` switches off animations and
 transitions inside any `[data-theme]` region, including menus portalled to
 `<body>`. The studio is not affected.
 
+Motion has tokens too (`--motion-duration-*`, `--motion-ease-*`,
+`--motion-distance-*` and others), set once in `app.css` for all three
+themes. A theme may override any of them in its own stylesheet. They, the
+utilities made from them and the page transitions are described in
+[motion.md](motion.md).
+
 ## How a page gets its theme
 
 - **Server.** Public routes use the `themed` middleware

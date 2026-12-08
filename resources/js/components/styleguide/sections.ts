@@ -11,6 +11,7 @@ import {
 // Not from '@/components/rich-text': the index also exports the editor
 // itself, and the demo loads that lazily.
 import { RichTextDemo } from '@/components/rich-text/rich-text-demo';
+import { MotionReference } from '@/components/styleguide/motion-reference';
 import {
     ArtworkCardDemo,
     CategoryCardsDemo,
@@ -167,6 +168,13 @@ export const styleguideSections: StyleguideSection[] = [
         title: 'Site footer',
         description: 'SiteFooter: shoreline scenery, cairn, links, copyright.',
         component: SiteFooterDemo,
+    },
+    {
+        id: 'motion',
+        title: 'Motion',
+        description:
+            'The motion tokens, every named preset, and a playground for trying other values (docs/motion.md).',
+        component: MotionReference,
     },
     // Append new sections here.
 ];

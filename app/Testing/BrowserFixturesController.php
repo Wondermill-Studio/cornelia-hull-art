@@ -2,9 +2,11 @@
 
 namespace App\Testing;
 
+use App\Demo\SampleArtwork;
 use App\Enums\ActivityAction;
 use App\Enums\ListingStatus;
 use App\Enums\PageStatus;
+use App\Enums\SettingKey;
 use App\Enums\UserRole;
 use App\Models\Artwork;
 use App\Models\Category;
@@ -16,6 +18,7 @@ use App\Photos\PhotoPublisher;
 use App\Security\SetUpLinks;
 use App\Security\TrustedDevices;
 use App\Support\ActivityRecorder;
+use App\Support\SiteSettings;
 use App\Support\StudioRoles;
 use Database\Seeders\BrowserTestingSeeder;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
@@ -53,8 +57,11 @@ final class BrowserFixturesController
             Route::get('pages/{id}', [self::class, 'showPage'])->whereNumber('id');
             Route::patch('pages/{id}', [self::class, 'changePage'])->whereNumber('id');
             Route::post('artwork', [self::class, 'createArtwork']);
+            // The sample pieces of demo:artwork, for the public pages' tests.
+            Route::post('demo-artwork', [self::class, 'loadDemoArtwork']);
             Route::get('artwork/{id}', [self::class, 'showArtwork'])->whereNumber('id');
             Route::delete('settings', [self::class, 'resetSettings']);
+            Route::post('contact', [self::class, 'openContact']);
             Route::post('activity', [self::class, 'addActivity']);
             Route::post('people', [self::class, 'createPerson']);
             Route::get('people/{id}/trusted-devices', [self::class, 'trustedDevices'])->whereNumber('id');
@@ -194,6 +201,39 @@ final class BrowserFixturesController
     }
 
     /**
+     * Makes (or restores) the sample pieces of `demo:artwork`, through the
+     * real storage and conversion code, and lists every sample as stored:
+     * its state, its address and each photograph with the pixel size of its
+     * largest size, for the public pages' browser tests to check against.
+     * Making them takes the best part of a minute the first time; again,
+     * it only checks they are as they should be.
+     */
+    public function loadDemoArtwork(Request $request): JsonResponse
+    {
+        $lock = Cache::lock('e2e-demo-artwork', 600);
+
+        $lock->block(300, fn () => app(SampleArtwork::class)->load(max(1, min(200, $request->integer('count', SampleArtwork::DEFINED)))));
+
+        $pieces = Artwork::withTrashed()->where('source_ref', 'like', SampleArtwork::MARK.'%')->orderBy('source_ref')->get()
+            ->map(fn (Artwork $piece) => [
+                'title' => $piece->title,
+                'slug' => $piece->slug,
+                'status' => $piece->status->value,
+                'trashed' => $piece->trashed(),
+                'featured' => $piece->is_featured,
+                'photos' => Photograph::withTrashed()->where('artwork_id', $piece->id)->orderBy('position')->orderBy('id')->get()
+                    ->map(fn (Photograph $photo) => [
+                        'label' => $photo->label,
+                        'state' => $photo->state->value,
+                        'removed' => $photo->trashed(),
+                        'largest' => collect((array) $photo->sizes)->sortByDesc('width')->first(),
+                    ])->values()->all(),
+            ])->values()->all();
+
+        return new JsonResponse(['pieces' => $pieces]);
+    }
+
+    /**
      * Puts every site setting back to what it is before anyone has saved
      * one: the registry's default theme, the theme's own headline, no words
      * and no contact email. A test that saves settings (they are shared by
@@ -205,6 +245,29 @@ final class BrowserFixturesController
         DB::table('settings')->delete();
 
         return response()->noContent();
+    }
+
+    /**
+     * Puts the Contact page on the site, with words, if it is not there
+     * yet (asking again changes nothing), so that the public form exists.
+     * With `email`, also sets the address the studio is told at: a site
+     * setting, so only for a test that holds the settings lock
+     * (tests/Browser/settings-lock.ts), which empties the settings after.
+     */
+    public function openContact(Request $request): JsonResponse
+    {
+        $contact = Page::query()->where('slug', 'contact')->firstOrFail();
+
+        if (! $contact->isOnSite()) {
+            $contact->forceFill(['body' => $contact->body ?? '<p>Write to me about a piece, or anything else.</p>'])->save();
+            $contact->publish();
+        }
+
+        if ($request->has('email')) {
+            app(SiteSettings::class)->set(SettingKey::ContactEmail, $request->string('email')->toString());
+        }
+
+        return response()->json(['published' => true]);
     }
 
     /**

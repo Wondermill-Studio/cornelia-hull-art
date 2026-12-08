@@ -266,6 +266,23 @@ export async function dragPhoto(
     from: number,
     to: number,
 ): Promise<void> {
+    // Only Playwright's Chromium scrolls the page while something is held
+    // at the window's edge; its Firefox and WebKit do not, though the real
+    // browsers are believed to (not checked in a real Firefox or Safari).
+    // There the window is made tall enough for every photo to be within
+    // reach: taking, dropping and the new order are tested in those
+    // engines; scrolling with a photo in hand is not.
+    if (page.context().browser()?.browserType().name() !== 'chromium') {
+        const size = page.viewportSize();
+        const needed = await page.evaluate(
+            () => document.documentElement.scrollHeight,
+        );
+
+        if (size && size.height < needed) {
+            await page.setViewportSize({ width: size.width, height: needed });
+        }
+    }
+
     const viewport = page.viewportSize();
 
     if (!viewport) {

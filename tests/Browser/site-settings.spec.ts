@@ -340,21 +340,23 @@ test.describe('subjects', () => {
         ).toHaveLength(1);
 
         // Move the second above the first, and back; the ends are disabled.
-        await page.getByRole('button', { name: `Move ${second} up` }).click();
+        await page.getByRole('button', { name: `Move up: ${second}` }).click();
         await expect
             .poll(async () => (await subjectNames(page)).slice(-2))
             .toEqual([second, first]);
         // The keyboard stays on the button that was used.
         await expect(
-            page.getByRole('button', { name: `Move ${second} up` }),
+            page.getByRole('button', { name: `Move up: ${second}` }),
         ).toBeFocused();
         await expect(
-            page.getByRole('button', { name: `Move ${first} down` }),
+            page.getByRole('button', { name: `Move down: ${first}` }),
         ).toBeDisabled();
         await expect(
-            page.getByRole('button', { name: 'Move Landscapes up' }),
+            page.getByRole('button', { name: 'Move up: Landscapes' }),
         ).toBeDisabled();
-        await page.getByRole('button', { name: `Move ${second} down` }).click();
+        await page
+            .getByRole('button', { name: `Move down: ${second}` })
+            .click();
         await expect
             .poll(async () => (await subjectNames(page)).slice(-2))
             .toEqual([first, second]);

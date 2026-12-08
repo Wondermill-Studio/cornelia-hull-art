@@ -23,6 +23,7 @@ export type StudioPermissions = {
     manageSiteSettings: boolean;
     managePeople: boolean;
     viewActivity: boolean;
+    manageInquiries: boolean;
 };
 
 export type Auth = {

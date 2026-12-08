@@ -1,6 +1,13 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
-import { ArrowRight, CircleCheck, PenLine, Plus, Search } from 'lucide-react';
+import {
+    ArrowRight,
+    CircleCheck,
+    Mail,
+    PenLine,
+    Plus,
+    Search,
+} from 'lucide-react';
 import {
     EmptyState,
     ItemList,
@@ -12,12 +19,15 @@ import {
     edit as editPiece,
     index as artworkIndex,
 } from '@/routes/studio/artwork';
+import { index as messagesIndex } from '@/routes/studio/inquiries';
 import { about as editAbout } from '@/routes/studio/pages';
 import type { ArtworkSummary, StudioPermissions } from '@/types';
 
 type Props = {
     /** Null when the person may not work on artwork. */
     drafts: { count: number; recent: ArtworkSummary[] } | null;
+    /** Null when the person may not read visitors' messages. */
+    messages: { waiting: number } | null;
 };
 
 type HomeAction = {
@@ -61,7 +71,7 @@ function firstName(name: string): string {
     return name.trim().split(/\s+/)[0] ?? name;
 }
 
-export default function StudioHome({ drafts }: Props) {
+export default function StudioHome({ drafts, messages }: Props) {
     const { auth } = usePage().props;
     const available = actions.filter(
         (action) => action.href !== null && auth.permissions[action.permission],
@@ -77,7 +87,9 @@ export default function StudioHome({ drafts }: Props) {
             />
 
             <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-                {drafts && <NeedsAttention drafts={drafts} />}
+                {(drafts || messages) && (
+                    <NeedsAttention drafts={drafts} messages={messages} />
+                )}
 
                 {available.length > 0 && (
                     <section aria-labelledby="home-actions">
@@ -101,20 +113,47 @@ export default function StudioHome({ drafts }: Props) {
     );
 }
 
-function NeedsAttention({ drafts }: { drafts: NonNullable<Props['drafts']> }) {
+function NeedsAttention({ drafts, messages }: Props) {
+    const waiting = messages?.waiting ?? 0;
+    const unfinished = drafts?.count ?? 0;
+
     return (
         <section aria-labelledby="home-attention">
             <h2 id="home-attention" className="mb-4 text-2xl font-semibold">
                 Needs your attention
             </h2>
 
-            {drafts.count === 0 ? (
-                <EmptyState
-                    level={3}
-                    icon={CircleCheck}
-                    title="Nothing is waiting"
-                    description="You have no unfinished pieces."
-                />
+            {waiting > 0 && (
+                <p className="mb-6 text-lg" data-test="home-messages">
+                    <Link
+                        href={messagesIndex({ query: { show: 'waiting' } })}
+                        className="flex min-h-16 items-center gap-4 rounded-xl border-2 border-border bg-card px-5 py-4 text-card-foreground outline-none hover:border-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
+                    >
+                        <Mail aria-hidden="true" className="size-6 shrink-0" />
+                        <span className="font-semibold">
+                            {waiting === 1
+                                ? '1 message from a visitor is waiting for an answer.'
+                                : `${waiting} messages from visitors are waiting for an answer.`}
+                        </span>
+                    </Link>
+                </p>
+            )}
+
+            {unfinished === 0 || !drafts ? (
+                waiting === 0 && (
+                    <EmptyState
+                        level={3}
+                        icon={CircleCheck}
+                        title="Nothing is waiting"
+                        description={
+                            !drafts
+                                ? 'No message from a visitor is waiting for an answer.'
+                                : messages
+                                  ? 'You have no unfinished pieces, and no message is waiting for an answer.'
+                                  : 'You have no unfinished pieces.'
+                        }
+                    />
+                )
             ) : (
                 <>
                     <p className="mb-4 text-lg">

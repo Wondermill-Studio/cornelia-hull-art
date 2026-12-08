@@ -4,6 +4,7 @@ namespace App\Support\Studio;
 
 use App\Models\ActivityLogEntry;
 use App\Models\Artwork;
+use App\Models\Inquiry;
 use App\Models\Page;
 use App\Models\Subject;
 use Closure;
@@ -34,6 +35,9 @@ final class ActivityLinks
             'Page' => [fn () => Page::query(), fn (int $id): string => route('studio.pages.edit', $id)],
             // Subjects are managed on the Site settings screen, removed ones too.
             'Subject' => [fn () => Subject::withTrashed(), fn (int $id): string => route('studio.site-settings')],
+            // A visitor's message. Only people who may read messages can
+            // see the log, as the roles stand (App\Enums\UserRole).
+            'Inquiry' => [fn () => Inquiry::query(), fn (int $id): string => route('studio.inquiries.show', $id)],
         ];
     }
 

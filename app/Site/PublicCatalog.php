@@ -1,0 +1,318 @@
+<?php
+
+namespace App\Site;
+
+use App\Enums\PhotoState;
+use App\Enums\SizesState;
+use App\Models\Artwork;
+use App\Models\Category;
+use App\Models\Page;
+use App\Models\Photograph;
+use App\Models\Subject;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Every read the public site makes of the catalog and the pages, in one
+ * place (Phase 4 plan, section 3). Public controllers read nothing else.
+ *
+ * A piece is public when it is published and not in the trash (the model's
+ * `published` scope) AND at least one of its photographs is public. A piece
+ * on the site without a photograph that can be shown is treated as not
+ * public at all: it is not listed, not counted and its address answers
+ * "not found", like a draft. Pieces normally cannot reach the site without
+ * one (D-129); this keeps the rule whole when one does (a fixture, a
+ * future import, a failed regeneration).
+ *
+ * Whether a photograph is public is PhotoPublisher's decision; the query
+ * below is the same rule written in SQL so lists can be filtered, counted
+ * and paged in the database. PublicImages then asks PhotoPublisher for
+ * every address, so nothing it would refuse is ever shown even if the two
+ * disagreed; tests/Feature/Site/PublicPhotoRuleTest.php checks that they
+ * agree for every state of a photograph.
+ *
+ * Only published fields are read. Staged edits of a piece that is on the
+ * site do not exist on the server, except staged photographs, which are
+ * not live and so never public (D-082).
+ */
+final class PublicCatalog
+{
+    public const PER_PAGE = 24;
+
+    /**
+     * Public pieces, in no particular order.
+     *
+     * @return Builder<Artwork>
+     */
+    public function pieces(): Builder
+    {
+        return Artwork::query()
+            ->published()
+            ->whereHas('photographs', fn (Builder $photos) => self::publicPhotos($photos));
+    }
+
+    /**
+     * Narrows a query of photographs (of a public piece) to the ones that
+     * can be shown: live (not staged), not removed, with their sizes made.
+     *
+     * @param  Builder<Photograph>  $photos
+     * @return Builder<Photograph>
+     */
+    public static function publicPhotos(Builder $photos): Builder
+    {
+        return $photos
+            ->where('photographs.state', PhotoState::Live)
+            ->whereIn('photographs.sizes_state', [SizesState::Ready, SizesState::Regenerating])
+            ->whereNotNull('photographs.sizes')
+            ->whereRaw('json_length(photographs.sizes) > 0');
+    }
+
+    /**
+     * Eager-loads what a card or the artwork page needs: the collection,
+     * and the public photographs in her order, each told its piece so that
+     * PhotoPublisher does not read it again.
+     *
+     * @param  Builder<Artwork>  $query
+     * @return Builder<Artwork>
+     */
+    public function withCardData(Builder $query): Builder
+    {
+        return $query->with([
+            'category',
+            'photographs' => fn (HasMany $photos) => self::publicPhotos($photos->getQuery()),
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, Artwork>  $pieces
+     */
+    public static function linkPhotosToPieces(Collection $pieces): void
+    {
+        foreach ($pieces as $piece) {
+            foreach ($piece->photographs as $photo) {
+                $photo->setRelation('artwork', $piece);
+            }
+        }
+    }
+
+    /**
+     * One page of the gallery, in the studio's default order.
+     *
+     * @return LengthAwarePaginator<int, Artwork>
+     */
+    public function gallery(?Category $collection, ?Subject $subject, int $page): LengthAwarePaginator
+    {
+        /** @var LengthAwarePaginator<int, Artwork> $paginator */
+        $paginator = $this->withCardData($this->filtered($collection, $subject))
+            ->inDefaultOrder()
+            ->paginate(self::PER_PAGE, ['artworks.*'], 'page', $page);
+
+        self::linkPhotosToPieces($paginator->getCollection());
+
+        return $paginator;
+    }
+
+    /**
+     * @return Builder<Artwork>
+     */
+    public function filtered(?Category $collection, ?Subject $subject): Builder
+    {
+        return $this->pieces()
+            ->when($collection, fn (Builder $query, Category $collection) => $query->where('artworks.category_id', $collection->id))
+            ->when($subject, fn (Builder $query, Subject $subject) => $query->whereHas('subjects', fn (Builder $subjects) => $subjects->whereKey($subject->id)));
+    }
+
+    /**
+     * The collection at this address, if at least one public piece is in
+     * it; otherwise null, exactly as for an address that names nothing. A
+     * collection with only drafts, hidden or trashed pieces is not shown
+     * to exist.
+     */
+    public function collection(string $slug): ?Category
+    {
+        $collection = Category::query()->where('slug', $slug)->first();
+
+        return $collection !== null && $this->filtered($collection, null)->exists() ? $collection : null;
+    }
+
+    /**
+     * The subject at this address, if it is not in the trash and at least
+     * one public piece has it; otherwise null, exactly as for an address
+     * that names nothing. A subject made for (or used only by) unpublished
+     * work is not shown to exist.
+     */
+    public function subject(string $slug): ?Subject
+    {
+        $subject = Subject::query()->where('slug', $slug)->first();
+
+        return $subject !== null && $this->filtered(null, $subject)->exists() ? $subject : null;
+    }
+
+    /**
+     * The collections in order, each with its number of public pieces,
+     * within a subject if one is chosen.
+     *
+     * @return list<array{collection: Category, count: int}>
+     */
+    public function collectionCounts(?Subject $subject = null): array
+    {
+        /** @var array<int, int> $counts */
+        $counts = $this->filtered(null, $subject)
+            ->toBase()
+            ->reorder()
+            ->selectRaw('artworks.category_id as category, count(*) as pieces')
+            ->groupBy('artworks.category_id')
+            ->pluck('pieces', 'category')
+            ->map(intval(...))
+            ->all();
+
+        return array_values(Category::query()->inOrder()->get()
+            ->map(fn (Category $collection) => ['collection' => $collection, 'count' => $counts[$collection->id] ?? 0])
+            ->all());
+    }
+
+    /**
+     * The subjects in order (not those in the trash), each with its number
+     * of public pieces, within a collection if one is chosen.
+     *
+     * @return list<array{subject: Subject, count: int}>
+     */
+    public function subjectCounts(?Category $collection = null): array
+    {
+        /** @var array<int, int> $counts */
+        $counts = DB::table('artwork_subject')
+            ->whereIn('artwork_id', $this->filtered($collection, null)->select('artworks.id'))
+            ->selectRaw('subject_id, count(*) as pieces')
+            ->groupBy('subject_id')
+            ->pluck('pieces', 'subject_id')
+            ->map(intval(...))
+            ->all();
+
+        return array_values(Subject::query()->inOrder()->get()
+            ->map(fn (Subject $subject) => ['subject' => $subject, 'count' => $counts[$subject->id] ?? 0])
+            ->all());
+    }
+
+    public function count(?Category $collection = null, ?Subject $subject = null): int
+    {
+        return $this->filtered($collection, $subject)->count();
+    }
+
+    /**
+     * One public piece by its address, with everything its page shows, or
+     * null for any address that is not a public piece.
+     */
+    public function piece(string $slug): ?Artwork
+    {
+        $piece = $this->withCardData($this->pieces())
+            ->with([
+                'subjects',
+                'printOptions' => fn (HasMany $prints) => $prints->where('is_active', true),
+            ])
+            ->where('artworks.slug', $slug)
+            ->first();
+
+        if ($piece !== null) {
+            self::linkPhotosToPieces(new Collection([$piece]));
+        }
+
+        return $piece;
+    }
+
+    /**
+     * Other public pieces of the same collection, in the default order.
+     *
+     * @return Collection<int, Artwork>
+     */
+    public function related(Artwork $piece, int $limit = 4): Collection
+    {
+        if ($piece->category_id === null) {
+            return new Collection;
+        }
+
+        return $this->cards(
+            $this->pieces()
+                ->where('artworks.category_id', $piece->category_id)
+                ->whereKeyNot($piece->id)
+                ->inDefaultOrder()
+                ->limit($limit),
+        );
+    }
+
+    /**
+     * The pieces she marked as featured, in the default order; if she has
+     * marked none, the most recently published (Phase 4 plan, question 2).
+     *
+     * @return Collection<int, Artwork>
+     */
+    public function featured(int $limit = 3): Collection
+    {
+        $featured = $this->cards($this->pieces()->where('artworks.is_featured', true)->inDefaultOrder()->limit($limit));
+
+        if ($featured->isNotEmpty()) {
+            return $featured;
+        }
+
+        return $this->cards($this->pieces()->latest('artworks.published_at')->latest('artworks.id')->limit($limit));
+    }
+
+    /**
+     * The piece for "Turn it over": a public piece with a photograph she
+     * labelled "Reverse", featured pieces first, then in the default order.
+     */
+    public function turnItOver(): ?Artwork
+    {
+        $piece = $this->withCardData($this->pieces())
+            ->whereHas('photographs', fn (Builder $photos) => self::publicPhotos($photos)->whereRaw('lower(trim(photographs.label)) = ?', ['reverse']))
+            ->orderByDesc('artworks.is_featured')
+            ->inDefaultOrder()
+            ->first();
+
+        if ($piece !== null) {
+            self::linkPhotosToPieces(new Collection([$piece]));
+        }
+
+        return $piece;
+    }
+
+    /**
+     * The first public piece of a collection, for its card on the home page.
+     */
+    public function firstOf(Category $collection): ?Artwork
+    {
+        return $this->cards($this->pieces()->where('artworks.category_id', $collection->id)->inDefaultOrder()->limit(1))->first();
+    }
+
+    /**
+     * A published page by its address, or null.
+     */
+    public function page(string $slug): ?Page
+    {
+        return Page::query()->published()->where('slug', $slug)->first();
+    }
+
+    /**
+     * Published pages, the system ones (About, Contact) first.
+     *
+     * @return Collection<int, Page>
+     */
+    public function pages(): Collection
+    {
+        return Page::query()->published()->whereNotNull('slug')->orderByDesc('is_system')->orderBy('id')->get(['id', 'slug', 'title', 'is_system']);
+    }
+
+    /**
+     * @param  Builder<Artwork>  $query
+     * @return Collection<int, Artwork>
+     */
+    private function cards(Builder $query): Collection
+    {
+        $pieces = $this->withCardData($query)->get();
+        self::linkPhotosToPieces($pieces);
+
+        return $pieces;
+    }
+}

@@ -33,7 +33,7 @@ nothing that exists only there.
 | Assets             | Built in CI and uploaded built; no Node on the host                                                                                                                             | No                                        |
 | Queue and schedule | One cron entry each minute runs the scheduler, which works the queue and stops                                                                                                  | Rows 8 and 9                              |
 | Mail               | Real mail, but only to named addresses (section 4)                                                                                                                              | Row 18                                    |
-| Payments           | No Stripe key of any kind in this phase                                                                                                                                         | No                                        |
+| Payments           | No Stripe key of any kind until the owner approves the test-mode steps of section 8a. Never a live key (`D-164`)                                                                | Row 21, check D12                         |
 | Cost               | Nothing new is bought. Anything that would cost money goes to the owner first                                                                                                   | No                                        |
 
 ## 3. Deploying and going back
@@ -215,6 +215,43 @@ hosting-verification.md under "Observed".
 - Sections D and E of hosting-verification.md.
 - A deploy, and a roll-back.
 
+## 8a. Stripe in test mode on staging (draft; needs the owner's approval)
+
+Nothing here is done or approved. The Stripe gateway is written from
+Stripe's documentation and is unverified against Stripe
+([stripe.md](stripe.md)). Staging is where it is to be verified, in
+Stripe's test mode only. No live key is ever set on staging, and the
+application refuses one there.
+
+In order:
+
+1. The owner approves using a Stripe sandbox for staging, and says whose
+   account it is. The account is in the end to be Cornelia's or her
+   business's (`D-170`); nobody makes one on her behalf. A separate
+   sandbox for the checks, moved or made again later, is one way; that is
+   his to choose.
+2. Hosting check D12 passes on staging: Stripe reached, the clock right,
+   and `POST /payments/stripe/messages` let through the host's password
+   protection unchanged.
+3. In the staging configuration in Doppler, and nowhere else: a test-mode
+   restricted key as `STRIPE_SECRET`, `STRIPE_MODE=test`, and the test
+   endpoint's signing secret as `STRIPE_WEBHOOK_SECRET`. Staging runs as
+   production, so `STRIPE_MODE` must be stated; with it missing, or with a
+   live key, the shop cannot be turned on and says so.
+4. The test endpoint is made in the sandbox as stripe.md, section 6, has
+   it: the staging address, Snapshot payloads, API version
+   `2026-11-18.endive`, and the listed events only.
+5. `php artisan shop:check-gateway` on staging ends with "Nothing wrong
+   was found".
+6. The checklist of stripe.md, section 7, is run with Stripe's test cards
+   and made-up buyers, and each result is written into its section 8.
+   Mail stays limited to the listed addresses (section 4 above), so a
+   test buyer's email address must be on the list or her emails are not
+   sent.
+7. Only when every item has a recorded result is the Stripe gateway
+   described as verified in test mode. Live payments remain a separate
+   decision.
+
 ## 9. For the owner to approve or decide
 
 1. This plan, once the checks are in and it is finished.
@@ -226,3 +263,6 @@ hosting-verification.md under "Observed".
 5. Where the hand-made exports are kept.
 6. Which branch is deployed (recommended: Phase 4, which contains
    Phase 3).
+7. Section 8a: whether and when Stripe's test mode is used on staging,
+   with whose sandbox, and letting the one webhook address through the
+   password protection.

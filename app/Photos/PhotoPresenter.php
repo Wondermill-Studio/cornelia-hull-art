@@ -6,6 +6,7 @@ use App\Enums\SizesState;
 use App\Models\Contracts\HasPhotographs;
 use App\Models\Photograph;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 /**
  * A photograph as the studio's photo field receives it (work package 7
@@ -69,7 +70,7 @@ final class PhotoPresenter
      */
     public static function all(Model&HasPhotographs $owner): array
     {
-        $column = $owner->photoOwnerKind() === 'artwork' ? 'artwork_id' : 'page_id';
+        $column = Photograph::ownerColumn($owner);
 
         return [
             'lock_version' => (int) $owner->getAttribute('lock_version'),
@@ -85,8 +86,11 @@ final class PhotoPresenter
      */
     public static function routeNames(Model&HasPhotographs $owner): array
     {
-        return $owner->photoOwnerKind() === 'artwork'
-            ? ['prefix' => 'studio.artwork.photos', 'parameter' => 'artwork']
-            : ['prefix' => 'studio.pages.photos', 'parameter' => 'page'];
+        return match ($owner->photoOwnerKind()) {
+            'artwork' => ['prefix' => 'studio.artwork.photos', 'parameter' => 'artwork'],
+            'page' => ['prefix' => 'studio.pages.photos', 'parameter' => 'page'],
+            'series' => ['prefix' => 'studio.series.photos', 'parameter' => 'series'],
+            default => throw new LogicException('There are no photo routes for a '.$owner->photoOwnerKind().' yet.'),
+        };
     }
 }

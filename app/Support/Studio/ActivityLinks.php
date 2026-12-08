@@ -5,7 +5,9 @@ namespace App\Support\Studio;
 use App\Models\ActivityLogEntry;
 use App\Models\Artwork;
 use App\Models\Inquiry;
+use App\Models\Order;
 use App\Models\Page;
+use App\Models\Series;
 use App\Models\Subject;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,6 +33,8 @@ final class ActivityLinks
         return [
             // A piece in the trash has no editor until it is restored.
             'Artwork' => [fn () => Artwork::query(), fn (int $id): string => route('studio.artwork.edit', $id)],
+            // A made-to-order series; one in the trash has no editor either.
+            'Series' => [fn () => Series::query(), fn (int $id): string => route('studio.series.edit', $id)],
             // A page in the trash has no editor until it is restored.
             'Page' => [fn () => Page::query(), fn (int $id): string => route('studio.pages.edit', $id)],
             // Subjects are managed on the Site settings screen, removed ones too.
@@ -38,6 +42,9 @@ final class ActivityLinks
             // A visitor's message. Only people who may read messages can
             // see the log, as the roles stand (App\Enums\UserRole).
             'Inquiry' => [fn () => Inquiry::query(), fn (int $id): string => route('studio.inquiries.show', $id)],
+            // An order. Only people who may see orders can see the log,
+            // as the roles stand.
+            'Order' => [fn () => Order::query(), fn (int $id): string => route('studio.orders.show', $id)],
         ];
     }
 

@@ -12,6 +12,13 @@ type ArtworkViewerProps = {
     views: PublicImage[];
     /** The piece's title, to name the views and the zoomed picture. */
     title: string;
+    /** The accessible name of the choice of views. */
+    viewsLabel?: string;
+    /**
+     * The first picture fades in as it arrives: for a viewer put in place
+     * of another on the same page (a series' page when a style is chosen).
+     */
+    arriving?: boolean;
     className?: string;
 };
 
@@ -30,10 +37,16 @@ function viewName(view: PublicImage, index: number): string {
  * so it works without scripts; with them it opens the picture in a dialog
  * at its full size, to be scrolled around, and Escape closes it.
  */
-export function ArtworkViewer({ views, title, className }: ArtworkViewerProps) {
+export function ArtworkViewer({
+    views,
+    title,
+    viewsLabel = 'Views of this piece',
+    arriving = false,
+    className,
+}: ArtworkViewerProps) {
     const [chosen, setChosen] = useState(0);
     // Whether she has chosen a view: only then does a picture fade in.
-    const [switched, setSwitched] = useState(false);
+    const [switched, setSwitched] = useState(arriving);
     const [zoomed, setZoomed] = useState(false);
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
     const zoomLink = useRef<HTMLAnchorElement>(null);
@@ -126,7 +139,7 @@ export function ArtworkViewer({ views, title, className }: ArtworkViewerProps) {
             {views.length > 1 && (
                 <div
                     role="radiogroup"
-                    aria-label="Views of this piece"
+                    aria-label={viewsLabel}
                     className="flex flex-wrap gap-3"
                 >
                     {views.map((option, index) => {

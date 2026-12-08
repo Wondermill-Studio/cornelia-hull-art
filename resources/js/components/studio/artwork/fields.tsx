@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { ChevronDown, CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -553,6 +554,28 @@ function SellingFields({
     return (
         <div className="grid gap-8">
             <ChoiceGroup
+                field="sales_method"
+                legend="How is it offered?"
+                hint="“Shown only” puts the piece on your site without a price and without a way to buy it, whatever you choose below."
+                error={saver.errors.sales_method}
+            >
+                {options.salesMethods.map((choice, index) => (
+                    <Choice
+                        key={choice.value}
+                        id={index === 0 ? FIELD_IDS.sales_method : undefined}
+                        type="radio"
+                        name="sales_method"
+                        checked={values.sales_method === choice.value}
+                        onChange={() =>
+                            set(editor, 'sales_method', choice.value)
+                        }
+                    >
+                        {choice.label}
+                    </Choice>
+                ))}
+            </ChoiceGroup>
+
+            <ChoiceGroup
                 field="availability"
                 legend="For sale?"
                 error={saver.errors.availability}
@@ -573,14 +596,46 @@ function SellingFields({
                 ))}
             </ChoiceGroup>
 
+            {editor.record.shop?.original && (
+                <p
+                    data-test="piece-in-shop"
+                    data-state={editor.record.shop.original.state}
+                    className="max-w-2xl rounded-xl border border-border bg-card p-4 text-base text-card-foreground"
+                >
+                    {editor.record.shop.original.text}
+                    {editor.record.shop.original.order && (
+                        <>
+                            {' '}
+                            <Link
+                                href={editor.record.shop.original.order.url}
+                                className="rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                            >
+                                See order{' '}
+                                {editor.record.shop.original.order.number}
+                            </Link>
+                        </>
+                    )}
+                </p>
+            )}
+
             <div data-field="price" className="max-w-xs">
                 <Field
                     id={FIELD_IDS.price}
                     label="Price"
-                    hint="In dollars, without the $ sign. Needed when the piece is Available."
+                    hint={
+                        values.sales_method === 'fixed_price'
+                            ? 'In dollars, without the $ sign. Needed when the piece is Available.'
+                            : 'In dollars, without the $ sign. Not shown on your site while the piece is shown only.'
+                    }
                     error={saver.errors.price}
-                    optional={values.availability !== 'available'}
-                    required={values.availability === 'available'}
+                    optional={
+                        values.availability !== 'available' ||
+                        values.sales_method !== 'fixed_price'
+                    }
+                    required={
+                        values.availability === 'available' &&
+                        values.sales_method === 'fixed_price'
+                    }
                 >
                     <Input
                         name="price"

@@ -198,6 +198,27 @@ ceasing to count.
 | The application stops between steps 3 and 4                                     | A payment page exists that the site has no reference for | The same: "starting" with a key but no reference is exactly this case, and asking again with the key recovers the reference                                                                                                                             |
 | The visitor has given up, and a "starting" checkout is still unsettled          | Unknown                                                  | Reconciliation recovers the page with the key and then closes it at the gateway (below). Until that succeeds the reservation is kept                                                                                                                    |
 
+### After the independent review (`D-183`)
+
+- **One order of locking** in every shop transaction: the order, then
+  its pieces, then its print sizes, then what it holds, then its quote.
+  Every read that decides a sale is made under its lock. A deadlock is
+  tried again a few times; after that the buyer is asked to try again.
+- **What follows a payment is written down first.** "Paid", "not
+  completed", "refunded" and "needs attention" are rows written in the
+  same transaction as the change, then delivered at least once; whoever
+  listens must cope with hearing twice.
+- **The request first sent to the gateway is stored** and sent again
+  exactly, so a changed setting cannot strand a checkout.
+- **A fifth final state, "ended".** The studio may end a checkout that
+  never got as far as offering its buyer a payment page, once the time
+  any such page would have closed has passed. It can never open again,
+  and a payment that turned up anyway would need attention.
+- **One visitor** may hold three unpaid orders at once, and waits ten
+  minutes before holding again a piece whose page they let lapse.
+- **Recently paid orders are asked about again** each day for 120 days,
+  so a refund or a dispute is learnt even if its message never came.
+
 ### Closing
 
 A reservation's time running out **proves nothing** about the payment.
@@ -228,7 +249,9 @@ is written); the site begins closing at that time plus a margin.
 
 ### One way to change an order's payment state
 
-Webhook messages and reconciliation both end in the **same function**,
+Webhook messages and reconciliation both end in the **same code**
+(facts from the gateway; or the gateway's own word that a page is closed,
+or that it refused to make one, which come without facts),
 given the facts as the gateway states them (which checkout, its status,
 whether paid, the amount, the currency, any refunds). It:
 
@@ -246,8 +269,10 @@ whether paid, the amount, the currency, any refunds). It:
    tells the studio. Nothing is marked paid and nothing is released on
    facts that do not add up.
 
-Paying takes the reservations (held → taken), marks the original Sold
-and counts the prints, in the same transaction as the order's change.
+Paying takes the reservations (held → taken) and marks the original
+Sold, in the same transaction as the order's change. A print size's
+stock number is how many were put on sale and is never counted down:
+what is left is that number less what is held or taken.
 
 ### The webhook
 
@@ -262,9 +287,10 @@ and counts the prints, in the same transaction as the order's change.
 - A message whose identifier is already stored is **not** skipped on
   that ground: if it has not been applied, it is applied now. Only one
   that is stored and applied is answered and left alone.
-- Messages may come twice or in any order; the function makes that
-  harmless. Where a message's own contents may be stale, the facts are
-  asked for afresh from the gateway before they are applied.
+- Messages may come twice or in any order. A message's own contents
+  are never applied: each one makes the site ask the gateway for the
+  facts as they stand now, and those are applied. A message whose facts
+  cannot be fetched waits and is tried again.
 
 ### Reconciliation
 
@@ -307,8 +333,8 @@ send a message twice, send messages out of order, pay after the page
 should have closed, state a wrong amount. It is the default wherever no
 key is set and cannot be chosen in production.
 
-Stripe's library for PHP is the one new dependency, used to sign,
-verify and call correctly. Keys live in Doppler only.
+Stripe's library for PHP (a dependency since Phase 1, unused until now)
+is used to sign, verify and call correctly; nothing new is added. Keys live in Doppler only.
 
 ## 7. Integrity cases
 
@@ -570,3 +596,7 @@ Acceptance of anything on the host waits for the hosting checks.
 | Orders and quotes are more for Cornelia to learn               | Plain statuses, one next action, guide chapters, exercise tasks                               |
 | Buyers' details in a public-repository project                 | Never in logs, tests, fixtures or screenshots; made-up buyers only                            |
 | Scope grows (invoices, accounts, tax rules)                    | Section 2's right-hand column; anything else is a new decision                                |
+
+## After work package 8
+
+The Stripe implementation is built and **unverified** ([stripe.md](../stripe.md), `D-199` to `D-203`). It differs from this plan in these ways: Laravel's HTTP client with a pinned API version is used, not Stripe's PHP library; a refusal is confirmed against Stripe's list of pages before it stands; nothing is posted after a page's closing time; an answer of 500 is remembered by Stripe with the request's key, so such a checkout is settled at its closing time; and a refund cancelled after it went through is recorded as cancelled and needs a person.

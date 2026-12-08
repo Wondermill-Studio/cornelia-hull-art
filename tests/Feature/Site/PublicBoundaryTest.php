@@ -3,11 +3,17 @@
 namespace Tests\Feature\Site;
 
 use App\Enums\PhotoState;
+use App\Enums\ReservationState;
 use App\Enums\SettingKey;
 use App\Models\Artwork;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Page;
 use App\Models\Photograph;
 use App\Models\PrintOption;
+use App\Models\Reservation;
+use App\Models\Series;
+use App\Models\SeriesStyle;
 use App\Models\Subject;
 use App\Models\User;
 use App\Photos\PhotoPublisher;
@@ -43,12 +49,16 @@ class PublicBoundaryTest extends TestCase
     /** @var array<string, string> what => address of a subject no public piece has */
     private array $hiddenSubjects = [];
 
+    private Series $series;
+
+    /** @var list<string> */
+    private array $hiddenSeries = [];
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->setUpCatalog();
-        config(['site.show_prices' => false]);
     }
 
     /**
@@ -97,7 +107,28 @@ class PublicBoundaryTest extends TestCase
         // A photograph whose sizes are not made yet.
         $this->photoOf($this->piece, 900, 700, ['label' => 'PENDINGLABELMARKER', 'sizes_state' => 'pending', 'sizes' => null]);
 
-        PrintOption::factory()->create(['artwork_id' => $this->piece->id, 'label' => 'Visible print', 'price_cents' => 7654321, 'is_active' => true]);
+        $print = PrintOption::factory()->create(['artwork_id' => $this->piece->id, 'label' => 'Visible print', 'price_cents' => 7654321, 'stock' => 4242424, 'is_active' => true]);
+
+        // The shop's own records: an order somebody made, with a made-up
+        // buyer, and what it holds. None of it is any public page's business.
+        $order = Order::factory()->withBuyer()->create([
+            'name' => 'Buyermarker Person', 'email' => 'buyer-marker@example.test',
+            'shipping_name' => 'Buyermarker Person', 'shipping_line1' => 'SHIPLINEMARKER Street',
+            'studio_note' => 'STUDIONOTEMARKER', 'source_hash' => str_repeat('5a17ed00', 8),
+        ]);
+        OrderItem::factory()->ofPrint($print, $cover, 3)->create(['order_id' => $order->id, 'customer_note' => 'CUSTOMERNOTEMARKER']);
+        Reservation::factory()->create(['order_id' => $order->id, 'artwork_id' => null, 'print_option_id' => $print->id, 'quantity' => 3, 'state' => ReservationState::Held, 'close_after' => now()->addHour()]);
+        $this->markers += [
+            'order number' => $order->number,
+            'order token' => $order->public_token,
+            'order submission' => $order->submission_key,
+            'buyer name' => 'Buyermarker',
+            'buyer email' => 'buyer-marker@example.test',
+            'buyer address' => 'SHIPLINEMARKER',
+            'studio note on an order' => 'STUDIONOTEMARKER',
+            'customer note' => 'CUSTOMERNOTEMARKER',
+            'visitor hash' => str_repeat('5a17ed00', 8),
+        ];
         PrintOption::factory()->create(['artwork_id' => $this->piece->id, 'label' => 'INACTIVEPRINTMARKER', 'price_cents' => 5000, 'is_active' => false]);
 
         // Pieces that are not public, each with a photograph that would be.
@@ -120,6 +151,8 @@ class PublicBoundaryTest extends TestCase
             $this->markers["subject of a {$what} piece"] = $marker;
             $this->hiddenSubjects["subject of a {$what} piece"] = '/gallery?subject='.$subject->slug;
         }
+
+        $this->plantSeries($order);
 
         // Pages that are not on the site.
         Page::factory()->create(['title' => 'DRAFTPAGEMARKER', 'body' => '<p>DRAFTBODYMARKER</p>']);
@@ -153,6 +186,12 @@ class PublicBoundaryTest extends TestCase
             'price in cents' => '1234567',
             'print price' => '76,543',
             'print price in cents' => '7654321',
+            'print stock' => '4242424',
+            'print stock left' => '4242421',
+            'sales method' => 'fixed_price',
+            'sales method, the other' => 'display_only',
+            'sales method field' => 'sales_method',
+            'sales method label' => 'For sale at a set price',
             'original name' => 'ORIGINALNAMEMARKER',
             'source path' => 'SOURCEPATHMARKER',
             'photo source ref' => 'PHOTOREFMARKER',
@@ -187,6 +226,77 @@ class PublicBoundaryTest extends TestCase
     }
 
     /**
+     * Made to order (Phase 5, work package 6): one series on the site,
+     * with a marker in everything about it that is not public, and series
+     * that are not on the site at all. With the shop off, as here, its
+     * prices are private too.
+     */
+    private function plantSeries(Order $order): void
+    {
+        $this->series = Series::factory()->orderedDirectly()->create([
+            'title' => 'Public Felted Animals', 'base_price_cents' => 8642100, 'sort_order' => 8888442, 'note_prompt' => 'Public prompt',
+        ]);
+        DB::table('series')->where('id', $this->series->id)->update(['source_ref' => 'SERIESSOURCEREFMARKER', 'lock_version' => 876543, 'last_save_id' => '0d6f8a5c-2222-4b4b-9c9c-5e1ec7ab1e42']);
+        $shown = Photograph::factory()->ready()->forSeries($this->series)->create(['label' => 'Pig', 'alt_text' => 'A felted pig', 'original_name' => 'SERIESORIGINALNAMEMARKER.jpg', 'source_ref' => 'SERIESPHOTOREFMARKER']);
+        $staged = Photograph::factory()->ready()->forSeries($this->series)->staged()->create(['label' => 'SERIESSTAGEDLABELMARKER', 'alt_text' => 'SERIESSTAGEDALTMARKER']);
+        $removed = Photograph::factory()->ready()->forSeries($this->series)->create(['label' => 'SERIESREMOVEDLABELMARKER']);
+        $removed->delete();
+        $style = SeriesStyle::factory()->for($this->series)->create(['label' => 'Pig', 'price_adjustment_cents' => 1357900, 'sort_order' => 0]);
+        $retired = SeriesStyle::factory()->for($this->series)->inactive()->create(['label' => 'INACTIVESTYLEMARKER', 'sort_order' => 1]);
+
+        foreach ([[$style, $shown], [$style, $staged], [$style, $removed], [$retired, $shown]] as [$of, $photo]) {
+            DB::table('photograph_series_style')->insert(['series_style_id' => $of->id, 'photograph_id' => $photo->id, 'position' => 0]);
+        }
+
+        DB::table('series_options')->insert(['series_id' => $this->series->id, 'group_label' => 'OPTIONGROUPMARKER', 'label' => 'OPTIONLABELMARKER', 'price_adjustment_cents' => 2468000, 'is_active' => true, 'sort_order' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $this->series->publish();
+
+        // Somebody's order of one, with her note.
+        OrderItem::factory()->madeToOrder($this->series)->create(['order_id' => $order->id, 'series_style_id' => $style->id, 'customer_note' => 'MADENOTEMARKER', 'options' => ['style' => 'ORDEREDSTYLEMARKER']]);
+
+        // Series that are not on the site, each with a photograph that would be.
+        $draft = Series::factory()->create(['title' => 'DRAFTSERIESMARKER', 'summary' => 'DRAFTSERIESSUMMARYMARKER']);
+        Photograph::factory()->ready()->forSeries($draft)->create();
+        $hidden = Series::factory()->archived()->create(['title' => 'HIDDENSERIESMARKER']);
+        Photograph::factory()->ready()->forSeries($hidden)->create();
+        $trashed = Series::factory()->published()->trashed()->create(['title' => 'TRASHEDSERIESMARKER']);
+        Photograph::factory()->ready()->forSeries($trashed)->create();
+        Series::factory()->published()->create(['title' => 'NOPHOTOSERIESMARKER']);
+
+        $this->hiddenSeries = ['/made-to-order/'.$hidden->slug, '/made-to-order/'.$trashed->slug, '/made-to-order/draftseriesmarker', '/contact?series='.$hidden->slug];
+
+        $this->markers += [
+            'series source ref' => 'SERIESSOURCEREFMARKER',
+            'series lock version' => '876543',
+            'series order' => '8888442',
+            'series price, the shop being off' => '86,421',
+            'series price in cents' => '8642100',
+            'style price' => '13,579',
+            'style price in cents' => '1357900',
+            'series photo name' => 'SERIESORIGINALNAMEMARKER',
+            'series photo ref' => 'SERIESPHOTOREFMARKER',
+            'staged series photo' => 'SERIESSTAGED',
+            'staged series photo address' => $staged->public_token,
+            'removed series photo' => 'SERIESREMOVEDLABELMARKER',
+            'removed series photo address' => $removed->refresh()->public_token,
+            'style not offered' => 'INACTIVESTYLEMARKER',
+            'series option group' => 'OPTIONGROUPMARKER',
+            'series option' => 'OPTIONLABELMARKER',
+            'series option price' => '24,680',
+            'a buyer\'s note on a made-to-order piece' => 'MADENOTEMARKER',
+            'the style an order kept' => 'ORDEREDSTYLEMARKER',
+            'draft series' => 'DRAFTSERIESMARKER',
+            'draft series summary' => 'DRAFTSERIESSUMMARYMARKER',
+            'hidden series' => 'HIDDENSERIESMARKER',
+            'trashed series' => 'TRASHEDSERIESMARKER',
+            'series without a photograph' => 'NOPHOTOSERIESMARKER',
+            'order mode' => 'approved_first',
+            'order mode, the other' => '"direct"',
+            'order mode label' => 'Bought directly',
+        ];
+    }
+
+    /**
      * @return list<string>
      */
     private function publicAddresses(): array
@@ -205,6 +315,16 @@ class PublicBoundaryTest extends TestCase
             '/'.$this->pictured->slug,
             '/artwork/draft-title-marker',
             '/no-such-page',
+            // The shop is off: its addresses are "not found" like any other.
+            '/cart',
+            '/checkout',
+            '/order/'.str_repeat('a', 64),
+            '/made-to-order',
+            '/made-to-order/'.$this->series->slug,
+            '/made-to-order/'.$this->series->slug.'?style=pig',
+            '/made-to-order/'.$this->series->slug.'?style=inactivestylemarker',
+            '/contact?series='.$this->series->slug,
+            ...$this->hiddenSeries,
             ...array_values($this->hiddenSubjects),
         ];
     }
@@ -300,6 +420,28 @@ class PublicBoundaryTest extends TestCase
             );
     }
 
+    public function test_the_public_series_itself_is_shown_with_its_public_fields_and_no_price(): void
+    {
+        $this->plant();
+
+        $list = $this->get('/made-to-order')->assertOk()->viewData('page')['props']['series'];
+        $this->assertSame(['Public Felted Animals'], array_column($list, 'title'));
+        $this->assertArrayNotHasKey('price', $list[0]);
+
+        $shown = $this->get('/made-to-order/'.$this->series->slug.'?style=pig')->assertOk()->viewData('page')['props']['series'];
+        $this->assertSame(['Pig'], array_column($shown['styles'], 'label'));
+        $this->assertSame(['Pig'], array_column($shown['views'], 'label'), 'only the photograph that can be shown');
+        $this->assertSame('pig', $shown['style']);
+        $this->assertArrayNotHasKey('price', $shown);
+        $this->assertArrayNotHasKey('cart', $shown);
+
+        foreach ($this->hiddenSeries as $address) {
+            if (str_starts_with($address, '/made-to-order/')) {
+                $this->get($address)->assertNotFound();
+            }
+        }
+    }
+
     public function test_the_gallery_lists_only_the_public_piece(): void
     {
         $this->plant();
@@ -338,10 +480,10 @@ class PublicBoundaryTest extends TestCase
         }
     }
 
-    public function test_prices_are_shown_only_when_the_setting_is_on(): void
+    public function test_prices_are_shown_only_when_the_shop_is_on(): void
     {
         $this->plant();
-        config(['site.show_prices' => true]);
+        app(SiteSettings::class)->set(SettingKey::ShopEnabled, true);
 
         $this->get('/artwork/'.$this->piece->slug)->assertInertia(fn ($page) => $page
             ->where('piece.price', '$12,345.67')

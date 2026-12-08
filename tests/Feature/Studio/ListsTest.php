@@ -57,7 +57,7 @@ class ListsTest extends TestCase
     {
         $this->seed(PageSeeder::class);
         Page::factory()->create(['title' => 'Workshops'])->publish();
-        Page::factory()->create(['title' => 'Commissions']);
+        Page::factory()->create(['title' => 'Classes']);
         Page::factory()->create(['title' => 'Gone'])->delete();
 
         $this->actingAs(User::factory()->editor()->create())
@@ -65,14 +65,16 @@ class ListsTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('studio/pages/index')
-                ->has('pages', 4)
+                ->has('pages', 5)
                 ->where('pages.0.title', 'About')
                 ->where('pages.0.statusLabel', 'Draft')
-                ->where('pages.1.title', 'Contact')
-                ->where('pages.2.title', 'Commissions')
-                ->where('pages.3.title', 'Workshops')
-                ->where('pages.3.status', 'published')
-                ->where('pages.3.statusLabel', 'On the site'),
+                ->where('pages.1.title', 'Commissions')
+                ->where('pages.1.isSystem', true)
+                ->where('pages.2.title', 'Contact')
+                ->where('pages.3.title', 'Classes')
+                ->where('pages.4.title', 'Workshops')
+                ->where('pages.4.status', 'published')
+                ->where('pages.4.statusLabel', 'On the site'),
             );
     }
 }

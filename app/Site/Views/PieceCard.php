@@ -17,7 +17,7 @@ final class PieceCard extends View
         public readonly ?string $year = null,
         /** available, on-hold or sold; a piece not for sale has none. */
         public readonly ?string $status = null,
-        /** Formatted, and only when prices are shown (config site.show_prices). */
+        /** Formatted, and only when the shop is on and the piece is offered at a set price. */
         public readonly ?string $price = null,
         public readonly ?string $summary = null,
     ) {}

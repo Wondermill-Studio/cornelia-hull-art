@@ -13,9 +13,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
- * One photograph of a piece, or picture of a page (plan section 6).
+ * One photograph of a piece or of a made-to-order series, or picture of a
+ * page (plan section 6).
  *
  * The row describes three kinds of file, none of which it writes itself:
  * the source on the `originals` disk (App\Photos\SourceStore: written once,
@@ -30,6 +32,7 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property int|null $artwork_id
  * @property int|null $page_id
+ * @property int|null $series_id
  * @property PhotoState $state
  * @property int $position
  * @property string|null $label
@@ -56,6 +59,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $deleted_at
  * @property-read Artwork|null $artwork
  * @property-read Page|null $page
+ * @property-read Series|null $series
  */
 class Photograph extends Model
 {
@@ -120,19 +124,42 @@ class Photograph extends Model
         return $this->belongsTo(Page::class)->withTrashed();
     }
 
+    /** @return BelongsTo<Series, $this> */
+    public function series(): BelongsTo
+    {
+        return $this->belongsTo(Series::class)->withTrashed();
+    }
+
     /**
-     * The piece or page it belongs to, even one in the trash.
+     * The column that names the owner of a photograph of this piece, page
+     * or series: exactly one of the three is set on every row (checked by
+     * the database).
+     */
+    public static function ownerColumn(Model&HasPhotographs $owner): string
+    {
+        return match (true) {
+            $owner instanceof Artwork => 'artwork_id',
+            $owner instanceof Page => 'page_id',
+            $owner instanceof Series => 'series_id',
+            default => throw new LogicException(class_basename($owner).' cannot have photographs.'),
+        };
+    }
+
+    /**
+     * The piece, page or series it belongs to, even one in the trash.
      */
     public function owner(): (Model&HasPhotographs)|null
     {
-        return $this->artwork_id !== null ? $this->artwork : $this->page;
+        return match (true) {
+            $this->artwork_id !== null => $this->artwork,
+            $this->page_id !== null => $this->page,
+            default => $this->series,
+        };
     }
 
     public function belongsToOwner(Model&HasPhotographs $owner): bool
     {
-        $column = $owner instanceof Artwork ? 'artwork_id' : 'page_id';
-
-        return $this->getAttribute($column) === $owner->getKey();
+        return $this->getAttribute(self::ownerColumn($owner)) === $owner->getKey();
     }
 
     /**
@@ -148,7 +175,7 @@ class Photograph extends Model
      */
     public function scopeOf(Builder $query, Model&HasPhotographs $owner): void
     {
-        $query->where($this->qualifyColumn($owner instanceof Artwork ? 'artwork_id' : 'page_id'), $owner->getKey());
+        $query->where($this->qualifyColumn(self::ownerColumn($owner)), $owner->getKey());
     }
 
     public function isLive(): bool

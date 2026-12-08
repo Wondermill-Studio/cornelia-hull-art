@@ -63,11 +63,11 @@ class StudioPagesTest extends TestCase
     public function test_the_menu_is_told_the_role_and_permissions_of_each_person(): void
     {
         $expected = [
-            'owner' => [true, true, true, true, true, true, true],
-            'administrator' => [true, true, true, true, true, true, true],
-            'editor' => [true, true, true, false, false, false, false],
+            'owner' => [true, true, true, true, true, true, true, true],
+            'administrator' => [true, true, true, true, true, true, true, true],
+            'editor' => [true, true, true, false, false, false, false, false],
         ];
-        $keys = ['useStudio', 'manageArtwork', 'managePages', 'manageSiteSettings', 'managePeople', 'viewActivity', 'manageInquiries'];
+        $keys = ['useStudio', 'manageArtwork', 'managePages', 'manageSiteSettings', 'managePeople', 'viewActivity', 'manageInquiries', 'manageOrders'];
 
         foreach ($expected as $role => $flags) {
             $user = User::factory()->withRole(UserRole::from($role))->create();
@@ -95,7 +95,7 @@ class StudioPagesTest extends TestCase
                 ->where('auth.role', null)
                 ->where('auth.roleLabel', null)
                 ->where('auth.permissions', array_fill_keys(
-                    ['useStudio', 'manageArtwork', 'managePages', 'manageSiteSettings', 'managePeople', 'viewActivity', 'manageInquiries'],
+                    ['useStudio', 'manageArtwork', 'managePages', 'manageSiteSettings', 'managePeople', 'viewActivity', 'manageInquiries', 'manageOrders'],
                     false,
                 )),
             );

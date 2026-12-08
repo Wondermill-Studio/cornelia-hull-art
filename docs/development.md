@@ -183,17 +183,18 @@ everything.
 
 ### Where things are
 
-| Address                    | What                                                   |
-| -------------------------- | ------------------------------------------------------ |
-| `/login`                   | Sign in                                                |
-| `/studio`                  | Studio home                                            |
-| `/studio/pages`            | Pages: edit About and Contact, add, publish, trash     |
-| `/studio/site-settings`    | The look of the site, home page words, subjects        |
-| `/studio/people`           | Invite, roles, turn accounts off, reset a second step  |
-| `/studio/activity`         | Who changed what                                       |
-| `/studio/account/profile`  | My account: name, email address, password, second step |
-| `/studio/reference`        | The studio's form parts, for reference                 |
-| `/styleguide/home?theme=…` | A sample home page in each look (not in production)    |
+| Address                    | What                                                     |
+| -------------------------- | -------------------------------------------------------- |
+| `/login`                   | Sign in                                                  |
+| `/studio`                  | Studio home                                              |
+| `/studio/made-to-order`    | Made-to-order series: styles, photos, how each is bought |
+| `/studio/pages`            | Pages: edit About and Contact, add, publish, trash       |
+| `/studio/site-settings`    | The look of the site, home page words, subjects          |
+| `/studio/people`           | Invite, roles, turn accounts off, reset a second step    |
+| `/studio/activity`         | Who changed what                                         |
+| `/studio/account/profile`  | My account: name, email address, password, second step   |
+| `/studio/reference`        | The studio's form parts, for reference                   |
+| `/styleguide/home?theme=…` | A sample home page in each look (not in production)      |
 
 All under <http://corneliahull.localhost:8000>.
 
@@ -209,8 +210,32 @@ php artisan demo:artwork --remove   # moves them to the trash again
 ```
 
 It is not part of `make seed`, refuses to run in production and touches
-only the pieces it made. `SITE_SHOW_PRICES=true` shows prices on the
-public site; they are hidden by default (`D-131`).
+only the pieces it made. Prices show on the public site exactly when the
+shop is turned on in Site settings (`D-131`); it is off by default.
+
+### Sample made-to-order series
+
+The archive holds no made-to-order series, so `make demo-catalog` makes
+none. To see the made-to-order pages with something in them:
+
+```sh
+make demo-series                    # three sample series, painted in code
+make demo-series ARGS="--remove"    # moves them to the trash again
+```
+
+It makes "Sample felted farm animals" (bought directly, three styles, one
+of which costs more, takes a note), "Sample pet portrait stones" (asked
+for first) and "Sample painted ornaments" (no styles, no note). It is a
+separate command on purpose: it adds to what is there, touches only the
+series it made (marked `demo:series:` in `series.source_ref`), never
+changes one that already exists, and refuses to run in production. The
+pages are at `/made-to-order`; prices and "Add to cart" show while the
+shop is turned on in Site settings. In the studio they are under "Made to
+order".
+
+Words a buyer's note may not contain are listed in `config/shop.php`
+(`shop.notes.refused`); `SHOP_NOTES_ALSO_REFUSED` adds more, separated
+by commas, without a change of code. They match whole words only.
 
 ### Contact form and search engines
 
@@ -306,6 +331,119 @@ What to know:
   tables are in `app/Catalog/Archive`, kept apart from this command for
   the real import in Phase 6, which will bring everything as drafts.
 
+### Payments while the shop is being built
+
+Phase 5 is in progress. Everything runs on the fake gateway. A Stripe
+gateway is written and is **unverified against Stripe**
+([stripe.md](stripe.md)); no key for it exists. What runs today, in the
+dev stack:
+
+- **The shop is off** until an administrator turns it on under Site
+  settings, "Shop". While it is off the public site shows no prices, has
+  no cart, and `/cart`, `/checkout` and `/order/…` are "not found". To
+  try buying locally: turn it on there, set a shipping rate, and make a
+  piece Available, "For sale at a set price", with a price. Outside
+  production the shop can be turned on without the three policy pages;
+  in production it cannot, and it cannot be turned on anywhere that no
+  payment can be taken.
+- **The cart** is kept in the visitor's session: which pieces and print
+  sizes, and how many. No price is ever stored in it or taken from the
+  browser; every view of `/cart` and every press of "Check out" reads the
+  prices again (`App\Shop\Cart`).
+- **The test payment page**, `/fake-gateway/pay/{reference}`, stands where
+  the payment provider's page will. It is headed "TEST PAYMENT PAGE — no
+  money moves", is filled in with a made-up buyer, and has buttons for
+  what goes wrong (pay and lose the message, pay a wrong amount, pay in
+  the last moment, let the page run out, leave). Its routes are not
+  registered in production. Use made-up details only.
+- **How often checkout may be started** is limited per visitor and per
+  network address (`SHOP_STARTS_PER_VISITOR_PER_HOUR`, 12, and
+  `SHOP_STARTS_PER_ADDRESS_PER_HOUR`, 40; `config/shop.php`).
+- **Holding without paying** is limited per visitor and per network
+  address (`D-205`): `SHOP_MAX_UNPAID_PER_ADDRESS` (6),
+  `SHOP_HOLD_EXEMPTION_LOOKBACK_MINUTES` (60), and
+  `SHOP_HOLDS_BY_ADDRESS` (`false` turns counting by address off, as the
+  browser-test instance does). Returning to a payment page is limited by
+  `SHOP_ORDER_PAYS_PER_MINUTE` (12). A payment page lasts 35 minutes by
+  default.
+- **Emails about orders** have their own ceiling,
+  `SHOP_ORDER_EMAILS_PER_DAY` (40). The studio is told of every paid
+  order whatever the count. To run the orders browser tests alone:
+  `make e2e ARGS="--project=shop-desktop --no-deps tests/Browser/shop-orders.spec.ts"`.
+- **Requests and quotes.** A series whose pieces Cornelia agrees first
+  has a request form at `/made-to-order/{series}/request` while the shop
+  is on. `/commissions` and its form exist while "Take commission
+  requests" is on under Site settings, "Shop" (off until she turns it
+  on; it does not need the shop). Requests are under Requests in the
+  studio, for owners and administrators. To try one locally: send a
+  request, write a quote there and press "Send to the buyer" (the shop
+  must be on); the invitation is in Mailpit (`:8025`), and its link opens
+  `/quote/{token}`, which pays through the test payment page. How many
+  requests are taken is the Contact form's limit, shared with it. The
+  email telling a requester that her request arrived has its own
+  ceiling, `SHOP_REQUEST_ACKNOWLEDGEMENTS_PER_DAY` (20), and a quote is
+  good for `SHOP_QUOTE_VALID_DAYS` (14) unless she chooses another date
+  (`config/shop.php`). "Pay for this" is limited to
+  `SHOP_QUOTE_PAYS_PER_MINUTE` (12) per network address and per quote,
+  and sending or withdrawing quotes to `SHOP_QUOTE_SENDS_PER_MINUTE` (20)
+  per person; the browser-test instance raises both, since every test
+  there is one address and one administrator. To run the browser tests
+  alone:
+  `make e2e ARGS="--project=shop-desktop --no-deps tests/Browser/shop-requests.spec.ts"`.
+
+- **The fake gateway** takes payment wherever no Stripe key is set
+  (`config/shop.php`). It takes no money, needs no keys and cannot be
+  used in production. Tests tell it to misbehave through
+  `App\Payments\Fake\FakeGatewayControl`.
+- **Messages from the gateway** are posted to
+  `/payments/fake/messages` (and `/payments/stripe/messages`, which
+  answers "not found" until Stripe's keys and signing secret are set): no
+  session, no form token, known only by their signature. The fake gateway's address is not registered in
+  production. Only messages whose signature fails are counted and
+  limited; a true one never is.
+- **Stripe.** `app/Payments/Stripe` implements the same interface on
+  Stripe's hosted Checkout, written from its documentation of 8 December
+  2026 and never run against Stripe. It is used only when `STRIPE_SECRET`
+  is set, and then only with test keys outside production, a stated
+  `STRIPE_MODE` in production, and `STRIPE_WEBHOOK_SECRET`. Its tests
+  (`tests/Feature/Shop/Stripe*Test.php`,
+  `PaymentGatewayContractTest.php`) use a stand-in for Stripe's API
+  behind Laravel's faked HTTP client (`tests/Support/Shop/FakeStripe.php`)
+  and call nothing. Never put a key, or anything shaped like one, in the
+  repository: placeholders look like `sk_test_PLACEHOLDER`. Settings,
+  rules, sources and the test-mode checklist are in
+  [stripe.md](stripe.md).
+- **`php artisan shop:check-gateway`** says which gateway is in use and,
+  with Stripe's keys set, whether Stripe can be reached, in which mode,
+  with which API version, and how far the clocks differ. It only reads,
+  and prints no secret.
+- **`php artisan shop:reconcile`** runs each minute in the `scheduler`
+  service. It delivers what is still to be told about orders, applies
+  stored messages that were never applied, recovers payment pages that
+  were made and never recorded, closes pages whose time has passed, and
+  asks again, once a day, about recently paid orders (a refund or a
+  dispute whose message never came). The same run settles quotes
+  (`App\Shop\Requests\Quotes::sweep()`): it finishes a withdrawal that
+  could not close the buyer's payment page when it was asked for, and
+  marks as run out the quotes whose last day has passed. It never gives
+  up what an order holds because the gateway could not be asked. `--order=1234-5678`
+  checks one order. The scheduler discards its output; what it could not
+  settle is in the log.
+- **What follows a change to an order** (it was paid, not completed,
+  refunded, needs attention) is written to `order_announcements` in the
+  same transaction and delivered by the queue, or by the next
+  reconciliation run if the queue never got it. Listeners must be queued
+  and do their work once per announcement number
+  (`App\Shop\Announcements`).
+- **Locks.** Every change in the shop runs in `App\Shop\ShopTransaction`,
+  which states the one order in which rows are locked (order, pieces,
+  print sizes, holds, quote) and runs a transaction again when the
+  database makes it give way. New code that changes a hold follows it.
+- **Tests with real parallel processes**
+  (`tests/Feature/Shop/ParallelProcessesTest.php`) run with every
+  `make ci` and take under a minute. For a quick local run:
+  `php artisan test --exclude-group=parallel`.
+
 ### What works and what does not yet
 
 Usable now, locally:
@@ -321,10 +459,12 @@ Usable now, locally:
   filters, artwork pages with the view selector and zoom, her pages, and
   a themed "not found". It shows only published pieces from the studio.
 
-Not built yet: contact and inquiries, page transitions, share images and
-the sitemap (the rest of Phase 4); the shop, orders and made-to-order
-(Phase 5). Prices stay hidden on the public site until the shop exists
-(`D-131`).
+Requests, quotes and invitations to pay are built (work package 7; see
+"Requests and quotes" above). The Stripe gateway is written (work
+package 8) and not verified against Stripe: no payment has been taken
+through it, in test mode or otherwise ([stripe.md](stripe.md)). Prices show on the public site exactly while the shop is on
+(`D-131`); adding a page in code is described in
+[adding-pages.md](adding-pages.md).
 
 Not verified on the host: the photo pipeline's limits and anything else
 in [hosting-verification.md](hosting-verification.md). Everything above
@@ -345,3 +485,31 @@ container, so the stack must be up. No host PHP or Node is needed.
   Desktop credentials.
 - **A service keeps exiting**: `make logs`. `app` stops on purpose when
   dependency install or migration fails.
+
+## The site's icon
+
+The icon is a set of files in `public/`, named in the head of
+`resources/views/app.blade.php` and in `public/site.webmanifest`:
+
+| File                                                       | For                                                        |
+| ---------------------------------------------------------- | ---------------------------------------------------------- |
+| `favicon.ico` (16, 32 and 48 pixels)                       | Browsers that ask for it by name, and older ones           |
+| `favicon-16x16.png`, `favicon-32x32.png`                   | Browser tabs and bookmarks                                 |
+| `apple-touch-icon.png` (180 pixels)                        | A shortcut on an iPhone's or iPad's home screen            |
+| `android-chrome-192x192.png`, `android-chrome-512x512.png` | A shortcut on an Android home screen, through the manifest |
+
+To change the icon, replace the files under the same names and sizes.
+Two things to keep:
+
+- `apple-touch-icon.png` must have no transparency: iOS paints
+  transparent parts black. The one here is the owner's round picture laid
+  on white, whole.
+- The manifest marks its icons `"purpose": "any"`, not `maskable`: a
+  maskable icon is cut to a shape by the phone, and the picture reaches
+  the edge of its circle.
+
+The manifest's `"display": "browser"` means a home-screen shortcut opens
+the site in the browser, not as an app of its own. Each file name is in
+`App\Support\ReservedPaths`, so no page of hers can take its address.
+Browsers keep an icon for a long time; a changed one may need the
+browser's stored copy cleared to show.

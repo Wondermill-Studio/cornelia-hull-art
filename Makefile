@@ -15,7 +15,7 @@ E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
 E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -74,6 +74,9 @@ demo-catalog: ## Fill the local site from the artwork archive, read-only (ARTWOR
 	@[ -n "$(ARTWORK_ARCHIVE)" ] || { echo 'Say where the archive is: ARTWORK_ARCHIVE=/path/to/archive make demo-catalog ARGS="--dry-run"'; exit 1; }
 	@[ -d "$(ARTWORK_ARCHIVE)/Catalog" ] || { echo "ARTWORK_ARCHIVE has no Catalog folder with the ledgers in it."; exit 1; }
 	@$(DC) run --rm --no-deps -T -e DEV_ROLE=one-off -v "$(ARTWORK_ARCHIVE):/archive:ro" app php artisan demo:catalog --archive=/archive $(ARGS)
+
+demo-series: ## Add sample made-to-order series, painted in code (ARGS="--remove" moves them to the trash)
+	$(EXEC) php artisan demo:series $(ARGS)
 
 test-db: ## Create the separate test database if missing (safe to repeat)
 	@$(DC) exec -T db sh -c 'mariadb -uroot -p"$$MARIADB_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS cornelia_test; GRANT ALL PRIVILEGES ON cornelia_test.* TO \"$$MARIADB_USER\"@\"%\";"'

@@ -3,15 +3,19 @@
 namespace App\Testing;
 
 use App\Demo\SampleArtwork;
+use App\Demo\SampleSeries;
 use App\Enums\ActivityAction;
+use App\Enums\Availability;
 use App\Enums\ListingStatus;
 use App\Enums\PageStatus;
+use App\Enums\SeriesOrderMode;
 use App\Enums\SettingKey;
 use App\Enums\UserRole;
 use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Photograph;
+use App\Models\Series;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Photos\PhotoPublisher;
@@ -61,6 +65,12 @@ final class BrowserFixturesController
             Route::post('demo-artwork', [self::class, 'loadDemoArtwork']);
             Route::get('artwork/{id}', [self::class, 'showArtwork'])->whereNumber('id');
             Route::delete('settings', [self::class, 'resetSettings']);
+            // The shop (tests/Browser/shop-support.ts).
+            Route::put('shop', [self::class, 'setShop']);
+            Route::post('shop/pieces', [self::class, 'createShopPiece']);
+            Route::patch('shop/pieces/{id}', [self::class, 'changeShopPiece'])->whereNumber('id');
+            Route::post('shop/series', [self::class, 'createShopSeries']);
+            Route::patch('shop/series/{id}', [self::class, 'changeShopSeries'])->whereNumber('id');
             Route::post('contact', [self::class, 'openContact']);
             Route::post('activity', [self::class, 'addActivity']);
             Route::post('people', [self::class, 'createPerson']);
@@ -245,6 +255,108 @@ final class BrowserFixturesController
         DB::table('settings')->delete();
 
         return response()->noContent();
+    }
+
+    /**
+     * Turns the shop on or off and sets the flat shipping rate, as Site
+     * settings would store them. The shop changes every public page (the
+     * cart link, the prices), so the tests of the shop run after all the
+     * others (playwright.config.ts) and turn it off when they are done.
+     * "Take commission requests" goes on and off with it: it adds
+     * "Commissions" to every page's menu.
+     */
+    public function setShop(Request $request): JsonResponse
+    {
+        app(SiteSettings::class)->setMany([
+            SettingKey::ShopEnabled->value => $request->boolean('enabled'),
+            SettingKey::ShippingFlatCents->value => max(0, $request->integer('shipping', 1500)),
+            SettingKey::CommissionsEnabled->value => $request->boolean('enabled'),
+        ]);
+
+        return new JsonResponse(['enabled' => (new SiteSettings)->shopEnabled(), 'shipping' => (new SiteSettings)->shippingFlatCents()]);
+    }
+
+    /**
+     * A piece on the site, for sale at a set price, with a real photograph
+     * and any prints asked for ([label, cents, stock or null]). Not one of
+     * the samples: each test of the shop buys its own.
+     */
+    public function createShopPiece(Request $request): JsonResponse
+    {
+        $prints = collect($request->array('prints'))
+            ->map(fn ($print) => [(string) ($print['label'] ?? 'A4 print'), (int) ($print['price'] ?? 4500), isset($print['stock']) ? (int) $print['stock'] : null])
+            ->values()->all();
+
+        $piece = app(SampleArtwork::class)->extra('e2e-shop:'.Str::uuid(), [
+            'title' => $request->string('title', 'Shop test piece')->toString(),
+            'collection' => 'stones',
+            'availability' => Availability::Available,
+            'price' => max(1, $request->integer('price', 12000)),
+            'prints' => $prints,
+            'photos' => [[null, 900, 1200]],
+        ]);
+
+        return $this->showArtwork($piece->id, 201);
+    }
+
+    /** Changes the price of a piece, or of its print with the given label, as the studio would between two views of a cart. */
+    public function changeShopPiece(Request $request, int $id): JsonResponse
+    {
+        if ($request->filled('print')) {
+            DB::table('print_options')->where('artwork_id', $id)->where('label', $request->string('print')->toString())
+                ->update(['price_cents' => max(1, $request->integer('price'))]);
+        } else {
+            DB::table('artworks')->where('id', $id)->update(['price_cents' => max(1, $request->integer('price'))]);
+        }
+
+        return $this->showArtwork($id);
+    }
+
+    /**
+     * A made-to-order series on the site, with real photographs. Styles:
+     * [label, what it adds in cents]; photos: [label, the styles it
+     * shows]. `direct` false makes one that is asked for first. Not one
+     * of `demo:series`' samples: each test of the shop makes its own.
+     */
+    public function createShopSeries(Request $request): JsonResponse
+    {
+        $series = app(SampleSeries::class)->extra('e2e-shop:'.Str::uuid(), [
+            'title' => $request->string('title', 'Shop test series')->toString(),
+            'summary' => 'A series made for a browser test.',
+            'description' => '<p>Made for a browser test.</p>',
+            'mode' => $request->boolean('direct', true) ? SeriesOrderMode::Direct : SeriesOrderMode::ApprovedFirst,
+            'price' => max(1, $request->integer('price', 8500)),
+            'lead_time' => $request->string('lead_time', 'About three weeks')->toString(),
+            'notes' => $request->boolean('notes', true),
+            'styles' => collect($request->array('styles'))
+                ->map(fn ($style) => [(string) ($style['label'] ?? 'Style'), (int) ($style['adds'] ?? 0)])->values()->all(),
+            'photos' => collect($request->array('photos'))
+                ->map(fn ($photo, $at) => [(string) ($photo['label'] ?? 'View'), $at % 2 === 0 ? 900 : 1200, $at % 2 === 0 ? 1200 : 800, array_values(array_map(strval(...), (array) ($photo['shows'] ?? [])))])
+                ->values()->all() ?: [['Front', 900, 1200, []]],
+        ]);
+
+        return $this->showSeries($series->id, 201);
+    }
+
+    /** Changes the price of a series, as the studio would between two views of a cart. */
+    public function changeShopSeries(Request $request, int $id): JsonResponse
+    {
+        DB::table('series')->where('id', $id)->update(['base_price_cents' => max(1, $request->integer('price'))]);
+
+        return $this->showSeries($id);
+    }
+
+    private function showSeries(int $id, int $status = 200): JsonResponse
+    {
+        $series = Series::query()->findOrFail($id);
+
+        return new JsonResponse([
+            'id' => $series->id,
+            'title' => $series->title,
+            'slug' => $series->slug,
+            'price_cents' => $series->base_price_cents,
+            'styles' => $series->styles()->get()->map(fn ($style) => ['label' => $style->label, 'adds_cents' => $style->price_adjustment_cents])->all(),
+        ], $status);
     }
 
     /**

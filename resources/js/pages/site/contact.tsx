@@ -1,13 +1,13 @@
 import { useForm } from '@inertiajs/react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { RichTextBlocks } from '@/components/rich-text/rich-text-blocks';
 import { ArtworkImage } from '@/components/site/artwork-image';
+import { FormField } from '@/components/site/form-field';
 import { Panel } from '@/components/site/panel';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { publicPage } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
@@ -356,48 +356,5 @@ function MessageForm({
                 </div>
             </form>
         </section>
-    );
-}
-
-function FormField({
-    id,
-    label,
-    hint,
-    error,
-    children,
-}: {
-    id: string;
-    label: string;
-    hint?: string;
-    error?: string;
-    /** The control, given the ids of the words that describe it. */
-    children: (describedBy: string | undefined) => ReactNode;
-}) {
-    const hintId = hint ? `${id}-hint` : undefined;
-    const errorId = error ? `${id}-error` : undefined;
-
-    return (
-        <div className="grid gap-2">
-            <Label
-                htmlFor={id}
-                className="text-body leading-snug font-semibold"
-            >
-                {label}
-            </Label>
-            {hint && (
-                <p id={hintId} className="text-small text-muted-foreground">
-                    {hint}
-                </p>
-            )}
-            {error && (
-                <p
-                    id={errorId}
-                    className="text-body font-semibold text-destructive-foreground"
-                >
-                    {error}
-                </p>
-            )}
-            {children([errorId, hintId].filter(Boolean).join(' ') || undefined)}
-        </div>
     );
 }

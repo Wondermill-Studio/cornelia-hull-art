@@ -60,6 +60,8 @@ export type PrintOffer = {
     label: string;
     price?: string;
     soldOut?: boolean;
+    /** It can be put in a cart now (the shop is on, and it is not sold out). */
+    canBuy?: boolean;
 };
 
 /** Everything the artwork page shows (App\Site\Views\PieceDetail). */
@@ -81,6 +83,79 @@ export type PieceDetail = {
     dimensions?: string;
     price?: string;
     prints?: PrintOffer[];
+    /** The original can be put in a cart now. */
+    canBuy?: boolean;
+    /** Where "Add to cart" posts, and the most of one print on a line. */
+    cart?: { href: string; quantityMax: number };
+};
+
+/** One line of the cart (App\Site\Views\CartLineView). */
+export type CartLine = {
+    /** The line's own made-up name; never a record's number. */
+    line: string;
+    kind: 'original' | 'print' | 'made_to_order';
+    title: string;
+    quantity: number;
+    href?: string;
+    image?: PublicImage;
+    detail?: string;
+    unitPrice?: string;
+    total?: string;
+    quantityMax?: number;
+    /** Why the line cannot be ordered as it stands. */
+    problem?: string;
+    /** The buyer's note on something made to order: plain text. */
+    note?: string;
+    /** Where a changed note is sent, the words above its box, and its limit. */
+    noteForm?: { href: string; prompt: string; max: number };
+    updateHref?: string;
+    removeHref?: string;
+};
+
+/** A made-to-order series in the list of them (App\Site\Views\SeriesCard). */
+export type SeriesCard = {
+    slug: string;
+    href: string;
+    title: string;
+    image: PublicImage;
+    summary?: string;
+    /** Only while the shop is on: "$85", or "From $85". */
+    price?: string;
+};
+
+/** One style of a series that is offered (App\Site\Views\StyleChoice). */
+export type StyleChoice = {
+    /** How the page's address names it: `?style=pig`. Made from its name. */
+    value: string;
+    label: string;
+    href: string;
+    chosen?: boolean;
+    price?: string;
+};
+
+/** Everything a series' page shows (App\Site\Views\SeriesDetail). */
+export type SeriesDetail = {
+    slug: string;
+    title: string;
+    /** The chosen style's photographs first; the first is the main one. */
+    views: PublicImage[];
+    styles?: StyleChoice[];
+    /** The page with no style chosen. */
+    href?: string;
+    /** The key of the chosen style. */
+    style?: string;
+    summary?: string;
+    description?: string;
+    leadTime?: string;
+    price?: string;
+    /** Only when a piece can be put in a cart now. */
+    cart?: {
+        href: string;
+        quantityMax: number;
+        note?: { prompt: string; max: number };
+    };
+    /** Cornelia agrees each piece before it is paid for. */
+    byRequest?: boolean;
 };
 
 /** A published page (App\Site\Views\PageView). */

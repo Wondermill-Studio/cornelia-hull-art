@@ -27,3 +27,8 @@ Options -Indexes
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# The site's icon manifest (site.webmanifest), under its proper type.
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>

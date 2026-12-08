@@ -67,9 +67,12 @@ return [
     | Editable content defaults
     |--------------------------------------------------------------------------
     |
-    | Owner-editable values not built yet. The theme and the home headline are
-    | not here: the theme is `default_theme` above and the headline belongs
-    | to each theme. Stored values in the `settings` table override these.
+    | Owner-editable values not built yet, and what two of the shop's
+    | settings are until one is stored (App\Enums\SettingKey): the shop is
+    | off, and the flat shipping rate for an order is nothing. The theme and
+    | the home headline are not here: the theme is `default_theme` above and
+    | the headline belongs to each theme. Stored values in the `settings`
+    | table override these.
     |
     */
 
@@ -80,23 +83,8 @@ return [
         'about_blurb' => null,
         'contact_email' => null,
         'shipping_flat_cents' => 0,
-        'shop_enabled' => true,
+        'shop_enabled' => false,
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Prices on the public site
-    |--------------------------------------------------------------------------
-    |
-    | Whether the public pages show the price of a piece and of its prints.
-    | Off until the owner decides otherwise (Phase 4 plan, question 1):
-    | nothing can be bought before the shop exists, so the pages show only
-    | whether a piece is available, sold or not for sale. While off, no
-    | price leaves the server at all (App\Site). One setting.
-    |
-    */
-
-    'show_prices' => (bool) env('SITE_SHOW_PRICES', false),
 
     /*
     |--------------------------------------------------------------------------

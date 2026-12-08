@@ -72,6 +72,12 @@ final class ReadCommittedTransaction
     /** Whether this process has logged that READ COMMITTED was not set. */
     private static bool $warned = false;
 
+    /** Why READ COMMITTED was not set the last time it was asked for; null when it was, or was not needed. */
+    private static ?string $whyNot = null;
+
+    /** For tests: behave as on a server where READ COMMITTED may not be set. */
+    private static ?string $pretendItCannot = null;
+
     /**
      * @template TResult
      *
@@ -103,25 +109,59 @@ final class ReadCommittedTransaction
      */
     public static function canReadCommitted(string $driver, Closure $binaryLog): bool
     {
+        self::$whyNot = null;
+
         if (! in_array($driver, ['mariadb', 'mysql'], true)) {
             return false;
+        }
+
+        if (self::$pretendItCannot !== null) {
+            return self::cannot(self::$pretendItCannot);
         }
 
         try {
             $settings = $binaryLog();
         } catch (QueryException) {
-            self::warnOnce('its binary log settings could not be read');
-
-            return false;
+            return self::cannot('its binary log settings could not be read');
         }
 
         if ((string) ($settings->log_bin ?? '0') === '1' && strtoupper((string) ($settings->format ?? '')) === 'STATEMENT') {
-            self::warnOnce('its binary log is in STATEMENT format');
-
-            return false;
+            return self::cannot('its binary log is in STATEMENT format');
         }
 
         return true;
+    }
+
+    /**
+     * Why the outermost transaction last started here runs at the server's
+     * own level, in words that finish "because …"; null when it runs at
+     * READ COMMITTED. For callers that have their own thing to say about
+     * it (App\Shop\ShopTransaction).
+     */
+    public static function whyNot(): ?string
+    {
+        return self::$whyNot;
+    }
+
+    /**
+     * For tests only: from now on behave as on a server whose binary log
+     * is in STATEMENT format, without one configured that way; null to
+     * stop. The transactions then run exactly as they would there.
+     *
+     * @internal
+     */
+    public static function pretendItCannotBeSet(?string $because = 'its binary log is in STATEMENT format'): void
+    {
+        self::$pretendItCannot = $because;
+        self::$whyNot = null;
+    }
+
+    private static function cannot(string $because): bool
+    {
+        self::$whyNot = $because;
+        self::warnOnce($because);
+
+        return false;
     }
 
     private static function warnOnce(string $because): void

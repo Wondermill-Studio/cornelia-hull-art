@@ -7,7 +7,9 @@ use App\Models\Photograph;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A record that has photographs: a piece (Artwork) or a page (Page).
+ * A record that has photographs: a piece (Artwork), a page (Page) or a
+ * made-to-order series (Series). Which column of `photographs` names it is
+ * Photograph::ownerColumn()'s to say.
  * Implemented with the HasPhotographs trait plus the methods below.
  *
  * @property int $id
@@ -28,7 +30,7 @@ interface HasPhotographs extends LockVersioned
     /** On the site and not in the trash: its live photographs may be public. */
     public function isOnSite(): bool;
 
-    /** "artwork" or "page": its kind in studio addresses and answers. */
+    /** "artwork", "page" or "series": its kind in studio addresses and answers. */
     public function photoOwnerKind(): string;
 
     /** A name for the activity log. */

@@ -177,6 +177,20 @@ pictures drawn in code. Nothing real may appear in those pictures: no
 photograph of artwork, no real person or address, no code, token or
 sign-in link. Look at each picture before committing a retake.
 
+The shop chapters' pictures come from the last group in that file, "the
+shop", which runs in the laptop window only. It turns the shop on for the
+instance and off again afterwards, writes its own shipping, returns and
+privacy pages, and plays its buyers and requesters itself: made-up people
+at `example.com` addresses who pay on the fake gateway's test payment
+page with that page's made-up address. Quote links are read from the
+e2e instance's own mail catcher and never appear in a picture. The file
+keeps no trace, screenshot or video of its own, so a failed run leaves
+nothing behind that shows a link. `shot()` hides the editor's bar for the
+laptop pictures of a part taller than the window (`bar: false`), because
+the bar would otherwise be drawn across the picture.
+`make guide-screenshots ARGS='--project=guide -g "the shop"'` retakes the
+shop pictures alone.
+
 ### The automated accessibility check
 
 `public-a11y.spec.ts` and `a11y-studio.spec.ts` run
@@ -243,6 +257,64 @@ rule below exists because breaking it caused a real failure.
   `public-contact-mail.spec.ts` sets it, under the settings lock; while
   it is set, other tests' messages are emailed there too, so find an
   email by its visitor's name (`latestMessageTo(…, { containing })`).
+- **The shop.** Turning it on changes every public page (the cart link,
+  the prices), and every other test expects the site as it is with the
+  shop off. So the shop's tests are files named `shop-*.spec.ts` in
+  projects of their own (`shop-desktop`, `shop-tablet`, `shop-mobile`),
+  which start only after every other project has finished:
+  `shop.setup.ts` turns the shop on with the fake gateway and a $15
+  shipping rate, and `shop.teardown.ts` turns it off. They pay at the
+  test payment page; no money moves and every buyer is made up. Each
+  test makes a piece of its own to buy (`makePiece()` in
+  `shop-support.ts`) and never buys a sample. No shop test saves a site
+  setting. To run one file without the whole suite before it:
+  `make e2e ARGS="--project=shop-desktop --no-deps tests/Browser/shop-buy.spec.ts"`
+  (each file turns the shop on again itself). What the site is like with
+  the shop off is `public-shop-off.spec.ts`, in the public projects.
+- **Made to order.** A series on the site adds "Made to order" to every
+  page's menu, which the tests of the other projects do not expect. So
+  every test that needs a series is a shop test
+  (`shop-made-to-order.spec.ts`, and parts of `shop-a11y.spec.ts` and
+  `shop-motion.spec.ts`), and makes its own with `makeSeries()` or
+  `animals()` in `shop-support.ts` (`POST /e2e/fixtures/shop/series`:
+  generated photographs, styles, and which photographs show which
+  style). Made to order with the shop off is looked at in
+  `shop.teardown.ts`, after the shop is closed, for the same reason. The
+  studio's series editor is driven in `shop-made-to-order.spec.ts` too,
+  since putting its series on the site changes the menu. A refused note
+  is tried with `xxx`, an entry of `config/shop.php`'s `notes.refused`.
+  The spec writes full-page pictures of its screens at each width to
+  `storage/app/browser/screenshots/made-to-order/` (not in git).
+- **Requests and quotes.** `shop-requests.spec.ts`. The shop fixture
+  (`PUT /e2e/fixtures/shop`) turns "Take commission requests" on and off
+  with the shop, since it adds "Commissions" to every page's menu. Each
+  test sends its own request through the real form as a made-up
+  requester (`requester()`), finds it in the studio by her name under
+  `/studio/requests?show=all` (newest first), and reads the invitation
+  from the test instance's mail catcher (`latestEmailTo(…, { containing
+  })`). A request form sent within a few seconds of its page being made
+  is asked to be sent again, as the Contact form is: `sendRequest()`
+  presses again after that refusal and no other. A quote's address is a
+  secret: open it with `openQuote()`, which, like `openSecretLink()`,
+  does not use `page.goto` (the report would name the address). The
+  spec writes full-page pictures of its screens at each width to
+  `storage/app/browser/screenshots/requests/` (not in git).
+- **A visitor in a signed-in test.** A context made with
+  `browser.newContext()` in a test that starts signed in inherits that
+  session. For a visitor pass
+  `{ storageState: { cookies: [], origins: [] } }`.
+- **Left behind.** `watchShop()` excuses pictures and scripts, as well
+  as fonts, that were cancelled by a page load begun after they were
+  asked for. Nothing else is excused.
+- **Going to the payment page.** That is a whole new page, which Inertia
+  asks for with the answer 409 (`Inertia::location`); `watchShop()` in
+  `shop-support.ts` lists those four addresses as expected (the cart's
+  "Check out", the test payment page, "Go to the payment page" on an
+  order, and "Pay for this" on a quote). The page
+  being left may still be fetching a small picture, which the browser
+  then cancels and `watchForProblems` reports: `checkOut()` and `open()`
+  wait for the pictures first (`pictures()`), and a test does the same
+  before any other press that leaves for the payment page.
 - **Waiting.** When the application has to finish a sequence of requests,
   wait for the specific request and its answer, not for a fixed time. The
   save queue re-sends an unanswered save unchanged before it sends newer

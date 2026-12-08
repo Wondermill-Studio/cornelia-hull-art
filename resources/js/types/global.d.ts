@@ -24,6 +24,13 @@ declare module '@inertiajs/core' {
         };
         flashDataType: {
             toast?: FlashToast;
+            orderAnswer?: { type: 'success' | 'warning'; message: string };
+            requestAnswer?: {
+                type: 'success' | 'warning';
+                message: string;
+                /** A link for her to copy, shown this once. */
+                copy?: string;
+            };
         };
     }
 }

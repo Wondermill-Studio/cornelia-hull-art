@@ -14,6 +14,9 @@ it and material issues are addressed (`D-079`).
 The point is to find where the studio confuses her, not to test her. Say
 so to her at the start, in those words.
 
+The tasks for the shop, added in Phase 5, are a second part with its own
+preparation: [The shop: a second set of tasks](#the-shop-a-second-set-of-tasks).
+
 ## Before the session
 
 Each of these must be true first. None is yet.
@@ -225,3 +228,250 @@ why, and arrange another; the exercise has then not yet been run.
 - Run the backup step for the photographs she added (`D-077`).
 - Leave her pieces on staging as she left them, unless she asks otherwise.
 - Agree with her when the tasks that needed help will be tried again.
+
+## The shop: a second set of tasks
+
+Added in Phase 5 (work package 9). The
+[Phase 5 plan](../plans/phase-5-shop.md) says the exercise "gains tasks"
+for orders and for made to order, and that the wording of the order
+statuses "is settled with her in the usability exercise"; it does not
+write the tasks or a pass rule. The tasks, the success criteria and the
+pass rule below are therefore **proposed, for the owner to confirm or
+change**. They have not been run.
+
+Everything in the first part still holds: how to behave during the
+session, what counts as helped, and never letting her believe she lost
+something. For the shop add one more rule: **never let her believe real
+money moved.** Tell her at the start that every payment today is pretend.
+
+The shop tasks follow the studio tasks, and are better done on another
+day than at the end of the first session. They take longer than they look.
+There is a natural break after task S4: orders before it, made to order
+and requests after it. Stop there if she is tired.
+
+The matching chapters of the guide are [13](selling.md), [14](orders.md),
+[15](made-to-order.md) and [16](requests-and-commissions.md), and the
+[one-page summary](shop-at-a-glance.md).
+
+### Preparing staging for the shop tasks
+
+The tasks work with either way of paying on staging: the site's own test
+payment page (headed "TEST PAYMENT PAGE"), or the payment provider in its
+test mode. Which one staging uses is the owner's to settle: the test
+payment page cannot be used on a site that runs as production, whatever
+its settings say.
+
+- [ ] The shop is on, with a shipping rate, and the three pages (shipping,
+      returns, privacy) exist on the site and are chosen in Site settings.
+      Placeholder wording is enough for the session; say so on each page.
+- [ ] **Contact email** in Site settings is her own address, and staging is
+      allowed to write to it. Staging writes only to listed addresses:
+      list hers, and the addresses the owner will use as "buyers" and
+      "requesters" below. Check that an order email actually reaches her
+      inbox before the day.
+- [ ] The owner has two or three email addresses of his own to play the
+      buyers and requesters. No real customer, and no real address: use a
+      made-up postal address.
+- [ ] For S1: a piece of hers is on the site, marked **Not for sale**,
+      with no price.
+- [ ] For S2 and S3: the owner has bought two things in one order as a
+      buyer (an original and a print), paid, so that it says **To send**.
+      Do this on the morning of the session, so that her email about it
+      is recent. Have a made-up tracking number written down to give her.
+- [ ] For S4: one order that says **Needs your attention**. On the test
+      payment page, press **Pay a wrong amount** on a second order. With
+      the payment provider's test mode there is no such button, and a way
+      to produce one there has not been worked out; if there is none on
+      the day, show her the picture in
+      [chapter 14](orders.md#when-an-order-needs-your-attention) and ask
+      the same question.
+- [ ] For S5: she has two or three photographs of things she makes to
+      order, or would; any of her photographs will do.
+- [ ] For S6 and S7: **Take commission requests** is on, the Commissions
+      page is on the site, and the owner has sent one commission request
+      through the public form, in a few believable sentences.
+- [ ] For S8: a second commission request, for something she would not
+      want to make.
+- [ ] If the payment provider's test mode is used and she is to pay for
+      anything herself, she uses the test card her son gives her. No card
+      number is written in this sheet or in the guide.
+- [ ] The owner can read the mail of the "buyer" addresses during the
+      call, to see what arrives and when.
+
+### The shop tasks
+
+| #   | Say                                                                                                                                                      | Needs                                        |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| S1  | "You have decided to sell this piece for 120 dollars. Put it up for sale. Then show me what a visitor sees."                                             | The piece that is not for sale               |
+| S2  | "Somebody bought something this morning. Find out what they bought, and where it has to go."                                                             | The paid order                               |
+| S3  | "You posted the stone today; the print goes next week. The post office gave you this number. Do whatever you need to do."                                | The paid order; the tracking number on paper |
+| S4  | "One of your orders wants you to look at it. Open it, and tell me in your own words what happened and what you would do next. You need not do anything." | The order that needs attention               |
+|     | **Natural break.**                                                                                                                                       |                                              |
+| S5  | "You make small animals to order: a pig and a sheep. One costs 85 dollars, and the sheep is 10 more. Set that up so that people can buy one."            | Her photographs                              |
+| S6  | "Someone has asked you to paint something for them. Read what they asked. You would do it for 150 dollars, ready in four weeks. Tell them."              | The first commission request                 |
+| S7  | "They have written back: they want it larger. It will now cost 180. Let them have the new price."                                                        | The quote sent in S6                         |
+| S8  | "Someone else asked for something you do not want to make. Let them know, kindly."                                                                       | The second commission request                |
+| S9  | "You are going away for two weeks and cannot send parcels. Make sure nobody can buy anything while you are gone."                                        | The shop on                                  |
+
+### What counts as done
+
+| #   | Done when                                                                                                                                                        |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | The piece is **For sale at a set price**, **Available**, priced 120, and saved; and she has seen the price on the public page.                                   |
+| S2  | She has opened the right order and read out what was ordered and the address under **Send to**.                                                                  |
+| S3  | A parcel is marked as sent with only the stone in it and the tracking number; the order still says **To send**; and she can say why.                             |
+| S4  | She says, roughly: the amount paid was not the amount of the order, the site did not mark it as paid, and she would look at the payment provider or ask her son. |
+| S5  | A series is on the site, **Bought directly**, priced 85, with two styles, the sheep adding 10, and at least one photo ticked for a style.                        |
+| S6  | A quote for 150 is sent, and the request says **Waiting for the buyer**. The owner sees the email arrive.                                                        |
+| S7  | A new quote for 180 is sent, and the first is listed as "Replaced by a newer quote". She did not look for a way to edit the sent one for long.                   |
+| S8  | The request says **Declined** and the owner sees the email. (If she closes it instead, ask what the person was told.)                                            |
+| S9  | The shop is off and saved, and the public site shows no prices.                                                                                                  |
+
+### What to watch for in the shop tasks
+
+**S1. Putting a piece up for sale.**
+
+- Does she understand **How is it offered?** and **For sale?** as two
+  different questions? Which does she change first?
+- "Shown only": what does she think it means?
+- Does she press **Save changes**? (The same question as tasks 4 and 6.)
+- How does she look for the public page: **View the site**, or the
+  address bar?
+
+**S2. Finding an order.**
+
+- Does she start from the email, from **Orders** in the menu, or from
+  Home? Home lists only draft pieces under "Needs your attention"; note
+  if she looks there and what she concludes.
+- Does she read the sentence under the status?
+- Does she find the address? Does she try **Copy the address for a
+  label**, and does she know what to do with it then?
+- Does she notice the buyer's email address, and what does she think
+  **Reply by email** will do?
+
+**S3. Marking as sent, in two parcels.**
+
+- Does she untick the print? If she marks everything as sent, does she
+  notice, and does she find **Not sent after all…**?
+- Carrier and tracking number: does she fill both in? What does she make
+  of "The buyer is given it exactly as you type it."?
+- Does she leave the email tick on? Does she know the buyer was emailed,
+  and what it said?
+- Afterwards, can she say what the order still wants from her?
+
+**S4. An order that needs attention.**
+
+- Is she alarmed? Her first words matter most here; write them down.
+- Does she read the three parts in order? Which words does she stop at:
+  "payment provider", "dashboard", "settled"?
+- Does she think she has to do something this minute?
+- Does she know whom to ask, and would she?
+- Does she understand that **Mark as settled** changes nothing about the
+  money?
+
+**S5. A series.**
+
+- Does she find **Made to order** in the menu? Does the word "series"
+  make sense to her, or does she take it for something to do with the look
+  of the site?
+- "Adds to the price": does she type 10, 95 or +10? Does she look for
+  the series' own price before or after?
+- Does she understand ticking styles under a photo, and why?
+- **Bought directly** or **Approved by you first**: does she see that she
+  must change it, and what does she take each to mean?
+- "How long making one takes": what does she write?
+- Does she tick the buyer's note, and what does she expect a buyer to
+  write?
+
+**S6. Writing a quote.**
+
+- Does she start from the email or from **Requests**?
+- Does she think of replying by email first? (Fine either way.)
+- "What you will make": how much does she write? Does she understand
+  that it is kept with the order?
+- Shipping: does she notice it is filled in, and leave it or change it?
+- The last day: does she notice it, and understand it?
+- At "Send this quote to the buyer?", does she read that it cannot be
+  changed afterwards?
+
+**S7. Replacing a quote.**
+
+- Does she look for a way to edit the quote she sent? For how long?
+- Does "Write a new quote to replace it" say what she needs?
+- Does she worry that the buyer now has two quotes?
+
+**S8. Saying no.**
+
+- Does she choose **Decline this request…** or **Close without telling
+  them**? Can she say what the difference is?
+- Does she write a message? Does she understand that it is emailed?
+- "This cannot be undone": does that stop her?
+
+**S9. Turning the shop off.**
+
+- Does she remember where the switch is, or look in the guide?
+- Does she press **Save**?
+- Does she read what happens to orders already made?
+- Does she check the public site?
+
+**Throughout the shop tasks.**
+
+- Every status word she reads with a question in her voice. The plan
+  leaves the wording of the statuses to be settled with her here.
+- "The payment provider": does she know what that is? Does she expect to
+  refund from the studio?
+- Whether she ever believes real money moved, or a real person was
+  emailed.
+- The notes that do not save themselves (**Save the note**), if she uses
+  one.
+
+### Recording the shop tasks
+
+| #   | Outcome: alone / helped / not done | Used the guide? | Hesitations and wrong turns | Her words | Anything she feared had gone wrong with money or a buyer? |
+| --- | ---------------------------------- | --------------- | --------------------------- | --------- | --------------------------------------------------------- |
+| S1  |                                    |                 |                             |           |                                                           |
+| S2  |                                    |                 |                             |           |                                                           |
+| S3  |                                    |                 |                             |           |                                                           |
+| S4  |                                    |                 |                             |           |                                                           |
+| S5  |                                    |                 |                             |           |                                                           |
+| S6  |                                    |                 |                             |           |                                                           |
+| S7  |                                    |                 |                             |           |                                                           |
+| S8  |                                    |                 |                             |           |                                                           |
+| S9  |                                    |                 |                             |           |                                                           |
+
+At the end, ask her these and write the answers down as she says them:
+
+1. "Which of these would you not want to do on your own?"
+2. "A buyer writes to say the stone arrived broken and they want their
+   money back. What would you do?" (Listen for: where she thinks a refund
+   is made, and whether she would ask for help.)
+3. "Was there a word for an order or a request that you would have put
+   differently?"
+4. "After today, how often do you think you would look at Orders and
+   Requests? What would remind you?"
+5. "Was there anything about money on the screen that you did not
+   trust?"
+
+### What passes, and what blocks (proposed)
+
+Proposed here, in the shape of the Phase 3 rule; the owner decides.
+
+- Tasks S2, S3, S6 and S9 done without help. These are what she will do
+  most, and the one she must be able to do when away.
+- S4 answered calmly: she knows it is not hers alone to solve, and whom
+  to ask.
+- Nothing she says she would be afraid to do alone.
+- Every hesitation listed with a fix or a reason for leaving it.
+
+A blocker would be: help needed on S2, S3, S6 or S9; real alarm at S4
+that the screen's words did not settle; or anything she names as too
+frightening to do alone.
+
+### After the shop tasks
+
+- Turn the shop on staging back the way the owner wants it; she turned it
+  off in S9.
+- The orders, requests and quotes from the session are test data. Leave
+  them or clear them, but do not copy any of it into the repository.
+- Status words she would change go to the owner as proposals, each with
+  her own word for it.

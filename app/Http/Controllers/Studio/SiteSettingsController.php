@@ -7,7 +7,11 @@ use App\Actions\Studio\UpdateSiteSettings;
 use App\Enums\SettingKey;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Studio\UpdateSiteSettingsRequest;
+use App\Models\Page;
 use App\Models\Subject;
+use App\Saving\ArtworkForm;
+use App\Shop\PolicyPages;
+use App\Shop\ShopReadiness;
 use App\Support\SiteSettings;
 use App\Support\Theme;
 use App\Support\Themes;
@@ -16,17 +20,21 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Site settings (work package 10): the theme, the home page words and the
- * contact email, saved together with an explicit Save. The subjects on the
- * same screen are changed one at a time by SubjectController.
+ * Site settings (work package 10): the theme, the home page words, the
+ * contact email and the shop's settings (Phase 5: on or off, the flat
+ * shipping rate, and which of her pages are the shipping, returns and
+ * privacy pages), saved together with an explicit Save. The subjects on
+ * the same screen are changed one at a time by SubjectController.
  *
- * No shop, shipping or payment settings are here; they arrive with the shop.
+ * Nothing about payment accounts or keys is here: those are the owner's,
+ * in Doppler (docs/secrets.md).
  */
 class SiteSettingsController extends Controller
 {
-    public function show(Themes $themes, SiteSettings $settings): Response
+    public function show(Themes $themes, SiteSettings $settings, ShopReadiness $readiness): Response
     {
         $active = $themes->active();
+        $missing = $readiness->missingPoliciesNow();
 
         return Inertia::render('studio/site-settings', [
             'settings' => [
@@ -35,6 +43,24 @@ class SiteSettingsController extends Controller
                 'homeHeadline' => $settings->homeHeadline() ?? '',
                 'homeText' => $settings->homeText(),
                 'contactEmail' => $settings->contactEmail() ?? '',
+            ],
+            'shop' => [
+                'enabled' => $settings->shopEnabled(),
+                // In dollars, as she types it.
+                'shippingRate' => ArtworkForm::dollars($settings->shippingFlatCents()),
+                'shippingPage' => $settings->policyPageId(SettingKey::ShippingPolicyPage),
+                'returnsPage' => $settings->policyPageId(SettingKey::ReturnsPolicyPage),
+                'privacyPage' => $settings->policyPageId(SettingKey::PrivacyPolicyPage),
+                'commissions' => $settings->commissionsEnabled(),
+            ],
+            // Her pages that are on the site, to choose the policy pages from.
+            'policyPages' => PolicyPages::choices()->map(fn (Page $page): array => ['id' => $page->id, 'title' => $page->title])->all(),
+            // What stands in the way of the shop being on, as things are
+            // saved now, and what is only worth pointing out.
+            'shopChecks' => [
+                'blocking' => $readiness->blocking($missing, $settings->contactEmail() !== null),
+                'advice' => $readiness->advice($missing, $settings->contactEmail() !== null),
+                'policiesRequired' => $readiness->requiresPolicies(),
             ],
             'themes' => array_values(array_map(fn (Theme $theme): array => [
                 'slug' => $theme->slug,
@@ -70,10 +96,7 @@ class SiteSettingsController extends Controller
 
     public function update(UpdateSiteSettingsRequest $request, UpdateSiteSettings $update): RedirectResponse
     {
-        /** @var array{theme: string, home_headline?: string|null, home_text?: string|null, contact_email?: string|null} $validated */
-        $validated = $request->validated();
-
-        $update($validated);
+        $update($request->settings());
 
         return to_route('studio.site-settings');
     }

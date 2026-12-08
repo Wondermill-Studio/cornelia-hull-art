@@ -27,7 +27,9 @@ namespace App\Support;
  * every address the application answers is in the list, so it cannot fall
  * behind the routes. Folders and files the web server serves from public/
  * (themes, placeholders, fonts, icons) and names that common packages
- * would take are listed by hand.
+ * would take are listed by hand. So is the address of a page that is
+ * planned and not built yet, so that no page she makes meanwhile takes it
+ * (docs/adding-pages.md); there is none at the moment.
  */
 final class ReservedPaths
 {
@@ -36,14 +38,22 @@ final class ReservedPaths
         '.well-known',
         '_inertia',
         'account',
+        'android-chrome-192x192.png',
+        'android-chrome-512x512.png',
         'api',
         'apple-touch-icon.png',
         'artwork',
         'assets',
         'build',
+        'cart',
+        'checkout',
+        'commissions',
         'contact',
         'e2e',
         'email',
+        'fake-gateway',
+        'favicon-16x16.png',
+        'favicon-32x32.png',
         'favicon.ico',
         'favicon.svg',
         'fonts',
@@ -56,14 +66,20 @@ final class ReservedPaths
         'livewire',
         'login',
         'logout',
+        'made-to-order',
+        'order',
         'passkeys',
+        'payments',
         'placeholders',
         'pulse',
+        'quote',
         'register',
+        'request',
         'reset-password',
         'robots.txt',
         'sanctum',
         'set-up',
+        'site.webmanifest',
         'sitemap.xml',
         'storage',
         'studio',

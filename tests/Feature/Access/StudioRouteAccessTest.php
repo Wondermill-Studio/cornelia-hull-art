@@ -10,8 +10,13 @@ use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Models\Artwork;
 use App\Models\Inquiry;
 use App\Models\Invitation;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Page;
 use App\Models\Photograph;
+use App\Models\PieceRequest;
+use App\Models\Series;
+use App\Models\Shipment;
 use App\Models\Subject;
 use App\Models\TrustedDevice;
 use App\Models\User;
@@ -56,6 +61,7 @@ class StudioRouteAccessTest extends TestCase
         'manage-people' => ['owner', 'administrator'],
         'view-activity' => ['owner', 'administrator'],
         'manage-inquiries' => ['owner', 'administrator'],
+        'manage-orders' => ['owner', 'administrator'],
     ];
 
     /**
@@ -100,6 +106,21 @@ class StudioRouteAccessTest extends TestCase
         'studio.artwork.photos.try-again' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
         'studio.artwork.photos.source' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
         'studio.artwork.photos.size' => ['artwork' => 'artwork', 'photo' => 'artwork photo', 'size' => '=full'],
+        'studio.series.edit' => ['series' => 'series'],
+        'studio.series.save' => ['series' => 'series'],
+        'studio.series.publish' => ['series' => 'series'],
+        'studio.series.unpublish' => ['series' => 'series'],
+        'studio.series.archive' => ['series' => 'series'],
+        'studio.series.discard' => ['series' => 'series'],
+        'studio.series.move' => ['series' => 'series'],
+        'studio.series.move-to-trash' => ['series' => 'series'],
+        'studio.series.restore' => ['series' => 'trashed series'],
+        'studio.series.photos.index' => ['series' => 'series'],
+        'studio.series.photos.ticket' => ['series' => 'series'],
+        'studio.series.photos.show' => ['series' => 'series', 'photo' => 'series photo'],
+        'studio.series.photos.try-again' => ['series' => 'series', 'photo' => 'series photo'],
+        'studio.series.photos.source' => ['series' => 'series', 'photo' => 'series photo'],
+        'studio.series.photos.size' => ['series' => 'series', 'photo' => 'series photo', 'size' => '=full'],
         'studio.pages.photos.index' => ['page' => 'page'],
         'studio.pages.photos.ticket' => ['page' => 'page'],
         'studio.pages.photos.show' => ['page' => 'page', 'photo' => 'page photo'],
@@ -109,6 +130,27 @@ class StudioRouteAccessTest extends TestCase
         'studio.inquiries.show' => ['inquiry' => 'inquiry'],
         'studio.inquiries.handled' => ['inquiry' => 'inquiry'],
         'studio.inquiries.waiting' => ['inquiry' => 'handled inquiry'],
+        'studio.requests.show' => ['request' => 'request'],
+        'studio.requests.note' => ['request' => 'request'],
+        'studio.requests.quote.save' => ['request' => 'request'],
+        'studio.requests.quote.discard' => ['request' => 'request'],
+        'studio.requests.quote.send' => ['request' => 'request'],
+        'studio.requests.quote.withdraw' => ['request' => 'request'],
+        'studio.requests.quote.invite' => ['request' => 'request'],
+        'studio.requests.decline' => ['request' => 'request'],
+        'studio.requests.close' => ['request' => 'request'],
+        'studio.requests.reopen' => ['request' => 'request'],
+        'studio.orders.show' => ['order' => 'order'],
+        'studio.orders.send' => ['order' => 'order'],
+        'studio.orders.unsend' => ['order' => 'order', 'shipment' => 'shipment'],
+        'studio.orders.cancel' => ['order' => 'order'],
+        'studio.orders.end' => ['order' => 'order'],
+        'studio.orders.check' => ['order' => 'order'],
+        'studio.orders.settle' => ['order' => 'order'],
+        'studio.orders.note' => ['order' => 'order'],
+        'studio.orders.items.decline' => ['order' => 'order', 'item' => 'order item'],
+        'studio.orders.items.undecline' => ['order' => 'order', 'item' => 'order item'],
+        'studio.orders.items.put-back' => ['order' => 'order', 'item' => 'order item'],
     ];
 
     /** @var array<string, Model> */
@@ -124,6 +166,13 @@ class StudioRouteAccessTest extends TestCase
      * @var array<string, array<string, mixed>>
      */
     private const PAYLOADS = [
+        'studio.requests.note' => ['note' => 'A note', 'was' => null],
+        'studio.requests.quote.save' => ['title' => 'A heron', 'description' => 'On a stone', 'price' => '100', 'shipping' => '10', 'valid_until' => '2099-01-01'],
+        'studio.requests.decline' => ['message' => 'Not this year'],
+        'studio.orders.send' => ['items' => [1], 'tell_buyer' => false],
+        'studio.orders.end' => ['reason' => 'No payment page was ever made', 'understood' => true],
+        'studio.orders.settle' => ['done' => 'Looked at it with the provider'],
+        'studio.orders.note' => ['note' => 'A note', 'was' => null],
         'profile.update' => ['name' => 'Changed Name', 'email' => 'changed@example.com'],
         'account-email.store' => ['email' => 'changed@example.com'],
         'user-password.update' => [
@@ -163,6 +212,21 @@ class StudioRouteAccessTest extends TestCase
         'studio.artwork.discard' => ['lock_version' => 0],
         'studio.artwork.photos.ticket' => ['upload_id' => '0b8f3d2a-6c1e-4f7a-9d55-2e4b7c9a1f30', 'file_name' => 'a.jpg', 'byte_size' => 1000],
         'studio.pages.photos.ticket' => ['upload_id' => '0b8f3d2a-6c1e-4f7a-9d55-2e4b7c9a1f30', 'file_name' => 'a.jpg', 'byte_size' => 1000],
+        'studio.series.save' => [
+            'save_id' => '7d6a3c1e-2b4f-4e8a-9c11-3f5e7a9b0d23',
+            'lock_version' => 0,
+            'values' => [
+                'photos' => [], 'removed_photos' => [], 'title' => 'Changed by a refused request', 'summary' => 'Changed',
+                'description' => '', 'styles' => [['id' => null, 'label' => 'Changed', 'price' => '', 'photos' => []]],
+                'order_mode' => 'direct', 'price' => '85', 'lead_time' => 'Changed', 'accepts_notes' => false, 'note_prompt' => 'Changed',
+            ],
+        ],
+        'studio.series.publish' => ['lock_version' => 0],
+        'studio.series.unpublish' => ['lock_version' => 0],
+        'studio.series.archive' => ['lock_version' => 0],
+        'studio.series.discard' => ['lock_version' => 0],
+        'studio.series.move' => ['direction' => 'down'],
+        'studio.series.photos.ticket' => ['upload_id' => '0b8f3d2a-6c1e-4f7a-9d55-2e4b7c9a1f30', 'file_name' => 'a.jpg', 'byte_size' => 1000],
     ];
 
     private const ROLES = ['owner', 'administrator', 'editor'];
@@ -200,8 +264,23 @@ class StudioRouteAccessTest extends TestCase
             'studio/artwork/add', 'studio/artwork/{artwork}', 'studio/artwork/{artwork}/edit', 'studio/artwork/{artwork}/add',
             'studio/artwork/{artwork}/publish', 'studio/artwork/{artwork}/unpublish', 'studio/artwork/{artwork}/archive',
             'studio/artwork/{artwork}/discard', 'studio/artwork/{artwork}/restore',
+            'studio/made-to-order', 'studio/made-to-order/{series}', 'studio/made-to-order/{series}/edit',
+            'studio/made-to-order/{series}/publish', 'studio/made-to-order/{series}/unpublish',
+            'studio/made-to-order/{series}/archive', 'studio/made-to-order/{series}/discard',
+            'studio/made-to-order/{series}/move', 'studio/made-to-order/{series}/restore',
+            'studio/made-to-order/{series}/photos', 'studio/made-to-order/{series}/photos/tickets',
+            'studio/made-to-order/{series}/photos/{photo}/source', 'studio/made-to-order/{series}/photos/{photo}/sizes/{size}',
+            'studio/made-to-order/{series}/photos/{photo}/try-again',
             'studio/messages', 'studio/messages/{inquiry}', 'studio/messages/{inquiry}/answered',
-            'studio/messages/{inquiry}/not-answered'] as $expected) {
+            'studio/messages/{inquiry}/not-answered',
+            'studio/orders', 'studio/orders/{order}', 'studio/orders/{order}/sent', 'studio/orders/{order}/parcels/{shipment}',
+            'studio/orders/{order}/cancel', 'studio/orders/{order}/end', 'studio/orders/{order}/check',
+            'studio/orders/{order}/settled', 'studio/orders/{order}/note',
+            'studio/orders/{order}/items/{item}/will-not-be-sent', 'studio/orders/{order}/items/{item}/will-be-sent',
+            'studio/orders/{order}/items/{item}/back-on-sale',
+            'studio/requests', 'studio/requests/{request}', 'studio/requests/{request}/note', 'studio/requests/{request}/quote',
+            'studio/requests/{request}/quote/send', 'studio/requests/{request}/quote/withdraw',
+            'studio/requests/{request}/decline', 'studio/requests/{request}/close', 'studio/requests/{request}/reopen'] as $expected) {
             $this->assertContains($expected, $uris);
         }
     }
@@ -486,10 +565,21 @@ class StudioRouteAccessTest extends TestCase
             'person without a second factor' => User::factory()->editor()->withoutTwoFactor()->create(),
             'inquiry' => Inquiry::factory()->create(),
             'handled inquiry' => Inquiry::factory()->handled()->create(),
+            // A paid order with one item to send and one parcel, so that
+            // every order action would do something for a person allowed.
+            'order' => Order::factory()->paid()->withBuyer()->create(),
+            'order item' => OrderItem::factory()->for($this->recordOf('order', Order::class))->create(),
+            'shipment' => Shipment::factory()->for($this->recordOf('order', Order::class))->create(),
+            // Waiting, with a quote written and not sent: every action would do something.
+            'request' => PieceRequest::factory()->create(['draft' => ['title' => 'A heron', 'description' => 'On a stone', 'price_cents' => 10000, 'shipping_cents' => 1000, 'lead_time' => null, 'conditions' => null, 'valid_until' => '2099-01-01']]),
             'artwork' => Artwork::factory()->create(),
             'trashed artwork' => Artwork::factory()->trashed()->create(),
             'artwork photo' => $this->photoWithFiles(Photograph::factory()->ready()->for($this->record('artwork'))),
             'page photo' => $this->photoWithFiles(Photograph::factory()->ready()->forPage($this->recordOf('page', Page::class))),
+            // Two, so that "move" would change something.
+            'series' => Series::factory()->count(2)->create()->firstOrFail(),
+            'trashed series' => Series::factory()->trashed()->create(),
+            'series photo' => $this->photoWithFiles(Photograph::factory()->ready()->forSeries($this->recordOf('series', Series::class))),
         };
     }
 
@@ -547,9 +637,18 @@ class StudioRouteAccessTest extends TestCase
             'passkeys' => DB::table('passkeys')->orderBy('id')->get()->toJson(),
             'artwork' => DB::table('artworks')->orderBy('id')->get()->toJson(),
             'photographs' => DB::table('photographs')->orderBy('id')->get()->toJson(),
+            'series' => DB::table('series')->orderBy('id')->get()->toJson(),
+            'series styles' => DB::table('series_styles')->orderBy('id')->get()->toJson(),
+            'style photographs' => DB::table('photograph_series_style')->orderBy('series_style_id')->orderBy('photograph_id')->get()->toJson(),
             'prints' => DB::table('print_options')->orderBy('id')->get()->toJson(),
             'artwork subjects' => DB::table('artwork_subject')->orderBy('artwork_id')->get()->toJson(),
             'inquiries' => DB::table('inquiries')->orderBy('id')->get()->toJson(),
+            'orders' => DB::table('orders')->orderBy('id')->get()->toJson(),
+            'order items' => DB::table('order_items')->orderBy('id')->get()->toJson(),
+            'shipments' => DB::table('shipments')->orderBy('id')->get()->toJson(),
+            'shipment items' => DB::table('order_item_shipment')->orderBy('shipment_id')->get()->toJson(),
+            'order emails' => (string) DB::table('order_emails')->count(),
+            'reservations' => DB::table('reservations')->orderBy('id')->get()->toJson(),
         ];
     }
 }

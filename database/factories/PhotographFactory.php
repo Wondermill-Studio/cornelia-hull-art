@@ -7,6 +7,7 @@ use App\Enums\SizesState;
 use App\Models\Artwork;
 use App\Models\Page;
 use App\Models\Photograph;
+use App\Models\Series;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -45,6 +46,14 @@ class PhotographFactory extends Factory
         return $this->state(fn () => [
             'artwork_id' => null,
             'page_id' => $page !== null ? $page->id : Page::factory(),
+        ]);
+    }
+
+    public function forSeries(?Series $series = null): static
+    {
+        return $this->state(fn () => [
+            'artwork_id' => null,
+            'series_id' => $series !== null ? $series->id : Series::factory(),
         ]);
     }
 

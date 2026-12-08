@@ -882,4 +882,76 @@ class ArtworkSaveTest extends TestCase
         $this->actingAs($this->editor)->delete("/studio/artwork/{$piece->id}")->assertNotFound();
         $this->assertNotNull(Artwork::withTrashed()->find($piece->id));
     }
+
+    // How a piece is offered (Phase 5, D-178) ----------------------------------
+
+    public function test_how_a_piece_is_offered_is_one_of_two_choices_and_is_saved(): void
+    {
+        $piece = $this->readyPiece();
+
+        $this->actingAs($this->editor)->get("/studio/artwork/{$piece->id}/edit")->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('piece.values.sales_method', 'fixed_price')
+            ->where('options.salesMethods', [
+                ['value' => 'fixed_price', 'label' => 'For sale at a set price'],
+                ['value' => 'display_only', 'label' => 'Shown only'],
+            ]));
+
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['sales_method' => 'display_only']))
+            ->assertOk()
+            ->assertJsonPath('record.values.sales_method', 'display_only');
+        $this->assertSame('display_only', $this->row($piece)['sales_method']);
+
+        // Anything else is refused, and the stored choice stays.
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['sales_method' => 'auction']))
+            ->assertJsonPath('errors', ['sales_method' => ['Choose how the piece is offered.']]);
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['sales_method' => ['fixed_price']]))
+            ->assertJsonPath('errors.sales_method.0', 'Choose how the piece is offered.');
+
+        $without = $this->values($piece);
+        unset($without['sales_method']);
+        $this->saveAs($this->editor, $piece, $without)->assertJsonPath('errors.sales_method.0', 'This was missing from the save.');
+
+        $this->assertSame('display_only', $this->row($piece)['sales_method']);
+    }
+
+    public function test_a_price_is_needed_only_of_a_piece_for_sale_at_a_set_price_and_available(): void
+    {
+        // Shown only: on the site without a price, even marked Available.
+        $shown = $this->readyPiece();
+        $this->saveAs($this->editor, $shown, $this->values($shown, ['sales_method' => 'display_only', 'availability' => 'available', 'price' => '']))->assertOk();
+        $this->actingAs($this->editor)->postJson("/studio/artwork/{$shown->id}/publish", ['lock_version' => $this->version($shown)])->assertOk();
+        $this->assertSame(ListingStatus::Published, $shown->refresh()->status);
+
+        // On the site, a save is checked as publishing is: changing it to a
+        // set price without one is refused, and nothing is changed.
+        $this->saveAs($this->editor, $shown, $this->values($shown, ['sales_method' => 'fixed_price']))
+            ->assertStatus(422)
+            ->assertJsonPath('errors', ['price' => ['Give a price, because the piece is marked Available.']]);
+        $this->assertSame('display_only', $this->row($shown)['sales_method']);
+
+        $this->saveAs($this->editor, $shown, $this->values($shown, ['sales_method' => 'fixed_price', 'price' => '0']))
+            ->assertStatus(422)
+            ->assertJsonPath('errors.price.0', 'Give a price above 0, because the piece is marked Available.');
+
+        $this->saveAs($this->editor, $shown, $this->values($shown, ['sales_method' => 'fixed_price', 'price' => '85']))->assertOk();
+        $this->assertSame(['fixed_price', 8500], [$this->row($shown)['sales_method'], $this->row($shown)['price_cents']]);
+
+        // At a set price and not for sale, or sold: no price is needed either.
+        foreach (['not_for_sale', 'sold'] as $availability) {
+            $this->saveAs($this->editor, $shown, $this->values($shown, ['availability' => $availability, 'price' => '']))->assertOk();
+        }
+
+        // A set price, Available, no price: cannot go on the site.
+        $unpriced = $this->readyPiece();
+        $this->saveAs($this->editor, $unpriced, $this->values($unpriced, ['availability' => 'available', 'price' => '']))->assertOk();
+        $this->actingAs($this->editor)->postJson("/studio/artwork/{$unpriced->id}/publish", ['lock_version' => $this->version($unpriced)])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.price.0', 'Give a price, because the piece is marked Available.');
+
+        // A price she recorded for a piece that is shown only is kept, and still checked as a price.
+        $this->saveAs($this->editor, $unpriced, $this->values($unpriced, ['sales_method' => 'display_only', 'price' => 'lots']))
+            ->assertJsonPath('errors.price.0', 'The price must be a number, such as 120.');
+        $this->saveAs($this->editor, $unpriced, $this->values($unpriced, ['sales_method' => 'display_only', 'price' => '300']))->assertOk();
+        $this->assertSame(30000, $this->row($unpriced)['price_cents']);
+    }
 }

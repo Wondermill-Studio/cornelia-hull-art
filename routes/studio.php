@@ -12,11 +12,14 @@ use App\Http\Controllers\Studio\ArtworkController;
 use App\Http\Controllers\Studio\HomeController;
 use App\Http\Controllers\Studio\InquiryController;
 use App\Http\Controllers\Studio\InvitationController as StudioInvitationController;
+use App\Http\Controllers\Studio\OrderController;
 use App\Http\Controllers\Studio\PageController;
 use App\Http\Controllers\Studio\PeopleController;
 use App\Http\Controllers\Studio\PhotoController;
 use App\Http\Controllers\Studio\ReferenceController;
+use App\Http\Controllers\Studio\RequestController;
 use App\Http\Controllers\Studio\SecureAccountController;
+use App\Http\Controllers\Studio\SeriesController;
 use App\Http\Controllers\Studio\SessionController;
 use App\Http\Controllers\Studio\SiteSettingsController;
 use App\Http\Controllers\Studio\SubjectController;
@@ -78,6 +81,31 @@ Route::prefix('studio')
                 Route::post('restore', [ArtworkController::class, 'restore'])->withTrashed()->name('studio.artwork.restore');
             });
 
+        // Made-to-order series (Phase 5, work package 6): the list in the
+        // order the site shows them, and one series, built as a piece is.
+        // Catalog content: whoever may change artwork may change them.
+        Route::prefix('made-to-order')
+            ->middleware($needs(StudioPermission::ManageArtwork))
+            ->group(function () {
+                Route::get('/', [SeriesController::class, 'index'])->name('studio.series.index');
+                Route::post('/', [SeriesController::class, 'store'])->name('studio.series.store');
+            });
+
+        Route::prefix('made-to-order/{series}')
+            ->middleware($needs(StudioPermission::ManageArtwork))
+            ->whereNumber('series')
+            ->group(function () {
+                Route::get('edit', [SeriesController::class, 'edit'])->name('studio.series.edit');
+                Route::put('/', [SeriesController::class, 'save'])->name('studio.series.save');
+                Route::post('publish', [SeriesController::class, 'publish'])->name('studio.series.publish');
+                Route::post('unpublish', [SeriesController::class, 'unpublish'])->name('studio.series.unpublish');
+                Route::post('archive', [SeriesController::class, 'archive'])->name('studio.series.archive');
+                Route::post('discard', [SeriesController::class, 'discard'])->name('studio.series.discard');
+                Route::post('move', [SeriesController::class, 'move'])->name('studio.series.move');
+                Route::delete('/', [SeriesController::class, 'moveToTrash'])->name('studio.series.move-to-trash');
+                Route::post('restore', [SeriesController::class, 'restore'])->withTrashed()->name('studio.series.restore');
+            });
+
         Route::prefix('pages')
             ->middleware($needs(StudioPermission::ManagePages))
             ->group(function () {
@@ -103,7 +131,8 @@ Route::prefix('studio')
                 Route::post('restore', [PageController::class, 'restore'])->withTrashed()->name('studio.pages.restore');
             });
 
-        // Photographs of a piece and pictures of a page (work package 6):
+        // Photographs of a piece or a made-to-order series and pictures of a
+        // page (work package 6):
         // JSON for the studio's photo field, the two private file routes, and
         // the upload ticket. The file itself goes to routes/uploads.php,
         // outside the session. Each kind of record needs its own permission.
@@ -115,6 +144,7 @@ Route::prefix('studio')
         // anything; PhotoActionsTest holds the list.
         foreach ([
             'artwork' => ['artwork', StudioPermission::ManageArtwork, 'studio.artwork.photos'],
+            'made-to-order' => ['series', StudioPermission::ManageArtwork, 'studio.series.photos'],
             'pages' => ['page', StudioPermission::ManagePages, 'studio.pages.photos'],
         ] as $prefix => [$parameter, $permission, $name]) {
             Route::prefix("{$prefix}/{{$parameter}}/photos")
@@ -174,7 +204,7 @@ Route::prefix('studio')
                 ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
                 ->name('account-email.show');
             Route::post('email', [EmailController::class, 'store'])
-                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class, 'throttle:6,1'])
+                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class, 'throttle:studio-account-change'])
                 ->name('account-email.store');
             Route::delete('email', [EmailController::class, 'destroy'])
                 ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
@@ -184,7 +214,7 @@ Route::prefix('studio')
                 ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
                 ->name('user-password.edit');
             Route::put('password', [SecurityController::class, 'update'])
-                ->middleware([$needs(StudioPermission::UseStudio), 'throttle:6,1'])
+                ->middleware([$needs(StudioPermission::UseStudio), 'throttle:studio-account-change'])
                 ->name('user-password.update');
 
             Route::get('two-factor', [SecurityController::class, 'editTwoFactor'])
@@ -240,11 +270,11 @@ Route::prefix('studio')
                 Route::get('/', [PeopleController::class, 'index'])->name('studio.people');
 
                 Route::post('invitations', [StudioInvitationController::class, 'store'])
-                    ->middleware('throttle:10,1')
+                    ->middleware('throttle:studio-people-email')
                     ->name('studio.people.invitations.store');
                 Route::post('invitations/{invitation}/resend', [StudioInvitationController::class, 'resend'])
                     ->whereNumber('invitation')
-                    ->middleware('throttle:10,1')
+                    ->middleware('throttle:studio-people-email')
                     ->name('studio.people.invitations.resend');
                 Route::delete('invitations/{invitation}', [StudioInvitationController::class, 'cancel'])
                     ->whereNumber('invitation')
@@ -256,7 +286,7 @@ Route::prefix('studio')
                     Route::post('enable', [PeopleController::class, 'enable'])->name('studio.people.enable');
                     Route::post('reset-two-factor', [PeopleController::class, 'resetTwoFactor'])->name('studio.people.reset-two-factor');
                     Route::post('set-up-link', [PeopleController::class, 'sendSetUpLink'])
-                        ->middleware('throttle:10,1')
+                        ->middleware('throttle:studio-people-email')
                         ->name('studio.people.set-up-link');
                 });
             });
@@ -275,6 +305,58 @@ Route::prefix('studio')
                 });
             });
 
+        // Orders (Phase 5, work package 5): owners and administrators
+        // only, since an order holds its buyer's details (D-164). Nothing
+        // here moves money: refunds are made at the payment provider.
+        Route::prefix('orders')
+            ->middleware($needs(StudioPermission::ManageOrders))
+            ->group(function () {
+                Route::get('/', [OrderController::class, 'index'])->name('studio.orders.index');
+
+                Route::prefix('{order}')->whereNumber('order')->group(function () {
+                    Route::get('/', [OrderController::class, 'show'])->name('studio.orders.show');
+                    Route::post('sent', [OrderController::class, 'send'])->name('studio.orders.send');
+                    Route::delete('parcels/{shipment}', [OrderController::class, 'unsend'])->whereNumber('shipment')->name('studio.orders.unsend');
+                    Route::post('cancel', [OrderController::class, 'cancel'])->name('studio.orders.cancel');
+                    Route::post('end', [OrderController::class, 'end'])->name('studio.orders.end');
+                    // Each press asks the payment provider.
+                    Route::post('check', [OrderController::class, 'check'])->middleware('throttle:studio-order-check')->name('studio.orders.check');
+                    Route::post('settled', [OrderController::class, 'settle'])->name('studio.orders.settle');
+                    Route::put('note', [OrderController::class, 'note'])->name('studio.orders.note');
+
+                    Route::prefix('items/{item}')->whereNumber('item')->group(function () {
+                        Route::post('will-not-be-sent', [OrderController::class, 'decline'])->name('studio.orders.items.decline');
+                        Route::post('will-be-sent', [OrderController::class, 'undecline'])->name('studio.orders.items.undecline');
+                        Route::post('back-on-sale', [OrderController::class, 'putBack'])->name('studio.orders.items.put-back');
+                    });
+                });
+            });
+
+        // Requests and quotes (work package 7): what visitors asked for,
+        // from a series or as a commission, and what was agreed. Owners
+        // and administrators only, like orders: a request holds a
+        // person's name and address (D-164, D-181).
+        Route::prefix('requests')
+            ->middleware($needs(StudioPermission::ManageOrders))
+            ->group(function () {
+                Route::get('/', [RequestController::class, 'index'])->name('studio.requests.index');
+
+                Route::prefix('{request}')->whereNumber('request')->group(function () {
+                    Route::get('/', [RequestController::class, 'show'])->name('studio.requests.show');
+                    Route::put('note', [RequestController::class, 'note'])->name('studio.requests.note');
+                    Route::put('quote', [RequestController::class, 'saveDraft'])->name('studio.requests.quote.save');
+                    Route::delete('quote', [RequestController::class, 'discardDraft'])->name('studio.requests.quote.discard');
+                    // Each of these two may ask the payment provider to close a page.
+                    Route::post('quote/send', [RequestController::class, 'send'])->middleware('throttle:quote-send')->name('studio.requests.quote.send');
+                    Route::post('quote/withdraw', [RequestController::class, 'withdraw'])->middleware('throttle:quote-send')->name('studio.requests.quote.withdraw');
+                    // An invitation that never went, or could not be sent: again, with a new link.
+                    Route::post('quote/invite', [RequestController::class, 'invite'])->middleware('throttle:quote-send')->name('studio.requests.quote.invite');
+                    Route::post('decline', [RequestController::class, 'decline'])->name('studio.requests.decline');
+                    Route::post('close', [RequestController::class, 'close'])->name('studio.requests.close');
+                    Route::post('reopen', [RequestController::class, 'reopen'])->name('studio.requests.reopen');
+                });
+            });
+
         // Who changed what: read-only.
         Route::get('activity', [ActivityController::class, 'index'])
             ->middleware($needs(StudioPermission::ViewActivity))
@@ -287,7 +369,7 @@ Route::prefix('studio')
 // a link from an email rather than a studio page; a change can only be asked
 // for from inside the studio, past every check of the group.
 Route::get('account/email/confirm/{id}/{hash}', [EmailController::class, 'confirm'])
-    ->middleware(['auth', SignOutDisabledAccounts::class, 'signed', 'throttle:6,1'])
+    ->middleware(['auth', SignOutDisabledAccounts::class, 'signed', 'throttle:studio-account-change'])
     ->whereNumber('id')
     ->name('email-change.confirm');
 

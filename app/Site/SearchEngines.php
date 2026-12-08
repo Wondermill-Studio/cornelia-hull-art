@@ -4,6 +4,7 @@ namespace App\Site;
 
 use App\Models\Page;
 use App\Support\ReservedPaths;
+use App\Support\SiteSettings;
 use Generator;
 
 /**
@@ -12,7 +13,10 @@ use Generator;
  *
  * The sitemap lists exactly what the publication boundary allows, read
  * through PublicCatalog and nothing else: the home page, the gallery, each
- * public piece, each published page, and Contact while it is on the site.
+ * public piece, each published page, Contact while it is on the site, and
+ * the made-to-order list with each public series while there is one (a
+ * series' page with a style chosen is the same page: its canonical address
+ * has no style).
  * No gallery filter is listed (each is the gallery again, narrowed), and
  * nothing that is a draft, hidden or in the trash.
  *
@@ -32,7 +36,11 @@ final class SearchEngines
     /** Read this many rows at a time, so a large catalog is never held whole. */
     private const CHUNK = 200;
 
-    /** The studio and the addresses for signing in: not for crawlers. */
+    /**
+     * The studio, the addresses for signing in, and the shop's own
+     * addresses (a visitor's cart, checkout, a buyer's order, the fake
+     * payment page): not for crawlers. None of them is in the sitemap.
+     */
     private const DISALLOWED = [
         '/studio',
         '/login',
@@ -47,6 +55,12 @@ final class SearchEngines
         '/email',
         '/user',
         '/uploads',
+        '/cart',
+        '/checkout',
+        '/order',
+        '/quote',
+        '/request',
+        '/fake-gateway',
     ];
 
     public function __construct(private readonly PublicCatalog $catalog) {}
@@ -107,6 +121,21 @@ final class SearchEngines
                 yield self::absolute(route('contact', absolute: false));
             } elseif (ReservedPaths::couldBePage((string) $page->slug)) {
                 yield self::absolute(PublicPresenter::pageHref((string) $page->slug));
+            }
+        }
+
+        // The commission request page, while requests are taken.
+        if (app(SiteSettings::class)->commissionsEnabled()) {
+            yield self::absolute(route('commissions', absolute: false));
+        }
+
+        $series = $this->catalog->seriesQuery()->whereNotNull('series.slug')->inListOrder()->pluck('series.slug');
+
+        if ($series->isNotEmpty()) {
+            yield self::absolute(route('made-to-order', absolute: false));
+
+            foreach ($series as $slug) {
+                yield self::absolute(PublicPresenter::seriesHref((string) $slug));
             }
         }
 

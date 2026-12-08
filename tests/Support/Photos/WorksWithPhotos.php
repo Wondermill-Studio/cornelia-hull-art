@@ -54,9 +54,11 @@ trait WorksWithPhotos
 
     protected function ownerPrefix(Model&HasPhotographs $owner): string
     {
-        return $owner->photoOwnerKind() === 'artwork'
-            ? "/studio/artwork/{$owner->getKey()}/photos"
-            : "/studio/pages/{$owner->getKey()}/photos";
+        return match ($owner->photoOwnerKind()) {
+            'artwork' => "/studio/artwork/{$owner->getKey()}/photos",
+            'series' => "/studio/made-to-order/{$owner->getKey()}/photos",
+            default => "/studio/pages/{$owner->getKey()}/photos",
+        };
     }
 
     /**

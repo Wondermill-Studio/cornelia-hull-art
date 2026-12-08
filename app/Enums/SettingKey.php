@@ -5,8 +5,15 @@ namespace App\Enums;
 use InvalidArgumentException;
 
 /**
- * The site settings that exist, with their defaults and rules. Shipping and
- * shop keys arrive with the shop.
+ * The site settings that exist, with their defaults and rules.
+ *
+ * Every value is stored as text. The shop's are: whether the shop is on
+ * ("1" or "0"); the flat shipping rate for an order, in whole cents; and
+ * which of her pages are the shipping, returns and privacy pages, each by
+ * the page's number (a page keeps its number whatever its title or address
+ * becomes) or nothing while none is chosen; and whether requests for an
+ * individual commission are taken ("1" or "0"), which puts the
+ * Commissions page and its form on the site.
  */
 enum SettingKey: string
 {
@@ -14,6 +21,15 @@ enum SettingKey: string
     case HomeHeadline = 'home_headline';
     case HomeText = 'home_text';
     case ContactEmail = 'contact_email';
+    case ShopEnabled = 'shop_enabled';
+    case ShippingFlatCents = 'shipping_flat_cents';
+    case ShippingPolicyPage = 'shipping_policy_page';
+    case ReturnsPolicyPage = 'returns_policy_page';
+    case PrivacyPolicyPage = 'privacy_policy_page';
+    case CommissionsEnabled = 'commissions_enabled';
+
+    /** The most the flat shipping rate may be: $9,999.99. */
+    public const SHIPPING_MAX_CENTS = 999_999;
 
     /**
      * What the site uses until a value is stored. The home headline has none
@@ -28,6 +44,13 @@ enum SettingKey: string
             self::HomeHeadline => null,
             self::HomeText => '',
             self::ContactEmail => null,
+            // Off until it is turned on; a rate of nothing until one is set
+            // (config/site.php).
+            self::ShopEnabled => config('site.defaults.shop_enabled') === true ? '1' : '0',
+            self::ShippingFlatCents => (string) max(0, min(self::SHIPPING_MAX_CENTS, (int) config('site.defaults.shipping_flat_cents', 0))),
+            self::ShippingPolicyPage, self::ReturnsPolicyPage, self::PrivacyPolicyPage => null,
+            // Off until she turns it on.
+            self::CommissionsEnabled => '0',
         };
     }
 
@@ -45,6 +68,10 @@ enum SettingKey: string
             self::HomeText => 600,
             // The longest an email address may be.
             self::ContactEmail => 254,
+            self::ShopEnabled, self::CommissionsEnabled => 1,
+            self::ShippingFlatCents => strlen((string) self::SHIPPING_MAX_CENTS),
+            // A page's number.
+            self::ShippingPolicyPage, self::ReturnsPolicyPage, self::PrivacyPolicyPage => 20,
         };
     }
 
@@ -53,7 +80,7 @@ enum SettingKey: string
      */
     public function isOptional(): bool
     {
-        return $this !== self::Theme;
+        return ! in_array($this, [self::Theme, self::ShopEnabled, self::ShippingFlatCents, self::CommissionsEnabled], true);
     }
 
     /**
@@ -64,6 +91,10 @@ enum SettingKey: string
      */
     public function normalize(mixed $value): ?string
     {
+        if ($this->isOfTheShop()) {
+            return $this->normalizeForTheShop($value);
+        }
+
         if ($value === null) {
             return $this->isOptional() ? $this->empty() : throw new InvalidArgumentException("The setting [{$this->value}] cannot be empty.");
         }
@@ -91,6 +122,58 @@ enum SettingKey: string
         }
 
         return $value;
+    }
+
+    private function isOfTheShop(): bool
+    {
+        return in_array($this, [
+            self::ShopEnabled, self::ShippingFlatCents,
+            self::ShippingPolicyPage, self::ReturnsPolicyPage, self::PrivacyPolicyPage,
+            self::CommissionsEnabled,
+        ], true);
+    }
+
+    /**
+     * The shop's values are yes or no, an amount in whole cents, or a
+     * page's number: given as that or as its text, stored as text.
+     *
+     * @throws InvalidArgumentException
+     */
+    private function normalizeForTheShop(mixed $value): ?string
+    {
+        if ($this === self::ShopEnabled || $this === self::CommissionsEnabled) {
+            return match (true) {
+                $value === true, $value === 1, $value === '1' => '1',
+                $value === false, $value === 0, $value === '0', $value === null, $value === '' => '0',
+                default => throw new InvalidArgumentException($this === self::ShopEnabled ? 'The shop is either on or off.' : 'Commission requests are either taken or not.'),
+            };
+        }
+
+        if (is_string($value)) {
+            $value = trim($value);
+        }
+
+        if ($value === null || $value === '') {
+            return $this === self::ShippingFlatCents ? '0' : null;
+        }
+
+        if (is_string($value) && preg_match('/\A\d{1,18}\z/', $value) === 1) {
+            $value = (int) $value;
+        }
+
+        if (! is_int($value) || $value < 0) {
+            throw new InvalidArgumentException("The setting [{$this->value}] must be a whole number, zero or more.");
+        }
+
+        if ($this === self::ShippingFlatCents && $value > self::SHIPPING_MAX_CENTS) {
+            throw new InvalidArgumentException('The shipping rate is larger than the shop allows.');
+        }
+
+        if ($this !== self::ShippingFlatCents && $value === 0) {
+            throw new InvalidArgumentException("The setting [{$this->value}] must name a page.");
+        }
+
+        return (string) $value;
     }
 
     /**

@@ -4,10 +4,13 @@ import {
     CircleUserRound,
     FileText,
     Globe,
+    Hammer,
     History,
     House,
     LogOut,
     Mail,
+    MessageSquareQuote,
+    Package,
     Palette,
     SlidersHorizontal,
     Users,
@@ -19,7 +22,10 @@ import { edit as account } from '@/routes/profile';
 import { activity, home, people, siteSettings } from '@/routes/studio';
 import { index as artworkIndex } from '@/routes/studio/artwork';
 import { index as inquiriesIndex } from '@/routes/studio/inquiries';
+import { index as ordersIndex } from '@/routes/studio/orders';
 import { index as pagesIndex } from '@/routes/studio/pages';
+import { index as requestsIndex } from '@/routes/studio/requests';
+import { index as seriesIndex } from '@/routes/studio/series';
 import type { StudioPermissions } from '@/types';
 
 type NavLink = {
@@ -52,6 +58,13 @@ const groups: NavLink[][] = [
             section: '/studio/artwork',
         },
         {
+            label: 'Made to order',
+            href: seriesIndex().url,
+            icon: Hammer,
+            permission: 'manageArtwork',
+            section: '/studio/made-to-order',
+        },
+        {
             label: 'Pages',
             href: pagesIndex().url,
             icon: FileText,
@@ -64,6 +77,20 @@ const groups: NavLink[][] = [
             icon: Mail,
             permission: 'manageInquiries',
             section: '/studio/messages',
+        },
+        {
+            label: 'Orders',
+            href: ordersIndex().url,
+            icon: Package,
+            permission: 'manageOrders',
+            section: '/studio/orders',
+        },
+        {
+            label: 'Requests',
+            href: requestsIndex().url,
+            icon: MessageSquareQuote,
+            permission: 'manageOrders',
+            section: '/studio/requests',
         },
     ],
     [

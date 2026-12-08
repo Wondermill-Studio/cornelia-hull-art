@@ -8,8 +8,12 @@ export function themed(path: string, theme: ThemeSlug): string {
     return `${path}?theme=${theme}`;
 }
 
-/** A response a test asks for on purpose, such as a refusal it checks. */
-export type ExpectedResponse = { status: number; path: string };
+/**
+ * A response a test asks for on purpose, such as a refusal it checks. The
+ * path is given exactly, or, where part of it is made up by the server (an
+ * order's address), as a pattern for the whole path.
+ */
+export type ExpectedResponse = { status: number; path: string | RegExp };
 
 /**
  * Collects console errors, uncaught exceptions and failed requests while a
@@ -31,7 +35,20 @@ export type ExpectedResponse = { status: number; path: string };
  */
 export function watchForProblems(
     page: Page,
-    { expected = [] }: { expected?: ExpectedResponse[] } = {},
+    {
+        expected = [],
+        leftBehind = ['font'],
+    }: {
+        expected?: ExpectedResponse[];
+        /**
+         * The kinds of request that may be cancelled by the page being
+         * left, by the rule above. Fonts everywhere. The shop's tests
+         * leave whole pages for the payment page and back, so there it
+         * is also a picture further down the page and the animation code
+         * (shop-support.ts, watchShop()).
+         */
+        leftBehind?: string[];
+    } = {},
 ): string[] {
     const problems: string[] = [];
     const isExpected = (status: number, url: string | undefined) => {
@@ -42,7 +59,11 @@ export function watchForProblems(
         const path = new URL(url, 'http://localhost').pathname;
 
         return expected.some(
-            (response) => response.status === status && response.path === path,
+            (response) =>
+                response.status === status &&
+                (typeof response.path === 'string'
+                    ? response.path === path
+                    : response.path.test(path)),
         );
     };
 
@@ -61,7 +82,7 @@ export function watchForProblems(
             unanswered.add(request);
         }
 
-        if (request.resourceType() === 'font') {
+        if (leftBehind.includes(request.resourceType())) {
             // Asked for while a page load is unanswered: by the document
             // being left, which the newest load will replace.
             documentOf.set(
@@ -101,7 +122,7 @@ export function watchForProblems(
 
         if (
             error === 'net::ERR_ABORTED' &&
-            request.resourceType() === 'font' &&
+            leftBehind.includes(request.resourceType()) &&
             loadedBy !== undefined &&
             pageLoads > loadedBy
         ) {
@@ -149,21 +170,51 @@ export async function settle(page: Page): Promise<void> {
     });
 }
 
-/** Scrolls through the page so lazy images load, then waits for them. */
+/**
+ * Scrolls through the page so lazy images load, waits for them, and ends at
+ * the top.
+ *
+ * A page that fetches more as its end comes near (the gallery) may get a
+ * batch after the scrolling is over. Seen on 8 December 2026: the third
+ * batch landed 135 ms after the scroll back to the top, while a picture of
+ * the second was still on its way; its pictures were lazy and far below, so
+ * they never loaded and the wait ran out the test's time. So the wait goes
+ * to whatever is still missing, and is over only when nothing is being
+ * fetched (`aria-busy`), every picture is in and the page has kept its
+ * height for a few frames: the time a batch asked for at the very end
+ * takes to show that it is on its way.
+ */
 export async function loadEverything(page: Page): Promise<void> {
     await page.evaluate(async () => {
         for (let y = 0; y < document.body.scrollHeight; y += 400) {
             window.scrollTo(0, y);
             await new Promise((resolve) => requestAnimationFrame(resolve));
         }
-        window.scrollTo(0, 0);
     });
-    // Images that are not rendered (a hidden face) are never fetched.
-    await page.waitForFunction(() =>
-        Array.from(document.images)
-            .filter((image) => image.getClientRects().length > 0)
-            .every((image) => image.complete),
-    );
+    // Asked again at every frame. Images that are not rendered (a hidden
+    // face) are never fetched.
+    await page.waitForFunction(() => {
+        const seen = window as unknown as {
+            loadEverything?: { height: number; frames: number };
+        };
+        const height = document.body.scrollHeight;
+        const missing = Array.from(document.images).find(
+            (image) => image.getClientRects().length > 0 && !image.complete,
+        );
+        const fetching = document.querySelector('[aria-busy="true"]') !== null;
+
+        if (missing || fetching || seen.loadEverything?.height !== height) {
+            seen.loadEverything = { height, frames: 0 };
+            missing?.scrollIntoView({ behavior: 'instant', block: 'center' });
+
+            return false;
+        }
+
+        seen.loadEverything.frames += 1;
+
+        return seen.loadEverything.frames >= 5;
+    });
+    await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 /**

@@ -3,29 +3,47 @@
 namespace App\Site;
 
 use App\Enums\Availability;
+use App\Enums\SalesMethod;
 use App\Models\Artwork;
 use App\Models\Page;
 use App\Models\Photograph;
-use App\Models\PrintOption;
+use App\Models\Series;
+use App\Models\SeriesStyle;
 use App\Models\Subject;
 use App\Pages\PageBodyRenderer;
 use App\Photos\PhotoPublisher;
+use App\Shop\Cart\Cart;
+use App\Shop\MadeToOrder\CustomerNotes;
+use App\Shop\MadeToOrder\SeriesOffer;
+use App\Shop\PrintStock;
 use App\Site\Views\ImageView;
 use App\Site\Views\LinkView;
 use App\Site\Views\PageView;
 use App\Site\Views\PieceCard;
 use App\Site\Views\PieceDetail;
 use App\Site\Views\PrintView;
+use App\Site\Views\SeriesCard;
+use App\Site\Views\SeriesDetail;
 use App\Site\Views\ShareImage;
+use App\Site\Views\StyleChoice;
 use App\Support\RichText;
+use App\Support\SiteSettings;
+use Illuminate\Support\Str;
 
 /**
  * Turns the public catalog's records into the views public pages are
  * given (App\Site\Views): the only place that decides which fields of a
  * piece, a photograph or a page leave the server. Never the private note,
  * source references, file names, checksums, who uploaded what, lock
- * versions, curation order or record ids; a price only when prices are
- * shown (config site.show_prices).
+ * versions, curation order or record ids. Never how a piece is sold, how
+ * many prints are recorded as in stock, or anything of a hold or an order.
+ *
+ * A price is shown exactly when the shop is on (D-131), and then only of
+ * what is offered at a set price: a piece that is shown only has none.
+ * A made-to-order series is shown the same way: with the shop off its page
+ * has its photographs, styles and words, and neither price nor button.
+ * What can be put in a cart from the piece's page is decided here too
+ * (purchase(), and each print's `canBuy`).
  *
  * Every image address comes from PhotoPublisher::url(); a photograph it
  * gives no address for is not shown. A page's main text, pictures and
@@ -33,21 +51,26 @@ use App\Support\RichText;
  */
 final class PublicPresenter
 {
+    public const NOTE_PROMPT = 'Anything you would like Cornelia to know? (optional)';
+
     public function __construct(
         private readonly PhotoPublisher $publisher,
         private readonly PageBodyRenderer $pageBody,
     ) {}
 
+    /**
+     * Prices are shown exactly when the shop is on (D-131).
+     */
     public static function showsPrices(): bool
     {
-        return (bool) config('site.show_prices', false);
+        return app(SiteSettings::class)->shopEnabled();
     }
 
     /**
      * The image of one public photograph, or null if PhotoPublisher does not
      * publish it.
      */
-    public function image(Photograph $photo, Artwork $piece): ?ImageView
+    public function image(Photograph $photo, Artwork|Series $piece): ?ImageView
     {
         /** @var array<string, mixed> $sizes */
         $sizes = is_array($photo->sizes) ? $photo->sizes : [];
@@ -99,7 +122,7 @@ final class PublicPresenter
      *
      * @return list<ImageView>
      */
-    public function images(Artwork $piece): array
+    public function images(Artwork|Series $piece): array
     {
         $images = [];
 
@@ -120,7 +143,7 @@ final class PublicPresenter
      * (up to 1200 pixels) when it exists, since previews are small; else
      * the largest there is.
      */
-    public function shareImage(Artwork $piece): ?ShareImage
+    public function shareImage(Artwork|Series $piece): ?ShareImage
     {
         foreach ($piece->photographs as $photo) {
             /** @var array<string, mixed> $sizes */
@@ -184,6 +207,31 @@ final class PublicPresenter
     public function detail(Artwork $piece): PieceDetail
     {
         $collection = $piece->category;
+        // What is left of a print size is its recorded stock less what
+        // buyers hold or have bought (App\Shop\PrintStock): the stock
+        // number itself is never counted down.
+        $reserved = PrintStock::reservedFor(array_values($piece->printOptions->pluck('id')->map(intval(...))->all()));
+        $shop = self::showsPrices();
+        $canBuyPrints = false;
+        $prints = [];
+
+        foreach ($piece->printOptions as $print) {
+            if (! $print->is_active || trim($print->label) === '') {
+                continue;
+            }
+
+            $soldOut = PrintStock::isSoldOut($print, $reserved);
+            $canBuy = $shop && ! $soldOut && $print->price_cents > 0;
+            $canBuyPrints = $canBuyPrints || $canBuy;
+            $prints[] = new PrintView(
+                label: trim($print->label),
+                price: $shop ? self::money($print->price_cents) : null,
+                soldOut: $soldOut ? true : null,
+                canBuy: $canBuy ? true : null,
+            );
+        }
+
+        $canBuyOriginal = $shop && $piece->canBeBought();
 
         return new PieceDetail(
             slug: (string) $piece->slug,
@@ -202,15 +250,185 @@ final class PublicPresenter
             support: self::text($piece->support),
             dimensions: self::text($piece->dimensions),
             price: $this->price($piece),
-            prints: array_values($piece->printOptions
-                ->filter(fn (PrintOption $print) => $print->is_active && trim($print->label) !== '')
-                ->map(fn (PrintOption $print) => new PrintView(
-                    label: trim($print->label),
-                    price: self::showsPrices() ? self::money($print->price_cents) : null,
-                    soldOut: $print->stock === 0 ? true : null,
-                ))
-                ->all()),
+            prints: $prints,
+            canBuy: $canBuyOriginal ? true : null,
+            cart: $canBuyOriginal || $canBuyPrints ? [
+                'href' => route('cart.add', absolute: false),
+                'quantityMax' => Cart::maxQuantity(),
+            ] : null,
         );
+    }
+
+    // Made to order ---------------------------------------------------------
+
+    /**
+     * A series' published photographs for one style: the style's own
+     * first, in the style's order (its first is the main picture), then
+     * every other, in her order, so all can still be looked at (D-173).
+     * With no style, her order as it is.
+     *
+     * @return list<ImageView>
+     */
+    public function seriesImages(Series $series, ?SeriesStyle $style = null): array
+    {
+        $photos = $series->photographs;
+
+        if ($style !== null) {
+            $first = array_flip(array_values($style->photographs->pluck('id')->all()));
+            $photos = $photos->sortBy(fn (Photograph $photo, int $index): array => isset($first[$photo->id]) ? [0, $first[$photo->id]] : [1, $index])->values();
+        }
+
+        $images = [];
+
+        foreach ($photos as $photo) {
+            if (($image = $this->image($photo, $series)) !== null) {
+                $images[] = $image;
+            }
+        }
+
+        return $images;
+    }
+
+    /**
+     * How a series' page names each of its offered styles in its address:
+     * the style's name as an address would write it ("Highland cow" is
+     * `highland-cow`). Two names that come out the same, or one with
+     * nothing an address can carry, take their place in the order instead
+     * (`style-2`). Never a record's number.
+     *
+     * @return array<int, string> Style id => key.
+     */
+    public function styleKeys(Series $series): array
+    {
+        $keys = [];
+
+        foreach ($series->styles->values() as $index => $style) {
+            $key = mb_substr(Str::slug($style->label), 0, 60);
+
+            if ($key === '' || in_array($key, $keys, true)) {
+                $key = 'style-'.($index + 1);
+            }
+
+            $keys[$style->id] = $key;
+        }
+
+        return $keys;
+    }
+
+    public function styleKey(Series $series, SeriesStyle $style): ?string
+    {
+        return $this->styleKeys($series)[$style->id] ?? null;
+    }
+
+    /** The offered style a key names, if any. */
+    public function styleByKey(Series $series, mixed $key): ?SeriesStyle
+    {
+        $id = is_string($key) && $key !== '' ? array_search($key, $this->styleKeys($series), true) : false;
+
+        return $id === false ? null : $series->styles->firstWhere('id', $id);
+    }
+
+    public function seriesCard(Series $series): ?SeriesCard
+    {
+        $cover = $this->images($series)[0] ?? null;
+
+        if ($cover === null || $series->slug === null) {
+            return null;
+        }
+
+        return new SeriesCard(
+            slug: $series->slug,
+            href: self::seriesHref($series->slug),
+            title: $series->title,
+            image: $cover,
+            summary: self::text($series->summary),
+            price: $this->seriesPrice($series, null),
+        );
+    }
+
+    /**
+     * @param  SeriesStyle|null  $chosen  The style the address names, when it is one that is offered.
+     */
+    public function seriesDetail(Series $series, ?SeriesStyle $chosen = null): SeriesDetail
+    {
+        $slug = (string) $series->slug;
+        $keys = $this->styleKeys($series);
+        $direct = $series->isOrderedDirectly();
+        $shop = self::showsPrices();
+        $differ = $series->styles->contains(fn (SeriesStyle $style): bool => $style->price_adjustment_cents !== 0);
+        // A piece can be put in a cart: the shop is on, the series is
+        // bought directly, and it has a price to charge.
+        $canBuy = $shop && $direct && ($series->styles->isEmpty()
+            ? SeriesOffer::cents($series, null) !== null
+            : $series->styles->contains(fn (SeriesStyle $style): bool => SeriesOffer::cents($series, $style) !== null));
+
+        return new SeriesDetail(
+            slug: $slug,
+            title: $series->title,
+            views: $this->seriesImages($series, $chosen),
+            styles: array_values($series->styles->map(fn (SeriesStyle $style): StyleChoice => new StyleChoice(
+                value: $keys[$style->id],
+                label: trim($style->label),
+                href: self::seriesHref($slug, $keys[$style->id]),
+                chosen: $chosen !== null && $chosen->id === $style->id ? true : null,
+                price: $shop && $direct && $differ ? self::money(SeriesOffer::cents($series, $style)) : null,
+            ))->all()),
+            href: self::seriesHref($slug),
+            style: $chosen !== null ? $keys[$chosen->id] : null,
+            summary: self::text($series->summary),
+            description: self::richText($series->description),
+            leadTime: self::text($series->lead_time),
+            price: $this->seriesPrice($series, $chosen),
+            cart: $canBuy ? array_filter([
+                'href' => route('cart.add', absolute: false),
+                'quantityMax' => SeriesOffer::maxQuantity(),
+                'note' => $series->accepts_notes ? ['prompt' => self::notePrompt($series), 'max' => CustomerNotes::MAX] : null,
+            ], fn (mixed $value): bool => $value !== null) : null,
+            byRequest: $direct ? null : true,
+        );
+    }
+
+    /**
+     * A series' price as its page and card write it, exactly while the
+     * shop is on (D-184): of the chosen style; with none chosen, the
+     * lowest, as "From $85" when its styles differ. A series made by
+     * request shows its price as where prices start, when she gave one.
+     */
+    private function seriesPrice(Series $series, ?SeriesStyle $chosen): ?string
+    {
+        if (! self::showsPrices() || $series->base_price_cents === null) {
+            return null;
+        }
+
+        if ($chosen !== null && $series->isOrderedDirectly()) {
+            return self::money(SeriesOffer::cents($series, $chosen));
+        }
+
+        $prices = $series->styles->isEmpty()
+            ? [SeriesOffer::cents($series, null)]
+            : $series->styles->map(fn (SeriesStyle $style): ?int => SeriesOffer::cents($series, $style))->all();
+        $prices = array_values(array_filter($prices, fn (?int $cents): bool => $cents !== null));
+
+        if ($prices === []) {
+            return null;
+        }
+
+        $from = min($prices) !== max($prices) || ! $series->isOrderedDirectly();
+
+        return ($from ? 'From ' : '').self::money(min($prices));
+    }
+
+    /** The words above the note's box: hers, or the site's own. */
+    public static function notePrompt(Series $series): string
+    {
+        $prompt = trim((string) $series->note_prompt);
+
+        return $prompt !== '' ? $prompt : self::NOTE_PROMPT;
+    }
+
+    public static function seriesHref(string $slug, ?string $style = null): string
+    {
+        return route('made-to-order.show', array_filter(['slug' => $slug, 'style' => $style]), absolute: false);
     }
 
     public function page(Page $page): PageView
@@ -284,7 +502,9 @@ final class PublicPresenter
 
     private function price(Artwork $piece): ?string
     {
-        if (! self::showsPrices() || ! in_array($piece->availability, [Availability::Available, Availability::OnHold], true)) {
+        // Only of a piece offered at a set price: one that is shown only
+        // has no price on the site, whatever is recorded for it.
+        if (! self::showsPrices() || $piece->sales_method !== SalesMethod::FixedPrice || ! in_array($piece->availability, [Availability::Available, Availability::OnHold], true)) {
             return null;
         }
 

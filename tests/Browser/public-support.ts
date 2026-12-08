@@ -72,6 +72,33 @@ export function componentFor(path: string): string {
     if (path.startsWith('/artwork/')) {
         return 'site/artwork';
     }
+    if (path === '/commissions') {
+        return 'site/commissions';
+    }
+    if (path.startsWith('/request/')) {
+        return 'site/request';
+    }
+    if (path.startsWith('/quote/')) {
+        return 'site/quote';
+    }
+    if (/^\/made-to-order\/[^/]+\/request$/.test(path)) {
+        return 'site/series-request';
+    }
+    if (path === '/made-to-order') {
+        return 'site/made-to-order';
+    }
+    if (path.startsWith('/made-to-order/')) {
+        return 'site/series';
+    }
+    if (path === '/cart') {
+        return 'site/cart';
+    }
+    if (path.startsWith('/order/')) {
+        return 'site/order';
+    }
+    if (path.startsWith('/fake-gateway/')) {
+        return 'site/fake-gateway';
+    }
 
     return 'site/page';
 }

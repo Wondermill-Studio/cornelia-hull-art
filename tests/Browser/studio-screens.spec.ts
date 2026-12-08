@@ -103,7 +103,8 @@ test('Pages lists the site pages with their status, each leading to its editor',
         .getByRole('listitem');
     await expect(pages.nth(0)).toContainText('About');
     await expect(pages.nth(0)).toContainText('Draft');
-    await expect(pages.nth(1)).toContainText('Contact');
+    await expect(pages.nth(1)).toContainText('Commissions');
+    await expect(pages.nth(2)).toContainText('Contact');
     await expect(
         pages.filter({ hasText: 'Sample workshops page' }),
     ).toContainText('On the site');

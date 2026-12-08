@@ -39,8 +39,9 @@ class ModelsTest extends TestCase
         $this->assertTrue(Schema::hasColumns('invitations', ['name', 'email', 'role', 'token_hash', 'invited_by', 'expires_at', 'accepted_at', 'cancelled_at']));
         $this->assertTrue(Schema::hasColumns('set_up_links', ['user_id', 'token_hash', 'expires_at']));
         $this->assertFalse(Schema::hasColumn('artworks', 'kind'));
-        foreach (['spins', 'orders', 'order_items', 'artwork_holds', 'commission_themes', 'media'] as $table) {
-            $this->assertFalse(Schema::hasTable($table), "{$table} belongs to a later package");
+        // The shop's holds are `reservations` and its collections `series`.
+        foreach (['spins', 'artwork_holds', 'commission_themes', 'media'] as $table) {
+            $this->assertFalse(Schema::hasTable($table), "{$table} is not a table of this site");
         }
     }
 

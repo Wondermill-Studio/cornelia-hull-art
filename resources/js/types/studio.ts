@@ -158,3 +158,219 @@ export type InquiryDetail = {
     handledAt: string | null;
     piece: { title: string; url: string | null; trashed: boolean } | null;
 };
+
+/** The one plain status of an order (App\Shop\Orders\OrderStatus). */
+export type OrderStatusView = {
+    key:
+        | 'attention'
+        | 'to_send'
+        | 'to_refund'
+        | 'waiting'
+        | 'sent'
+        | 'partly_refunded'
+        | 'refunded'
+        | 'cancelled'
+        | 'not_completed';
+    label: string;
+    /** What to do next, in a sentence. */
+    next: string;
+};
+
+/** One order in the Orders list (App\Shop\Orders\OrderScreen::row). */
+export type OrderRow = {
+    id: number;
+    number: string;
+    /** ISO 8601. */
+    at: string;
+    /** Known once the order is paid. */
+    buyer: string | null;
+    what: string;
+    total: string;
+    status: OrderStatusView;
+};
+
+export type OrderLine = {
+    id: number;
+    title: string;
+    detail: string;
+    quantity: number;
+    unitPrice: string;
+    total: string;
+    /** The buyer's note on something made to order: plain text. */
+    note: string | null;
+    /** Paid from a quote: what was agreed, as the quote said it. */
+    agreed: { description: string; conditions: string | null } | null;
+    /** Made for the buyer first, then sent. */
+    toMake: boolean;
+    /** How long making it takes, in her words as they stood at the order. */
+    leadTime: string | null;
+    state: { key: 'declined' | 'sent' | 'to_send' | 'not_yet'; label: string };
+    /** Whole, never cropped. */
+    image: { url: string; width: number; height: number } | null;
+    pieceUrl: string | null;
+    canSend: boolean;
+    canDecline: boolean;
+    canUndecline: boolean;
+    canPutBack: boolean;
+};
+
+export type OrderParcel = {
+    id: number;
+    at: string | null;
+    by: string | null;
+    carrier: string | null;
+    tracking: string | null;
+    items: string[];
+    buyerTold: boolean;
+    canTakeBack: boolean;
+};
+
+/** One order, in full (App\Shop\Orders\OrderScreen::detail). */
+export type OrderDetail = {
+    id: number;
+    number: string;
+    at: string;
+    status: OrderStatusView;
+    payment: string;
+    sending: string;
+    lines: OrderLine[];
+    totals: {
+        subtotal: string;
+        shipping: string;
+        tax: string | null;
+        total: string;
+        refunded: string | null;
+        /** Still to refund for what will not be sent. */
+        owed: string | null;
+    };
+    buyer: {
+        name: string | null;
+        email: string | null;
+        removed: boolean;
+        address: { lines: string[]; text: string } | null;
+        page: string;
+    };
+    shipments: OrderParcel[];
+    /** Made from a quote: the request it answers. */
+    request: { title: string; url: string } | null;
+    history: { at: string; text: string }[];
+    note: string;
+    attention: {
+        label: string;
+        happened: string;
+        siteDid: string;
+        steps: string[];
+        recorded: string | null;
+        at: string | null;
+    } | null;
+    can: { send: boolean; cancel: boolean; end: boolean; check: boolean };
+    technical: { label: string; value: string }[];
+};
+
+/** What came of an action on an order, said on its page. */
+export type OrderAnswer = { type: 'success' | 'warning'; message: string };
+
+export type RequestStatusView = {
+    key:
+        | 'new'
+        | 'draft'
+        | 'being_withdrawn'
+        | 'ran_out'
+        | 'withdrawn'
+        | 'quoted'
+        | 'paid'
+        | 'declined'
+        | 'closed';
+    label: string;
+    /** What to do next, in a sentence. */
+    next: string;
+    /** Whether it waits for her. */
+    toDo: boolean;
+};
+
+export type RequestRow = {
+    id: number;
+    kind: 'series' | 'commission';
+    kindLabel: string;
+    /** ISO 8601. */
+    at: string;
+    name: string;
+    what: string;
+    excerpt: string;
+    status: RequestStatusView;
+};
+
+/** The fields of a quote's form, as text. */
+export type QuoteForm = {
+    title: string;
+    description: string;
+    price: string;
+    shipping: string;
+    lead_time: string;
+    conditions: string;
+    /** YYYY-MM-DD. */
+    valid_until: string;
+};
+
+export type SentQuote = {
+    state:
+        | 'sent'
+        | 'being_withdrawn'
+        | 'withdrawn'
+        | 'replaced'
+        | 'expired'
+        | 'paid';
+    stateLabel: string;
+    title: string;
+    kind: string;
+    description: string;
+    leadTime: string | null;
+    conditions: string | null;
+    price: string;
+    shipping: string;
+    total: string;
+    /** The last day it can be paid, in words. */
+    payUntil: string;
+    sent: string;
+    opened: string | null;
+    /** Whether its invitation is still to be sent: never handed over, or could not be sent. */
+    invitation: 'owed' | 'failed' | null;
+    /** The buyer started paying and has not finished. */
+    paying: boolean;
+    order: { number: string; url: string } | null;
+};
+
+export type RequestDetail = {
+    id: number;
+    kind: 'series' | 'commission';
+    title: string;
+    at: string;
+    status: RequestStatusView;
+    name: string;
+    email: string | null;
+    detailsRemoved: boolean;
+    mailSubject: string;
+    asked: { label: string; value: string }[];
+    series: { title: string; url: string | null; trashed: boolean } | null;
+    /** What the requester wrote: plain text. */
+    message: string | null;
+    note: string | null;
+    declineNote: string | null;
+    /** The quote she is writing and has not sent. */
+    draft: QuoteForm | null;
+    /** What a new quote's form starts with. */
+    suggested: QuoteForm;
+    /** The last quote sent. */
+    quote: SentQuote | null;
+    earlier: { sent: string; total: string; state: string }[];
+    can: {
+        writeQuote: boolean;
+        replaces: boolean;
+        withdraw: boolean;
+        decline: boolean;
+        close: boolean;
+        reopen: boolean;
+    };
+    canBePaid: boolean;
+    history: { at: string; text: string }[];
+};

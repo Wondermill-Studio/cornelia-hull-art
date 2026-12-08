@@ -92,6 +92,47 @@ final class SiteSettings
     }
 
     /**
+     * Whether the shop is on. An order whose checkout has started is
+     * honoured whatever this says afterwards: it has its own copy.
+     */
+    public function shopEnabled(): bool
+    {
+        return $this->get(SettingKey::ShopEnabled) === '1';
+    }
+
+    /**
+     * Whether requests for an individual commission are taken: the
+     * Commissions page and its form are on the site only then (D-172).
+     * Apart from the shop: a request takes no payment.
+     */
+    public function commissionsEnabled(): bool
+    {
+        return $this->get(SettingKey::CommissionsEnabled) === '1';
+    }
+
+    /** The one flat shipping rate for an order, in whole cents (D-164). */
+    public function shippingFlatCents(): int
+    {
+        return (int) $this->get(SettingKey::ShippingFlatCents);
+    }
+
+    /**
+     * Which of her pages is the shipping, returns or privacy page: the
+     * page's number, or null while none is chosen. Whether that page is on
+     * the site is for whoever links to it to ask.
+     */
+    public function policyPageId(SettingKey $key): ?int
+    {
+        if (! in_array($key, [SettingKey::ShippingPolicyPage, SettingKey::ReturnsPolicyPage, SettingKey::PrivacyPolicyPage], true)) {
+            throw new InvalidArgumentException("The setting [{$key->value}] is not a policy page.");
+        }
+
+        $id = $this->get($key);
+
+        return $id === null ? null : (int) $id;
+    }
+
+    /**
      * Forget what was read, so the next read asks the database again.
      */
     public function flush(): void

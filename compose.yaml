@@ -50,7 +50,28 @@ x-app: &app # Built by `make image` from containers/app/Containerfile.
         MAIL_ONLY_TO:
         STRIPE_KEY:
         STRIPE_SECRET:
+        STRIPE_MODE:
         STRIPE_WEBHOOK_SECRET:
+        STRIPE_WEBHOOK_SECRET_PREVIOUS:
+        STRIPE_TAX_CODE:
+        # The shop (config/shop.php). None is a secret but the fake
+        # gateway's signing secret, which protects nothing real. All are
+        # optional: unset, the fake gateway is used wherever no Stripe key
+        # is set, and the times are the defaults.
+        SHOP_GATEWAY:
+        SHOP_FAKE_GATEWAY_SECRET:
+        SHOP_TAX_STRATEGY:
+        SHOP_CHECKOUT_PAGE_MINUTES:
+        SHOP_CHECKOUT_CLOSE_MARGIN_MINUTES:
+        SHOP_CHECKOUT_GIVE_UP_MINUTES:
+        SHOP_ATTENTION_AFTER_MINUTES:
+        SHOP_REFUSED_MESSAGES_PER_MINUTE:
+        SHOP_MAX_UNPAID_PER_VISITOR:
+        SHOP_HOLD_COOLDOWN_MINUTES:
+        SHOP_MAX_UNPAID_PER_ADDRESS:
+        SHOP_HOLD_EXEMPTION_LOOKBACK_MINUTES:
+        SHOP_HOLDS_BY_ADDRESS:
+        SHOP_ORDER_PAYS_PER_MINUTE:
         PASSKEYS_USER_HANDLE_SECRET:
         VITE_APP_NAME: ${APP_NAME:-Cornelia Hull}
 

@@ -347,6 +347,8 @@ class PhotoActionsTest extends TestCase
         $this->assertSame([
             'POST studio/artwork/{artwork}/photos/tickets',
             'POST studio/artwork/{artwork}/photos/{photo}/try-again',
+            'POST studio/made-to-order/{series}/photos/tickets',
+            'POST studio/made-to-order/{series}/photos/{photo}/try-again',
             'POST studio/pages/{page}/photos/tickets',
             'POST studio/pages/{page}/photos/{photo}/try-again',
             'POST uploads/photos',

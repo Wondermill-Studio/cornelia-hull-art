@@ -60,6 +60,215 @@ start of Phase 5.** What stands in the way is verification and decisions:
 The owner's visual and interaction feedback is held for the design
 refinement milestone after Phase 5 and blocks nothing (`D-158`).
 
+## Phase 5 progress
+
+On branch `phase-5-shop`, made from the Phase 4 branch
+([plan](plans/phase-5-shop.md), `D-164`). Local only, on the fake
+gateway. **The Stripe implementation is written and nothing has been
+tried against Stripe** ([stripe.md](stripe.md)).
+
+| #   | Package                                                                                                    | State                                                                                                                                                                                                                                                      |
+| --- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Data model, states, gateway interface, fake gateway                                                        | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                                                                                                                                 |
+| 2   | Checkout lifecycle, webhook, reconciliation                                                                | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7)                                                                                                               |
+| 3   | Independent security review of 1 and 2                                                                     | Done; every finding fixed and re-tested (`D-183`)                                                                                                                                                                                                          |
+| 4   | Cart, artwork page, checkout, the buyer's page, shop settings, pages added in code                         | Built (`D-184`); bought end to end in the browser against the test payment page, on three window sizes                                                                                                                                                     |
+| 5   | Orders in the studio, parcels, a buyer cancelling her own unpaid order, emails about orders                | Built (`D-185` to `D-188`); the journey from purchase to "Sent" run in the browser                                                                                                                                                                         |
+| 6   | Made-to-order series with styles and photographs, the buyer's note, buying directly                        | Built (`D-189` to `D-193`); a series made in the studio and bought from in the browser. Series approved first hand off to Contact until package 7                                                                                                          |
+| 7   | Requests for a series piece and for a commission, quotes with an invitation to pay, Requests in the studio | Built (`D-194` to `D-198`); request to quote to payment to order run in the browser                                                                                                                                                                        |
+| 8   | The Stripe implementation of the payment interface, an operator's check command, [stripe.md](stripe.md)    | Written from Stripe's documentation (`D-199` to `D-203`). **Unverified against Stripe: no account, key or call exists**                                                                                                                                    |
+| 9   | Guide, usability exercise and final review                                                                 | Guide chapters 13 to 17 with pictures and the exercise's shop tasks written (tasks proposed, for the owner to confirm; not run). Second independent review done and its findings fixed (`D-204` to `D-207`). **The fixes were not independently reviewed** |
+
+- **Verified for package 1:** `make ci` (1,476 PHP tests); two database
+  connections trying to hold one original: the second waits, then is
+  refused by the database's own rule; the migrations go down and up; the
+  142 local pieces and 267 photographs are identical before and after;
+  the photo browser specs still pass.
+- **Verified for package 2:** `make ci` (1,549 PHP tests). No call to
+  the gateway happens with a database transaction open: the fake gateway
+  refuses one, in every shop test. Two buyers of one original, and of
+  the last print, are taken one at a time. A webhook and a
+  reconciliation run for the same checkout, and two runs at once, change
+  the order once. Eight kinds of forged message are refused before any
+  shop table is read.
+- **Known limits of package 2:** the concurrency tests run in one
+  process (the first request is real code stopped mid-transaction on a
+  second connection; a true wait-then-go-on was not exercised). An order
+  that needs attention has no closing action until the studio screens
+  exist (package 5). A piece sold through the shop cannot be put back on
+  sale by hand until then. The "paid" notice to other code is not
+  durable if the process dies at that instant; emails must be derived
+  from the order's state (package 5).
+- **Independent review of the payment core (7 – 8 December).** A
+  reviewer who wrote none of it, and was not shown its author's own
+  doubts, tried to break it with two to nine truly separate processes
+  per case and 49 deliberate breakages. **Found no way** to sell an
+  original twice, to mark an order paid on facts that are not its own,
+  or to release a hold while its page could still be paid. **Found and
+  now fixed,** each with a test that failed first: print stock could
+  oversell where the database's isolation level cannot be set (High);
+  paying an order could deadlock with others starting checkouts on the
+  same piece and size; the "paid" notice was lost if the process stopped
+  at that instant; a checkout the gateway never answered could hold a
+  piece for ever; reconciliation stopped for good after one message
+  failed 65,535 times; anyone could hold any original for free again
+  and again (all Medium); seven lesser matters. Of the 49 breakages 34
+  were caught by the tests as they stood; five real gaps are now
+  pinned. The process-against-process tests are kept in `make ci` (13
+  tests, about a minute).
+- **After the fixes:** `make ci` passes (1,593 PHP tests); the parallel
+  tests passed three times running.
+- **Not re-reviewed:** the fixes themselves were checked by the tests
+  and by the steward, not by a second independent reader; the whole is
+  reviewed again in package 9.
+- **Package 4 verified:** `make ci` (1,677 PHP tests); the full browser
+  suite once green (553 passed). In the browser, on a laptop, tablet and
+  phone window: an original bought through to Sold on its page and in
+  the gallery; prints bought until the size sold out; a payment page
+  abandoned and returned to; a second visitor told someone is paying,
+  then buying when the first let it lapse; a lost payment message found
+  by the order page itself; a price changed between cart and checkout.
+  With the shop off the site is as before (no price in any response, the
+  shop's addresses "not found"). The automated accessibility check on
+  the new pages in three themes: no finding left. Screens looked at by
+  the builder at three widths.
+- **After the second review, verified:** `make ci` (2,052 PHP tests);
+  the full browser suite green on its fourth run (618 passed). The
+  three earlier runs failed on an assertion of changed wording, on the
+  new address-based limits stopping tests that share one address (now
+  off on the test instance, proven in PHP), and once on a test that
+  pressed two "Add to cart" buttons without waiting (the test now
+  waits; the builder believes two posts raced in one session and did
+  not prove it).
+- **The two browser-test timeouts.** `public-gallery.spec.ts:185`:
+  **cause proven and fixed.** The helper that loads the whole gallery
+  scrolled back before the next batch arrived, so pictures below were
+  never fetched; reproduced five times in five with that ordering,
+  fixed in the helper, with a test. `account-security.spec.ts:376`:
+  **explained, not removed.** A probe showed the test server strands
+  connections behind the 70-second request that loads the sample
+  artwork; the real fix is to load the samples off a web worker, and it
+  is not made. It can recur.
+- **Open after the second review:** (1) the new "Send the invitation
+  again" notice was not looked at in a browser. (2) Playwright still
+  writes an `error-context.md` for a failed account-security test;
+  nothing uploads it (CI keeps no artifacts), but it should be checked
+  against the no-secrets rule. (3) How the mail ceilings add up against
+  the host mailbox's daily allowance is not worked out. (4) Left for
+  the owner's judgment: the studio's Home lists only draft pieces under
+  "Needs your attention", not orders or requests; "To refund" names the
+  item's price and says nothing about shipping; the artist's first name
+  is written into public pages and emails.
+- **Package 8 verified:** `make ci` (1,997 PHP tests) against a
+  hand-built stand-in for Stripe made from its reference, **not a
+  recording**: every mapping rule of `D-200`, every signature case, a
+  replayed opening request identical byte for byte, no call inside a
+  database transaction, the key rules, and no secret in any log or
+  error. Eight contract tests run against both the test gateway and the
+  Stripe implementation. The browser suite was not rerun for this
+  package.
+- **Package 8, not verified, and it cannot be without a Stripe test
+  account:** everything about Stripe's real behaviour. In particular
+  whether a repeated request is checked before its remembered answer is
+  returned; what closing a page that is not open answers; whether a
+  page just made is at once in the list; the names of several request
+  fields that Stripe has changed (the list of payment methods, where
+  the shipping address is found); whether Stripe's wait of ten seconds
+  for the site's answer to a message is met, since the site asks Stripe
+  back while answering; and Stripe Tax end to end. The checklist and an
+  empty results table are in [stripe.md](stripe.md).
+- **Package 7 verified:** `make ci` (1,892 PHP tests), including real
+  processes at once: six presses of "Send" write one quote and one
+  email; several presses of "Pay" make one order; a withdrawal against a
+  payment never leaves a withdrawn quote with a live order. The full
+  browser suite green on its sixth run (615 passed). In the browser: a
+  request for a series piece, a quote written and sent, the invitation
+  read from the test mail catcher, paid on the test payment page, the
+  order linked to its request; a commission declined with a message;
+  replaced and withdrawn quotes. Twelve of the new screens were looked
+  at by the builder at three widths.
+- **Open after package 7:** (1) **Two unexplained timeouts recurred
+  under the full suite and are not resolved:**
+  `account-security.spec.ts:376` (phone window, dark; seen twice now;
+  that spec keeps no trace) and `public-gallery.spec.ts:185` (phone
+  window). Each was the only failure of its run and passed in the runs
+  around it. (2) The first four other runs failed for known reasons:
+  changed facts in older specs, and the 1020 fault of `D-198`, found
+  and fixed. (3) How a "too many tries" refusal looks to a buyer or in
+  the studio has not been looked at. (4) The Commissions page of her
+  words is made when the site is deployed; on the owner's dev site it
+  does not exist yet, and `/commissions` works without it. (5) The
+  page shown after a request is sent links to the requester's own page
+  and is not marked "do not store". (6) Studio routes with an unnamed
+  rate limit share one counter per person. (7) The email texts were
+  read as plain text, not in a real mail program.
+- **Package 6 verified:** `make ci` (1,821 PHP tests); the full browser
+  suite green on its third run (597 passed). In the browser, at three
+  widths: the studio makes a series with two styles and photographs and
+  puts it on the site; a visitor chooses a style (the main picture
+  changes, the address carries it, a reload keeps it), writes a note,
+  edits it in the cart, has a refused note answered, and buys; the
+  studio's order shows the style, the note and "to make". Six of the
+  new screens were looked at by the builder; the rest only by the
+  automated checks.
+- **Open after package 6:** (1) one test in `account-security.spec.ts`
+  (phone window, dark) timed out once at 30 seconds while other work ran
+  beside it; no trace was kept and the cause is **not known**. (2) A
+  package 5 test failed once on a cancelled request: the buyer's order
+  page asks by itself, and the test left it by a whole page load; that
+  one test now ignores exactly that request. (3) The cart fix of `D-193`
+  was tested after the fix only; the old behaviour is known from reading
+  the code. (4) A paid order whose cart had changed leaves the paid
+  original in the cart, shown as Sold. (5) The note's character count is
+  announced to screen readers as it changes and may be too talkative;
+  not tried with one. (6) The owner's dev site has no series: samples
+  are added only by `make demo-series`, which he runs if he wishes (it
+  adds "Made to order" to the site's menu; `--remove` takes them away).
+- **Package 5 verified:** `make ci` (1,758 PHP tests), including six
+  actions each run by six processes at once and done once; the full
+  browser suite green on its second run (573 passed). In the browser: a
+  purchase appears first in the studio's list as "To send", is marked
+  sent with a tracking number, and the buyer's page says Sent; a wrong
+  amount is explained and settled with a note; an unpaid order is
+  cancelled from the studio, from the buyer's page and from the cart; an
+  editor cannot reach orders. The confirmation and sent emails were read
+  in the test mail catcher.
+- **Package 5, not looked at by a person or the builder:** the other
+  four emails outside the test mailer; the artwork editor's shop lines
+  and print counts in a browser; the cancel dialog and buyer's cancel
+  screens beyond the automated checks; the copy buttons; the email
+  listener on the real queue with retries.
+- **Open after package 5:** (1) an order whose buyer finished the
+  payment page but whose payment failed with no money taken has no way
+  to end with the test gateway; to be settled when Stripe's behaviour is
+  known (package 8). (2) A lost dispute, and a refund later undone at
+  the provider, do not change the order's status on the site.
+  (3) Whether an order paid as its quote was withdrawn is honoured or
+  refunded is a business choice. (4) The first full browser run failed
+  one shop test on two window sizes: a picture and a script still being
+  fetched were cancelled by leaving the page. The traces show that; the
+  shop tests' watcher now excuses pictures and scripts cancelled by a
+  page load begun after them, as it already did fonts. That widens what
+  those tests tolerate. (5) After a wrong-amount order the buyer's cart
+  still shows the piece, and in one scripted run her "Check out" was
+  disabled for the next piece; **not investigated yet**. (6) An editor
+  can tell whether an order number exists (refused, against not found).
+- **Open after package 4:** (1) two existing gallery tests failed once
+  in five full runs, while studio tests were changing published pieces
+  as the gallery was measured; the cause is inferred, not proven, and
+  nothing was changed for it. **Not resolved.** (2) The browser's
+  console shows a 409 on each move to the payment page; harmless, the
+  framework's way of leaving for another site. (3) After her payment
+  page lapses a buyer waits about ten minutes before checking out with
+  the same original (`D-183`), and a buyer who changes her cart after
+  starting to pay waits for her own unpaid order to lapse; a "cancel my
+  unpaid order" action would remove both waits and is not built.
+  (4) In production the shop cannot be turned on until the Stripe
+  implementation exists (package 8).
+- **Not verified:** any database but MariaDB 11.8; Stripe's shortest
+  page life (30 minutes) and how long its idempotency keys last (about a
+  day), both to be read from its documentation in package 8.
+
 ## Phase 4 progress
 
 On branch `phase-4-public-site`, made from the Phase 3 branch

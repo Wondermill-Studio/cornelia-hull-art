@@ -29,8 +29,8 @@ class SeedersTest extends TestCase
         );
 
         $pages = Page::query()->orderBy('id')->get();
-        $this->assertSame(['about', 'contact'], $pages->pluck('slug')->all());
-        $this->assertSame(['About', 'Contact'], $pages->pluck('title')->all());
+        $this->assertSame(['about', 'contact', 'commissions'], $pages->pluck('slug')->all());
+        $this->assertSame(['About', 'Contact', 'Commissions'], $pages->pluck('title')->all());
         $this->assertTrue($pages->every(fn (Page $p) => $p->is_system));
     }
 
@@ -51,7 +51,7 @@ class SeedersTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame($before, [Category::query()->get()->toArray(), Subject::query()->get()->toArray(), Page::query()->get()->toArray()]);
-        $this->assertSame([3, 4, 2], [Category::count(), Subject::count(), Page::count()]);
+        $this->assertSame([3, 4, 3], [Category::count(), Subject::count(), Page::count()]);
     }
 
     public function test_running_it_again_does_not_overwrite_her_work(): void

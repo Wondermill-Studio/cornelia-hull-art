@@ -187,7 +187,7 @@ final class ReceivePhoto
                 // Her saves of the piece take the same lock: photographs are
                 // added one at a time, at the end.
                 $locked = $owner->newQuery()->whereKey($owner->getKey())->lockForUpdate()->firstOrFail();
-                $column = $owner->photoOwnerKind() === 'artwork' ? 'artwork_id' : 'page_id';
+                $column = Photograph::ownerColumn($owner);
                 $last = Photograph::query()->where($column, $owner->getKey())->max('position');
 
                 $photo = new Photograph;
@@ -228,7 +228,11 @@ final class ReceivePhoto
      */
     private function duplicatesOf(Photograph $photo): Collection
     {
-        $column = $photo->artwork_id !== null ? 'artwork_id' : 'page_id';
+        $column = match (true) {
+            $photo->artwork_id !== null => 'artwork_id',
+            $photo->page_id !== null => 'page_id',
+            default => 'series_id',
+        };
 
         return Photograph::withTrashed()
             ->where($column, $photo->getAttribute($column))

@@ -39,6 +39,43 @@ final class OrderMail
     }
 
     /**
+     * The buyer's note on something made to order, as one line, or null
+     * when she wrote none. Her words are escaped like every other value
+     * from outside; line ends become spaces.
+     */
+    public static function note(OrderItem $item, string $words): ?HtmlString
+    {
+        $note = trim((string) preg_replace('/\s+/u', ' ', (string) $item->customer_note));
+
+        return $note === '' ? null : MailText::line($words, ['note' => $note]);
+    }
+
+    /** Whether anything in the order is made for the buyer before it is sent. */
+    public static function hasSomethingToMake(Order $order): bool
+    {
+        return $order->items->contains(fn (OrderItem $item): bool => $item->isMadeToOrder() && ! $item->isDeclined());
+    }
+
+    /**
+     * How long the making takes, for each made-to-order line that says:
+     * "“Felted animals”: About three weeks."
+     *
+     * @return list<HtmlString>
+     */
+    public static function leadTimes(Order $order): array
+    {
+        $lines = [];
+
+        foreach ($order->items as $item) {
+            if ($item->isMadeToOrder() && ! $item->isDeclined() && ($words = $item->leadTime()) !== null) {
+                $lines[$item->title.'|'.$words] = MailText::line('“:title”: :words', ['title' => $item->title, 'words' => $words]);
+            }
+        }
+
+        return array_values($lines);
+    }
+
+    /**
      * Where the order is sent, one part to a line: as the buyer typed it
      * at the payment page.
      *

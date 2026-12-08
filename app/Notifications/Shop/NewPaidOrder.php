@@ -50,10 +50,16 @@ final class NewPaidOrder extends Notification implements ShouldQueue
 
         foreach ($order->items as $item) {
             $mail->line(OrderMail::item($item));
+
+            if (($note = OrderMail::note($item, 'The buyer’s note: :note')) !== null) {
+                $mail->line($note);
+            }
         }
 
         return $mail
-            ->line(MailText::line('It is waiting to be sent. The address to send it to is on the order in the studio.'))
+            ->line(MailText::line(OrderMail::hasSomethingToMake($order)
+                ? 'Something in it is to be made, then sent. The address to send it to is on the order in the studio.'
+                : 'It is waiting to be sent. The address to send it to is on the order in the studio.'))
             ->action(__('Open the order in the studio'), OrderMail::studioUrl($order))
             ->line(MailText::line('The buyer has been sent a confirmation. When you have sent the order, mark it as sent in the studio, and the buyer is told.'))
             ->salutation(MailText::signOff());

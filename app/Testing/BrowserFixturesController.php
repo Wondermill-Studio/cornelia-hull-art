@@ -3,16 +3,19 @@
 namespace App\Testing;
 
 use App\Demo\SampleArtwork;
+use App\Demo\SampleSeries;
 use App\Enums\ActivityAction;
 use App\Enums\Availability;
 use App\Enums\ListingStatus;
 use App\Enums\PageStatus;
+use App\Enums\SeriesOrderMode;
 use App\Enums\SettingKey;
 use App\Enums\UserRole;
 use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Photograph;
+use App\Models\Series;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Photos\PhotoPublisher;
@@ -66,6 +69,8 @@ final class BrowserFixturesController
             Route::put('shop', [self::class, 'setShop']);
             Route::post('shop/pieces', [self::class, 'createShopPiece']);
             Route::patch('shop/pieces/{id}', [self::class, 'changeShopPiece'])->whereNumber('id');
+            Route::post('shop/series', [self::class, 'createShopSeries']);
+            Route::patch('shop/series/{id}', [self::class, 'changeShopSeries'])->whereNumber('id');
             Route::post('contact', [self::class, 'openContact']);
             Route::post('activity', [self::class, 'addActivity']);
             Route::post('people', [self::class, 'createPerson']);
@@ -302,6 +307,53 @@ final class BrowserFixturesController
         }
 
         return $this->showArtwork($id);
+    }
+
+    /**
+     * A made-to-order series on the site, with real photographs. Styles:
+     * [label, what it adds in cents]; photos: [label, the styles it
+     * shows]. `direct` false makes one that is asked for first. Not one
+     * of `demo:series`' samples: each test of the shop makes its own.
+     */
+    public function createShopSeries(Request $request): JsonResponse
+    {
+        $series = app(SampleSeries::class)->extra('e2e-shop:'.Str::uuid(), [
+            'title' => $request->string('title', 'Shop test series')->toString(),
+            'summary' => 'A series made for a browser test.',
+            'description' => '<p>Made for a browser test.</p>',
+            'mode' => $request->boolean('direct', true) ? SeriesOrderMode::Direct : SeriesOrderMode::ApprovedFirst,
+            'price' => max(1, $request->integer('price', 8500)),
+            'lead_time' => $request->string('lead_time', 'About three weeks')->toString(),
+            'notes' => $request->boolean('notes', true),
+            'styles' => collect($request->array('styles'))
+                ->map(fn ($style) => [(string) ($style['label'] ?? 'Style'), (int) ($style['adds'] ?? 0)])->values()->all(),
+            'photos' => collect($request->array('photos'))
+                ->map(fn ($photo, $at) => [(string) ($photo['label'] ?? 'View'), $at % 2 === 0 ? 900 : 1200, $at % 2 === 0 ? 1200 : 800, array_values(array_map(strval(...), (array) ($photo['shows'] ?? [])))])
+                ->values()->all() ?: [['Front', 900, 1200, []]],
+        ]);
+
+        return $this->showSeries($series->id, 201);
+    }
+
+    /** Changes the price of a series, as the studio would between two views of a cart. */
+    public function changeShopSeries(Request $request, int $id): JsonResponse
+    {
+        DB::table('series')->where('id', $id)->update(['base_price_cents' => max(1, $request->integer('price'))]);
+
+        return $this->showSeries($id);
+    }
+
+    private function showSeries(int $id, int $status = 200): JsonResponse
+    {
+        $series = Series::query()->findOrFail($id);
+
+        return new JsonResponse([
+            'id' => $series->id,
+            'title' => $series->title,
+            'slug' => $series->slug,
+            'price_cents' => $series->base_price_cents,
+            'styles' => $series->styles()->get()->map(fn ($style) => ['label' => $style->label, 'adds_cents' => $style->price_adjustment_cents])->all(),
+        ], $status);
     }
 
     /**

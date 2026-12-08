@@ -8,9 +8,11 @@ use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Photograph;
+use App\Models\Series;
 use App\Models\Subject;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +35,9 @@ use Illuminate\Support\Facades\DB;
  * every address, so nothing it would refuse is ever shown even if the two
  * disagreed; tests/Feature/Site/PublicPhotoRuleTest.php checks that they
  * agree for every state of a photograph.
+ *
+ * A made-to-order series is public by the same rule (seriesQuery()), and
+ * of its styles only those that are offered are read.
  *
  * Only published fields are read. Staged edits of a piece that is on the
  * site do not exist on the server, except staged photographs, which are
@@ -302,6 +307,92 @@ final class PublicCatalog
     public function pages(): Collection
     {
         return Page::query()->published()->whereNotNull('slug')->orderByDesc('is_system')->orderBy('id')->get(['id', 'slug', 'title', 'is_system']);
+    }
+
+    // Made to order ---------------------------------------------------------
+
+    /**
+     * Public made-to-order series: on the site, not in the trash, and with
+     * at least one photograph that can be shown, exactly as a piece is
+     * public (pieces()). A series on the site without one is treated as
+     * not public at all.
+     *
+     * @return Builder<Series>
+     */
+    public function seriesQuery(): Builder
+    {
+        return Series::query()
+            ->published()
+            ->whereHas('photographs', fn (Builder $photos) => self::publicPhotos($photos));
+    }
+
+    /**
+     * Whether any series is public: the site's navigation offers "Made to
+     * order" only then.
+     */
+    public function hasSeries(): bool
+    {
+        return $this->seriesQuery()->exists();
+    }
+
+    /**
+     * Every public series in the studio's order, with what its card needs.
+     *
+     * @return Collection<int, Series>
+     */
+    public function seriesList(): Collection
+    {
+        return self::linkPhotosToSeries($this->withSeriesData($this->seriesQuery())->inListOrder()->get());
+    }
+
+    /**
+     * One public series by its address, or null for any address that is
+     * not a public series.
+     */
+    public function series(string $slug): ?Series
+    {
+        return self::linkPhotosToSeries($this->withSeriesData($this->seriesQuery())->where('series.slug', $slug)->get())->first();
+    }
+
+    /** One public series by its number: for a cart, which keeps only references. */
+    public function seriesById(int $id): ?Series
+    {
+        return self::linkPhotosToSeries($this->withSeriesData($this->seriesQuery())->whereKey($id)->get())->first();
+    }
+
+    /**
+     * A series' public photographs in her order, and its styles that are
+     * offered, each with the numbers of the photographs that show it, in
+     * the style's own order.
+     *
+     * @param  Builder<Series>  $query
+     * @return Builder<Series>
+     */
+    private function withSeriesData(Builder $query): Builder
+    {
+        return $query->with([
+            'photographs' => function (HasMany $photos): void {
+                /** @var HasMany<Photograph, Series> $photos */
+                self::publicPhotos($photos->getQuery());
+            },
+            'styles' => fn (HasMany $styles) => $styles->where('is_active', true),
+            'styles.photographs' => fn (BelongsToMany $photos) => $photos->select('photographs.id'),
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, Series>  $series
+     * @return Collection<int, Series>
+     */
+    private static function linkPhotosToSeries(Collection $series): Collection
+    {
+        foreach ($series as $one) {
+            foreach ($one->photographs as $photo) {
+                $photo->setRelation('series', $one);
+            }
+        }
+
+        return $series;
     }
 
     /**

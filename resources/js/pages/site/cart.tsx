@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArtworkImage } from '@/components/site/artwork-image';
+import { NoteField, noteLength } from '@/components/site/note-field';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -65,7 +66,7 @@ export default function Cart({
     }, [notices]);
 
     const send = (
-        method: 'post' | 'patch' | 'delete',
+        method: 'post' | 'patch' | 'put' | 'delete',
         href: string,
         data: Record<string, unknown> = {},
     ) => {
@@ -153,7 +154,12 @@ export default function Cart({
                                 key={line.line}
                                 line={line}
                                 error={errors?.[`quantity.${line.line}`]}
+                                noteError={errors?.[`note.${line.line}`]}
                                 busy={busy}
+                                onNote={(note) =>
+                                    line.noteForm &&
+                                    send('put', line.noteForm.href, { note })
+                                }
                                 onUpdate={(quantity) =>
                                     line.updateHref &&
                                     send('patch', line.updateHref, { quantity })
@@ -242,14 +248,19 @@ Cart.layout = publicPage();
 function Line({
     line,
     error,
+    noteError,
     busy,
     onUpdate,
+    onNote,
     onRemove,
 }: {
     line: CartLine;
     error?: string;
+    /** Why the note she sent was not taken. */
+    noteError?: string;
     busy: boolean;
     onUpdate: (quantity: string) => void;
+    onNote: (note: string) => void;
     onRemove: () => void;
 }) {
     const id = useId();
@@ -261,6 +272,30 @@ function Line({
         setShown(line.quantity);
         setQuantity(String(line.quantity));
     }
+
+    // The note as she is writing it; the server's is what stands once
+    // it has taken one.
+    const [note, setNote] = useState(line.note ?? '');
+    const [storedNote, setStoredNote] = useState(line.note ?? '');
+    const [noteSaved, setNoteSaved] = useState(false);
+
+    if (storedNote !== (line.note ?? '')) {
+        setStoredNote(line.note ?? '');
+        setNote(line.note ?? '');
+        setNoteSaved(true);
+    }
+
+    const tooLong =
+        line.noteForm !== undefined && noteLength(note) > line.noteForm.max;
+
+    const saveNote = (event: FormEvent) => {
+        event.preventDefault();
+        setNoteSaved(false);
+
+        if (!tooLong) {
+            onNote(note);
+        }
+    };
 
     const update = (event: FormEvent) => {
         event.preventDefault();
@@ -316,10 +351,61 @@ function Line({
                     </p>
                 )}
 
-                {line.note && (
-                    <p className="text-small whitespace-pre-line text-muted-foreground">
-                        {line.note}
-                    </p>
+                {line.noteForm ? (
+                    <form
+                        noValidate
+                        onSubmit={saveNote}
+                        data-test="cart-note-form"
+                        className="flex flex-col items-start gap-2"
+                    >
+                        <div className="w-full">
+                            <NoteField
+                                id={`${id}-note`}
+                                prompt={line.noteForm.prompt}
+                                about={line.title}
+                                value={note}
+                                onChange={(value) => {
+                                    setNote(value);
+                                    setNoteSaved(false);
+                                }}
+                                max={line.noteForm.max}
+                                error={noteError}
+                                rows={2}
+                            />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <Button
+                                type="submit"
+                                variant="outline"
+                                size="lg"
+                                disabled={
+                                    busy ||
+                                    tooLong ||
+                                    note.trim() === storedNote.trim()
+                                }
+                                className="h-11"
+                            >
+                                Save note
+                                <span className="sr-only">
+                                    {' '}
+                                    for {line.title}
+                                </span>
+                            </Button>
+                            <p role="status" className="text-small">
+                                {noteSaved && !noteError
+                                    ? storedNote === ''
+                                        ? 'Your note was taken out.'
+                                        : 'Your note is saved.'
+                                    : ''}
+                            </p>
+                        </div>
+                    </form>
+                ) : (
+                    line.note && (
+                        <p className="text-small wrap-anywhere whitespace-pre-line text-muted-foreground">
+                            {line.note}
+                        </p>
+                    )
                 )}
 
                 {line.problem && (

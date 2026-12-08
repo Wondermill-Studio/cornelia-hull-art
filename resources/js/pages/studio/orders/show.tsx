@@ -199,12 +199,26 @@ export default function OrderShow({ order, limits }: Props) {
                 <ConfirmDialog
                     trigger={
                         <Button type="button" variant="outline" size="lg">
-                            This will not be sent…
+                            {line.toMake
+                                ? 'This will not be made…'
+                                : 'This will not be sent…'}
                         </Button>
                     }
-                    title={`Say that “${line.title}” will not be sent?`}
-                    description="Use this when you cannot send this item after all. The rest of the order is not affected. No money moves here: refund this item at the payment provider, and write to the buyer yourself. You can take this back until then."
-                    confirmLabel="It will not be sent"
+                    title={
+                        line.toMake
+                            ? `Say that “${line.title}” will not be made?`
+                            : `Say that “${line.title}” will not be sent?`
+                    }
+                    description={
+                        line.toMake
+                            ? 'Use this when you will not make this item, for example because of what the buyer asked for in their note. The rest of the order is not affected. No money moves here: refund this item at the payment provider, and write to the buyer yourself. You can take this back until then.'
+                            : 'Use this when you cannot send this item after all. The rest of the order is not affected. No money moves here: refund this item at the payment provider, and write to the buyer yourself. You can take this back until then.'
+                    }
+                    confirmLabel={
+                        line.toMake
+                            ? 'It will not be made'
+                            : 'It will not be sent'
+                    }
                     processing={busy}
                     onConfirm={() =>
                         act('post', decline.url([order.id, line.id]))
@@ -221,7 +235,9 @@ export default function OrderShow({ order, limits }: Props) {
                         act('post', undecline.url([order.id, line.id]))
                     }
                 >
-                    It will be sent after all
+                    {line.toMake
+                        ? 'It will be made after all'
+                        : 'It will be sent after all'}
                 </Button>
             )}
             {line.canPutBack && (
@@ -441,8 +457,16 @@ export default function OrderShow({ order, limits }: Props) {
                                             : line.total}
                                     </p>
                                     {line.note && (
-                                        <p className="text-base wrap-anywhere whitespace-pre-line">
+                                        <p
+                                            data-test="order-line-note"
+                                            className="text-base wrap-anywhere whitespace-pre-line"
+                                        >
                                             The buyer’s note: {line.note}
+                                        </p>
+                                    )}
+                                    {line.leadTime && (
+                                        <p className="text-base wrap-anywhere text-muted-foreground">
+                                            The buyer was told: {line.leadTime}
                                         </p>
                                     )}
                                     <p

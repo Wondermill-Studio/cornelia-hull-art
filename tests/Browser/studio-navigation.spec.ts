@@ -13,6 +13,7 @@ import { account, signedInAs, test } from './auth';
 const everything = [
     'Home',
     'Artwork',
+    'Made to order',
     'Pages',
     // Visitors' messages: owners and administrators only (D-150).
     'Messages',
@@ -32,6 +33,7 @@ const expected: Record<Role, string[]> = {
     editor: [
         'Home',
         'Artwork',
+        'Made to order',
         'Pages',
         'My account',
         'View the site',
@@ -203,7 +205,7 @@ test.describe('as administrator', () => {
         await expect(skip).toBeVisible();
 
         // Then the menu, in order, each with a visible focus ring.
-        for (const name of ['Home', 'Artwork', 'Pages']) {
+        for (const name of ['Home', 'Artwork', 'Made to order', 'Pages']) {
             await page.keyboard.press('Tab');
             const link = studioMenu(page).getByRole('link', { name });
             await expect(link).toBeFocused();

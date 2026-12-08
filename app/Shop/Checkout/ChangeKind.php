@@ -37,4 +37,19 @@ enum ChangeKind: string
      * (`shop.holds.cooldown_minutes`), so that it can be bought by others.
      */
     case HeldRecently = 'held_recently';
+
+    // Made to order (work package 6). Nothing is held for such a line;
+    // these say what changed about its series since the cart was filled.
+
+    /** The series is no longer bought directly: Cornelia now agrees each piece before it is paid for. */
+    case NeedsApproval = 'needs_approval';
+
+    /** The style chosen is no longer offered, or the series now has styles and none was chosen. */
+    case StyleUnavailable = 'style_unavailable';
+
+    /** The buyer's note does not pass the check it passed, or never took, before (D-174). */
+    case NoteRefused = 'note_refused';
+
+    /** The series no longer takes a note, and the line has one. */
+    case NoteNotOffered = 'note_not_offered';
 }

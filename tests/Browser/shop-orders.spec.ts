@@ -380,7 +380,20 @@ test.describe('as the artist', () => {
                 }),
             ).toBeVisible();
 
-            expect(buyer.problems).toEqual([]);
+            // Her order's page asks about its payment by itself while it
+            // waits, and this test leaves that page with a whole page
+            // load (open() above) at no particular moment. A question in
+            // flight just then is cancelled by the browser: the page
+            // being left, not a fault (seen once in the full suite, work
+            // package 6). Only that one request, only when cancelled.
+            expect(
+                buyer.problems.filter(
+                    (problem) =>
+                        !/^request failed: \S+\/order\/[A-Za-z0-9]{64}\/check \(net::ERR_ABORTED\)$/.test(
+                            problem,
+                        ),
+                ),
+            ).toEqual([]);
         } finally {
             await buyer.context.close();
         }

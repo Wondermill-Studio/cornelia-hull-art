@@ -5,6 +5,7 @@ namespace App\Photos\Upload;
 use App\Models\Artwork;
 use App\Models\Contracts\HasPhotographs;
 use App\Models\Page;
+use App\Models\Series;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -93,7 +94,7 @@ final class UploadTickets
         if (! is_array($claims)
             || ($claims['p'] ?? null) !== self::PURPOSE
             || ! is_int($claims['u'] ?? null)
-            || ! in_array($claims['k'] ?? null, ['artwork', 'page'], true)
+            || ! in_array($claims['k'] ?? null, ['artwork', 'page', 'series'], true)
             || ! is_int($claims['o'] ?? null)
             || ! is_string($claims['id'] ?? null) || ! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $claims['id'])
             || ! is_int($claims['x'] ?? null)
@@ -111,9 +112,11 @@ final class UploadTickets
             throw new TicketRefused('not_allowed');
         }
 
-        $owner = $claims['k'] === 'artwork'
-            ? Artwork::withTrashed()->find($claims['o'])
-            : Page::withTrashed()->find($claims['o']);
+        $owner = match ($claims['k']) {
+            'artwork' => Artwork::withTrashed()->find($claims['o']),
+            'series' => Series::withTrashed()->find($claims['o']),
+            default => Page::withTrashed()->find($claims['o']),
+        };
 
         if (! $owner instanceof HasPhotographs) {
             throw new TicketRefused('ticket');

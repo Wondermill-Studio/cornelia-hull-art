@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Shop;
 
+use App\Enums\OrderItemKind;
 use App\Http\Controllers\Controller;
 use App\Models\PrintOption;
 use App\Shop\Cart\Cart;
 use App\Shop\Cart\CartLine;
 use App\Shop\Cart\CartReader;
 use App\Shop\Cart\CartWords;
+use App\Shop\MadeToOrder\CustomerNotes;
+use App\Shop\MadeToOrder\SeriesOffer;
 use App\Shop\Money;
 use App\Shop\PolicyPages;
 use App\Shop\PrintStock;
@@ -33,7 +36,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * A visitor never names a record by its number, and never names a price.
  * She says which piece by its public address and which print by the size
- * written on the piece's page; a line of her cart by the made-up name the
+ * written on the piece's page; a made-to-order series by its public
+ * address and a style by the name its page's address gives it; a line of her cart by the made-up name the
  * cart page gave it. Everything is looked up again through the
  * publication boundary, so nothing can be put in a cart that the site
  * does not offer at that moment.
@@ -67,6 +71,11 @@ final class CartController extends Controller
         // away: said once, here, where her things still are.
         if ($cart->lapsed() && ! in_array(CartWords::NOT_COMPLETED, $notices, true)) {
             array_unshift($notices, CartWords::NOT_COMPLETED);
+        }
+
+        // The order she paid for needs a person to look at it: said once.
+        if ($cart->lookedInto()) {
+            array_unshift($notices, CartWords::BEING_LOOKED_INTO);
         }
 
         return $page->render('site/cart', 'Your cart', null, [
@@ -113,9 +122,13 @@ final class CartController extends Controller
      * "Add to cart" on a piece's page: the original, or one of its print
      * sizes with how many.
      */
-    public function add(Request $request, Cart $cart, PublicCatalog $catalog): RedirectResponse
+    public function add(Request $request, Cart $cart, PublicCatalog $catalog, PublicPresenter $presenter): RedirectResponse
     {
         $this->shopMustBeOn();
+
+        if ($request->has('series')) {
+            return $this->addFromSeries($request, $cart, $catalog, $presenter);
+        }
 
         $slug = $request->input('piece');
         $piece = is_string($slug) && strlen($slug) <= 255 && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) === 1 ? $catalog->piece($slug) : null;
@@ -180,17 +193,132 @@ final class CartController extends Controller
         return redirect($back)->with(self::ADDED, ($quantity === 1 ? 'The '.trim($size->label).' print' : $quantity.' of the '.trim($size->label).' print').' of “'.$piece->title.'” '.($quantity === 1 ? 'is' : 'are').' in your cart.');
     }
 
+    /**
+     * "Add to cart" on a made-to-order series' page: one or more of a
+     * piece in a style, with the buyer's note if she wrote one. The
+     * series is named by its public address and the style by the name
+     * the page's address gives it; the price is never sent.
+     *
+     * The note passes the same check here, when it is changed in the
+     * cart, and when checkout starts (App\Shop\MadeToOrder\CustomerNotes).
+     * A refused note is answered with what she typed still in its box
+     * (the page keeps it) and nothing is added.
+     */
+    private function addFromSeries(Request $request, Cart $cart, PublicCatalog $catalog, PublicPresenter $presenter): RedirectResponse
+    {
+        $slug = $request->input('series');
+        $series = is_string($slug) && strlen($slug) <= 255 && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) === 1 ? $catalog->series($slug) : null;
+
+        if ($series === null) {
+            throw new NotFoundHttpException;
+        }
+
+        $key = $request->input('style');
+        $style = $presenter->styleByKey($series, $key);
+        $back = self::whereSheWas($request, PublicPresenter::seriesHref((string) $series->slug));
+        $refuse = fn (string $field, string $why): ValidationException => ValidationException::withMessages([$field => $why])->redirectTo($back);
+
+        if ($series->styles->isNotEmpty() && $style === null) {
+            throw $refuse('style', CartWords::CHOOSE_A_STYLE);
+        }
+
+        $offer = SeriesOffer::of($series, $style?->id);
+
+        if (! $offer instanceof SeriesOffer) {
+            throw $refuse('cart', 'This cannot be added to a cart at the moment.');
+        }
+
+        $quantity = $request->input('quantity', 1);
+        $most = SeriesOffer::maxQuantity();
+
+        if (filter_var($quantity, FILTER_VALIDATE_INT) === false || (int) $quantity < 1 || (int) $quantity > $most) {
+            throw $refuse('quantity', 'Choose how many, from 1 to '.$most.'.');
+        }
+
+        $note = self::noteFrom($request, 'note', $back);
+
+        if ($note !== null && ! $series->accepts_notes) {
+            throw $refuse('note', CustomerNotes::NOT_OFFERED);
+        }
+
+        if (! $cart->add(CartLine::madeToOrder($series->id, $style?->id, note: $note, quantity: (int) $quantity))) {
+            throw $refuse('cart', CartWords::CART_FULL);
+        }
+
+        $what = '“'.$series->title.'”'.($style !== null ? ' ('.trim($style->label).')' : '');
+
+        return redirect($back)->with(self::ADDED, ((int) $quantity === 1 ? $what.' is' : $quantity.' of '.$what.' are').' in your cart.');
+    }
+
+    /**
+     * The note of a made-to-order line, changed or taken out on the cart
+     * page. The same check as when it was first written; a refused note
+     * leaves the line as it was.
+     */
+    public function note(Request $request, string $line, Cart $cart, PublicCatalog $catalog): RedirectResponse
+    {
+        $this->shopMustBeOn();
+
+        $stored = $cart->line($line);
+
+        if ($stored === null || $stored->kind !== OrderItemKind::MadeToOrder) {
+            return self::backToCart([CartWords::CART_CHANGED]);
+        }
+
+        $back = self::whereSheWas($request, route('cart', absolute: false));
+        $note = self::noteFrom($request, 'note.'.$line, $back);
+
+        // Writing a note needs a series that takes one; taking it out never does.
+        if ($note !== null && $catalog->seriesById((int) $stored->seriesId)?->accepts_notes !== true) {
+            throw ValidationException::withMessages(['note.'.$line => CustomerNotes::NOT_OFFERED])->redirectTo($back);
+        }
+
+        $cart->setNote($line, $note);
+
+        return self::backToCart();
+    }
+
+    /**
+     * The note a visitor sent, tidied, once it has passed its check
+     * (length, and the refused patterns). Refused with a sentence that
+     * never says which word, and nothing of it is logged.
+     *
+     * @param  string  $field  The name the refusal is filed under for the page.
+     */
+    private static function noteFrom(Request $request, string $field, string $back): ?string
+    {
+        $sent = $request->input('note');
+
+        if ($sent !== null && ! is_string($sent)) {
+            throw ValidationException::withMessages([$field => CustomerNotes::REFUSED])->redirectTo($back);
+        }
+
+        // Far beyond the limit is not read at all.
+        $tooLongToRead = $sent !== null && strlen($sent) > 8 * CustomerNotes::MAX;
+        $note = $tooLongToRead ? null : CustomerNotes::tidy($sent);
+        $problem = $tooLongToRead ? CustomerNotes::tooLong() : CustomerNotes::problem($note);
+
+        if ($problem !== null) {
+            throw ValidationException::withMessages([$field => $problem])->redirectTo($back);
+        }
+
+        return $note;
+    }
+
     /** How many of a line, from the cart page. */
     public function update(Request $request, string $line, Cart $cart): RedirectResponse
     {
         $this->shopMustBeOn();
 
-        $most = Cart::maxQuantity();
         $quantity = $request->input('quantity');
+        $stored = $cart->line($line);
 
-        if ($cart->line($line) === null) {
+        if ($stored === null) {
             return self::backToCart([CartWords::CART_CHANGED]);
         }
+
+        // Each made-to-order piece is made by hand: fewer on a line.
+        $most = $stored->kind === OrderItemKind::MadeToOrder ? SeriesOffer::maxQuantity() : Cart::maxQuantity();
 
         if (filter_var($quantity, FILTER_VALIDATE_INT) === false || (int) $quantity < 1 || (int) $quantity > $most) {
             throw ValidationException::withMessages(['quantity.'.$line => 'Choose how many, from 1 to '.$most.'.'])->redirectTo(self::whereSheWas($request, route('cart', absolute: false)));

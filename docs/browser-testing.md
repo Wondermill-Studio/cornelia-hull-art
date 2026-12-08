@@ -257,6 +257,20 @@ rule below exists because breaking it caused a real failure.
   `make e2e ARGS="--project=shop-desktop --no-deps tests/Browser/shop-buy.spec.ts"`
   (each file turns the shop on again itself). What the site is like with
   the shop off is `public-shop-off.spec.ts`, in the public projects.
+- **Made to order.** A series on the site adds "Made to order" to every
+  page's menu, which the tests of the other projects do not expect. So
+  every test that needs a series is a shop test
+  (`shop-made-to-order.spec.ts`, and parts of `shop-a11y.spec.ts` and
+  `shop-motion.spec.ts`), and makes its own with `makeSeries()` or
+  `animals()` in `shop-support.ts` (`POST /e2e/fixtures/shop/series`:
+  generated photographs, styles, and which photographs show which
+  style). Made to order with the shop off is looked at in
+  `shop.teardown.ts`, after the shop is closed, for the same reason. The
+  studio's series editor is driven in `shop-made-to-order.spec.ts` too,
+  since putting its series on the site changes the menu. A refused note
+  is tried with `xxx`, an entry of `config/shop.php`'s `notes.refused`.
+  The spec writes full-page pictures of its screens at each width to
+  `storage/app/browser/screenshots/made-to-order/` (not in git).
 - **A visitor in a signed-in test.** A context made with
   `browser.newContext()` in a test that starts signed in inherits that
   session. For a visitor pass

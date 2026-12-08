@@ -196,7 +196,12 @@ export type OrderLine = {
     quantity: number;
     unitPrice: string;
     total: string;
+    /** The buyer's note on something made to order: plain text. */
     note: string | null;
+    /** Made for the buyer first, then sent. */
+    toMake: boolean;
+    /** How long making it takes, in her words as they stood at the order. */
+    leadTime: string | null;
     state: { key: 'declined' | 'sent' | 'to_send' | 'not_yet'; label: string };
     /** Whole, never cropped. */
     image: { url: string; width: number; height: number } | null;

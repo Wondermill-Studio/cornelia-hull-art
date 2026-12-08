@@ -183,17 +183,18 @@ everything.
 
 ### Where things are
 
-| Address                    | What                                                   |
-| -------------------------- | ------------------------------------------------------ |
-| `/login`                   | Sign in                                                |
-| `/studio`                  | Studio home                                            |
-| `/studio/pages`            | Pages: edit About and Contact, add, publish, trash     |
-| `/studio/site-settings`    | The look of the site, home page words, subjects        |
-| `/studio/people`           | Invite, roles, turn accounts off, reset a second step  |
-| `/studio/activity`         | Who changed what                                       |
-| `/studio/account/profile`  | My account: name, email address, password, second step |
-| `/studio/reference`        | The studio's form parts, for reference                 |
-| `/styleguide/home?theme=…` | A sample home page in each look (not in production)    |
+| Address                    | What                                                     |
+| -------------------------- | -------------------------------------------------------- |
+| `/login`                   | Sign in                                                  |
+| `/studio`                  | Studio home                                              |
+| `/studio/made-to-order`    | Made-to-order series: styles, photos, how each is bought |
+| `/studio/pages`            | Pages: edit About and Contact, add, publish, trash       |
+| `/studio/site-settings`    | The look of the site, home page words, subjects          |
+| `/studio/people`           | Invite, roles, turn accounts off, reset a second step    |
+| `/studio/activity`         | Who changed what                                         |
+| `/studio/account/profile`  | My account: name, email address, password, second step   |
+| `/studio/reference`        | The studio's form parts, for reference                   |
+| `/styleguide/home?theme=…` | A sample home page in each look (not in production)      |
 
 All under <http://corneliahull.localhost:8000>.
 
@@ -211,6 +212,30 @@ php artisan demo:artwork --remove   # moves them to the trash again
 It is not part of `make seed`, refuses to run in production and touches
 only the pieces it made. Prices show on the public site exactly when the
 shop is turned on in Site settings (`D-131`); it is off by default.
+
+### Sample made-to-order series
+
+The archive holds no made-to-order series, so `make demo-catalog` makes
+none. To see the made-to-order pages with something in them:
+
+```sh
+make demo-series                    # three sample series, painted in code
+make demo-series ARGS="--remove"    # moves them to the trash again
+```
+
+It makes "Sample felted farm animals" (bought directly, three styles, one
+of which costs more, takes a note), "Sample pet portrait stones" (asked
+for first) and "Sample painted ornaments" (no styles, no note). It is a
+separate command on purpose: it adds to what is there, touches only the
+series it made (marked `demo:series:` in `series.source_ref`), never
+changes one that already exists, and refuses to run in production. The
+pages are at `/made-to-order`; prices and "Add to cart" show while the
+shop is turned on in Site settings. In the studio they are under "Made to
+order".
+
+Words a buyer's note may not contain are listed in `config/shop.php`
+(`shop.notes.refused`); `SHOP_NOTES_ALSO_REFUSED` adds more, separated
+by commas, without a change of code. They match whole words only.
 
 ### Contact form and search engines
 

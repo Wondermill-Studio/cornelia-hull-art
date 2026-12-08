@@ -20,6 +20,8 @@ use App\Payments\Exceptions\CheckoutRefused;
 use App\Payments\Exceptions\GatewayNotAvailable;
 use App\Payments\Exceptions\OutcomeUnknown;
 use App\Payments\Gateways;
+use App\Shop\MadeToOrder\CustomerNotes;
+use App\Shop\MadeToOrder\SeriesOffer;
 use App\Shop\Money;
 use App\Shop\OrderTotals;
 use App\Shop\PieceAvailability;
@@ -47,7 +49,10 @@ use LogicException;
  * 2. **One short transaction** (write()): the pieces and print sizes are
  *    locked, in the order of their numbers; everything is read again, and
  *    each original must be on the site, for sale at a price, and held by
- *    nobody, each print size on the site, on offer and with enough free.
+ *    nobody, each print size on the site, on offer and with enough free,
+ *    each piece from a made-to-order series still bought directly in that
+ *    style at that price, with a note that passes its check (it is made
+ *    to order: nothing is held for it).
  *    If anything is not as the visitor was shown, nothing is written and
  *    she is told what changed. Otherwise the order, its lines (its own
  *    copy of every title and price), its holds and a checkout ("starting",
@@ -102,6 +107,7 @@ final class StartCheckout
         private readonly Gateways $gateways,
         private readonly SiteSettings $settings,
         private readonly ApplyPayment $payments,
+        private readonly PublicCatalog $catalog,
     ) {}
 
     public function start(CheckoutSubmission $submission): CheckoutStart
@@ -390,7 +396,7 @@ final class StartCheckout
             $read = match ($line->kind) {
                 OrderItemKind::Original => $this->readOriginal($number, $line, $pieces, $source),
                 OrderItemKind::Print => $this->readPrint($number, $line, $pieces, $sizes),
-                OrderItemKind::MadeToOrder => $this->readMadeToOrder($line),
+                OrderItemKind::MadeToOrder => $line->fromSeries ? $this->readFromSeries($number, $line) : $this->readMadeToOrder($line),
             };
 
             if ($read instanceof LineChange) {
@@ -611,6 +617,57 @@ final class StartCheckout
     }
 
     /**
+     * A piece from a series that is bought directly. Nothing is held for
+     * it: it is made to order, so there is no stock and no single piece to
+     * keep for the buyer, and no reservation is written. The series and
+     * the style are read again, through the publication boundary, with
+     * plain reads (there is nothing to lock: see SeriesOffer), and the
+     * note is checked once more before anything is written or held.
+     *
+     * @return LineChange|array<string, mixed>
+     */
+    private function readFromSeries(int $number, LineRequest $line): LineChange|array
+    {
+        $change = fn (ChangeKind $kind, ?int $now = null): LineChange => new LineChange(
+            $kind, $number, wasCents: $now !== null ? $line->shownPriceCents : null, nowCents: $now, seriesId: $line->seriesId,
+        );
+
+        $offer = SeriesOffer::read($this->catalog, (int) $line->seriesId, $line->seriesStyleId);
+
+        if ($offer instanceof ChangeKind) {
+            return $change($offer);
+        }
+
+        if ($line->quantity > SeriesOffer::maxQuantity()) {
+            return $change(ChangeKind::Unavailable);
+        }
+
+        $note = CustomerNotes::tidy($line->customerNote);
+
+        if (($refused = $offer->noteProblem($note)) !== null) {
+            return $change($refused);
+        }
+
+        if ($line->shownPriceCents !== null && $line->shownPriceCents !== $offer->unitCents) {
+            return $change(ChangeKind::PriceChanged, $offer->unitCents);
+        }
+
+        return [
+            'kind' => OrderItemKind::MadeToOrder,
+            'series_id' => $offer->series->id,
+            'series_style_id' => $offer->style?->id,
+            'title' => $offer->title(),
+            'description' => $offer->description(),
+            'options' => $offer->options(),
+            'quantity' => $line->quantity,
+            'unit_price_cents' => $offer->unitCents,
+            'customer_note' => $note,
+        ];
+    }
+
+    /**
+     * Something made to order on terms settled beforehand (a quote).
+     *
      * @return array<string, mixed>
      */
     private function readMadeToOrder(LineRequest $line): array

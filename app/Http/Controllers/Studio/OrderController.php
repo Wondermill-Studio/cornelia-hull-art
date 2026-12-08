@@ -382,8 +382,8 @@ class OrderController extends Controller
         }
 
         return self::answer($order, $decline
-            ? 'Marked as “will not be sent”. No money has moved: refund it at the payment provider, and this page will show the refund when the provider confirms it. The buyer has not been told; write to them yourself.'
-            : 'That item is waiting to be sent again.');
+            ? 'Marked as “'.($item->isMadeToOrder() ? 'will not be made' : 'will not be sent').'”. No money has moved: refund it at the payment provider, and this page will show the refund when the provider confirms it. The buyer has not been told; write to them yourself.'
+            : ($item->isMadeToOrder() ? 'That item is waiting to be made and sent again.' : 'That item is waiting to be sent again.'));
     }
 
     /** "Put this back on sale": a sold original, or the copies of a print. */

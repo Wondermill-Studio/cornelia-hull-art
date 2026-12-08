@@ -5,6 +5,7 @@ namespace Tests\Feature\Shop;
 use App\Models\Artwork;
 use App\Models\Order;
 use App\Models\PrintOption;
+use App\Models\Series;
 use App\Models\User;
 use App\Payments\CustomerFacts;
 use App\Payments\Fake\FakeGatewayControl as Control;
@@ -13,6 +14,7 @@ use App\Shop\Checkout\LineRequest;
 use App\Shop\Checkout\StartCheckout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\Shop\MakesSeries;
 use Tests\Support\Shop\RunsTheShop;
 use Tests\Support\Shop\UsesTheCart;
 use Tests\Support\Site\MakesPublicPieces;
@@ -28,6 +30,7 @@ use Tests\TestCase;
 class ShopBoundaryTest extends TestCase
 {
     use MakesPublicPieces;
+    use MakesSeries;
     use RefreshDatabase;
     use RunsTheShop;
     use UsesTheCart;
@@ -40,6 +43,13 @@ class ShopBoundaryTest extends TestCase
     private Order $someoneElses;
 
     private Order $own;
+
+    private Series $series;
+
+    private Series $draftSeries;
+
+    /** @var list<array<string, mixed>> */
+    private array $afterTheOrder = [];
 
     protected function setUp(): void
     {
@@ -72,11 +82,19 @@ class ShopBoundaryTest extends TestCase
         DB::table('orders')->where('id', $this->someoneElses->id)->update(['studio_note' => 'STUDIONOTEMARKER', 'attention_note' => 'ATTENTIONNOTEMARKER']);
         $this->someoneElses->refresh();
 
+        $this->plantSeries();
+
         // This visitor's own cart and her own order, waiting for payment.
         $this->addOriginal($this->piece);
         $this->addPrint($this->piece, 'A4', 2);
         $this->addOriginal($shown);
         session(['shop.cart.lines' => [...session('shop.cart.lines'), ['ref' => 'draftdraft12', 'kind' => 'original', 'quantity' => 1, 'artwork' => $draft->id]]]);
+        // After her order is started: a piece from the series with her own
+        // note, and one from a series that is not on the site.
+        $this->afterTheOrder = [
+            ['ref' => 'madetoorder1', 'kind' => 'made_to_order', 'quantity' => 2, 'series' => $this->series->id, 'style' => $this->series->styles()->firstOrFail()->id, 'note' => 'Her own note'],
+            ['ref' => 'draftseries1', 'kind' => 'made_to_order', 'quantity' => 1, 'series' => $this->draftSeries->id, 'style' => null, 'note' => 'To a draft'],
+        ];
         $this->checkOutOwn();
         DB::table('artworks')->where('id', $shown->id)->update(['sales_method' => 'display_only']);
 
@@ -113,6 +131,52 @@ class ShopBoundaryTest extends TestCase
         ];
     }
 
+    /**
+     * Made to order: a series on the site that is bought directly, with
+     * what is private about it; a series that is not on the site; and
+     * somebody else's paid order of a piece, with her note.
+     */
+    private function plantSeries(): void
+    {
+        $this->series = $this->publicSeries(['title' => 'Public Felted Animals', 'base_price_cents' => 8500, 'sort_order' => 8888442], photos: 0, publish: false);
+        DB::table('series')->where('id', $this->series->id)->update(['source_ref' => 'SERIESSOURCEREFMARKER', 'lock_version' => 876543]);
+        $photo = $this->seriesPhoto($this->series, 'Pig', ['original_name' => 'SERIESORIGINALNAMEMARKER.jpg']);
+        $this->seriesPhoto($this->series, 'SERIESSTAGEDLABELMARKER', ['state' => 'staged']);
+        $style = $this->styleOf($this->series, 'Pig', photos: [$photo]);
+        $this->styleOf($this->series, 'INACTIVESTYLEMARKER', addsCents: 1357900, active: false);
+        DB::table('series_options')->insert(['series_id' => $this->series->id, 'group_label' => 'OPTIONGROUPMARKER', 'label' => 'OPTIONLABELMARKER', 'price_adjustment_cents' => 2468000, 'is_active' => true, 'sort_order' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $this->series->publish();
+
+        $this->draftSeries = $this->publicSeries(['title' => 'DRAFTSERIESMARKER', 'base_price_cents' => 6543200], publish: false);
+
+        $made = $this->orderAtThePaymentPage(LineRequest::fromSeries($this->series->id, $style->id, 1, 8500, 'SOMEONEELSESNOTEMARKER'));
+        $this->deliver(Control::pay($this->referenceOf($made), new CustomerFacts(
+            email: 'made-buyer-marker@example.test', name: 'Madebuyermarker Person', shippingName: 'Madebuyermarker Person',
+            line1: 'MADESHIPMARKER Street', city: 'Markerville', state: 'OR', postalCode: '00003', country: 'US',
+        )))->assertOk();
+
+        $this->markers += [
+            'series source ref' => 'SERIESSOURCEREFMARKER',
+            'series lock version' => '876543',
+            'series order' => '8888442',
+            'series photo name' => 'SERIESORIGINALNAMEMARKER',
+            'staged series photo' => 'SERIESSTAGEDLABELMARKER',
+            'style not offered' => 'INACTIVESTYLEMARKER',
+            'price of a style not offered' => '13,579',
+            'series option group' => 'OPTIONGROUPMARKER',
+            'series option' => 'OPTIONLABELMARKER',
+            'series option price' => '24,680',
+            'draft series' => 'DRAFTSERIESMARKER',
+            'draft series price' => '65,432',
+            'someone else\'s note' => 'SOMEONEELSESNOTEMARKER',
+            'someone else\'s made-to-order order' => $made->number,
+            'the other buyer' => 'Madebuyermarker',
+            'the other buyer\'s address' => 'MADESHIPMARKER',
+            'order mode' => 'approved_first',
+            'order mode label' => 'Bought directly',
+        ];
+    }
+
     /** Her own order: for the piece and the prints, the two lines that can be ordered. */
     private function checkOutOwn(): void
     {
@@ -123,7 +187,7 @@ class ShopBoundaryTest extends TestCase
         session(['shop.cart.lines' => array_slice($all, 0, 2)]);
         $this->checkOut()->assertRedirectContains('/fake-gateway/pay/');
         $this->own = Order::query()->latest('id')->firstOrFail();
-        session(['shop.cart.lines' => $all, 'shop.cart.pending' => ['order' => $this->own->id, 'same' => false]]);
+        session(['shop.cart.lines' => [...$all, ...$this->afterTheOrder], 'shop.cart.pending' => ['order' => $this->own->id, 'same' => false]]);
         $this->assertCount(4, $page['lines']);
     }
 
@@ -140,6 +204,11 @@ class ShopBoundaryTest extends TestCase
             '/order/'.$this->own->public_token,
             '/fake-gateway/pay/'.$this->referenceOf($this->own),
             '/checkout',
+            '/made-to-order',
+            '/made-to-order/'.$this->series->slug,
+            '/made-to-order/'.$this->series->slug.'?style=pig',
+            '/made-to-order/'.$this->series->slug.'?style=inactivestylemarker',
+            '/made-to-order/draftseriesmarker',
             '/no-such-page',
             '/order/'.str_repeat('a', 64),
         ];
@@ -195,7 +264,9 @@ class ShopBoundaryTest extends TestCase
     {
         $cart = $this->cartPage();
 
-        $this->assertSame(['Public Heron', 'Public Heron', 'Shown Only Stone', 'Something in your cart'], array_column($cart['lines'], 'title'));
+        $this->assertSame(['Public Heron', 'Public Heron', 'Shown Only Stone', 'Something in your cart', 'Public Felted Animals', 'Something in your cart'], array_column($cart['lines'], 'title'));
+        $this->assertSame(['Made to order, Pig', 'Her own note', '$85.00'], [$cart['lines'][4]['detail'], $cart['lines'][4]['note'], $cart['lines'][4]['unitPrice']]);
+        $this->assertArrayNotHasKey('unitPrice', $cart['lines'][5], 'a series that is not on the site has no price and no name');
         $this->assertArrayNotHasKey('unitPrice', $cart['lines'][2], 'a piece that is shown only has no price');
         $this->assertSame('/order/'.$this->own->public_token, $cart['waiting']['href']);
 

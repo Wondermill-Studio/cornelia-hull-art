@@ -3,6 +3,7 @@
 namespace App\Shop\Cart;
 
 use App\Enums\OrderItemKind;
+use App\Shop\MadeToOrder\CustomerNotes;
 use Illuminate\Support\Str;
 
 /**
@@ -28,7 +29,7 @@ use Illuminate\Support\Str;
 final readonly class CartLine
 {
     /** The most characters of a customer's note; plain text. */
-    public const NOTE_MAX = 500;
+    public const NOTE_MAX = CustomerNotes::MAX;
 
     /** The most options one made-to-order line may name. */
     public const OPTIONS_MAX = 20;
@@ -99,16 +100,20 @@ final readonly class CartLine
     }
 
     /**
-     * A customer's note as it is kept: plain text, no control characters,
-     * line ends as "\n", at most NOTE_MAX characters; null when empty. It
-     * is shown escaped everywhere (D-174).
+     * A customer's note as a cart keeps it (App\Shop\MadeToOrder\CustomerNotes):
+     * plain text, nothing invisible in it, at most NOTE_MAX characters;
+     * null when empty. It is shown escaped everywhere (D-174).
+     *
+     * The cut to length here only guards what a session may hold.
+     * Whoever takes a note from a visitor checks it first
+     * (CustomerNotes::problem()) and refuses one that is too long with a
+     * sentence, so nothing she typed is dropped without a word.
      */
     public static function tidyNote(?string $note): ?string
     {
-        $note = str_replace(["\r\n", "\r"], "\n", (string) $note);
-        $note = trim((string) preg_replace('/[^\P{C}\n]+/u', '', $note));
+        $note = CustomerNotes::tidy($note);
 
-        return $note === '' ? null : mb_substr($note, 0, self::NOTE_MAX);
+        return $note === null ? null : mb_substr($note, 0, self::NOTE_MAX);
     }
 
     /**

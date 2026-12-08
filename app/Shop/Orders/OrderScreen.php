@@ -87,7 +87,10 @@ final class OrderScreen
                 'quantity' => $item->quantity,
                 'unitPrice' => Money::cents($item->unit_price_cents)->formatExact(),
                 'total' => Money::cents($item->lineTotalCents())->formatExact(),
+                // Plain text, as the buyer wrote it; the page escapes it.
                 'note' => $item->customer_note,
+                'toMake' => $item->isMadeToOrder(),
+                'leadTime' => $item->leadTime(),
                 'state' => self::itemState($order, $item),
                 'image' => self::picture($item),
                 'pieceUrl' => $mayEditArtwork && $item->artwork !== null && ! $item->artwork->trashed()
@@ -197,9 +200,9 @@ final class OrderScreen
     private static function itemState(Order $order, OrderItem $item): array
     {
         return match (true) {
-            $item->isDeclined() => ['key' => 'declined', 'label' => 'Will not be sent'],
+            $item->isDeclined() => ['key' => 'declined', 'label' => $item->isMadeToOrder() ? 'Will not be made' : 'Will not be sent'],
             $item->sending_state === SendingState::Sent => ['key' => 'sent', 'label' => 'Sent'],
-            $item->sending_state === SendingState::ToSend && $order->payment_state->wasPaid() => ['key' => 'to_send', 'label' => 'To send'],
+            $item->sending_state === SendingState::ToSend && $order->payment_state->wasPaid() => ['key' => 'to_send', 'label' => $item->isMadeToOrder() ? 'To make, then send' : 'To send'],
             default => ['key' => 'not_yet', 'label' => $order->payment_state === PaymentState::Waiting ? 'Not paid yet' : 'Not paid'],
         };
     }

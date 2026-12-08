@@ -18,6 +18,7 @@ use App\Http\Controllers\Studio\PeopleController;
 use App\Http\Controllers\Studio\PhotoController;
 use App\Http\Controllers\Studio\ReferenceController;
 use App\Http\Controllers\Studio\SecureAccountController;
+use App\Http\Controllers\Studio\SeriesController;
 use App\Http\Controllers\Studio\SessionController;
 use App\Http\Controllers\Studio\SiteSettingsController;
 use App\Http\Controllers\Studio\SubjectController;
@@ -79,6 +80,31 @@ Route::prefix('studio')
                 Route::post('restore', [ArtworkController::class, 'restore'])->withTrashed()->name('studio.artwork.restore');
             });
 
+        // Made-to-order series (Phase 5, work package 6): the list in the
+        // order the site shows them, and one series, built as a piece is.
+        // Catalog content: whoever may change artwork may change them.
+        Route::prefix('made-to-order')
+            ->middleware($needs(StudioPermission::ManageArtwork))
+            ->group(function () {
+                Route::get('/', [SeriesController::class, 'index'])->name('studio.series.index');
+                Route::post('/', [SeriesController::class, 'store'])->name('studio.series.store');
+            });
+
+        Route::prefix('made-to-order/{series}')
+            ->middleware($needs(StudioPermission::ManageArtwork))
+            ->whereNumber('series')
+            ->group(function () {
+                Route::get('edit', [SeriesController::class, 'edit'])->name('studio.series.edit');
+                Route::put('/', [SeriesController::class, 'save'])->name('studio.series.save');
+                Route::post('publish', [SeriesController::class, 'publish'])->name('studio.series.publish');
+                Route::post('unpublish', [SeriesController::class, 'unpublish'])->name('studio.series.unpublish');
+                Route::post('archive', [SeriesController::class, 'archive'])->name('studio.series.archive');
+                Route::post('discard', [SeriesController::class, 'discard'])->name('studio.series.discard');
+                Route::post('move', [SeriesController::class, 'move'])->name('studio.series.move');
+                Route::delete('/', [SeriesController::class, 'moveToTrash'])->name('studio.series.move-to-trash');
+                Route::post('restore', [SeriesController::class, 'restore'])->withTrashed()->name('studio.series.restore');
+            });
+
         Route::prefix('pages')
             ->middleware($needs(StudioPermission::ManagePages))
             ->group(function () {
@@ -104,7 +130,8 @@ Route::prefix('studio')
                 Route::post('restore', [PageController::class, 'restore'])->withTrashed()->name('studio.pages.restore');
             });
 
-        // Photographs of a piece and pictures of a page (work package 6):
+        // Photographs of a piece or a made-to-order series and pictures of a
+        // page (work package 6):
         // JSON for the studio's photo field, the two private file routes, and
         // the upload ticket. The file itself goes to routes/uploads.php,
         // outside the session. Each kind of record needs its own permission.
@@ -116,6 +143,7 @@ Route::prefix('studio')
         // anything; PhotoActionsTest holds the list.
         foreach ([
             'artwork' => ['artwork', StudioPermission::ManageArtwork, 'studio.artwork.photos'],
+            'made-to-order' => ['series', StudioPermission::ManageArtwork, 'studio.series.photos'],
             'pages' => ['page', StudioPermission::ManagePages, 'studio.pages.photos'],
         ] as $prefix => [$parameter, $permission, $name]) {
             Route::prefix("{$prefix}/{{$parameter}}/photos")

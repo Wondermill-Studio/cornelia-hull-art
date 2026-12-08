@@ -38,6 +38,8 @@ use Illuminate\Support\Str;
  *   comes back from the payment page without paying finds her cart as she
  *   left it, and "Check out" takes her back to the same payment page.
  * - will not be paid: the cart stays, with a new key.
+ * - paid in a way that does not add up, so that a person must look at it:
+ *   what the order holds leaves the cart, with a new key (see pending()).
  * - still waiting: nothing changes.
  *
  * **Which visitor.** visitor() is a random name for this session, made
@@ -274,7 +276,38 @@ final class Cart
             return null;
         }
 
+        // The payment provider reported a payment that does not add up (a
+        // wrong amount, say): nothing is called paid, a person looks at
+        // it, and her order's page tells her so. She is not "still
+        // paying", cannot cancel it herself, and it must not stand in the
+        // way of her next order. What that order holds leaves her cart;
+        // anything she added since stays. Said once (lookedInto()).
+        if ($order->needsAttention()) {
+            $held = $order->items()->where('kind', OrderItemKind::Original->value)->pluck('artwork_id')->all();
+
+            $this->write($same ? [] : array_values(array_filter(
+                $this->lines(),
+                fn (CartLine $line): bool => ! ($line->kind === OrderItemKind::Original && in_array($line->artworkId, $held, true)),
+            )));
+            $this->newSubmission();
+            $this->put('looked_into', true);
+
+            return null;
+        }
+
         return ['order' => $order, 'same' => $same];
+    }
+
+    /**
+     * Whether the order this cart led to turned out to need a person's
+     * attention since she was last told. Asked once: asking forgets it.
+     */
+    public function lookedInto(): bool
+    {
+        $lookedInto = $this->read('looked_into') === true;
+        $this->forget('looked_into');
+
+        return $lookedInto;
     }
 
     /**

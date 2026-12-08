@@ -9,12 +9,16 @@ use App\Models\Artwork;
 use App\Models\Order;
 use App\Models\PrintOption;
 use App\Models\Reservation;
+use App\Shop\Checkout\ChangeKind;
 use App\Shop\Checkout\LineRequest;
+use App\Shop\MadeToOrder\CustomerNotes;
+use App\Shop\MadeToOrder\SeriesOffer;
 use App\Shop\Money;
 use App\Shop\PrintStock;
 use App\Site\PublicCatalog;
 use App\Site\PublicPresenter;
 use App\Site\Views\CartLineView;
+use App\Site\Views\ImageView;
 use App\Support\SiteSettings;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -92,7 +96,7 @@ final class CartReader
             $view = match ($line->kind) {
                 OrderItemKind::Original => $this->original($line, $pieces->get((int) $line->artworkId), isset($ownPieces[(int) $line->artworkId]), $sameAsOrdered),
                 OrderItemKind::Print => $this->print($line, $prints->get((int) $line->printOptionId), $pieces, $reserved, $ownPrints, $sameAsOrdered),
-                OrderItemKind::MadeToOrder => ['view' => $this->view($line, 'Made to order', problem: CartWords::MADE_TO_ORDER_NOT_YET, note: $line->note)],
+                OrderItemKind::MadeToOrder => $this->madeToOrder($line),
             };
 
             $views[] = $view['view'];
@@ -192,22 +196,86 @@ final class CartReader
         ];
     }
 
-    private function view(CartLine $line, string $title, ?Artwork $piece = null, ?string $detail = null, ?int $cents = null, ?string $problem = null, ?int $quantityMax = null, ?string $note = null): CartLineView
+    /**
+     * A piece from a made-to-order series, as the series stands now
+     * (App\Shop\MadeToOrder\SeriesOffer, which checkout asks again). A
+     * series that is no longer on the site is not named, like a piece.
+     *
+     * @return array{view: CartLineView, name?: string, cents?: int, request?: LineRequest}
+     */
+    private function madeToOrder(CartLine $line): array
+    {
+        $request = LineRequest::fromSeries((int) $line->seriesId, $line->seriesStyleId, min($line->quantity, SeriesOffer::maxQuantity()), customerNote: $line->note);
+        $series = $this->catalog->seriesById((int) $line->seriesId);
+
+        if ($series === null) {
+            return ['view' => $this->view($line, CartWords::NOT_NAMED, problem: CartWords::unavailable(null), note: $line->note), 'request' => $request];
+        }
+
+        $name = '“'.$series->title.'”';
+        $offer = SeriesOffer::of($series, $line->seriesStyleId);
+        $style = $offer instanceof SeriesOffer ? $offer->style : null;
+        $picture = $this->presenter->seriesImages($series, $style)[0] ?? null;
+        $href = PublicPresenter::seriesHref((string) $series->slug, $style !== null ? $this->presenter->styleKey($series, $style) : null);
+
+        if ($offer instanceof ChangeKind) {
+            $problem = match ($offer) {
+                ChangeKind::NeedsApproval => CartWords::needsApproval($name),
+                ChangeKind::StyleUnavailable => CartWords::styleUnavailable($name),
+                default => CartWords::unavailable($name),
+            };
+
+            return [
+                'view' => $this->view($line, $series->title, detail: 'Made to order', problem: $problem, note: $line->note, href: $href, image: $picture),
+                'name' => $name,
+                'request' => $request,
+            ];
+        }
+
+        $problem = match ($offer->noteProblem($line->note)) {
+            ChangeKind::NoteNotOffered => CartWords::noteNotOffered($name),
+            ChangeKind::NoteRefused => CartWords::noteRefused($name),
+            default => $line->quantity > SeriesOffer::maxQuantity() ? CartWords::tooMany($name, SeriesOffer::maxQuantity()) : null,
+        };
+
+        return [
+            'view' => $this->view(
+                $line, $series->title, detail: $offer->description(), cents: $offer->unitCents, problem: $problem,
+                quantityMax: SeriesOffer::maxQuantity(), note: $line->note, href: $href, image: $picture,
+                // The note can always be taken out; it can be written or
+                // changed only while the series takes one.
+                noteForm: $series->accepts_notes || $line->note !== null ? [
+                    'href' => route('cart.note', ['line' => $line->ref], absolute: false),
+                    'prompt' => PublicPresenter::notePrompt($series),
+                    'max' => CustomerNotes::MAX,
+                ] : null,
+            ),
+            'name' => $name,
+            'cents' => $offer->unitCents,
+            'request' => $request,
+        ];
+    }
+
+    /**
+     * @param  array{href: string, prompt: string, max: int}|null  $noteForm
+     */
+    private function view(CartLine $line, string $title, ?Artwork $piece = null, ?string $detail = null, ?int $cents = null, ?string $problem = null, ?int $quantityMax = null, ?string $note = null, ?string $href = null, ?ImageView $image = null, ?array $noteForm = null): CartLineView
     {
         return new CartLineView(
             line: $line->ref,
             kind: $line->kind->value,
             title: $title,
             quantity: $line->quantity,
-            href: $piece?->slug !== null ? PublicPresenter::pieceHref($piece->slug) : null,
+            href: $piece?->slug !== null ? PublicPresenter::pieceHref($piece->slug) : $href,
             // Shown small beside the words that name it, so the words need not be said twice.
-            image: $piece !== null ? ($this->presenter->images($piece)[0] ?? null)?->decorative() : null,
+            image: ($piece !== null ? ($this->presenter->images($piece)[0] ?? null) : $image)?->decorative(),
             detail: $detail,
             unitPrice: $cents !== null ? Money::cents($cents)->formatExact() : null,
             total: $cents !== null ? Money::cents($cents)->times($line->quantity)->formatExact() : null,
             quantityMax: $quantityMax,
             problem: $problem,
             note: $note,
+            noteForm: $noteForm,
             updateHref: $quantityMax !== null ? route('cart.update', ['line' => $line->ref], absolute: false) : null,
             removeHref: route('cart.remove', ['line' => $line->ref], absolute: false),
         );

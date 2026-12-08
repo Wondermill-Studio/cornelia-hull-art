@@ -29,8 +29,16 @@ final class CartLineView extends View
         public readonly ?int $quantityMax = null,
         /** Why the line cannot be ordered as it stands, in a sentence. */
         public readonly ?string $problem = null,
-        /** The customer's note on something made to order. */
+        /** The customer's note on something made to order. Plain text; the page escapes it. */
         public readonly ?string $note = null,
+        /**
+         * On a made-to-order line whose series takes a note: where a
+         * changed note is sent, the words above its box, and the most
+         * characters it may have.
+         *
+         * @var array{href: string, prompt: string, max: int}|null
+         */
+        public readonly ?array $noteForm = null,
         public readonly ?string $updateHref = null,
         public readonly ?string $removeHref = null,
     ) {}

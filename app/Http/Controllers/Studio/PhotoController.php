@@ -9,6 +9,7 @@ use App\Models\Artwork;
 use App\Models\Contracts\HasPhotographs;
 use App\Models\Page;
 use App\Models\Photograph;
+use App\Models\Series;
 use App\Models\User;
 use App\Photos\DerivativeStore;
 use App\Photos\PhotoPresenter;
@@ -26,7 +27,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The studio's photo routes for a piece (/studio/artwork/{artwork}/photos…)
- * and a page (/studio/pages/{page}/photos…), work package 6. Signed-in
+ * a made-to-order series (/studio/made-to-order/{series}/photos…) and a
+ * page (/studio/pages/{page}/photos…), work package 6. Signed-in
  * staff only, through the studio group, each route naming the permission
  * for its kind of record (routes/studio.php).
  *
@@ -182,7 +184,7 @@ class PhotoController extends Controller
     }
 
     /**
-     * The piece or page in the address. One in the trash is not found:
+     * The piece, series or page in the address. One in the trash is not found:
      * restore it first.
      */
     private function owner(Request $request): Model&HasPhotographs
@@ -192,6 +194,12 @@ class PhotoController extends Controller
 
         if (is_string($artwork)) {
             return Artwork::query()->whereKey((int) $artwork)->firstOrFail();
+        }
+
+        $series = $route?->parameter('series');
+
+        if (is_string($series)) {
+            return Series::query()->whereKey((int) $series)->firstOrFail();
         }
 
         $page = $route?->parameter('page');

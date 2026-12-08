@@ -179,9 +179,11 @@ final class CheckoutController extends Controller
                 return null;
             }
 
-            $lines[] = $ask->artworkId !== null
-                ? LineRequest::original($ask->artworkId, $cents)
-                : LineRequest::print((int) $ask->printOptionId, $ask->quantity, $cents);
+            $lines[] = match (true) {
+                $ask->artworkId !== null => LineRequest::original($ask->artworkId, $cents),
+                $ask->fromSeries => LineRequest::fromSeries((int) $ask->seriesId, $ask->seriesStyleId, $ask->quantity, $cents, $ask->customerNote),
+                default => LineRequest::print((int) $ask->printOptionId, $ask->quantity, $cents),
+            };
         }
 
         return $lines;

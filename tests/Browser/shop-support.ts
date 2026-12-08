@@ -88,6 +88,90 @@ export async function changePrice(
     expect(response.ok()).toBe(true);
 }
 
+export type ShopSeries = {
+    id: number;
+    title: string;
+    slug: string;
+    price_cents: number;
+    styles: { label: string; adds_cents: number }[];
+};
+
+/**
+ * A made-to-order series on the site, bought directly unless `direct` is
+ * false. Prices in cents. Each photograph names the styles it shows.
+ */
+export async function makeSeries(
+    request: APIRequestContext,
+    title: string,
+    options: {
+        price?: number;
+        direct?: boolean;
+        notes?: boolean;
+        lead_time?: string;
+        styles?: { label: string; adds?: number }[];
+        photos?: { label: string; shows?: string[] }[];
+    } = {},
+): Promise<ShopSeries> {
+    const response = await request.post('/e2e/fixtures/shop/series', {
+        data: { title, ...options },
+        timeout: 60_000,
+    });
+
+    if (!response.ok()) {
+        throw new Error(
+            `The series could not be made: ${response.status()} ${await response.text()}`,
+        );
+    }
+
+    return (await response.json()) as ShopSeries;
+}
+
+/** The pig-and-sheep series most tests use: three photographs, one of them showing both. */
+export function animals(
+    request: APIRequestContext,
+    title: string,
+    options: Parameters<typeof makeSeries>[2] = {},
+): Promise<ShopSeries> {
+    return makeSeries(request, title, {
+        price: 8500,
+        styles: [{ label: 'Pig' }, { label: 'Sheep', adds: 1000 }],
+        photos: [
+            { label: 'Pig alone', shows: ['Pig'] },
+            { label: 'Sheep alone', shows: ['Sheep'] },
+            { label: 'Both together', shows: ['Pig', 'Sheep'] },
+        ],
+        ...options,
+    });
+}
+
+/** The studio changes a series' price while a visitor has a piece from it in her cart. */
+export async function changeSeriesPrice(
+    request: APIRequestContext,
+    id: number,
+    price: number,
+): Promise<void> {
+    const response = await request.patch(`/e2e/fixtures/shop/series/${id}`, {
+        data: { price },
+    });
+
+    expect(response.ok()).toBe(true);
+}
+
+/** On a series' page: chooses the style by its link and waits for its page. */
+export async function chooseStyle(page: Page, label: string): Promise<void> {
+    await page
+        .getByRole('navigation', { name: 'Styles' })
+        .getByRole('link', { name: new RegExp(`^${label}\\b`) })
+        .click();
+    await expect(
+        page
+            .getByRole('navigation', { name: 'Styles' })
+            .getByRole('heading', { name: `Style: ${label}` }),
+    ).toBeVisible();
+    await settle(page);
+    await pictures(page);
+}
+
 /**
  * Waits until every picture the page has asked for has arrived. Going to the payment
  * page and back is a whole new page each time, and the browser cancels

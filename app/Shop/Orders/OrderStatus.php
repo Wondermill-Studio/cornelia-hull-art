@@ -123,6 +123,8 @@ enum OrderStatus: string
         return $declined === 0 ? 0 : max(0, $declined - $order->refundedCents());
     }
 
+    public const MAKE_THEN_SEND = 'Make what is made to order, then pack the order and send it, and mark it as sent.';
+
     /**
      * What to do next, in a sentence.
      */
@@ -130,10 +132,12 @@ enum OrderStatus: string
     {
         $sentSome = $order->items->contains(fn (OrderItem $item): bool => ! $item->isDeclined() && $item->sending_state === SendingState::Sent);
         $refunded = $order->payment_state->wasPaid() ? $order->refundedCents() : 0;
+        // Something in it is made to order and still to be sent.
+        $toMake = $order->items->contains(fn (OrderItem $item): bool => $item->isMadeToOrder() && ! $item->isDeclined() && $item->sending_state !== SendingState::Sent);
 
         return match ($this) {
             self::Attention => 'Open it to see what happened and what to do.',
-            self::ToSend => trim(($sentSome ? 'Part of it has been sent. Send the rest, then mark it as sent.' : 'Pack it and send it, then mark it as sent.')
+            self::ToSend => trim(($sentSome ? 'Part of it has been sent. Send the rest, then mark it as sent.' : ($toMake ? self::MAKE_THEN_SEND : 'Pack it and send it, then mark it as sent.'))
                 .($refunded > 0 ? ' '.Money::cents($refunded)->formatExact().' of the payment was refunded.' : '')),
             self::ToRefund => 'Something in it will not be sent. Refund '.Money::cents(self::owedCents($order))->formatExact().' at the payment provider.',
             self::Waiting => 'Nothing to do yet. The buyer has not paid; the order closes by itself if they do not.',

@@ -194,6 +194,7 @@ test.describe('journeys', () => {
             expect(await menuOf(hers)).toEqual([
                 'Home',
                 'Artwork',
+                'Made to order',
                 'Pages',
                 'My account',
                 'View the site',

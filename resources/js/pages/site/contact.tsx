@@ -32,6 +32,8 @@ type ContactProps = PublicPageProps & {
         limits: { name: number; email: number; message: number };
     };
     asking: AskedPiece | null;
+    /** From a made-to-order series' page: the series, and words to begin with. */
+    about?: { title: string; href: string; message: string } | null;
 };
 
 type Fields = {
@@ -56,7 +58,7 @@ const fieldOrder = ['name', 'email', 'message'] as const;
  * moves to the first field that needs attention, and says "thank you"
  * once the message is stored.
  */
-export default function Contact({ page, form, asking }: ContactProps) {
+export default function Contact({ page, form, asking, about }: ContactProps) {
     return (
         <article
             aria-labelledby="page-title"
@@ -77,7 +79,7 @@ export default function Contact({ page, form, asking }: ContactProps) {
             {form.sent ? (
                 <Thanks asking={asking} />
             ) : (
-                <MessageForm form={form} asking={asking} />
+                <MessageForm form={form} asking={asking} about={about} />
             )}
         </article>
     );
@@ -131,7 +133,8 @@ function Thanks({ asking }: { asking: AskedPiece | null }) {
 function MessageForm({
     form: { action, started, limits },
     asking,
-}: Pick<ContactProps, 'form' | 'asking'>) {
+    about,
+}: Pick<ContactProps, 'form' | 'asking' | 'about'>) {
     const ids = useId();
     const id = (name: string) => `contact${ids}${name}`;
     const [piece, setPiece] = useState(asking);
@@ -141,7 +144,7 @@ function MessageForm({
         useForm<Fields>({
             name: '',
             email: '',
-            message: '',
+            message: about?.message ?? '',
             topic: '',
             started,
             piece: asking?.slug ?? '',
@@ -191,8 +194,29 @@ function MessageForm({
             className="mt-4 flex flex-col gap-6 border-t border-border pt-8"
         >
             <h2 id="contact-form-title" className="text-h3">
-                {piece ? 'Ask about this piece' : 'Send a message'}
+                {piece
+                    ? 'Ask about this piece'
+                    : about
+                      ? 'Ask about a made-to-order piece'
+                      : 'Send a message'}
             </h2>
+
+            {about && !piece && (
+                <p data-test="asked-series" className="text-body">
+                    Your message is about{' '}
+                    <SiteLink
+                        href={about.href}
+                        className={cn(
+                            'font-semibold text-link underline underline-offset-4',
+                            focusRing,
+                        )}
+                    >
+                        {about.title}
+                    </SiteLink>
+                    , which Cornelia makes to order. Say which style you would
+                    like and anything else she should know.
+                </p>
+            )}
 
             {piece && (
                 <div

@@ -131,6 +131,63 @@ class CheckoutPageTest extends TestCase
         $this->assertNotSame($order->submission_key, $this->cartPage()['checkout']['form']['submission']);
     }
 
+    /**
+     * Found after work package 5: an order paid a wrong amount still waits
+     * (nothing is called paid) and needs a person. Her cart went on saying
+     * she had "not finished" paying, kept its "Cart (1)", offered a
+     * "Cancel that order" that did nothing, and, once she added another
+     * piece, could not be checked out at all.
+     */
+    public function test_an_order_whose_payment_is_being_looked_into_leaves_her_cart_and_is_not_in_the_way_of_the_next(): void
+    {
+        $piece = $this->sellable();
+        $this->addOriginal($piece);
+        $this->checkOut();
+        $order = Order::query()->sole();
+
+        $this->post('/fake-gateway/pay/'.$this->referenceOf($order), ['action' => 'pay-wrong-amount', ...$this->buyer()])
+            ->assertRedirect(ShopAddresses::order($order));
+        $this->assertSame(PaymentState::Waiting, $order->refresh()->payment_state);
+        $this->assertTrue($order->needsAttention());
+
+        $page = $this->cartPage();
+        $this->assertSame([], $page['lines'], 'what that order holds is no longer in her cart');
+        $this->assertNull($page['waiting'], 'she is not told she has not finished paying');
+        $this->assertSame('Cart', collect($page['site']['nav'])->last()['label']);
+        $this->assertSame([CartWords::BEING_LOOKED_INTO], $page['notices']);
+        $this->assertSame([], $this->cartPage()['notices'], 'said once');
+
+        // The next piece is a new form, and can be checked out.
+        $this->addOriginal($this->sellable(title: 'Another Stone'));
+        $page = $this->cartPage();
+        $this->assertCount(1, $page['lines']);
+        $this->assertFalse($page['checkout']['blocked']);
+        $this->assertNotSame($order->submission_key, $page['checkout']['form']['submission']);
+        $this->checkOut();
+        $this->assertSame(2, Order::query()->count());
+        // The first order is as it was: still held for the studio to settle.
+        $this->assertTrue($order->refresh()->needsAttention());
+        $this->assertSame(Availability::OnHold, $piece->refresh()->availability);
+    }
+
+    public function test_a_cart_changed_since_keeps_what_the_order_being_looked_into_does_not_hold(): void
+    {
+        $piece = $this->sellable();
+        $other = $this->sellable(title: 'Another Stone');
+        $this->addOriginal($piece);
+        $this->checkOut();
+        $order = Order::query()->sole();
+        $this->addOriginal($other);
+
+        $this->post('/fake-gateway/pay/'.$this->referenceOf($order), ['action' => 'pay-wrong-amount', ...$this->buyer()]);
+
+        $page = $this->cartPage();
+        $this->assertSame(['Another Stone'], array_column($page['lines'], 'title'));
+        $this->assertNull($page['waiting']);
+        $this->assertFalse($page['checkout']['blocked']);
+        $this->assertSame([CartWords::BEING_LOOKED_INTO], $page['notices']);
+    }
+
     // Changed -------------------------------------------------------------------
 
     public function test_a_price_changed_between_the_cart_and_the_press_orders_nothing_and_says_what(): void

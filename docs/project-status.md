@@ -67,14 +67,15 @@ On branch `phase-5-shop`, made from the Phase 4 branch
 gateway. **The Stripe implementation is not written and nothing has been
 tried against Stripe.**
 
-| #     | Package                                                                                     | State                                                                                                                                        |
-| ----- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Data model, states, gateway interface, fake gateway                                         | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                   |
-| 2     | Checkout lifecycle, webhook, reconciliation                                                 | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7) |
-| 3     | Independent security review of 1 and 2                                                      | Done; every finding fixed and re-tested (`D-183`)                                                                                            |
-| 4     | Cart, artwork page, checkout, the buyer's page, shop settings, pages added in code          | Built (`D-184`); bought end to end in the browser against the test payment page, on three window sizes                                       |
-| 5     | Orders in the studio, parcels, a buyer cancelling her own unpaid order, emails about orders | Built (`D-185` to `D-188`); the journey from purchase to "Sent" run in the browser                                                           |
-| 6 – 9 | Series, commissions, Stripe, final review                                                   | Not started                                                                                                                                  |
+| #     | Package                                                                                     | State                                                                                                                                             |
+| ----- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Data model, states, gateway interface, fake gateway                                         | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                        |
+| 2     | Checkout lifecycle, webhook, reconciliation                                                 | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7)      |
+| 3     | Independent security review of 1 and 2                                                      | Done; every finding fixed and re-tested (`D-183`)                                                                                                 |
+| 4     | Cart, artwork page, checkout, the buyer's page, shop settings, pages added in code          | Built (`D-184`); bought end to end in the browser against the test payment page, on three window sizes                                            |
+| 5     | Orders in the studio, parcels, a buyer cancelling her own unpaid order, emails about orders | Built (`D-185` to `D-188`); the journey from purchase to "Sent" run in the browser                                                                |
+| 6     | Made-to-order series with styles and photographs, the buyer's note, buying directly         | Built (`D-189` to `D-193`); a series made in the studio and bought from in the browser. Series approved first hand off to Contact until package 7 |
+| 7 – 9 | Requests, quotes and commissions; Stripe; final review                                      | Not started                                                                                                                                       |
 
 - **Verified for package 1:** `make ci` (1,476 PHP tests); two database
   connections trying to hold one original: the second waits, then is
@@ -129,6 +130,28 @@ tried against Stripe.**
   shop's addresses "not found"). The automated accessibility check on
   the new pages in three themes: no finding left. Screens looked at by
   the builder at three widths.
+- **Package 6 verified:** `make ci` (1,821 PHP tests); the full browser
+  suite green on its third run (597 passed). In the browser, at three
+  widths: the studio makes a series with two styles and photographs and
+  puts it on the site; a visitor chooses a style (the main picture
+  changes, the address carries it, a reload keeps it), writes a note,
+  edits it in the cart, has a refused note answered, and buys; the
+  studio's order shows the style, the note and "to make". Six of the
+  new screens were looked at by the builder; the rest only by the
+  automated checks.
+- **Open after package 6:** (1) one test in `account-security.spec.ts`
+  (phone window, dark) timed out once at 30 seconds while other work ran
+  beside it; no trace was kept and the cause is **not known**. (2) A
+  package 5 test failed once on a cancelled request: the buyer's order
+  page asks by itself, and the test left it by a whole page load; that
+  one test now ignores exactly that request. (3) The cart fix of `D-193`
+  was tested after the fix only; the old behaviour is known from reading
+  the code. (4) A paid order whose cart had changed leaves the paid
+  original in the cart, shown as Sold. (5) The note's character count is
+  announced to screen readers as it changes and may be too talkative;
+  not tried with one. (6) The owner's dev site has no series: samples
+  are added only by `make demo-series`, which he runs if he wishes (it
+  adds "Made to order" to the site's menu; `--remove` takes them away).
 - **Package 5 verified:** `make ci` (1,758 PHP tests), including six
   actions each run by six processes at once and done once; the full
   browser suite green on its second run (573 passed). In the browser: a

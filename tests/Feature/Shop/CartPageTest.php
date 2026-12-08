@@ -253,7 +253,7 @@ class CartPageTest extends TestCase
         $this->assertCount(2, $this->cartPage()['lines']);
     }
 
-    public function test_a_line_made_to_order_keeps_its_references_and_its_note_and_cannot_be_ordered_yet(): void
+    public function test_a_line_made_to_order_keeps_its_references_and_its_note_and_cannot_be_ordered_without_its_series(): void
     {
         $cart = app(Cart::class);
 
@@ -271,7 +271,7 @@ class CartPageTest extends TestCase
         $page = $this->cartPage();
 
         $this->assertSame('<b>Green</b> instead', $page['lines'][0]['note'], 'kept as plain text; the page escapes it');
-        $this->assertSame(CartWords::MADE_TO_ORDER_NOT_YET, $page['lines'][0]['problem']);
+        $this->assertSame(CartWords::unavailable(null), $page['lines'][0]['problem'], 'no such series is on the site');
         $this->assertTrue($page['checkout']['blocked']);
         $this->get('/cart')->assertDontSee('<b>Green</b>', false);
     }

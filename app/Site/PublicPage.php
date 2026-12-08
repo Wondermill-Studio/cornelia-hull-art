@@ -4,6 +4,7 @@ namespace App\Site;
 
 use App\Models\Artwork;
 use App\Models\Page;
+use App\Models\Series;
 use App\Shop\Cart\Cart;
 use App\Site\Views\LinkView;
 use App\Site\Views\ShareImage;
@@ -28,8 +29,10 @@ use Inertia\Response;
  * piece's own on its page, otherwise the first featured piece's. A site
  * with no public piece has none.
  *
- * Navigation is Home and Gallery, then About and Contact when they are on
- * the site, then the cart while the shop is on; the footer adds her other
+ * Navigation is Home and Gallery, then "Made to order" while at least one
+ * series is on the site (whether or not the shop is on: with it off the
+ * series are shown without prices or buttons), then About and Contact
+ * when they are on the site, then the cart while the shop is on; the footer adds her other
  * published pages (the shipping, returns and privacy pages among them,
  * being pages of hers). There is no sign-in link on the public site.
  */
@@ -42,6 +45,9 @@ final class PublicPage
         private readonly Cart $cart,
     ) {}
 
+    /** The name of the made-to-order pages, in the navigation and as their title. */
+    public const MADE_TO_ORDER = 'Made to order';
+
     public static function siteName(): string
     {
         $name = config('site.defaults.site_name');
@@ -52,9 +58,9 @@ final class PublicPage
     /**
      * @param  array<string, mixed>  $props
      * @param  string|null  $canonical  The page's own address on the site ("/gallery"); null for a page that has none ("not found"), which is then not to be listed.
-     * @param  Artwork|null  $piece  The public piece the page is about: its first photograph is the picture for link previews.
+     * @param  Artwork|Series|null  $piece  The public piece or series the page is about: its first photograph is the picture for link previews.
      */
-    public function render(string $component, string $title, ?string $description, array $props = [], ?string $canonical = null, ?Artwork $piece = null): Response
+    public function render(string $component, string $title, ?string $description, array $props = [], ?string $canonical = null, Artwork|Series|null $piece = null): Response
     {
         return Inertia::render($component, [
             ...$props,
@@ -73,7 +79,7 @@ final class PublicPage
      * The picture for link previews: the piece's first photograph, or the
      * first featured piece's when the page is not about one piece.
      */
-    private function shareImage(?Artwork $piece): ?ShareImage
+    private function shareImage(Artwork|Series|null $piece): ?ShareImage
     {
         $piece ??= $this->catalog->featured(1)->first();
 
@@ -114,6 +120,8 @@ final class PublicPage
         $main = array_values(array_filter([
             new LinkView('Home', route('home', absolute: false)),
             new LinkView('Gallery', route('gallery', absolute: false)),
+            // Only while a series is on the site; shop on or off.
+            $this->catalog->hasSeries() ? new LinkView(self::MADE_TO_ORDER, route('made-to-order', absolute: false)) : null,
             $system['about'] ?? null,
             $system['contact'] ?? null,
         ]));

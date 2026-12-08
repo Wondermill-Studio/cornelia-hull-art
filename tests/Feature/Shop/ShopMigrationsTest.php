@@ -25,7 +25,7 @@ class ShopMigrationsTest extends TestCase
     use CommitsItsData;
     use RefreshDatabase;
 
-    private const SHOP_MIGRATIONS = 7;
+    private const SHOP_MIGRATIONS = 8;
 
     private const TABLES = [
         'orders', 'order_items', 'reservations', 'checkouts', 'payment_events', 'refunds', 'shipments', 'order_item_shipment',

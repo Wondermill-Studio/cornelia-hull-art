@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { accessibilityFindings } from './a11y-support';
 import { whole } from './public-support';
-import { makePiece, openShop, titleFor } from './shop-support';
+import { animals, makePiece, openShop, titleFor } from './shop-support';
 import { settle, themed, themes } from './support';
 import type { ThemeSlug } from './support';
 
@@ -150,6 +150,116 @@ for (const theme of themes) {
         // The payment page once it is closed.
         await page.goto(themed(new URL(paymentPage).pathname, theme));
         await expect(page.locator('[data-test="fake-closed"]')).toBeVisible();
+        await check(page, theme);
+    });
+}
+
+for (const theme of themes) {
+    test(`made to order in ${theme}: the list, a series, its styles, a note refused, the cart, the order`, async ({
+        page,
+        request,
+    }, testInfo) => {
+        test.skip(
+            testInfo.project.name === 'shop-tablet',
+            'the laptop and the phone cover both layouts',
+        );
+        test.skip(
+            testInfo.project.name === 'shop-mobile' && theme !== themes[0],
+            'colours are checked on the laptop; one theme shows the phone layout',
+        );
+        test.setTimeout(150_000);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+
+        const title = titleFor(testInfo, 'Checked Animals');
+        const series = await animals(request, title);
+        const asked = await animals(request, `${title} asked`, {
+            direct: false,
+        });
+        const path = `/made-to-order/${series.slug}`;
+
+        // The list of series, with prices.
+        await page.goto(themed('/made-to-order', theme));
+        await expect(
+            page.locator('[data-test="series-card"]').first(),
+        ).toBeVisible();
+        await check(page, theme);
+
+        // A series before a style is chosen, and what it says when
+        // "Add to cart" is pressed without one.
+        await page.goto(themed(path, theme));
+        await check(page, theme);
+        await page
+            .getByRole('button', { name: `Add ${title} to cart` })
+            .click();
+        await expect(
+            page.locator('[data-test="cart-answer"] [role="alert"]'),
+        ).not.toBeEmpty();
+        await check(page, theme);
+
+        // A style chosen; a note too long; a note refused; then added.
+        await page.goto(`${themed(path, theme)}&style=sheep`);
+        await check(page, theme);
+        const note = page.getByRole('textbox', {
+            name: /Anything you would like Cornelia to know/,
+        });
+        await note.fill('x'.repeat(520));
+        await expect(page.locator('[data-test="note-count"]')).toContainText(
+            'too many',
+        );
+        await check(page, theme);
+        await note.fill('xxx');
+        await page
+            .getByRole('button', { name: `Add ${title} to cart` })
+            .click();
+        await expect(page.locator('[data-test="note-error"]')).not.toBeEmpty();
+        await check(page, theme);
+        await note.fill('A pink ribbon, please.');
+        await page
+            .getByRole('button', { name: `Add ${title} to cart` })
+            .click();
+        await expect(
+            page.locator('[data-test="cart-answer"] [role="status"]'),
+        ).toContainText('in your cart.');
+        await check(page, theme);
+
+        // A series she agrees first: the way to ask, and nothing to pay.
+        await page.goto(themed(`/made-to-order/${asked.slug}`, theme));
+        await expect(
+            page.locator('[data-test="series-by-request"]'),
+        ).toBeVisible();
+        await check(page, theme);
+
+        // The cart with a note; the note refused; the note saved.
+        await page.goto(themed('/cart', theme));
+        const line = page.locator('[data-test="cart-line"]');
+        await expect(line).toHaveCount(1);
+        await check(page, theme);
+        await line.getByRole('textbox').fill('xxx');
+        await line.getByRole('button', { name: /^Save note/ }).click();
+        await expect(line.locator('[data-test="note-error"]')).not.toBeEmpty();
+        await check(page, theme);
+        await line.getByRole('textbox').fill('A blue ribbon, please.');
+        await line.getByRole('button', { name: /^Save note/ }).click();
+        await expect(line.getByRole('status')).toHaveText(
+            'Your note is saved.',
+        );
+        await check(page, theme);
+
+        // Paid: the order's page with the style, the note and "made for you".
+        await page.getByRole('button', { name: 'Check out' }).click();
+        await page.waitForURL(/\/fake-gateway\/pay\//);
+        await settle(page);
+        await page.getByRole('button', { name: /^Pay \$.* \(test\)$/ }).click();
+        await page.waitForURL(/\/order\//);
+        const orderPath = new URL(page.url()).pathname;
+        await page.goto(themed(orderPath, theme));
+        await expect(page.locator('main article')).toHaveAttribute(
+            'data-state',
+            'paid',
+        );
+        await expect(
+            page.locator('[data-test="order-line-note"]'),
+        ).toBeVisible();
         await check(page, theme);
     });
 }

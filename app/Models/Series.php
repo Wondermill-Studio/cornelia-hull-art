@@ -44,7 +44,10 @@ use LogicException;
  * @property SeriesOrderMode $order_mode
  * @property int|null $base_price_cents
  * @property string|null $lead_time
+ * @property bool $accepts_notes Whether a buyer may write a note with a piece from it (D-174).
+ * @property string|null $note_prompt Her words above the note's box; empty, the site's own.
  * @property int|null $sort_order
+ * @property string|null $source_ref Only on the development samples (App\Demo\SampleSeries).
  * @property int $lock_version
  * @property string|null $last_save_id The last save that changed it (App\Saving\RecordSaver).
  * @property Carbon|null $published_at
@@ -55,7 +58,7 @@ use LogicException;
  * @property-read Collection<int, SeriesOption> $options
  * @property-read Collection<int, Photograph> $photographs Not removed, in order.
  */
-#[Fillable(['title', 'summary', 'description', 'order_mode', 'base_price_cents', 'lead_time', 'sort_order'])]
+#[Fillable(['title', 'summary', 'description', 'order_mode', 'base_price_cents', 'lead_time', 'accepts_notes', 'note_prompt', 'sort_order'])]
 class Series extends Model implements PhotoOwner
 {
     /** @use HasFactory<SeriesFactory> */
@@ -70,6 +73,7 @@ class Series extends Model implements PhotoOwner
         'title' => '',
         'status' => 'draft',
         'order_mode' => 'approved_first',
+        'accepts_notes' => true,
         'lock_version' => 0,
     ];
 
@@ -83,6 +87,7 @@ class Series extends Model implements PhotoOwner
             'status' => ListingStatus::class,
             'order_mode' => SeriesOrderMode::class,
             'base_price_cents' => 'integer',
+            'accepts_notes' => 'boolean',
             'sort_order' => 'integer',
             'lock_version' => 'integer',
             'published_at' => 'datetime',
@@ -164,6 +169,19 @@ class Series extends Model implements PhotoOwner
     {
         $query->where($this->qualifyColumn('status'), ListingStatus::Published)
             ->whereNull($this->qualifyColumn('deleted_at'));
+    }
+
+    /**
+     * The studio's order, which the site's list follows: by `sort_order`,
+     * those without one last, then the oldest first.
+     *
+     * @param  Builder<Series>  $query
+     */
+    public function scopeInListOrder(Builder $query): void
+    {
+        $query->orderByRaw('series.sort_order is null')
+            ->orderBy('series.sort_order')
+            ->orderBy('series.id');
     }
 
     // Lifecycle ------------------------------------------------------------

@@ -228,6 +228,43 @@ return [
         'max_quantity' => 20,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Made to order
+    |--------------------------------------------------------------------------
+    |
+    | made_to_order.max_quantity: the most of one made-to-order piece on a
+    |                             line of a cart. Each is made by hand.
+    |
+    | notes.refused: words and phrases that a buyer's note on a made-to-order
+    |                piece may not contain (App\Shop\MadeToOrder\CustomerNotes,
+    |                D-174): for requests that are clearly not acceptable.
+    |                Matched on whole words, whatever the capitals and
+    |                accents, so a word that merely contains one (a place
+    |                name, a surname) is not refused. An entry ending in *
+    |                matches every word that begins so; an entry of several
+    |                words matches them in a row. The list here is short on
+    |                purpose. SHOP_NOTES_ALSO_REFUSED adds to it without a
+    |                change of code: entries separated by commas.
+    |
+    | A visitor whose note is refused is told only that it cannot be taken
+    | as written. The entry that matched is never shown, logged or kept.
+    | Passing the list is not acceptance: Cornelia reads every note.
+    |
+    */
+
+    'made_to_order' => [
+        'max_quantity' => 5,
+    ],
+
+    'notes' => [
+        'refused' => [
+            'fuck*', 'motherfuck*', 'shit', 'bullshit', 'cunt*', 'bitch*', 'asshole*', 'porn*', 'xxx',
+            'nazi*', 'hitler', 'swastika*', 'kkk', 'ku klux klan', 'white power', 'heil',
+            ...array_values(array_filter(array_map(trim(...), explode(',', (string) env('SHOP_NOTES_ALSO_REFUSED', ''))))),
+        ],
+    ],
+
     'starts' => [
         'per_visitor_per_hour' => max(1, (int) (env('SHOP_STARTS_PER_VISITOR_PER_HOUR') ?: 12)),
         'per_address_per_hour' => max(1, (int) (env('SHOP_STARTS_PER_ADDRESS_PER_HOUR') ?: 40)),

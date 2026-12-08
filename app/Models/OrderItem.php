@@ -159,14 +159,31 @@ class OrderItem extends Model
         return $this->unit_price_cents * $this->quantity;
     }
 
-    /** What kind of thing it is, in a few words: "Original", "Print, A4", "Made to order". */
+    /** What kind of thing it is, in a few words: "Original", "Print, A4", "Made to order, Pig". */
     public function kindInWords(): string
     {
         return match ($this->kind) {
             OrderItemKind::Original => 'Original',
             OrderItemKind::Print => is_string($this->options['print_size'] ?? null) ? 'Print, '.$this->options['print_size'] : 'Print',
-            OrderItemKind::MadeToOrder => 'Made to order',
+            // "Made to order, Pig": the style as the order kept it.
+            OrderItemKind::MadeToOrder => is_string($this->options['style'] ?? null) && trim($this->options['style']) !== ''
+                ? 'Made to order, '.trim($this->options['style'])
+                : 'Made to order',
         };
+    }
+
+    /** Made for the buyer after she pays, then sent. */
+    public function isMadeToOrder(): bool
+    {
+        return $this->kind === OrderItemKind::MadeToOrder;
+    }
+
+    /** How long making it takes, in Cornelia's words as they stood when it was ordered. */
+    public function leadTime(): ?string
+    {
+        $words = $this->options['lead_time'] ?? null;
+
+        return is_string($words) && trim($words) !== '' ? trim($words) : null;
     }
 
     public function isDeclined(): bool

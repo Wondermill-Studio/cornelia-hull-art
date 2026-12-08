@@ -54,6 +54,7 @@ test.describe('signed in', () => {
         ['Home', '/studio', /^Hello/],
         ['Artwork', '/studio/artwork', 'Artwork'],
         ['Add a piece, first step', '/studio/artwork/add', 'Add a piece'],
+        ['Made to order', '/studio/made-to-order', 'Made to order'],
         ['Pages', '/studio/pages', 'Pages'],
         ['Site settings', '/studio/site-settings', 'Site settings'],
         ['People', '/studio/people', 'People'],

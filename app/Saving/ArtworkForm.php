@@ -25,11 +25,11 @@ use App\Photos\PhotoPresenter;
 use App\Photos\PhotoPublisher;
 use App\Rules\DistinctInColumn;
 use App\Rules\RichTextMaxLength;
+use App\Saving\Concerns\SavesListedPhotos;
 use App\Shop\Orders\PieceInTheShop;
 use App\Support\ActivityRecorder;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Fluent;
 use Illuminate\Support\Str;
@@ -72,6 +72,8 @@ use Illuminate\Validation\Rule;
  */
 final class ArtworkForm extends RecordForm
 {
+    use SavesListedPhotos;
+
     public const TITLE_MAX = 160;
 
     public const SUMMARY_MAX = 300;
@@ -549,26 +551,6 @@ final class ArtworkForm extends RecordForm
     }
 
     /**
-     * Publish level: at least one of the photographs listed is ready to be
-     * shown (its sizes are made).
-     *
-     * @param  mixed  $value  The list of photographs.
-     */
-    private function hasAPreparedPhoto(string $attribute, mixed $value, Closure $fail): void
-    {
-        if (! is_array($value) || $value === []) {
-            return;
-        }
-
-        $ids = array_values(array_filter(array_map(fn ($item) => is_array($item) && is_numeric($item['id'] ?? null) ? (int) $item['id'] : null, $value)));
-        $ready = Photograph::withTrashed()->whereKey($ids)->get()->contains(fn (Photograph $photo) => $photo->hasSizes());
-
-        if (! $ready) {
-            $fail('Wait until at least one photo is ready (it says “Preparing…” until then).');
-        }
-    }
-
-    /**
      * @param  array<int, mixed>  $sent
      */
     private function applySubjects(Artwork $record, array $sent): bool
@@ -689,112 +671,6 @@ final class ArtworkForm extends RecordForm
         }
 
         return $changed;
-    }
-
-    /**
-     * Brings the piece's photographs to the list she arranged, through the
-     * photo actions, under the save's lock.
-     *
-     * @param  list<mixed>|null  $items  Null when the list was not saved (refused in a draft).
-     * @param  list<int>  $removed
-     */
-    private function applyPhotos(Artwork $record, ?array $items, array $removed): bool
-    {
-        $before = $this->photoRows($record);
-        $items = array_map(fn ($item) => (array) $item, $items ?? []);
-        $listed = array_map(fn (array $item) => (int) $item['id'], $items);
-        $find = fn (int $id): ?Photograph => Photograph::withTrashed()->of($record)->whereKey($id)->first();
-
-        // 1. Removed: a soft delete each, recoverable. One she listed again
-        // (she restored it) stays.
-        foreach ($removed as $id) {
-            $photo = $find($id);
-
-            if ($photo !== null && ! $photo->trashed() && ! in_array($id, $listed, true)) {
-                $this->remove->apply($record, $photo);
-            }
-        }
-
-        // 2. Restored: listed, but removed.
-        foreach ($items as $item) {
-            $photo = $find((int) $item['id']);
-
-            if ($photo !== null && $photo->trashed()) {
-                $this->restore->apply($record, $photo);
-            }
-        }
-
-        // 3. Replacements: on a draft at once; on a piece on the site the
-        // old one is marked, and the swap made by adopt() below.
-        foreach ($items as $item) {
-            $old = is_numeric($item['replaces'] ?? null) ? $find((int) $item['replaces']) : null;
-            $new = $find((int) $item['id']);
-
-            if ($old === null || $new === null || $old->id === $new->id || $old->trashed() || $new->trashed()) {
-                continue;
-            }
-
-            if (in_array($old->id, $listed, true)) {
-                continue;
-            }
-
-            $this->replace->request($record, $old, $new);
-        }
-
-        // 4. Staged photographs she kept become part of the piece, with any
-        // replacement waiting for them.
-        $staged = Photograph::query()->of($record)->whereKey($listed)->where('state', PhotoState::Staged)->pluck('id')->map(intval(...))->values()->all();
-
-        if ($staged !== []) {
-            $this->staged->adopt($record, array_values($staged));
-        }
-
-        // 5. Labels and descriptions, as she typed them.
-        foreach ($items as $item) {
-            $photo = Photograph::query()->of($record)->whereKey((int) $item['id'])->first();
-
-            if ($photo === null) {
-                continue;
-            }
-
-            $label = self::tidy($item['label'] ?? null);
-            $alt = self::tidy($item['alt_text'] ?? null);
-
-            if ($photo->label !== $label || $photo->alt_text !== $alt) {
-                $this->describe->apply($record, $photo, $label, $alt);
-            }
-        }
-
-        // 6. Her order; any photograph not in her list (one that arrived
-        // meanwhile, or is waiting for her) keeps its place after them.
-        $current = Photograph::query()->of($record)->inOrder()->pluck('id')->map(intval(...))->all();
-        $order = [...array_values(array_intersect($listed, $current)), ...array_values(array_diff($current, $listed))];
-
-        if ($order !== $current) {
-            $this->reorder->apply($record, $order);
-        }
-
-        return $before !== $this->photoRows($record);
-    }
-
-    /**
-     * What a save can change about the piece's photographs, to tell whether
-     * it changed anything.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    private function photoRows(Artwork $record): array
-    {
-        return Photograph::withTrashed()->of($record)->orderBy('id')->get()
-            ->map(fn (Photograph $photo) => Arr::only($photo->getAttributes(), ['id', 'state', 'position', 'label', 'alt_text', 'replaced_by_id', 'deleted_at']))
-            ->values()->all();
-    }
-
-    private static function tidy(mixed $text): ?string
-    {
-        $text = trim((string) preg_replace('/\s+/u', ' ', is_string($text) ? $text : ''));
-
-        return $text === '' ? null : $text;
     }
 
     private static function textOrNull(mixed $value): ?string

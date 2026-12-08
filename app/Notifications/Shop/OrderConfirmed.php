@@ -48,6 +48,10 @@ final class OrderConfirmed extends Notification implements ShouldQueue
 
         foreach ($order->items as $item) {
             $mail->line(OrderMail::item($item));
+
+            if (($note = OrderMail::note($item, 'Your note: :note')) !== null) {
+                $mail->line($note);
+            }
         }
 
         $mail->line(MailText::line('Shipping: :amount', ['amount' => Money::cents($order->shipping_cents)->formatExact()]));
@@ -68,8 +72,17 @@ final class OrderConfirmed extends Notification implements ShouldQueue
             }
         }
 
-        $mail->line(MailText::line('What happens next: your order is packed and sent to that address, and you get another email when it is on its way.'))
-            ->action(__('See your order'), OrderMail::orderUrl($order))
+        if (OrderMail::hasSomethingToMake($order)) {
+            $mail->line(MailText::line('What happens next: what you ordered to be made is made for you first, then sent to that address. You get another email when it is on its way.'));
+
+            foreach (OrderMail::leadTimes($order) as $leadTime) {
+                $mail->line($leadTime);
+            }
+        } else {
+            $mail->line(MailText::line('What happens next: your order is packed and sent to that address, and you get another email when it is on its way.'));
+        }
+
+        $mail->action(__('See your order'), OrderMail::orderUrl($order))
             ->line(MailText::line('Anyone who has that link can see the order, so keep this email to yourself.'));
 
         foreach (OrderMail::policies() as $policy) {

@@ -16,9 +16,11 @@ use InvalidArgumentException;
  * price is no longer that, nothing is ordered and she is shown the new one
  * (plan section 7). Left out, the price is not compared.
  *
- * A made-to-order line has no listing to read a price from: whoever makes
- * it (the series and quote services, work packages 6 and 7) has already
- * settled its terms and gives them here. It holds no stock.
+ * A made-to-order line holds no stock, and comes in two ways. From a
+ * series that is bought directly (fromSeries()), it names the series and
+ * the style and is read again like the others. From a quote (work package
+ * 7; madeToOrder()), its terms were settled by Cornelia and are given
+ * here as they are.
  */
 final readonly class LineRequest
 {
@@ -40,6 +42,7 @@ final readonly class LineRequest
         public ?int $seriesId = null,
         public ?int $seriesStyleId = null,
         public ?string $customerNote = null,
+        public bool $fromSeries = false,
     ) {
         if ($quantity < 1 || $quantity > self::MAX_QUANTITY) {
             throw new InvalidArgumentException('A line is for at least one and at most '.self::MAX_QUANTITY.'.');
@@ -60,6 +63,26 @@ final readonly class LineRequest
     public static function print(int $printOptionId, int $quantity = 1, ?int $shownPriceCents = null): self
     {
         return new self(OrderItemKind::Print, quantity: $quantity, printOptionId: $printOptionId, shownPriceCents: $shownPriceCents);
+    }
+
+    /**
+     * One or more of a piece from a made-to-order series that is bought
+     * directly, in a style: named like an original or a print, and nothing
+     * more is believed. The series, the style, the price and whether it
+     * can be had this way are read again when the order is written, and
+     * the note is checked again (App\Shop\MadeToOrder\SeriesOffer).
+     */
+    public static function fromSeries(int $seriesId, ?int $seriesStyleId = null, int $quantity = 1, ?int $shownPriceCents = null, ?string $customerNote = null): self
+    {
+        return new self(
+            OrderItemKind::MadeToOrder,
+            quantity: $quantity,
+            shownPriceCents: $shownPriceCents,
+            seriesId: $seriesId,
+            seriesStyleId: $seriesStyleId,
+            customerNote: $customerNote,
+            fromSeries: true,
+        );
     }
 
     /**

@@ -7,7 +7,7 @@ import {
     Trash2,
     Upload,
 } from 'lucide-react';
-import type { DragEvent } from 'react';
+import type { DragEvent, ReactNode } from 'react';
 import { useId, useRef, useState } from 'react';
 import { Field } from '@/components/studio';
 import { DecisionDialog } from '@/components/studio/decision-dialog';
@@ -28,6 +28,37 @@ import { cn } from '@/lib/utils';
 import { FIELD_IDS } from './sections';
 import type { ArtworkLimits, PhotoItem } from './types';
 import type { ArtworkEditor, UploadTask } from './use-artwork-editor';
+
+/**
+ * What the field needs of an editor: the listed photographs and what can
+ * be done to them. A piece's editor and a series' both are one.
+ */
+export type PhotosEditor = Pick<
+    ArtworkEditor,
+    | 'onSite'
+    | 'addFiles'
+    | 'movePhoto'
+    | 'setPhotoText'
+    | 'removePhoto'
+    | 'restorePhoto'
+    | 'uploads'
+    | 'uploadControls'
+    | 'detailOf'
+    | 'previews'
+    | 'waiting'
+    | 'removed'
+    | 'duplicate'
+    | 'answerDuplicate'
+    | 'tryAgainSizes'
+> & {
+    values: { photos: PhotoItem[] };
+    saver: { errors: Record<string, string | undefined> };
+};
+
+export type PhotoLimits = Pick<
+    ArtworkLimits,
+    'photoLabel' | 'altText' | 'photoBytes'
+>;
 
 // The shared parts, where the artwork editor has always found them.
 export { Picture, TEXTAREA_CLASS, TOUCH };
@@ -50,10 +81,19 @@ export function PhotosField({
     editor,
     limits,
     suggestions,
+    noun = 'piece',
+    altExample = 'The front of the stone: a fox asleep in long grass.',
+    extra,
 }: {
-    editor: ArtworkEditor;
-    limits: ArtworkLimits;
+    editor: PhotosEditor;
+    limits: PhotoLimits;
     suggestions: string[];
+    /** What the photos are of, as the words here name it: "piece", "series". */
+    noun?: string;
+    /** An example of a description, for the hint. */
+    altExample?: string;
+    /** More about one photograph, under its description (a series' styles). */
+    extra?: (item: PhotoItem, index: number) => ReactNode;
 }) {
     const { values, saver } = editor;
     const chooser = useRef<HTMLInputElement>(null);
@@ -209,7 +249,7 @@ export function PhotosField({
             {values.photos.length > 0 ? (
                 <ol
                     id={listId}
-                    aria-label="Photos of this piece"
+                    aria-label={`Photos of this ${noun}`}
                     className="grid gap-4"
                     data-slot="photo-list"
                 >
@@ -224,6 +264,9 @@ export function PhotosField({
                             editor={editor}
                             limits={limits}
                             suggestions={suggestions}
+                            noun={noun}
+                            altExample={altExample}
+                            extra={extra?.(item, index)}
                             replacing={replacing(item.id)}
                             dragging={dragging === item.id}
                             onMove={(to) => move(item, to)}
@@ -266,7 +309,7 @@ export function PhotosField({
                         Photos added earlier, not saved yet
                     </h4>
                     <p className="mt-1 text-base text-muted-foreground">
-                        These were added to the piece but never saved, so they
+                        These were added to the {noun} but never saved, so they
                         are not on the site. Use them, or remove them.
                     </p>
                     <ul className="mt-4 grid gap-3">
@@ -317,7 +360,7 @@ export function PhotosField({
             <DecisionDialog
                 open={editor.duplicate !== null}
                 title={editor.duplicate?.question ?? ''}
-                description="The photo you just added is the same file as one this piece already has."
+                description={`The photo you just added is the same file as one this ${noun} already has.`}
                 choices={[
                     {
                         label: 'Remove the new copy',
@@ -344,6 +387,9 @@ function PhotoTile({
     editor,
     limits,
     suggestions,
+    noun,
+    altExample,
+    extra,
     replacing,
     dragging,
     onMove,
@@ -357,9 +403,12 @@ function PhotoTile({
     count: number;
     detail: StudioPhoto | null;
     preview: string | null;
-    editor: ArtworkEditor;
-    limits: ArtworkLimits;
+    editor: PhotosEditor;
+    limits: PhotoLimits;
     suggestions: string[];
+    noun: string;
+    altExample: string;
+    extra: ReactNode;
     replacing: UploadTask | undefined;
     dragging: boolean;
     onMove: (to: number) => void;
@@ -513,7 +562,7 @@ function PhotoTile({
                 <Field
                     id={`photo-${item.id}-alt`}
                     label="What the photo shows"
-                    hint="For people who cannot see it; their computer reads it aloud. For example: “The front of the stone: a fox asleep in long grass.” Needed before the piece goes on the site."
+                    hint={`For people who cannot see it; their computer reads it aloud. For example: “${altExample}” Needed before the ${noun} goes on the site.`}
                     error={altError}
                 >
                     <textarea
@@ -530,6 +579,8 @@ function PhotoTile({
                         }
                     />
                 </Field>
+
+                {extra}
 
                 <div className="flex flex-wrap gap-2">
                     <Button

@@ -4,6 +4,7 @@ import {
     CircleUserRound,
     FileText,
     Globe,
+    Hammer,
     History,
     House,
     LogOut,
@@ -22,6 +23,7 @@ import { index as artworkIndex } from '@/routes/studio/artwork';
 import { index as inquiriesIndex } from '@/routes/studio/inquiries';
 import { index as ordersIndex } from '@/routes/studio/orders';
 import { index as pagesIndex } from '@/routes/studio/pages';
+import { index as seriesIndex } from '@/routes/studio/series';
 import type { StudioPermissions } from '@/types';
 
 type NavLink = {
@@ -52,6 +54,13 @@ const groups: NavLink[][] = [
             icon: Palette,
             permission: 'manageArtwork',
             section: '/studio/artwork',
+        },
+        {
+            label: 'Made to order',
+            href: seriesIndex().url,
+            icon: Hammer,
+            permission: 'manageArtwork',
+            section: '/studio/made-to-order',
         },
         {
             label: 'Pages',

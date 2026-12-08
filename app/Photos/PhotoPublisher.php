@@ -175,7 +175,7 @@ final class PhotoPublisher
     public function syncId(int $id, bool $refresh = false): array
     {
         return DB::transaction(function () use ($id, $refresh): array {
-            $photo = Photograph::withTrashed()->with(['artwork', 'page'])->lockForUpdate()->find($id);
+            $photo = Photograph::withTrashed()->with(['artwork', 'page', 'series'])->lockForUpdate()->find($id);
             $outcome = ['published' => false, 'restored' => false, 'withdrawn' => false];
 
             if ($photo === null) {
@@ -359,7 +359,7 @@ final class PhotoPublisher
     private function removeUnexpectedFolder(string $token): bool
     {
         return DB::transaction(function () use ($token): bool {
-            $photo = Photograph::withTrashed()->with(['artwork', 'page'])->where('public_token', $token)->lockForUpdate()->first();
+            $photo = Photograph::withTrashed()->with(['artwork', 'page', 'series'])->where('public_token', $token)->lockForUpdate()->first();
 
             if ($photo !== null && $this->shouldBePublic($photo)) {
                 return false;

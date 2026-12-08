@@ -102,6 +102,9 @@ final class OrderController extends Controller
                         'unitPrice' => Money::cents($item->unit_price_cents)->formatExact(),
                         'total' => Money::cents($item->unit_price_cents)->times($item->quantity)->formatExact(),
                         'note' => $item->customer_note,
+                        // Made to order: made for her first, then sent.
+                        'toMake' => $item->isMadeToOrder() ? true : null,
+                        'leadTime' => $item->leadTime(),
                         'declined' => $item->declined_at !== null ? true : null,
                         // Only of a piece that is on the site today.
                         'href' => $piece?->slug !== null ? PublicPresenter::pieceHref($piece->slug) : null,

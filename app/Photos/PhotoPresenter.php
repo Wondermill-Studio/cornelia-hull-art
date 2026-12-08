@@ -89,7 +89,7 @@ final class PhotoPresenter
         return match ($owner->photoOwnerKind()) {
             'artwork' => ['prefix' => 'studio.artwork.photos', 'parameter' => 'artwork'],
             'page' => ['prefix' => 'studio.pages.photos', 'parameter' => 'page'],
-            // A series' photographs get their studio routes with its editor.
+            'series' => ['prefix' => 'studio.series.photos', 'parameter' => 'series'],
             default => throw new LogicException('There are no photo routes for a '.$owner->photoOwnerKind().' yet.'),
         };
     }

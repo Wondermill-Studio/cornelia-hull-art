@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 import { whole } from './public-support';
 import {
     addOriginal,
+    animals,
     checkOut,
+    chooseStyle,
     makePiece,
     open,
     openShop,
@@ -150,3 +152,84 @@ test('the order’s page stops asking about its payment when the visitor leaves 
 
     expect(problems).toEqual([]);
 });
+
+for (const reduced of [false, true]) {
+    test(`made to order${reduced ? ' with reduced motion' : ''}: the list, a series, a style and the cart are one whole page each time`, async ({
+        page,
+        request,
+    }, testInfo) => {
+        test.setTimeout(90_000);
+
+        if (reduced) {
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+        }
+
+        const problems = watchShop(page);
+        const title = titleFor(testInfo, 'Moving Animals');
+        const series = await animals(request, title);
+
+        await open(page, '/made-to-order');
+        expect((await whole(page)).frames[0].identity).toBe(
+            'site/made-to-order',
+        );
+        await page
+            .locator('[data-test="series-card"]')
+            .filter({ hasText: title })
+            .getByRole('link')
+            .first()
+            .click();
+        await expect(page).toHaveURL(
+            new RegExp(`/made-to-order/${series.slug}$`),
+        );
+        expect((await whole(page)).frames[0].identity).toBe('site/series');
+
+        // Choosing a style is the same page: nothing leaves, nothing
+        // enters, and what she typed stays.
+        const note = page.getByRole('textbox', {
+            name: /Anything you would like Cornelia to know/,
+        });
+        await note.fill('Typed before choosing');
+        const picture = page.locator('main figure img').first();
+        const before = await picture.getAttribute('src');
+        await chooseStyle(page, 'Sheep');
+        await expect(page).toHaveURL(/\?style=sheep$/);
+        expect((await whole(page)).frames[0].identity).toBe('site/series');
+        await expect(picture).not.toHaveAttribute('src', before ?? '');
+        await expect(picture).toHaveCSS('opacity', '1');
+        await expect(note).toHaveValue('Typed before choosing');
+        await chooseStyle(page, 'Pig');
+        await expect(page).toHaveURL(/\?style=pig$/);
+        await whole(page);
+
+        // Back leaves the series (a style replaces the address, it does
+        // not pile up in the history).
+        await page.goBack();
+        await expect(page).toHaveURL(/\/made-to-order$/);
+        expect((await whole(page)).frames[0].identity).toBe(
+            'site/made-to-order',
+        );
+        await page.goForward();
+        await expect(page).toHaveURL(/\?style=pig$/);
+        await whole(page);
+
+        await page
+            .getByRole('button', { name: `Add ${title} to cart` })
+            .click();
+        await expect(
+            page.locator('[data-test="cart-answer"] [role="status"]'),
+        ).toContainText('in your cart.');
+        await whole(page);
+        await page.getByRole('link', { name: 'See your cart' }).click();
+        await expect(page).toHaveURL(/\/cart$/);
+        expect((await whole(page)).frames[0].identity).toBe('site/cart');
+        await page
+            .locator('[data-test="cart-line"]')
+            .getByRole('link', { name: title })
+            .first()
+            .click();
+        await expect(page).toHaveURL(/\?style=pig$/);
+        expect((await whole(page)).frames[0].identity).toBe('site/series');
+
+        expect(problems).toEqual([]);
+    });
+}

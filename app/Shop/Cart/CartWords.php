@@ -4,6 +4,7 @@ namespace App\Shop\Cart;
 
 use App\Shop\Checkout\ChangeKind;
 use App\Shop\Checkout\LineChange;
+use App\Shop\MadeToOrder\CustomerNotes;
 use App\Shop\Money;
 
 /**
@@ -28,6 +29,8 @@ final class CartWords
 
     public const NOT_COMPLETED = 'That payment was not completed, and nothing was charged. Your cart is still here if you would like to check out again.';
 
+    public const BEING_LOOKED_INTO = 'Something about the payment for your order needs a person to look at it, so that order is no longer in your cart. You do not need to do anything: we will be in touch.';
+
     public const CANNOT_TAKE_PAYMENT = 'The shop cannot take payments at the moment, so nothing was ordered. Please try again later.';
 
     public const TOO_MANY_UNPAID = 'You have several orders waiting for payment already. Please finish paying for one of them, or wait until they have run out (about 40 minutes), and then check out again.';
@@ -38,7 +41,7 @@ final class CartWords
 
     public const CART_FULL = 'Your cart is full. Please check out, or remove something, before adding more.';
 
-    public const MADE_TO_ORDER_NOT_YET = 'This cannot be ordered through the site yet.';
+    public const CHOOSE_A_STYLE = 'Please choose a style first.';
 
     /** A name inside a sentence: "the A4 print of …", not "The A4 print of …". */
     private static function within(?string $what): string
@@ -100,6 +103,34 @@ final class CartWords
         return 'You started paying for '.self::within($what).' a short while ago and did not finish. So that others have a chance to buy it, please wait about '.$minutes.' minutes before checking out with it again.';
     }
 
+    /** More of one made-to-order piece than may be ordered at a time. */
+    public static function tooMany(?string $what, int $most): string
+    {
+        return 'Each one is made by hand, so at most '.$most.' of '.self::within($what).' can be ordered at a time. Please change how many you would like.';
+    }
+
+    /** A series that was bought directly and is now made by request. */
+    public static function needsApproval(?string $what): string
+    {
+        return ($what ?? self::NOT_NAMED).' is now made by request: Cornelia agrees each one before it is paid for. Please remove it from your cart, and ask for one from its page.';
+    }
+
+    public static function styleUnavailable(?string $what): string
+    {
+        return 'The style you chose of '.self::within($what).' is no longer offered. Please remove it, and choose again on its page.';
+    }
+
+    /** Never says which word: only that the note cannot be taken as written (D-174). */
+    public static function noteRefused(?string $what): string
+    {
+        return 'About your note with '.self::within($what).': '.CustomerNotes::REFUSED;
+    }
+
+    public static function noteNotOffered(?string $what): string
+    {
+        return 'A note can no longer be added to '.self::within($what).'. Please take your note out to go on.';
+    }
+
     /**
      * One change found when checkout started, as a sentence.
      *
@@ -117,6 +148,10 @@ final class CartWords
             ChangeKind::PriceChanged => self::priceChanged($what, $change->wasCents, $change->nowCents),
             ChangeKind::ShippingChanged => self::shippingChanged($change->wasCents, $change->nowCents),
             ChangeKind::HeldRecently => self::heldRecently($what),
+            ChangeKind::NeedsApproval => self::needsApproval($what),
+            ChangeKind::StyleUnavailable => self::styleUnavailable($what),
+            ChangeKind::NoteRefused => self::noteRefused($what),
+            ChangeKind::NoteNotOffered => self::noteNotOffered($what),
         };
     }
 }

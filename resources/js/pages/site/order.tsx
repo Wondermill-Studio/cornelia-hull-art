@@ -25,6 +25,10 @@ type OrderLine = {
     unitPrice: string;
     total: string;
     note?: string;
+    /** Made for her first, then sent. */
+    toMake?: boolean;
+    /** How long making it takes, in Cornelia's words when it was ordered. */
+    leadTime?: string;
     /** The studio could not make or send this one. */
     declined?: boolean;
     href?: string;
@@ -71,6 +75,10 @@ const linkStyle = cn('text-link underline-offset-4 hover:underline', focusRing);
  * last one the page stops asking by itself and offers a button.
  */
 const waits = [2, 3, 4, 6, 8, 10, 15, 20, 30, 30, 60, 60];
+
+/** Paid, with something in it that Cornelia makes first. */
+const TO_MAKE =
+    'What is made to order will be made for you first. Then your order is packed and sent to the address below. This page will show when it has been sent.';
 
 const words: Record<OrderState, { title: string; text: string }> = {
     confirming: {
@@ -215,7 +223,10 @@ export default function Order({
                     {state.title}
                 </h1>
                 <p role="status" className="text-lead text-muted-foreground">
-                    {state.text}
+                    {order.state === 'paid' &&
+                    order.lines.some((line) => line.toMake && !line.declined)
+                        ? TO_MAKE
+                        : state.text}
                 </p>
             </div>
 
@@ -415,13 +426,26 @@ export default function Order({
                                         .join(' · ')}
                                 </p>
                                 {line.note && (
-                                    <p className="text-small whitespace-pre-line text-muted-foreground">
-                                        {line.note}
+                                    <p
+                                        data-test="order-line-note"
+                                        className="text-small wrap-anywhere whitespace-pre-line text-muted-foreground"
+                                    >
+                                        Your note: {line.note}
+                                    </p>
+                                )}
+                                {line.toMake && !line.declined && (
+                                    <p className="text-small text-muted-foreground">
+                                        Made for you, then sent.
+                                        {line.leadTime
+                                            ? ` ${line.leadTime}`
+                                            : ''}
                                     </p>
                                 )}
                                 {line.declined && (
                                     <p className="text-small font-semibold">
-                                        This could not be sent.
+                                        {line.toMake
+                                            ? 'This could not be made.'
+                                            : 'This could not be sent.'}
                                     </p>
                                 )}
                             </div>

@@ -12,7 +12,10 @@ use Generator;
  *
  * The sitemap lists exactly what the publication boundary allows, read
  * through PublicCatalog and nothing else: the home page, the gallery, each
- * public piece, each published page, and Contact while it is on the site.
+ * public piece, each published page, Contact while it is on the site, and
+ * the made-to-order list with each public series while there is one (a
+ * series' page with a style chosen is the same page: its canonical address
+ * has no style).
  * No gallery filter is listed (each is the gallery again, narrowed), and
  * nothing that is a draft, hidden or in the trash.
  *
@@ -115,6 +118,16 @@ final class SearchEngines
                 yield self::absolute(route('contact', absolute: false));
             } elseif (ReservedPaths::couldBePage((string) $page->slug)) {
                 yield self::absolute(PublicPresenter::pageHref((string) $page->slug));
+            }
+        }
+
+        $series = $this->catalog->seriesQuery()->whereNotNull('series.slug')->inListOrder()->pluck('series.slug');
+
+        if ($series->isNotEmpty()) {
+            yield self::absolute(route('made-to-order', absolute: false));
+
+            foreach ($series as $slug) {
+                yield self::absolute(PublicPresenter::seriesHref((string) $slug));
             }
         }
 

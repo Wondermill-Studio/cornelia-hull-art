@@ -8,13 +8,15 @@ import type { ArtworkEditor, Missing } from './use-artwork-editor';
  * "Before it can go on the site": what is still missing, each a link to the
  * field. Says plainly when nothing is.
  */
-export function MissingList({
+export function MissingList<
+    M extends Pick<Missing, 'key' | 'text' | 'targetId'> = Missing,
+>({
     missing,
     onGo,
     headingLevel = 3,
 }: {
-    missing: Missing[];
-    onGo: (item: Missing) => void;
+    missing: M[];
+    onGo: (item: M) => void;
     headingLevel?: 2 | 3;
 }) {
     const Heading = headingLevel === 2 ? 'h2' : 'h3';

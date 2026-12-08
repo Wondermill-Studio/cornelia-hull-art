@@ -22,10 +22,11 @@ final readonly class LineChange
         public ?int $wasCents = null,
         public ?int $nowCents = null,
         public ?int $left = null,
+        public ?int $seriesId = null,
     ) {}
 
     /**
-     * @return array{kind: string, line: int|null, artwork_id: int|null, print_option_id: int|null, was_cents: int|null, now_cents: int|null, left: int|null}
+     * @return array{kind: string, line: int|null, artwork_id: int|null, print_option_id: int|null, was_cents: int|null, now_cents: int|null, left: int|null, series_id: int|null}
      */
     public function toArray(): array
     {
@@ -37,6 +38,7 @@ final readonly class LineChange
             'was_cents' => $this->wasCents,
             'now_cents' => $this->nowCents,
             'left' => $this->left,
+            'series_id' => $this->seriesId,
         ];
     }
 }

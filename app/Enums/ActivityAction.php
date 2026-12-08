@@ -46,6 +46,20 @@ enum ActivityAction: string
     case InquiryHandled = 'inquiry_handled';
     case InquiryReopened = 'inquiry_reopened';
 
+    // Orders (Phase 5). The summary names the order by its number and
+    // never the buyer: no name, no email address, no postal address.
+    case OrderSent = 'order_sent';
+    case OrderNotSentAfterAll = 'order_not_sent_after_all';
+    case OrderCancelled = 'order_cancelled';
+    case OrderEnded = 'order_ended';
+    case OrderPaymentChecked = 'order_payment_checked';
+    case OrderAttentionSettled = 'order_attention_settled';
+    case OrderNoteSaved = 'order_note_saved';
+    case OrderItemDeclined = 'order_item_declined';
+    case OrderItemNotDeclined = 'order_item_not_declined';
+    case OrderPutBackOnSale = 'order_put_back_on_sale';
+    case OrderBuyerDetailsRemoved = 'order_buyer_details_removed';
+
     public function label(): string
     {
         return match ($this) {
@@ -86,6 +100,17 @@ enum ActivityAction: string
             self::EmailsHeldBack => 'Held back emails over the daily limit',
             self::InquiryHandled => 'Marked a message as answered',
             self::InquiryReopened => 'Marked a message as not answered',
+            self::OrderSent => 'Marked an order as sent',
+            self::OrderNotSentAfterAll => 'Said an order was not sent after all',
+            self::OrderCancelled => 'Cancelled an unpaid order',
+            self::OrderEnded => 'Ended an unpaid order by hand',
+            self::OrderPaymentChecked => 'Checked an order’s payment again',
+            self::OrderAttentionSettled => 'Marked an order’s problem as settled',
+            self::OrderNoteSaved => 'Changed the private note on an order',
+            self::OrderItemDeclined => 'Said an item of an order will not be sent',
+            self::OrderItemNotDeclined => 'Said an item of an order will be sent after all',
+            self::OrderPutBackOnSale => 'Put something from an order back on sale',
+            self::OrderBuyerDetailsRemoved => 'Removed a buyer’s details from an order',
         };
     }
 }

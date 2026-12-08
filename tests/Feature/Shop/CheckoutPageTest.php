@@ -98,7 +98,8 @@ class CheckoutPageTest extends TestCase
 
         // The cart page says she has started, and how to go on.
         $page = $this->cartPage();
-        $this->assertSame(['href' => '/order/'.Order::query()->sole()->public_token, 'same' => true], $page['waiting']);
+        $token = Order::query()->sole()->public_token;
+        $this->assertSame(['href' => '/order/'.$token, 'same' => true, 'cancelHref' => '/order/'.$token.'/cancel'], $page['waiting']);
         $this->assertArrayNotHasKey('problem', $page['lines'][0], 'what her own order holds is not "being bought by someone"');
         $this->assertFalse($page['checkout']['blocked']);
         $this->assertSame($form['submission'], $page['checkout']['form']['submission']);
@@ -434,7 +435,7 @@ class CheckoutPageTest extends TestCase
         $this->addOriginal($this->sellable(title: 'Second Stone'));
 
         $page = $this->cartPage();
-        $this->assertSame(['href' => '/order/'.$first->public_token, 'same' => false], $page['waiting']);
+        $this->assertSame(['href' => '/order/'.$first->public_token, 'same' => false, 'cancelHref' => '/order/'.$first->public_token.'/cancel'], $page['waiting']);
         $this->assertNotSame($first->submission_key, $page['checkout']['form']['submission']);
         $this->assertSame(CartWords::inYourUnpaidOrder('“First Stone”'), $page['lines'][0]['problem']);
         $this->assertTrue($page['checkout']['blocked']);

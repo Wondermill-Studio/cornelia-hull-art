@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Notifications\RoutesNotifications;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use LogicException;
@@ -85,11 +86,14 @@ use LogicException;
  * @property-read Collection<int, Refund> $refunds
  * @property-read Collection<int, Shipment> $shipments
  * @property-read Quote|null $quote
+ * @property-read Collection<int, OrderEmail> $emails
  */
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
     use HasFactory;
+
+    use RoutesNotifications;
 
     /** The buyer's own details: the columns that may one day be emptied. */
     public const BUYER_DETAILS = [
@@ -228,6 +232,32 @@ class Order extends Model
     public function quote(): BelongsTo
     {
         return $this->belongsTo(Quote::class);
+    }
+
+    /**
+     * The emails about it that the site set out to send, oldest first.
+     *
+     * @return HasMany<OrderEmail, $this>
+     */
+    public function emails(): HasMany
+    {
+        return $this->hasMany(OrderEmail::class)->orderBy('id');
+    }
+
+    /**
+     * Where an email to the buyer goes. An email is addressed to the
+     * order, not to an address: what waits in the queue then names the
+     * order's row and nothing of the buyer's (App\Shop\Orders\OrderEmails).
+     *
+     * @return array<string, string>|string|null
+     */
+    public function routeNotificationForMail(): array|string|null
+    {
+        if (blank($this->email)) {
+            return null;
+        }
+
+        return filled($this->name) ? [(string) $this->email => (string) $this->name] : (string) $this->email;
     }
 
     // What it is -----------------------------------------------------------

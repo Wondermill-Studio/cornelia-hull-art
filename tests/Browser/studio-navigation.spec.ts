@@ -16,6 +16,8 @@ const everything = [
     'Pages',
     // Visitors' messages: owners and administrators only (D-150).
     'Messages',
+    // Orders hold buyers' details: owners and administrators only (D-164).
+    'Orders',
     'Site settings',
     'People',
     'Activity',

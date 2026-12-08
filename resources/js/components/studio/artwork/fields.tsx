@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { ChevronDown, CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -594,6 +595,28 @@ function SellingFields({
                     </Choice>
                 ))}
             </ChoiceGroup>
+
+            {editor.record.shop?.original && (
+                <p
+                    data-test="piece-in-shop"
+                    data-state={editor.record.shop.original.state}
+                    className="max-w-2xl rounded-xl border border-border bg-card p-4 text-base text-card-foreground"
+                >
+                    {editor.record.shop.original.text}
+                    {editor.record.shop.original.order && (
+                        <>
+                            {' '}
+                            <Link
+                                href={editor.record.shop.original.order.url}
+                                className="rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                            >
+                                See order{' '}
+                                {editor.record.shop.original.order.number}
+                            </Link>
+                        </>
+                    )}
+                </p>
+            )}
 
             <div data-field="price" className="max-w-xs">
                 <Field

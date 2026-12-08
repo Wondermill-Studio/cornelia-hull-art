@@ -181,6 +181,17 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
  */
 export function watchShop(page: Page): string[] {
     return watchForProblems(page, {
+        // A buyer's way goes through whole new pages (the payment page
+        // and back). A page left that way has whatever it was still
+        // fetching cancelled, and two things were seen cancelled so when
+        // the whole suite ran (work package 5): the small picture of
+        // another piece under "more pieces", which the browser asks for
+        // before it is scrolled to and pictures() therefore does not
+        // wait for, and the animation code, which every page asks for
+        // only after it is shown. Cancelled by a page load begun after
+        // they were asked for, they are the page being left; cancelled
+        // with no page load to explain it, they still count.
+        leftBehind: ['font', 'image', 'script'],
         expected: [
             { status: 409, path: '/checkout' },
             { status: 409, path: /^\/fake-gateway\/pay\/[A-Za-z0-9_]+$/ },

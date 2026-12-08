@@ -20,14 +20,17 @@ use App\Models\Photograph;
 use App\Models\PrintOption;
 use App\Models\Reservation;
 use App\Models\Subject;
+use App\Models\User;
 use App\Photos\PhotoPresenter;
 use App\Photos\PhotoPublisher;
 use App\Rules\DistinctInColumn;
 use App\Rules\RichTextMaxLength;
+use App\Shop\Orders\PieceInTheShop;
 use App\Support\ActivityRecorder;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Fluent;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -426,6 +429,9 @@ final class ArtworkForm extends RecordForm
             // Every photograph of the piece as the photo field shows it:
             // live and staged in order, and the removed ones.
             'photo_details' => ['photos' => $photos['photos'], 'removed' => $photos['removed']],
+            // What the shop is doing with the piece: a hold or a sale of
+            // the original, and what was sold of each print size.
+            'shop' => PieceInTheShop::of($record, ($viewer = Auth::user()) instanceof User ? $viewer : null),
         ];
     }
 

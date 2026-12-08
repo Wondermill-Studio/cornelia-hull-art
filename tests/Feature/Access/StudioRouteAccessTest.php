@@ -10,8 +10,11 @@ use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Models\Artwork;
 use App\Models\Inquiry;
 use App\Models\Invitation;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Page;
 use App\Models\Photograph;
+use App\Models\Shipment;
 use App\Models\Subject;
 use App\Models\TrustedDevice;
 use App\Models\User;
@@ -110,6 +113,17 @@ class StudioRouteAccessTest extends TestCase
         'studio.inquiries.show' => ['inquiry' => 'inquiry'],
         'studio.inquiries.handled' => ['inquiry' => 'inquiry'],
         'studio.inquiries.waiting' => ['inquiry' => 'handled inquiry'],
+        'studio.orders.show' => ['order' => 'order'],
+        'studio.orders.send' => ['order' => 'order'],
+        'studio.orders.unsend' => ['order' => 'order', 'shipment' => 'shipment'],
+        'studio.orders.cancel' => ['order' => 'order'],
+        'studio.orders.end' => ['order' => 'order'],
+        'studio.orders.check' => ['order' => 'order'],
+        'studio.orders.settle' => ['order' => 'order'],
+        'studio.orders.note' => ['order' => 'order'],
+        'studio.orders.items.decline' => ['order' => 'order', 'item' => 'order item'],
+        'studio.orders.items.undecline' => ['order' => 'order', 'item' => 'order item'],
+        'studio.orders.items.put-back' => ['order' => 'order', 'item' => 'order item'],
     ];
 
     /** @var array<string, Model> */
@@ -125,6 +139,10 @@ class StudioRouteAccessTest extends TestCase
      * @var array<string, array<string, mixed>>
      */
     private const PAYLOADS = [
+        'studio.orders.send' => ['items' => [1], 'tell_buyer' => false],
+        'studio.orders.end' => ['reason' => 'No payment page was ever made', 'understood' => true],
+        'studio.orders.settle' => ['done' => 'Looked at it with the provider'],
+        'studio.orders.note' => ['note' => 'A note', 'was' => null],
         'profile.update' => ['name' => 'Changed Name', 'email' => 'changed@example.com'],
         'account-email.store' => ['email' => 'changed@example.com'],
         'user-password.update' => [
@@ -202,7 +220,12 @@ class StudioRouteAccessTest extends TestCase
             'studio/artwork/{artwork}/publish', 'studio/artwork/{artwork}/unpublish', 'studio/artwork/{artwork}/archive',
             'studio/artwork/{artwork}/discard', 'studio/artwork/{artwork}/restore',
             'studio/messages', 'studio/messages/{inquiry}', 'studio/messages/{inquiry}/answered',
-            'studio/messages/{inquiry}/not-answered'] as $expected) {
+            'studio/messages/{inquiry}/not-answered',
+            'studio/orders', 'studio/orders/{order}', 'studio/orders/{order}/sent', 'studio/orders/{order}/parcels/{shipment}',
+            'studio/orders/{order}/cancel', 'studio/orders/{order}/end', 'studio/orders/{order}/check',
+            'studio/orders/{order}/settled', 'studio/orders/{order}/note',
+            'studio/orders/{order}/items/{item}/will-not-be-sent', 'studio/orders/{order}/items/{item}/will-be-sent',
+            'studio/orders/{order}/items/{item}/back-on-sale'] as $expected) {
             $this->assertContains($expected, $uris);
         }
     }
@@ -487,6 +510,11 @@ class StudioRouteAccessTest extends TestCase
             'person without a second factor' => User::factory()->editor()->withoutTwoFactor()->create(),
             'inquiry' => Inquiry::factory()->create(),
             'handled inquiry' => Inquiry::factory()->handled()->create(),
+            // A paid order with one item to send and one parcel, so that
+            // every order action would do something for a person allowed.
+            'order' => Order::factory()->paid()->withBuyer()->create(),
+            'order item' => OrderItem::factory()->for($this->recordOf('order', Order::class))->create(),
+            'shipment' => Shipment::factory()->for($this->recordOf('order', Order::class))->create(),
             'artwork' => Artwork::factory()->create(),
             'trashed artwork' => Artwork::factory()->trashed()->create(),
             'artwork photo' => $this->photoWithFiles(Photograph::factory()->ready()->for($this->record('artwork'))),
@@ -551,6 +579,12 @@ class StudioRouteAccessTest extends TestCase
             'prints' => DB::table('print_options')->orderBy('id')->get()->toJson(),
             'artwork subjects' => DB::table('artwork_subject')->orderBy('artwork_id')->get()->toJson(),
             'inquiries' => DB::table('inquiries')->orderBy('id')->get()->toJson(),
+            'orders' => DB::table('orders')->orderBy('id')->get()->toJson(),
+            'order items' => DB::table('order_items')->orderBy('id')->get()->toJson(),
+            'shipments' => DB::table('shipments')->orderBy('id')->get()->toJson(),
+            'shipment items' => DB::table('order_item_shipment')->orderBy('shipment_id')->get()->toJson(),
+            'order emails' => (string) DB::table('order_emails')->count(),
+            'reservations' => DB::table('reservations')->orderBy('id')->get()->toJson(),
         ];
     }
 }

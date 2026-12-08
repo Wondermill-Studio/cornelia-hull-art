@@ -159,6 +159,16 @@ class OrderItem extends Model
         return $this->unit_price_cents * $this->quantity;
     }
 
+    /** What kind of thing it is, in a few words: "Original", "Print, A4", "Made to order". */
+    public function kindInWords(): string
+    {
+        return match ($this->kind) {
+            OrderItemKind::Original => 'Original',
+            OrderItemKind::Print => is_string($this->options['print_size'] ?? null) ? 'Print, '.$this->options['print_size'] : 'Print',
+            OrderItemKind::MadeToOrder => 'Made to order',
+        };
+    }
+
     public function isDeclined(): bool
     {
         return $this->declined_at !== null;

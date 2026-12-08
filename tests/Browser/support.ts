@@ -35,7 +35,20 @@ export type ExpectedResponse = { status: number; path: string | RegExp };
  */
 export function watchForProblems(
     page: Page,
-    { expected = [] }: { expected?: ExpectedResponse[] } = {},
+    {
+        expected = [],
+        leftBehind = ['font'],
+    }: {
+        expected?: ExpectedResponse[];
+        /**
+         * The kinds of request that may be cancelled by the page being
+         * left, by the rule above. Fonts everywhere. The shop's tests
+         * leave whole pages for the payment page and back, so there it
+         * is also a picture further down the page and the animation code
+         * (shop-support.ts, watchShop()).
+         */
+        leftBehind?: string[];
+    } = {},
 ): string[] {
     const problems: string[] = [];
     const isExpected = (status: number, url: string | undefined) => {
@@ -69,7 +82,7 @@ export function watchForProblems(
             unanswered.add(request);
         }
 
-        if (request.resourceType() === 'font') {
+        if (leftBehind.includes(request.resourceType())) {
             // Asked for while a page load is unanswered: by the document
             // being left, which the newest load will replace.
             documentOf.set(
@@ -109,7 +122,7 @@ export function watchForProblems(
 
         if (
             error === 'net::ERR_ABORTED' &&
-            request.resourceType() === 'font' &&
+            leftBehind.includes(request.resourceType()) &&
             loadedBy !== undefined &&
             pageLoads > loadedBy
         ) {

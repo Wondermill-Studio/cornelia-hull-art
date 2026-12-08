@@ -26,7 +26,7 @@ type CartProps = PublicPageProps & {
     /** Said once: what changed, or why checkout did not start. */
     notices: string[];
     /** The order she started paying for and has not paid. */
-    waiting: { href: string; same: boolean } | null;
+    waiting: { href: string; same: boolean; cancelHref: string } | null;
     policies: PublicLink[];
     galleryHref: string;
 };
@@ -123,6 +123,18 @@ export default function Cart({
                     >
                         See that order
                     </SiteLink>
+                    {' · '}
+                    <button
+                        type="button"
+                        data-test="cart-cancel-order"
+                        disabled={busy}
+                        onClick={() =>
+                            send('post', waiting.cancelHref, { from: 'cart' })
+                        }
+                        className={cn(linkStyle, 'cursor-pointer underline')}
+                    >
+                        Cancel that order
+                    </button>
                 </p>
             )}
 

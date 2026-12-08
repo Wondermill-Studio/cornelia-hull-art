@@ -8,6 +8,7 @@ import {
     House,
     LogOut,
     Mail,
+    Package,
     Palette,
     SlidersHorizontal,
     Users,
@@ -19,6 +20,7 @@ import { edit as account } from '@/routes/profile';
 import { activity, home, people, siteSettings } from '@/routes/studio';
 import { index as artworkIndex } from '@/routes/studio/artwork';
 import { index as inquiriesIndex } from '@/routes/studio/inquiries';
+import { index as ordersIndex } from '@/routes/studio/orders';
 import { index as pagesIndex } from '@/routes/studio/pages';
 import type { StudioPermissions } from '@/types';
 
@@ -64,6 +66,13 @@ const groups: NavLink[][] = [
             icon: Mail,
             permission: 'manageInquiries',
             section: '/studio/messages',
+        },
+        {
+            label: 'Orders',
+            href: ordersIndex().url,
+            icon: Package,
+            permission: 'manageOrders',
+            section: '/studio/orders',
         },
     ],
     [

@@ -90,7 +90,8 @@ use LogicException;
  * work package 4 chooses, a session's or a network address's name; only
  * an HMAC of it is stored). Then: no more than `max_unpaid` unpaid orders
  * waiting at once for one visitor, and an original she held and let go
- * unpaid cannot be held by her again for `cooldown_minutes`. Without a
+ * unpaid cannot be held by her again for `cooldown_minutes` (one order she
+ * cancelled herself does not count: that was not left to lapse). Without a
  * source, as for a quote, neither applies. Both are counted with plain
  * reads, so two forms sent at the same instant can pass a limit by one:
  * they limit a nuisance, they guard nothing that must be exact.
@@ -584,14 +585,29 @@ final class StartCheckout
             return false;
         }
 
-        return Reservation::query()
+        $letGo = Reservation::query()
             ->where('artwork_id', $artworkId)
             ->where('state', ReservationState::Released)
             ->where('released_at', '>', now()->subMinutes($minutes))
             ->whereHas('order', fn ($order) => $order->where('source_hash', $source)
                 // Let go by her: its page closed unpaid. Not one the gateway refused to open.
                 ->whereHas('checkouts', fn ($checkout) => $checkout->where('state', CheckoutState::Closed)))
-            ->exists();
+            ->with('order')
+            ->limit(2)
+            ->get();
+
+        // One order she cancelled herself is not a page left to run out:
+        // she closed it on purpose, the gateway confirmed it, and she may
+        // have her piece again at once (changing her mind about the cart,
+        // say). Only one: cancelling and holding again and again is held
+        // to the wait like any other letting go, and so is an order the
+        // studio cancelled. How many unpaid orders she may hold at once,
+        // and how often she may start, apply as ever (D-183).
+        if ($letGo->count() === 1 && $letGo[0]->order->cancelled_at !== null && $letGo[0]->order->cancelled_by === null) {
+            return false;
+        }
+
+        return $letGo->isNotEmpty();
     }
 
     /**

@@ -158,3 +158,105 @@ export type InquiryDetail = {
     handledAt: string | null;
     piece: { title: string; url: string | null; trashed: boolean } | null;
 };
+
+/** The one plain status of an order (App\Shop\Orders\OrderStatus). */
+export type OrderStatusView = {
+    key:
+        | 'attention'
+        | 'to_send'
+        | 'to_refund'
+        | 'waiting'
+        | 'sent'
+        | 'partly_refunded'
+        | 'refunded'
+        | 'cancelled'
+        | 'not_completed';
+    label: string;
+    /** What to do next, in a sentence. */
+    next: string;
+};
+
+/** One order in the Orders list (App\Shop\Orders\OrderScreen::row). */
+export type OrderRow = {
+    id: number;
+    number: string;
+    /** ISO 8601. */
+    at: string;
+    /** Known once the order is paid. */
+    buyer: string | null;
+    what: string;
+    total: string;
+    status: OrderStatusView;
+};
+
+export type OrderLine = {
+    id: number;
+    title: string;
+    detail: string;
+    quantity: number;
+    unitPrice: string;
+    total: string;
+    note: string | null;
+    state: { key: 'declined' | 'sent' | 'to_send' | 'not_yet'; label: string };
+    /** Whole, never cropped. */
+    image: { url: string; width: number; height: number } | null;
+    pieceUrl: string | null;
+    canSend: boolean;
+    canDecline: boolean;
+    canUndecline: boolean;
+    canPutBack: boolean;
+};
+
+export type OrderParcel = {
+    id: number;
+    at: string | null;
+    by: string | null;
+    carrier: string | null;
+    tracking: string | null;
+    items: string[];
+    buyerTold: boolean;
+    canTakeBack: boolean;
+};
+
+/** One order, in full (App\Shop\Orders\OrderScreen::detail). */
+export type OrderDetail = {
+    id: number;
+    number: string;
+    at: string;
+    status: OrderStatusView;
+    payment: string;
+    sending: string;
+    lines: OrderLine[];
+    totals: {
+        subtotal: string;
+        shipping: string;
+        tax: string | null;
+        total: string;
+        refunded: string | null;
+        /** Still to refund for what will not be sent. */
+        owed: string | null;
+    };
+    buyer: {
+        name: string | null;
+        email: string | null;
+        removed: boolean;
+        address: { lines: string[]; text: string } | null;
+        page: string;
+    };
+    shipments: OrderParcel[];
+    history: { at: string; text: string }[];
+    note: string;
+    attention: {
+        label: string;
+        happened: string;
+        siteDid: string;
+        steps: string[];
+        recorded: string | null;
+        at: string | null;
+    } | null;
+    can: { send: boolean; cancel: boolean; end: boolean; check: boolean };
+    technical: { label: string; value: string }[];
+};
+
+/** What came of an action on an order, said on its page. */
+export type OrderAnswer = { type: 'success' | 'warning'; message: string };

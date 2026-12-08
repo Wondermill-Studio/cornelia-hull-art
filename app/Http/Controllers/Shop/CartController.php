@@ -93,6 +93,8 @@ final class CartController extends Controller
             'waiting' => $pending !== null ? [
                 'href' => self::orderHref($pending['order']->public_token),
                 'same' => $pending['same'],
+                // "Cancel this order", from here.
+                'cancelHref' => route('order.cancel', ['token' => $pending['order']->public_token], absolute: false),
             ] : null,
             'policies' => array_map(fn (LinkView $link): array => $link->toArray(), $policies->links()),
             'galleryHref' => route('gallery', absolute: false),

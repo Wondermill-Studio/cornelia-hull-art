@@ -171,7 +171,9 @@ final class CloseCheckout
      * The studio cancels an order that has not been paid. Closed at the
      * gateway first; only an order known to be closed unpaid is marked
      * cancelled. If it turns out to have been paid, the payment stands and
-     * the answer says so.
+     * the answer says so. The buyer cancels her own order the same way,
+     * with nobody named (work package 5). `Closed` is answered to the one
+     * caller that marked the order cancelled.
      */
     public function cancel(Order $order, ?User $by = null): Closing
     {
@@ -187,9 +189,12 @@ final class CloseCheckout
                 ->whereNull('cancelled_at')
                 ->toBase()->update(['cancelled_at' => now(), 'cancelled_by' => $by?->id, 'updated_at' => now()]);
 
-            if ($cancelled === 1) {
-                return Closing::Closed;
-            }
+            // One caller cancels it. Another who pressed at the same
+            // moment (the buyer and the studio, or two tabs) finds it
+            // already cancelled: for her there was nothing left to close,
+            // so that what follows a cancelling (the activity entry, the
+            // email) follows once.
+            return $cancelled === 1 ? Closing::Closed : Closing::NothingToClose;
         }
 
         return $closing;

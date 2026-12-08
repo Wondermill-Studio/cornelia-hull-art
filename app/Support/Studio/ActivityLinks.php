@@ -5,6 +5,7 @@ namespace App\Support\Studio;
 use App\Models\ActivityLogEntry;
 use App\Models\Artwork;
 use App\Models\Inquiry;
+use App\Models\Order;
 use App\Models\Page;
 use App\Models\Subject;
 use Closure;
@@ -38,6 +39,9 @@ final class ActivityLinks
             // A visitor's message. Only people who may read messages can
             // see the log, as the roles stand (App\Enums\UserRole).
             'Inquiry' => [fn () => Inquiry::query(), fn (int $id): string => route('studio.inquiries.show', $id)],
+            // An order. Only people who may see orders can see the log,
+            // as the roles stand.
+            'Order' => [fn () => Order::query(), fn (int $id): string => route('studio.orders.show', $id)],
         ];
     }
 

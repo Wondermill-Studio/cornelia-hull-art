@@ -43,6 +43,10 @@ Route::middleware('themed')->group(function () {
     Route::get(ShopAddresses::ORDER_PATH.'/{token}', [OrderController::class, 'show'])->where('token', '[A-Za-z0-9]{64}')->name('order.show');
     Route::post(ShopAddresses::ORDER_PATH.'/{token}/check', [OrderController::class, 'check'])->where('token', '[A-Za-z0-9]{64}')->name('order.check');
     Route::post(ShopAddresses::ORDER_PATH.'/{token}/pay', [OrderController::class, 'pay'])->where('token', '[A-Za-z0-9]{64}')->name('order.pay');
+    // "Cancel this order", for the buyer of an order that is not paid:
+    // each press asks the payment provider to close its page.
+    Route::post(ShopAddresses::ORDER_PATH.'/{token}/cancel', [OrderController::class, 'cancel'])->where('token', '[A-Za-z0-9]{64}')
+        ->middleware('throttle:order-cancel')->name('order.cancel');
 
     // FAKE. The fake gateway's payment page: never in production, and
     // only while the fake gateway is the one taking payment

@@ -75,6 +75,10 @@ use LogicException;
  *   close the page (closedAtGateway()), or it refused outright to make a
  *   page (refusedAtGateway()). Never because time has passed. The one
  *   exception is a person's: endedByStudio(), which says why it is safe.
+ * - **Taken, and given back in full.** A payment that did not add up was
+ *   never applied; once the gateway says all of it has been returned, on a
+ *   page that is finished with, the checkout is closed and the holds are
+ *   released like a page that closed unpaid (closeAsGivenBack()).
  * - **Refunds.** Each is recorded once, by its reference; the order
  *   becomes partly refunded or refunded. A refund releases nothing: a sold
  *   original stays Sold and print stock stays taken, until a person
@@ -229,7 +233,9 @@ final class ApplyPayment
         $wrong = $this->whatDoesNotAddUp($order, $facts);
 
         if ($wrong !== null) {
-            return $this->attention($order, $wrong[0], $wrong[1]);
+            $applied = $this->attention($order, $wrong[0], $wrong[1]);
+
+            return $this->takenAndGivenBack($facts) ? $this->closeAsGivenBack($order, $checkout, $facts, $applied) : $applied;
         }
 
         if ($facts->paymentReference !== null) {
@@ -326,6 +332,52 @@ final class ApplyPayment
         }
 
         return null;
+    }
+
+    /**
+     * Whether the gateway says that money was taken on this page and that
+     * all of it has since been given back, on a page that is finished
+     * with: one that can never be paid again.
+     */
+    private function takenAndGivenBack(CheckoutFacts $facts): bool
+    {
+        return $facts->paid
+            && $facts->status !== CheckoutStatus::Open
+            && $facts->totalCents !== null && $facts->totalCents > 0
+            && $facts->refundedCents() >= $facts->totalCents;
+    }
+
+    /**
+     * A payment that did not add up, and so was never applied, has been
+     * given back in full: the way a mismatched payment ends. The person
+     * who was told of it refunded it in the provider's dashboard, and the
+     * gateway now says so.
+     *
+     * The order's checkout is closed and what it holds is given up, as
+     * for a page that closed unpaid, and on the same ground: the
+     * gateway's own word that this page is finished with and that no
+     * money is held on it. Nothing is ever marked paid here. The order
+     * still says that it needs attention until a person says what was
+     * done; the payment's reference is kept with the checkout, which is
+     * how the order's history tells this ending from a page that simply
+     * ran out.
+     *
+     * An order that is no longer waiting, or whose checkout is no longer
+     * open, is left exactly as it is.
+     */
+    private function closeAsGivenBack(Order $order, Checkout $checkout, CheckoutFacts $facts, Applied $otherwise): Applied
+    {
+        if ($checkout->state !== CheckoutState::Open || $order->payment_state !== PaymentState::Waiting) {
+            return $otherwise;
+        }
+
+        if ($facts->paymentReference !== null) {
+            $checkout->notePayment($facts->paymentReference);
+        }
+
+        $this->giveUp($order, $checkout->markClosed());
+
+        return Applied::Closed;
     }
 
     private function paid(Order $order, Checkout $checkout, CheckoutFacts $facts): Applied

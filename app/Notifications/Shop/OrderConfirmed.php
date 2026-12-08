@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Notifications\Shop;
+
+use App\Models\Order;
+use App\Notifications\MailText;
+use App\Shop\Money;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+
+/**
+ * To the buyer, once her order is paid: what she ordered, what she paid,
+ * where it goes and the way back to her order's page (plan section 12).
+ * Sent through App\Shop\Orders\OrderEmails, once for each payment.
+ *
+ * Queued, and addressed to the order: the queue holds the order's number
+ * in the table and nothing of hers.
+ */
+final class OrderConfirmed extends Notification implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 3;
+
+    public int $timeout = 60;
+
+    public function __construct(public readonly Order $order) {}
+
+    /**
+     * @return list<string>
+     */
+    public function via(object $notifiable): array
+    {
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $order = $this->order;
+
+        $mail = (new MailMessage)
+            ->subject(__('Your order :number from :site', ['number' => $order->number, 'site' => MailText::site()]))
+            ->greeting(OrderMail::greeting($order))
+            ->line(MailText::line('Thank you for your order. Your payment has arrived, and this email is your confirmation.'))
+            ->line(MailText::line('Order :number, placed on :date:', ['number' => $order->number, 'date' => (string) $order->created_at?->format('F j, Y')]));
+
+        foreach ($order->items as $item) {
+            $mail->line(OrderMail::item($item));
+        }
+
+        $mail->line(MailText::line('Shipping: :amount', ['amount' => Money::cents($order->shipping_cents)->formatExact()]));
+
+        if ($order->tax_cents > 0) {
+            $mail->line(MailText::line('Tax: :amount', ['amount' => Money::cents($order->tax_cents)->formatExact()]));
+        }
+
+        $mail->line(MailText::line('Total paid: :amount', ['amount' => Money::cents($order->total_cents)->formatExact()]));
+
+        $address = OrderMail::address($order);
+
+        if ($address !== []) {
+            $mail->line(MailText::line('It will be sent to:'));
+
+            foreach ($address as $part) {
+                $mail->line(MailText::line(':part', ['part' => $part]));
+            }
+        }
+
+        $mail->line(MailText::line('What happens next: your order is packed and sent to that address, and you get another email when it is on its way.'))
+            ->action(__('See your order'), OrderMail::orderUrl($order))
+            ->line(MailText::line('Anyone who has that link can see the order, so keep this email to yourself.'));
+
+        foreach (OrderMail::policies() as $policy) {
+            $mail->line($policy);
+        }
+
+        return OrderMail::repliesToTheStudio($mail)
+            ->line(MailText::line('If anything is not right, reply to this email.'))
+            ->salutation(MailText::signOff());
+    }
+}

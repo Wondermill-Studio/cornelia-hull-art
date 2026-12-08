@@ -30,10 +30,12 @@ use Illuminate\Support\Carbon;
  * @property ShipmentStatus $status
  * @property Carbon|null $sent_at
  * @property Carbon|null $delivered_at
+ * @property Carbon|null $buyer_told_at When the buyer was emailed that it was sent, if she was.
  * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Order $order
+ * @property-read User|null $creator
  */
 class Shipment extends Model
 {
@@ -59,6 +61,7 @@ class Shipment extends Model
             'status' => ShipmentStatus::class,
             'sent_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'buyer_told_at' => 'datetime',
         ];
     }
 
@@ -66,6 +69,28 @@ class Shipment extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /**
+     * Who marked it as sent.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Whether "Not sent after all" may still take it back: one the studio
+     * itself marked as sent. Once a provider is involved its parcel is
+     * the provider's to report on, not the studio's to remove.
+     */
+    public function canBeTakenBack(): bool
+    {
+        return $this->sender === ShipmentSender::Studio
+            && $this->provider === null && $this->provider_reference === null
+            && $this->status === ShipmentStatus::Sent;
     }
 
     /**

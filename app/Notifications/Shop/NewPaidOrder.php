@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Notifications\Shop;
+
+use App\Models\Order;
+use App\Notifications\MailText;
+use App\Shop\Money;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+
+/**
+ * To the studio, at the site's contact address, when an order is paid
+ * (plan section 12). Always sent: never held back by a daily limit.
+ *
+ * It names the buyer and the order and says what was bought. The address
+ * to send it to is not in the email; it is on the order in the studio,
+ * behind the sign-in.
+ */
+final class NewPaidOrder extends Notification implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 3;
+
+    public int $timeout = 60;
+
+    public function __construct(public readonly Order $order) {}
+
+    /**
+     * @return list<string>
+     */
+    public function via(object $notifiable): array
+    {
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $order = $this->order;
+        $total = Money::cents($order->total_cents)->formatExact();
+
+        $mail = (new MailMessage)
+            ->subject(__('A new order on the :site website: :number', ['site' => MailText::site(), 'number' => $order->number]))
+            ->greeting(MailText::greeting($notifiable))
+            ->line(filled($order->name)
+                ? MailText::line(':name has paid :total for order :number:', ['name' => (string) $order->name, 'total' => $total, 'number' => $order->number])
+                : MailText::line('Order :number has been paid (:total):', ['total' => $total, 'number' => $order->number]));
+
+        foreach ($order->items as $item) {
+            $mail->line(OrderMail::item($item));
+        }
+
+        return $mail
+            ->line(MailText::line('It is waiting to be sent. The address to send it to is on the order in the studio.'))
+            ->action(__('Open the order in the studio'), OrderMail::studioUrl($order))
+            ->line(MailText::line('The buyer has been sent a confirmation. When you have sent the order, mark it as sent in the studio, and the buyer is told.'))
+            ->salutation(MailText::signOff());
+    }
+}

@@ -2,17 +2,20 @@
 
 namespace App\Http\Controllers\Shop;
 
+use App\Enums\ActivityAction;
 use App\Enums\CheckoutState;
-use App\Enums\OrderItemKind;
 use App\Enums\PaymentState;
 use App\Enums\SendingState;
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLogEntry;
 use App\Models\Artwork;
 use App\Models\Checkout;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Shipment;
 use App\Shop\Cart\Cart;
+use App\Shop\Checkout\CloseCheckout;
+use App\Shop\Checkout\Closing;
 use App\Shop\Checkout\Reconcile;
 use App\Shop\Checkout\StartCheckout;
 use App\Shop\Checkout\StartStatus;
@@ -22,6 +25,7 @@ use App\Site\PublicCatalog;
 use App\Site\PublicPage;
 use App\Site\PublicPresenter;
 use App\Site\Views\LinkView;
+use App\Support\ActivityRecorder;
 use App\Support\SiteSettings;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -61,6 +65,15 @@ final class OrderController extends Controller
         'X-Robots-Tag' => 'noindex, nofollow',
         'Referrer-Policy' => 'no-referrer',
     ];
+
+    /** Session key: what the page says once, after "Cancel this order". */
+    public const NOTICE = 'shop.order-notice';
+
+    public const KEPT = 'The payment page could not be closed just now, so your order is not cancelled and what you chose is still being kept for you. Please try again in a moment.';
+
+    public const PAID_MEANWHILE = 'This order had already been paid, so it was not cancelled.';
+
+    public const CANCELLED_IN_CART = 'You cancelled that order. Nothing was charged, and your cart is as you left it.';
 
     public function show(Request $request, string $token, Cart $cart, PublicPage $page, PublicCatalog $catalog, PublicPresenter $presenter, PolicyPages $policies, SiteSettings $settings): Response
     {
@@ -119,6 +132,10 @@ final class OrderController extends Controller
             // open, the way back to it.
             'checkHref' => $state === 'confirming' ? route('order.check', ['token' => $order->public_token], absolute: false) : null,
             'payHref' => $state === 'confirming' && self::hasOpenPage($order) ? route('order.pay', ['token' => $order->public_token], absolute: false) : null,
+            // While it waits unpaid, she may give it up herself.
+            'cancelHref' => $state === 'confirming' ? route('order.cancel', ['token' => $order->public_token], absolute: false) : null,
+            // Said once, after "Cancel this order" could not do it.
+            'notice' => is_string($notice = $request->session()->get(self::NOTICE)) ? $notice : null,
             'cartHref' => $settings->shopEnabled() ? route('cart', absolute: false) : null,
             'galleryHref' => route('gallery', absolute: false),
             'contactHref' => $catalog->page('contact') !== null ? route('contact', absolute: false) : null,
@@ -152,6 +169,62 @@ final class OrderController extends Controller
         }
 
         return self::guarded(redirect(route('order.show', ['token' => $order->public_token], absolute: false), 303));
+    }
+
+    /**
+     * "Cancel this order": the buyer gives up an order she has not paid
+     * for, from her order's page or from her cart. The payment page is
+     * closed at the provider first; only when the provider confirms it is
+     * the order cancelled and what it held let go
+     * (App\Shop\Checkout\CloseCheckout::cancel()). If the page cannot be
+     * closed just now, everything is kept and she is told so. If it turns
+     * out to be paid, the payment stands and her page shows it.
+     *
+     * Whoever holds the page's address is taken to be the buyer, as
+     * everywhere on this page. The route limits how often it can be
+     * pressed.
+     */
+    public function cancel(Request $request, string $token, CloseCheckout $close, Cart $cart): Response
+    {
+        $order = self::find($token);
+        $fromCart = $request->input('from') === 'cart';
+        $back = fn (?string $notice): Response => $fromCart
+            ? self::guarded(CartController::backToCart($notice !== null ? [$notice] : []))
+            : self::guarded(redirect(route('order.show', ['token' => $order->public_token], absolute: false), 303)->with(self::NOTICE, $notice));
+
+        // Only an order that still waits can be cancelled; anything else
+        // is shown as it stands.
+        if ($order->payment_state !== PaymentState::Waiting || $order->needsAttention()) {
+            return $back(null);
+        }
+
+        $closing = $close->cancel($order, null);
+
+        if ($closing === Closing::Closed) {
+            // Not by anyone in the studio, whoever happens to be signed in
+            // on this browser.
+            ActivityLogEntry::query()->create([
+                'user_id' => null,
+                'action' => ActivityAction::OrderCancelled,
+                'subject_type' => class_basename($order),
+                'subject_id' => $order->id,
+                'summary' => ActivityRecorder::tidy('Order '.$order->number.': cancelled by its buyer before it was paid'),
+            ]);
+
+            // Her cart stays as it is; its next "Check out" is a new order.
+            // And she is not told a second time, in the cart's own words,
+            // that the payment was not completed.
+            $cart->settle();
+            $cart->lapsed();
+
+            return $back($fromCart ? self::CANCELLED_IN_CART : null);
+        }
+
+        return $back(match ($closing) {
+            Closing::Kept => self::KEPT,
+            Closing::Paid => self::PAID_MEANWHILE,
+            default => null,
+        });
     }
 
     /**
@@ -202,11 +275,7 @@ final class OrderController extends Controller
 
     private static function detail(OrderItem $item): string
     {
-        return match ($item->kind) {
-            OrderItemKind::Original => 'Original',
-            OrderItemKind::Print => is_string($item->options['print_size'] ?? null) ? 'Print, '.$item->options['print_size'] : 'Print',
-            OrderItemKind::MadeToOrder => 'Made to order',
-        };
+        return $item->kindInWords();
     }
 
     /**

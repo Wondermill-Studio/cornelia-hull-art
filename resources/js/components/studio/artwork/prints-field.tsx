@@ -52,6 +52,9 @@ export function PrintsField({
     const [draft, setDraft] = useState<Draft>(EMPTY);
     const [draftErrors, setDraftErrors] = useState<Partial<Draft>>({});
     const error = saver.errors.prints;
+    const shop = editor.record.shop;
+    const counted = (id: number | null | undefined) =>
+        id ? shop?.prints.find((size) => size.id === id) : undefined;
 
     const update = (index: number, change: Partial<PrintRow>) =>
         editor.setPrints((rows) =>
@@ -208,6 +211,7 @@ export function PrintsField({
                                     <Field
                                         id={`print-${index}-stock`}
                                         label="How many"
+                                        hint="How many you put on sale in all, counting any already sold."
                                         error={
                                             saver.errors[
                                                 `prints.${index}.stock`
@@ -228,6 +232,15 @@ export function PrintsField({
                                         />
                                     </Field>
                                 </div>
+                                {counted(row.id) && (
+                                    <p
+                                        data-test="print-counted"
+                                        className="text-base text-muted-foreground"
+                                    >
+                                        In the shop so far:{' '}
+                                        {counted(row.id)?.text}
+                                    </p>
+                                )}
                                 <div className="flex flex-wrap gap-2">
                                     <Button
                                         type="button"
@@ -272,6 +285,24 @@ export function PrintsField({
                         );
                     })}
                 </ol>
+            )}
+
+            {shop && shop.retired.length > 0 && (
+                <div data-test="prints-retired" className="grid gap-1">
+                    <p className="text-base text-muted-foreground">
+                        Sizes you took off sale that orders still name. They are
+                        kept so those orders stay right, and are not offered any
+                        more:
+                    </p>
+                    <ul className="list-disc pl-6 text-base text-muted-foreground">
+                        {shop.retired.map((size) => (
+                            <li key={size.id} className="wrap-anywhere">
+                                {size.label}: {size.sold} sold, {size.held}{' '}
+                                being paid for.
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
 
             {adding ? (
@@ -326,7 +357,7 @@ export function PrintsField({
                         <Field
                             id="print-new-stock"
                             label="How many"
-                            hint="Leave empty if there is no limit."
+                            hint="How many you are putting on sale. Leave empty if there is no limit."
                             error={draftErrors.stock}
                             optional
                         >

@@ -53,6 +53,10 @@ type OrderProps = PublicPageProps & {
     checkHref: string | null;
     /** While the payment page is still open: the way back to it. */
     payHref: string | null;
+    /** While the order is not paid: where "Cancel this order" posts. */
+    cancelHref: string | null;
+    /** Said once, when "Cancel this order" could not do it. */
+    notice: string | null;
     cartHref: string | null;
     galleryHref: string;
     contactHref: string | null;
@@ -110,6 +114,8 @@ export default function Order({
     order,
     checkHref,
     payHref,
+    cancelHref,
+    notice,
     cartHref,
     galleryHref,
     contactHref,
@@ -156,6 +162,27 @@ export default function Order({
         return () => window.clearTimeout(timer);
     }, [asking, leaving, looks]);
 
+    const [cancelling, setCancelling] = useState(false);
+
+    const cancelOrder = () => {
+        if (!cancelHref || busy || leaving) {
+            return;
+        }
+
+        router.post(
+            cancelHref,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => {
+                    setBusy(false);
+                    setCancelling(false);
+                },
+            },
+        );
+    };
+
     const goToPayment = () => {
         if (!payHref || busy || leaving) {
             return;
@@ -191,6 +218,16 @@ export default function Order({
                     {state.text}
                 </p>
             </div>
+
+            {notice && (
+                <p
+                    role="alert"
+                    data-test="order-notice"
+                    className="rounded-tile border border-destructive p-4 text-body font-semibold text-destructive-foreground"
+                >
+                    {notice}
+                </p>
+            )}
 
             {order.state === 'confirming' && (
                 <div className="flex flex-col gap-4">
@@ -235,12 +272,64 @@ export default function Order({
                             closes.
                         </p>
                     )}
+                    {cancelHref && (
+                        <div
+                            data-test="order-cancel"
+                            className="flex flex-col gap-3 border-t border-border pt-4"
+                        >
+                            {cancelling ? (
+                                <>
+                                    <p className="text-body">
+                                        Cancel this order? If you have not paid,
+                                        nothing is charged, and what you chose
+                                        is no longer kept for you.
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                                        <Button
+                                            type="button"
+                                            size="lg"
+                                            disabled={busy}
+                                            onClick={cancelOrder}
+                                            className="text-small tracking-caps uppercase"
+                                        >
+                                            Yes, cancel it
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="lg"
+                                            disabled={busy}
+                                            onClick={() => setCancelling(false)}
+                                            className="text-small tracking-caps uppercase"
+                                        >
+                                            Keep the order
+                                        </Button>
+                                    </div>
+                                </>
+                            ) : (
+                                <p className="text-small text-muted-foreground">
+                                    Changed your mind?{' '}
+                                    <button
+                                        type="button"
+                                        onClick={() => setCancelling(true)}
+                                        className={cn(
+                                            linkStyle,
+                                            'cursor-pointer underline',
+                                        )}
+                                    >
+                                        Cancel this order
+                                    </button>
+                                </p>
+                            )}
+                        </div>
+                    )}
                 </div>
             )}
 
-            {order.state === 'not-completed' && cartHref && (
-                <MoreLink href={cartHref}>Back to your cart</MoreLink>
-            )}
+            {(order.state === 'not-completed' || order.state === 'cancelled') &&
+                cartHref && (
+                    <MoreLink href={cartHref}>Back to your cart</MoreLink>
+                )}
 
             {order.state === 'attention' && contactHref && (
                 <MoreLink href={contactHref}>Send us a message</MoreLink>

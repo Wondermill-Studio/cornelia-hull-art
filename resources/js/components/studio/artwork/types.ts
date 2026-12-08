@@ -59,6 +59,32 @@ export type ArtworkRecord = RecordState<ArtworkValues> & {
     slug?: string | null;
     published_at?: string | null;
     photo_details?: PhotoDetails;
+    shop?: PieceInTheShop;
+};
+
+/** How many copies of one print size the shop has sold and holds. */
+export type PrintCount = {
+    id: number;
+    label: string;
+    sold: number;
+    held: number;
+    /** Null when there is no limit. */
+    left: number | null;
+    /** "3 sold, 1 being paid for, 6 left." */
+    text: string;
+};
+
+/** What the shop is doing with the piece (App\Shop\Orders\PieceInTheShop). */
+export type PieceInTheShop = {
+    original: {
+        state: 'held' | 'sold';
+        text: string;
+        /** Only for those who may see orders. */
+        order: { number: string; url: string } | null;
+    } | null;
+    prints: PrintCount[];
+    /** Sizes taken off sale that orders still name. */
+    retired: PrintCount[];
 };
 
 export type PieceProps = ArtworkRecord & { id: number };

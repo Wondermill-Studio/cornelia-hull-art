@@ -35,8 +35,12 @@ test.describe('how a piece is offered', () => {
         const title = titleFor(testInfo, 'Offered Stone');
         const piece = await makePiece(request, title, 12000);
 
-        // A visitor, in a browser of her own (not signed in).
-        const context = await browser.newContext();
+        // A visitor, in a browser of her own (not signed in). Said
+        // outright: a context made here would otherwise start with the
+        // editor's saved session, shared with every other test.
+        const context = await browser.newContext({
+            storageState: { cookies: [], origins: [] },
+        });
         const visitor = await context.newPage();
 
         try {

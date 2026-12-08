@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Process\Process;
 use Tests\Support\Shop\CommitsItsData;
+use Tests\Support\Shop\RunsAtOnce;
 use Tests\Support\Shop\RunsTheShop;
 use Tests\TestCase;
 
@@ -45,6 +46,7 @@ class ParallelProcessesTest extends TestCase
 {
     use CommitsItsData;
     use RefreshDatabase;
+    use RunsAtOnce;
     use RunsTheShop;
 
     private const ROUNDS = 2;
@@ -70,59 +72,6 @@ class ParallelProcessesTest extends TestCase
         $this->tearDownCommittedData();
 
         parent::tearDown();
-    }
-
-    /**
-     * Run the given actions in as many processes, all released together.
-     *
-     * @param  list<array{0: string, 1: array<string, mixed>}>  $jobs
-     * @return list<array<string, mixed>>
-     */
-    private function atOnce(array $jobs): array
-    {
-        $startAt = microtime(true) + 2.0;
-        $processes = [];
-
-        foreach ($jobs as [$action, $arguments]) {
-            $process = new Process(
-                [PHP_BINARY, base_path('tests/Support/Shop/parallel-worker.php'), sprintf('%.6F', $startAt), $action, json_encode($arguments, JSON_THROW_ON_ERROR)],
-                base_path(),
-                [
-                    'APP_ENV' => 'testing', 'DB_CONNECTION' => 'mariadb', 'DB_DATABASE' => 'cornelia_test', 'DB_URL' => '',
-                    'CACHE_STORE' => 'array', 'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array', 'SESSION_DRIVER' => 'array',
-                    'SHOP_GATEWAY' => 'fake', 'APP_URL' => 'https://shop.example.test', 'LOG_CHANNEL' => 'null',
-                    'PULSE_ENABLED' => 'false', 'TELESCOPE_ENABLED' => 'false', 'NIGHTWATCH_ENABLED' => 'false',
-                ],
-            );
-            $process->setTimeout(90);
-            $process->start();
-            $processes[] = $process;
-        }
-
-        $results = [];
-
-        foreach ($processes as $process) {
-            $process->wait();
-            $out = trim($process->getOutput());
-            $this->assertSame(0, $process->getExitCode(), 'A worker died: '.$process->getErrorOutput().$out);
-            $results[] = json_decode($out, true, 16, JSON_THROW_ON_ERROR);
-        }
-
-        // They did start together, or the test showed nothing.
-        $began = array_column($results, 'began');
-        $this->assertLessThan(0.25, max($began) - min($began), 'The workers did not start together.');
-
-        return $results;
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $results
-     */
-    private function assertNoErrors(array $results): void
-    {
-        $errors = array_values(array_filter($results, fn (array $result): bool => isset($result['error'])));
-
-        $this->assertSame([], $errors, 'A process failed: '.json_encode($errors));
     }
 
     public function test_eight_processes_pressing_pay_for_one_original_make_one_order_and_one_hold(): void

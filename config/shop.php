@@ -235,6 +235,31 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Emails about orders
+    |--------------------------------------------------------------------------
+    |
+    | mail.per_day: how many emails about orders the site sends in a day
+    |               (App\Shop\Orders\OrderEmails): to buyers (confirmed,
+    |               sent, refunded, cancelled) and to the studio (a new
+    |               order, an order that needs attention). Their own limit:
+    |               they are neither counted in nor held back by the limit
+    |               on emails that strangers can cause (config/site.php,
+    |               D-147). The studio is told of every paid order, and of
+    |               an order that needs attention because money is
+    |               involved, whatever this number: those are counted and
+    |               never held back. Past it, the others are not sent, the
+    |               order's history says so, and the log does.
+    |
+    | An empty value counts as not set.
+    |
+    */
+
+    'mail' => [
+        'per_day' => max(1, (int) (env('SHOP_ORDER_EMAILS_PER_DAY') ?: 40)),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Tax
     |--------------------------------------------------------------------------
     |

@@ -12,6 +12,7 @@ use App\Http\Controllers\Studio\ArtworkController;
 use App\Http\Controllers\Studio\HomeController;
 use App\Http\Controllers\Studio\InquiryController;
 use App\Http\Controllers\Studio\InvitationController as StudioInvitationController;
+use App\Http\Controllers\Studio\OrderController;
 use App\Http\Controllers\Studio\PageController;
 use App\Http\Controllers\Studio\PeopleController;
 use App\Http\Controllers\Studio\PhotoController;
@@ -272,6 +273,33 @@ Route::prefix('studio')
                     Route::get('/', [InquiryController::class, 'show'])->name('studio.inquiries.show');
                     Route::post('answered', [InquiryController::class, 'markHandled'])->name('studio.inquiries.handled');
                     Route::post('not-answered', [InquiryController::class, 'markWaiting'])->name('studio.inquiries.waiting');
+                });
+            });
+
+        // Orders (Phase 5, work package 5): owners and administrators
+        // only, since an order holds its buyer's details (D-164). Nothing
+        // here moves money: refunds are made at the payment provider.
+        Route::prefix('orders')
+            ->middleware($needs(StudioPermission::ManageOrders))
+            ->group(function () {
+                Route::get('/', [OrderController::class, 'index'])->name('studio.orders.index');
+
+                Route::prefix('{order}')->whereNumber('order')->group(function () {
+                    Route::get('/', [OrderController::class, 'show'])->name('studio.orders.show');
+                    Route::post('sent', [OrderController::class, 'send'])->name('studio.orders.send');
+                    Route::delete('parcels/{shipment}', [OrderController::class, 'unsend'])->whereNumber('shipment')->name('studio.orders.unsend');
+                    Route::post('cancel', [OrderController::class, 'cancel'])->name('studio.orders.cancel');
+                    Route::post('end', [OrderController::class, 'end'])->name('studio.orders.end');
+                    // Each press asks the payment provider.
+                    Route::post('check', [OrderController::class, 'check'])->middleware('throttle:20,1')->name('studio.orders.check');
+                    Route::post('settled', [OrderController::class, 'settle'])->name('studio.orders.settle');
+                    Route::put('note', [OrderController::class, 'note'])->name('studio.orders.note');
+
+                    Route::prefix('items/{item}')->whereNumber('item')->group(function () {
+                        Route::post('will-not-be-sent', [OrderController::class, 'decline'])->name('studio.orders.items.decline');
+                        Route::post('will-be-sent', [OrderController::class, 'undecline'])->name('studio.orders.items.undecline');
+                        Route::post('back-on-sale', [OrderController::class, 'putBack'])->name('studio.orders.items.put-back');
+                    });
                 });
             });
 

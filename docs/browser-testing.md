@@ -257,6 +257,13 @@ rule below exists because breaking it caused a real failure.
   `make e2e ARGS="--project=shop-desktop --no-deps tests/Browser/shop-buy.spec.ts"`
   (each file turns the shop on again itself). What the site is like with
   the shop off is `public-shop-off.spec.ts`, in the public projects.
+- **A visitor in a signed-in test.** A context made with
+  `browser.newContext()` in a test that starts signed in inherits that
+  session. For a visitor pass
+  `{ storageState: { cookies: [], origins: [] } }`.
+- **Left behind.** `watchShop()` excuses pictures and scripts, as well
+  as fonts, that were cancelled by a page load begun after they were
+  asked for. Nothing else is excused.
 - **Going to the payment page.** That is a whole new page, which Inertia
   asks for with the answer 409 (`Inertia::location`); `watchShop()` in
   `shop-support.ts` lists those three addresses as expected. The page

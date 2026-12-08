@@ -11,7 +11,10 @@
  * It refuses to run anywhere but the test database.
  */
 
+use App\Events\Shop\OrderPaid;
+use App\Listeners\Shop\SendOrderEmails;
 use App\Models\Order;
+use App\Models\User;
 use App\Payments\Fake\FakeGateway;
 use App\Payments\Fake\FakeGatewayControl;
 use App\Shop\Checkout\CheckoutSubmission;
@@ -20,6 +23,9 @@ use App\Shop\Checkout\LineChange;
 use App\Shop\Checkout\LineRequest;
 use App\Shop\Checkout\Reconcile;
 use App\Shop\Checkout\StartCheckout;
+use App\Shop\Orders\PutBackOnSale;
+use App\Shop\Orders\RemoveBuyerDetails;
+use App\Shop\Orders\Sending;
 use App\Support\ReadCommittedTransaction;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -132,6 +138,26 @@ try {
 
             return ['status' => $start->status->value, 'payAt' => $start->payAt];
         })(),
+        // What the studio and a buyer do to an order (work package 5).
+        'mark-sent' => (function () use ($arguments): array {
+            $order = Order::query()->findOrFail((int) $arguments['order']);
+            $sent = app(Sending::class)->markSent($order, array_map(intval(...), $arguments['items']), null, null, true, User::query()->findOrFail((int) $arguments['by']));
+
+            return ['sent' => $sent !== null, 'email' => $sent['email'] ?? null];
+        })(),
+        'settle' => ['settled' => Order::query()->findOrFail((int) $arguments['order'])->resolveAttention(User::query()->findOrFail((int) $arguments['by']), (string) $arguments['note'])],
+        'cancel' => ['closing' => app(CloseCheckout::class)->cancel(Order::query()->findOrFail((int) $arguments['order']), null)->name],
+        'emails-paid' => (function () use ($arguments): array {
+            app(SendOrderEmails::class)->paid(new OrderPaid((int) $arguments['order'], (int) $arguments['announcement']));
+
+            return ['done' => true];
+        })(),
+        'put-back' => (function () use ($arguments): array {
+            $order = Order::query()->findOrFail((int) $arguments['order']);
+
+            return ['done' => app(PutBackOnSale::class)->item($order, $order->items()->firstOrFail(), User::query()->findOrFail((int) $arguments['by']))];
+        })(),
+        'remove-details' => ['removed' => app(RemoveBuyerDetails::class)->from(Order::query()->findOrFail((int) $arguments['order']))],
         default => throw new InvalidArgumentException('No such action.'),
     };
 } catch (Throwable $error) {

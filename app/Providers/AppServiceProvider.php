@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Http\Middleware\ConfirmSubmissions;
 use App\Http\Middleware\StartSession;
+use App\Listeners\Shop\SendOrderEmails;
 use App\Notifications\PasswordResetEmail;
 use App\Payments\Gateways;
 use App\Payments\PaymentGateway;
@@ -11,6 +12,7 @@ use App\Security\MailOnlyTo;
 use App\Support\SecurityConfiguration;
 use App\Support\SiteAddress;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Foundation\Application;
@@ -21,6 +23,7 @@ use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -83,6 +86,18 @@ class AppServiceProvider extends ServiceProvider
         // MAIL_ONLY_TO; without the setting it does nothing.
         $this->app->singleton(MailOnlyTo::class);
         Event::listen(MessageSending::class, [MailOnlyTo::class, 'handle']);
+
+        // "Cancel this order" on a buyer's own page asks the payment
+        // provider to close a page each time: a few a minute from one
+        // network address, and for one order.
+        RateLimiter::for('order-cancel', fn (Request $request): array => [
+            Limit::perMinute(10)->by('order-cancel|'.$request->ip()),
+            Limit::perMinute(4)->by('order-cancel|order|'.hash('sha256', (string) $request->route('token'))),
+        ]);
+
+        // The emails that follow an order being paid, refunded or in need
+        // of attention (plan section 12).
+        Event::subscribe(SendOrderEmails::class);
     }
 
     /**

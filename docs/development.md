@@ -333,6 +333,10 @@ yet. What runs today, in the dev stack:
 - **How often checkout may be started** is limited per visitor and per
   network address (`SHOP_STARTS_PER_VISITOR_PER_HOUR`, 12, and
   `SHOP_STARTS_PER_ADDRESS_PER_HOUR`, 40; `config/shop.php`).
+- **Emails about orders** have their own ceiling,
+  `SHOP_ORDER_EMAILS_PER_DAY` (40). The studio is told of every paid
+  order whatever the count. To run the orders browser tests alone:
+  `make e2e ARGS="--project=shop-desktop --no-deps tests/Browser/shop-orders.spec.ts"`.
 
 - **The fake gateway** takes payment wherever no Stripe key is set
   (`config/shop.php`). It takes no money, needs no keys and cannot be

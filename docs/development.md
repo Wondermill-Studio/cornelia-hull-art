@@ -485,3 +485,31 @@ container, so the stack must be up. No host PHP or Node is needed.
   Desktop credentials.
 - **A service keeps exiting**: `make logs`. `app` stops on purpose when
   dependency install or migration fails.
+
+## The site's icon
+
+The icon is a set of files in `public/`, named in the head of
+`resources/views/app.blade.php` and in `public/site.webmanifest`:
+
+| File                                                       | For                                                        |
+| ---------------------------------------------------------- | ---------------------------------------------------------- |
+| `favicon.ico` (16, 32 and 48 pixels)                       | Browsers that ask for it by name, and older ones           |
+| `favicon-16x16.png`, `favicon-32x32.png`                   | Browser tabs and bookmarks                                 |
+| `apple-touch-icon.png` (180 pixels)                        | A shortcut on an iPhone's or iPad's home screen            |
+| `android-chrome-192x192.png`, `android-chrome-512x512.png` | A shortcut on an Android home screen, through the manifest |
+
+To change the icon, replace the files under the same names and sizes.
+Two things to keep:
+
+- `apple-touch-icon.png` must have no transparency: iOS paints
+  transparent parts black. The one here is the owner's round picture laid
+  on white, whole.
+- The manifest marks its icons `"purpose": "any"`, not `maskable`: a
+  maskable icon is cut to a shape by the phone, and the picture reaches
+  the edge of its circle.
+
+The manifest's `"display": "browser"` means a home-screen shortcut opens
+the site in the browser, not as an app of its own. Each file name is in
+`App\Support\ReservedPaths`, so no page of hers can take its address.
+Browsers keep an icon for a long time; a changed one may need the
+browser's stored copy cleared to show.

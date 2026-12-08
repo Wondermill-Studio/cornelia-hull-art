@@ -140,11 +140,13 @@ class ShopSettingsTest extends TestCase
     public function test_the_shop_cannot_be_turned_on_where_no_payment_can_be_taken(): void
     {
         config(['shop.gateway' => 'stripe', 'shop.stripe.secret' => null]);
+        // What it means for her, and then what is missing, in words that name no provider and no setting.
+        $noKey = ShopReadiness::NO_GATEWAY.' '.ShopReadiness::FOR_THE_OWNER.' The payment provider\'s secret key is not set.';
 
-        $this->save(['shop_enabled' => true])->assertRedirect('/studio/site-settings')->assertSessionHasErrors(['shop_enabled' => ShopReadiness::NO_GATEWAY]);
+        $this->save(['shop_enabled' => true])->assertRedirect('/studio/site-settings')->assertSessionHasErrors(['shop_enabled' => $noKey]);
         $this->assertFalse((new SiteSettings)->shopEnabled());
 
-        $this->get('/studio/site-settings')->assertInertia(fn (Assert $page) => $page->where('shopChecks.blocking', [ShopReadiness::NO_GATEWAY]));
+        $this->get('/studio/site-settings')->assertInertia(fn (Assert $page) => $page->where('shopChecks.blocking', [$noKey]));
 
         // Turning it off is never refused.
         app(SiteSettings::class)->set(SettingKey::ShopEnabled, true);
@@ -157,6 +159,7 @@ class ShopSettingsTest extends TestCase
         [$shipping, $returns, $privacy] = $this->policies();
         $noPolicies = 'There is no shipping page, returns page or privacy page chosen that is on your site. The shop cannot be turned on without them.';
         $noPrivacy = 'There is no privacy page chosen that is on your site. The shop cannot be turned on without it.';
+        $noProvider = ShopReadiness::NO_GATEWAY.' '.ShopReadiness::FOR_THE_OWNER.' No payment provider is set up for this site.';
 
         // The rule by itself: the policy pages are required in production, and only advised elsewhere.
         $this->assertSame([], app(ShopReadiness::class)->blocking(['privacy']));
@@ -175,30 +178,30 @@ class ShopSettingsTest extends TestCase
             $this->assertContains($noPrivacy, $readiness->blocking(['privacy']));
             $this->assertNotContains($noPrivacy, $readiness->blocking([]));
 
-            // Through the screen. Production has no payment gateway until
-            // Stripe is built (work package 8), and the fake one does not
-            // exist there, so today that is said first, every time.
-            $this->save(['shop_enabled' => true])->assertSessionHasErrors(['shop_enabled' => ShopReadiness::NO_GATEWAY.' '.$noPolicies]);
+            // Through the screen. Production here has no payment provider
+            // set up, and the fake one does not exist there, so that is
+            // said first, every time, with what is missing.
+            $this->save(['shop_enabled' => true])->assertSessionHasErrors(['shop_enabled' => $noProvider.' '.$noPolicies]);
             $this->save(['shop_enabled' => true, 'shipping_policy_page' => $shipping->id, 'returns_policy_page' => $returns->id])
-                ->assertSessionHasErrors(['shop_enabled' => ShopReadiness::NO_GATEWAY.' '.$noPrivacy]);
+                ->assertSessionHasErrors(['shop_enabled' => $noProvider.' '.$noPrivacy]);
             $this->assertFalse((new SiteSettings)->shopEnabled());
             $this->assertNull((new SiteSettings)->policyPageId(SettingKey::ShippingPolicyPage), 'a refused save stores none of it');
 
             // The pages can be chosen while the shop is off.
             $this->save(['shipping_policy_page' => $shipping->id, 'returns_policy_page' => $returns->id, 'privacy_policy_page' => $privacy->id])->assertSessionHasNoErrors();
-            $this->save(['shop_enabled' => true])->assertSessionHasErrors(['shop_enabled' => ShopReadiness::NO_GATEWAY]);
+            $this->save(['shop_enabled' => true])->assertSessionHasErrors(['shop_enabled' => $noProvider]);
 
             // While it is on (however it came to be), a save that would
             // leave a policy unset is refused whole.
             app(SiteSettings::class)->set(SettingKey::ShopEnabled, true);
-            $this->save(['shop_enabled' => true, 'privacy_policy_page' => null, 'shipping_rate' => '20'])->assertSessionHasErrors(['shop_enabled' => ShopReadiness::NO_GATEWAY.' '.$noPrivacy]);
+            $this->save(['shop_enabled' => true, 'privacy_policy_page' => null, 'shipping_rate' => '20'])->assertSessionHasErrors(['shop_enabled' => $noProvider.' '.$noPrivacy]);
             $this->assertSame($privacy->id, (new SiteSettings)->policyPageId(SettingKey::PrivacyPolicyPage));
             $this->assertSame(0, (new SiteSettings)->shippingFlatCents());
 
             // A chosen page taken off the site counts as missing.
             $privacy->refresh()->unpublish();
-            $this->save(['shop_enabled' => true])->assertSessionHasErrors(['shop_enabled' => ShopReadiness::NO_GATEWAY.' '.$noPrivacy]);
-            $this->get('/studio/site-settings')->assertInertia(fn (Assert $page) => $page->where('shopChecks.blocking', [ShopReadiness::NO_GATEWAY, $noPrivacy])->where('shopChecks.policiesRequired', true));
+            $this->save(['shop_enabled' => true])->assertSessionHasErrors(['shop_enabled' => $noProvider.' '.$noPrivacy]);
+            $this->get('/studio/site-settings')->assertInertia(fn (Assert $page) => $page->where('shopChecks.blocking', [$noProvider, $noPrivacy])->where('shopChecks.policiesRequired', true));
 
             // Turning it off is never refused.
             $this->save(['shop_enabled' => false, 'privacy_policy_page' => null])->assertSessionHasNoErrors();

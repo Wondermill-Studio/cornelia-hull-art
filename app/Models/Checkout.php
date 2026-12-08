@@ -141,12 +141,16 @@ class Checkout extends Model
 
     // Each change happens once, and says whether this call did it.
 
-    /** The gateway made the page: record its reference and address. */
+    /**
+     * The gateway made the page: record its reference and address. A page
+     * recovered after it stopped taking payment has no address any more
+     * (an empty one): none is kept, and it is never offered to anyone.
+     */
     public function markOpen(string $reference, string $url): bool
     {
         return $this->become(CheckoutState::Open, [
             'gateway_reference' => $reference,
-            'page_url' => $url,
+            'page_url' => $url !== '' ? $url : null,
             'opened_at' => now(),
         ]);
     }

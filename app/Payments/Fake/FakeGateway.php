@@ -59,7 +59,7 @@ use stdClass;
  */
 final class FakeGateway implements PaymentGateway
 {
-    /** The soonest a page may be asked to close, as Stripe is understood to require. */
+    /** The soonest a page may be asked to close, as Stripe documents it ("30 minutes to 24 hours after Checkout Session creation"; docs/stripe.md). */
     public const MINIMUM_MINUTES = 30;
 
     public const SIGNATURE_HEADER = 'Fake-Gateway-Signature';

@@ -60,11 +60,12 @@ class FakeGatewayTest extends TestCase
         config(['shop.stripe.secret' => '']);
         $this->assertSame('fake', app(Gateways::class)->name(), 'an empty key is no key');
 
-        // With a key, Stripe is meant; it is not built yet, and says so
-        // rather than quietly falling back to the fake one.
-        config(['shop.stripe.secret' => 'sk_test_not_a_real_key']);
+        // With a key, Stripe is meant; half set up, it says what is missing
+        // rather than quietly falling back to the fake one
+        // (StripeSetUpTest has the rest).
+        config(['shop.stripe.secret' => 'sk_test_PLACEHOLDER', 'shop.stripe.webhook_secret' => null]);
         $this->assertSame('stripe', app(Gateways::class)->name());
-        $this->assertNotAvailable(fn () => app(PaymentGateway::class), 'not built yet');
+        $this->assertNotAvailable(fn () => app(PaymentGateway::class), 'STRIPE_WEBHOOK_SECRET');
 
         // Named outright, the fake one is used even with a key (local work).
         config(['shop.gateway' => ' Fake ']);
@@ -84,7 +85,7 @@ class FakeGatewayTest extends TestCase
         $this->assertNotAvailable(fn () => app(PaymentGateway::class), 'cannot be used in production');
 
         // Named outright, also beside a key.
-        config(['shop.gateway' => 'fake', 'shop.stripe.secret' => 'sk_test_not_a_real_key']);
+        config(['shop.gateway' => 'fake', 'shop.stripe.secret' => 'sk_test_PLACEHOLDER']);
         $this->assertNotAvailable(fn () => app(Gateways::class)->current(), 'cannot be used in production');
         $this->assertNotAvailable(fn () => app(Gateways::class)->named('fake'), 'cannot be used in production');
 

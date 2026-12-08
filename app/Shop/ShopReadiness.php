@@ -13,8 +13,10 @@ use Illuminate\Contracts\Foundation\Application;
  * The rule, checked whenever Site settings are saved with the shop on:
  *
  * 1. Everywhere: the site must be able to take payment. With no payment
- *    gateway to be had (in production, no Stripe keys) a visitor could
- *    fill a cart and then be told the shop cannot take her money.
+ *    gateway to be had (no keys, no secret for checking the provider's
+ *    messages, keys of the wrong kind for this site) a visitor could fill
+ *    a cart and then be told the shop cannot take her money. What is
+ *    missing is said after the sentence for her.
  * 2. In production: the shipping, returns and privacy pages must each be
  *    chosen and on the site. Anywhere else a missing one is only pointed
  *    out, so that the shop can be built and tried before their words
@@ -28,6 +30,8 @@ final class ShopReadiness
 {
     public const NO_GATEWAY = 'The site cannot take payments yet, so the shop cannot be turned on. The site’s owner needs to finish setting up payments first.';
 
+    public const FOR_THE_OWNER = 'What is missing, for the person who looks after the site:';
+
     public function __construct(
         private readonly Application $app,
         private readonly Gateways $gateways,
@@ -36,14 +40,27 @@ final class ShopReadiness
 
     public function canTakePayment(): bool
     {
+        return $this->whyNoPayment() === null;
+    }
+
+    /**
+     * Why no payment can be taken, as GatewayNotAvailable has it: the
+     * technical reason, naming settings (for the command line and the
+     * log), and the same in plain words without a provider's or a
+     * setting's name (for the screen). Null when payment can be taken.
+     *
+     * @return array{technical: string, plain: string|null}|null
+     */
+    public function whyNoPayment(): ?array
+    {
         try {
             $this->gateways->current();
             $this->gateways->taxStrategy();
-        } catch (GatewayNotAvailable) {
-            return false;
+        } catch (GatewayNotAvailable $why) {
+            return ['technical' => $why->getMessage(), 'plain' => $why->inPlainWords];
         }
 
-        return true;
+        return null;
     }
 
     /** Whether the policy pages are required here, or only advised. */
@@ -62,8 +79,12 @@ final class ShopReadiness
     {
         $reasons = [];
 
-        if (! $this->canTakePayment()) {
-            $reasons[] = self::NO_GATEWAY;
+        $why = $this->whyNoPayment();
+
+        if ($why !== null) {
+            // First what it means for her; then, for whoever looks after
+            // the site, what exactly is missing.
+            $reasons[] = self::NO_GATEWAY.($why['plain'] !== null ? ' '.self::FOR_THE_OWNER.' '.$why['plain'] : '');
         }
 
         if ($this->requiresPolicies() && $missingPolicies !== []) {

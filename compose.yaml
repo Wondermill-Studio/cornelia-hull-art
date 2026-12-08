@@ -50,7 +50,10 @@ x-app: &app # Built by `make image` from containers/app/Containerfile.
         MAIL_ONLY_TO:
         STRIPE_KEY:
         STRIPE_SECRET:
+        STRIPE_MODE:
         STRIPE_WEBHOOK_SECRET:
+        STRIPE_WEBHOOK_SECRET_PREVIOUS:
+        STRIPE_TAX_CODE:
         # The shop (config/shop.php). None is a secret but the fake
         # gateway's signing secret, which protects nothing real. All are
         # optional: unset, the fake gateway is used wherever no Stripe key

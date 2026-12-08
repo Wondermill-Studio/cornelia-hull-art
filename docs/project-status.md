@@ -67,16 +67,17 @@ On branch `phase-5-shop`, made from the Phase 4 branch
 gateway. **The Stripe implementation is not written and nothing has been
 tried against Stripe.**
 
-| #     | Package                                                                                                    | State                                                                                                                                             |
-| ----- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Data model, states, gateway interface, fake gateway                                                        | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                        |
-| 2     | Checkout lifecycle, webhook, reconciliation                                                                | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7)      |
-| 3     | Independent security review of 1 and 2                                                                     | Done; every finding fixed and re-tested (`D-183`)                                                                                                 |
-| 4     | Cart, artwork page, checkout, the buyer's page, shop settings, pages added in code                         | Built (`D-184`); bought end to end in the browser against the test payment page, on three window sizes                                            |
-| 5     | Orders in the studio, parcels, a buyer cancelling her own unpaid order, emails about orders                | Built (`D-185` to `D-188`); the journey from purchase to "Sent" run in the browser                                                                |
-| 6     | Made-to-order series with styles and photographs, the buyer's note, buying directly                        | Built (`D-189` to `D-193`); a series made in the studio and bought from in the browser. Series approved first hand off to Contact until package 7 |
-| 7     | Requests for a series piece and for a commission, quotes with an invitation to pay, Requests in the studio | Built (`D-194` to `D-198`); request to quote to payment to order run in the browser                                                               |
-| 8 – 9 | Stripe; guide, usability exercise and final review                                                         | Not started                                                                                                                                       |
+| #   | Package                                                                                                    | State                                                                                                                                             |
+| --- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Data model, states, gateway interface, fake gateway                                                        | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                        |
+| 2   | Checkout lifecycle, webhook, reconciliation                                                                | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7)      |
+| 3   | Independent security review of 1 and 2                                                                     | Done; every finding fixed and re-tested (`D-183`)                                                                                                 |
+| 4   | Cart, artwork page, checkout, the buyer's page, shop settings, pages added in code                         | Built (`D-184`); bought end to end in the browser against the test payment page, on three window sizes                                            |
+| 5   | Orders in the studio, parcels, a buyer cancelling her own unpaid order, emails about orders                | Built (`D-185` to `D-188`); the journey from purchase to "Sent" run in the browser                                                                |
+| 6   | Made-to-order series with styles and photographs, the buyer's note, buying directly                        | Built (`D-189` to `D-193`); a series made in the studio and bought from in the browser. Series approved first hand off to Contact until package 7 |
+| 7   | Requests for a series piece and for a commission, quotes with an invitation to pay, Requests in the studio | Built (`D-194` to `D-198`); request to quote to payment to order run in the browser                                                               |
+| 8   | The Stripe implementation of the payment interface, an operator's check command, [stripe.md](stripe.md)    | Written from Stripe's documentation (`D-199` to `D-203`). **Unverified against Stripe: no account, key or call exists**                           |
+| 9   | Guide, usability exercise and final review                                                                 | Not started                                                                                                                                       |
 
 - **Verified for package 1:** `make ci` (1,476 PHP tests); two database
   connections trying to hold one original: the second waits, then is
@@ -131,6 +132,24 @@ tried against Stripe.**
   shop's addresses "not found"). The automated accessibility check on
   the new pages in three themes: no finding left. Screens looked at by
   the builder at three widths.
+- **Package 8 verified:** `make ci` (1,997 PHP tests) against a
+  hand-built stand-in for Stripe made from its reference, **not a
+  recording**: every mapping rule of `D-200`, every signature case, a
+  replayed opening request identical byte for byte, no call inside a
+  database transaction, the key rules, and no secret in any log or
+  error. Eight contract tests run against both the test gateway and the
+  Stripe implementation. The browser suite was not rerun for this
+  package.
+- **Package 8, not verified, and it cannot be without a Stripe test
+  account:** everything about Stripe's real behaviour. In particular
+  whether a repeated request is checked before its remembered answer is
+  returned; what closing a page that is not open answers; whether a
+  page just made is at once in the list; the names of several request
+  fields that Stripe has changed (the list of payment methods, where
+  the shipping address is found); whether Stripe's wait of ten seconds
+  for the site's answer to a message is met, since the site asks Stripe
+  back while answering; and Stripe Tax end to end. The checklist and an
+  empty results table are in [stripe.md](stripe.md).
 - **Package 7 verified:** `make ci` (1,892 PHP tests), including real
   processes at once: six presses of "Send" write one quote and one
   email; several presses of "Pay" make one order; a withdrawal against a

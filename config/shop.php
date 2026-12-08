@@ -24,15 +24,60 @@ return [
     | Stripe
     |--------------------------------------------------------------------------
     |
-    | Keys live in Doppler only (docs/secrets.md). Test-mode keys everywhere
-    | but production; no live transaction is authorised yet (D-164).
+    | Keys live in Doppler only (docs/secrets.md), and are never logged.
+    | No live transaction is authorised yet (D-164). docs/stripe.md says
+    | what is built, from which pages of Stripe's documentation, and what
+    | has not been verified against Stripe (all of it, until its checks
+    | are done).
+    |
+    | secret:          the secret or restricted key (STRIPE_SECRET). A test
+    |                  key begins sk_test_ or rk_test_; a live one sk_live_
+    |                  or rk_live_.
+    | mode:            "test" or "live" (STRIPE_MODE): which of Stripe's two
+    |                  worlds this site means to be in. The key must be of
+    |                  that world, or the shop cannot take payment and says
+    |                  why. Outside production only test keys are accepted,
+    |                  whatever this says. In production it has no default
+    |                  and must be stated: "test" on staging, which runs as
+    |                  production; "live" on the live site, once live
+    |                  payments are authorised (App\Payments\Stripe\StripeConfig).
+    | webhook_secret:  the signing secret of the endpoint Stripe posts its
+    |                  messages to, /payments/stripe/messages
+    |                  (STRIPE_WEBHOOK_SECRET; begins whsec_). Required.
+    | webhook_secret_previous: the secret before it, while one is being
+    |                  rolled (STRIPE_WEBHOOK_SECRET_PREVIOUS); Stripe keeps
+    |                  an old secret active for up to 7 days. Otherwise empty.
+    | webhook_tolerance_seconds: how old a signed message may be. Five
+    |                  minutes, as Stripe's own libraries allow. Never zero.
+    | payment_methods: the ways of paying a payment page may offer, by
+    |                  Stripe's names. "card" is cards and the wallets that
+    |                  pay by card at once. Nothing that settles later is to
+    |                  be added without the owner's decision (D-164).
+    | tax_code:        Stripe's tax code for what is sold, used only when
+    |                  shop.tax.strategy is "gateway" (STRIPE_TAX_CODE).
+    |                  Empty: the account's default.
+    | lookup_pages:    how many pages of a hundred the site reads through
+    |                  when it must find a payment page, or a payment's
+    |                  refunds, in one of Stripe's lists. Past that the
+    |                  answer is "not known", never "none".
+    | key:             the publishable key. Not used: the buyer pays on
+    |                  Stripe's own page.
+    |
+    | The version of Stripe's API is not a setting: it is the one the code
+    | was written against (App\Payments\Stripe\StripeClient::API_VERSION).
     |
     */
 
     'stripe' => [
         'key' => env('STRIPE_KEY'),
         'secret' => env('STRIPE_SECRET'),
+        'mode' => env('STRIPE_MODE'),
         'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+        'webhook_secret_previous' => env('STRIPE_WEBHOOK_SECRET_PREVIOUS'),
+        'webhook_tolerance_seconds' => 300,
+        'payment_methods' => ['card'],
+        'tax_code' => env('STRIPE_TAX_CODE'),
+        'lookup_pages' => 5,
     ],
 
     /*
@@ -63,11 +108,15 @@ return [
     | Checkout
     |--------------------------------------------------------------------------
     |
-    | page_minutes:    how long a payment page stays open: a minute more
-    |                  than 30, the shortest Stripe is understood to allow
-    |                  (to be confirmed from its documentation with work
-    |                  package 8), so that a request that takes a moment
-    |                  to arrive is not refused for asking too little.
+    | page_minutes:    how long a payment page stays open. Stripe takes
+    |                  "anywhere from 30 minutes to 24 hours after Checkout
+    |                  Session creation" (its documentation of `expires_at`,
+    |                  read 8 December 2026). The default is a minute more
+    |                  than the least, so that a request that takes a
+    |                  moment to arrive is not refused for asking too
+    |                  little; a value from the environment is held between
+    |                  31 minutes and 23 hours 50 minutes for the same
+    |                  reason at both ends.
     | close_margin_minutes: how long after that the site begins closing a
     |                  page it has not heard about (plan section 5).
     | give_up_minutes: how long a checkout may stay "starting" (a payment
@@ -86,7 +135,7 @@ return [
     */
 
     'checkout' => [
-        'page_minutes' => max(1, (int) (env('SHOP_CHECKOUT_PAGE_MINUTES') ?: 31)),
+        'page_minutes' => min(1430, max(31, (int) (env('SHOP_CHECKOUT_PAGE_MINUTES') ?: 31))),
         'close_margin_minutes' => max(0, (int) (env('SHOP_CHECKOUT_CLOSE_MARGIN_MINUTES') ?: 5)),
         'give_up_minutes' => max(1, (int) (env('SHOP_CHECKOUT_GIVE_UP_MINUTES') ?: 5)),
         'attention_after_minutes' => max(1, (int) (env('SHOP_ATTENTION_AFTER_MINUTES') ?: 120)),

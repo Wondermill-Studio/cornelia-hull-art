@@ -41,7 +41,7 @@ column has been filled in yet.**
 | 18  | Outbound mail                    | Invitations, password resets; later, order emails                                                                                                                                                                                                                                                                                                                                          | SMTP on ports 465 and 587; port 25 closed. A bundled mailbox sends 100 messages a day; PHP `mail()` 100 a day                          |          |
 | 19  | Long-running processes           | None needed                                                                                                                                                                                                                                                                                                                                                                                | Not supported; cron is the documented alternative                                                                                      |          |
 | 20  | Backups                          | To know what the host already keeps                                                                                                                                                                                                                                                                                                                                                        | Daily on this tier, kept 7 days; restore from the control panel                                                                        |          |
-| 21  | Outbound HTTPS, inbound webhooks | Stripe, in Phase 5                                                                                                                                                                                                                                                                                                                                                                         | Outbound ports open except 25. Webhooks not mentioned                                                                                  |          |
+| 21  | Outbound HTTPS, inbound webhooks | Stripe, in Phase 5. Check D12                                                                                                                                                                                                                                                                                                                                                              | Outbound ports open except 25. Webhooks not mentioned                                                                                  |          |
 | 22  | Node                             | Not needed: assets are built in CI                                                                                                                                                                                                                                                                                                                                                         | Available for Node apps; irrelevant here                                                                                               |          |
 | 23  | The visitor's network address    | The application must see each visitor's own address, not one shared by a proxy or CDN in front of the site. The Contact form allows 5 messages and 30 posts an hour per address (`D-147`, `D-154`): behind a shared address all visitors would share them. If there is a proxy, Laravel's trusted-proxy setting is needed, naming only the host's proxies; it is not set today, on purpose | Not documented                                                                                                                         |          |
 
@@ -176,6 +176,41 @@ To be run when the account can be reached; each has an acceptable answer.
     `/robots.txt` names `/sitemap.xml` at the real address (it comes from
     `APP_URL`), and no file `public/robots.txt` or `public/sitemap.xml`
     is deployed in front of the routes.
+
+12. **Stripe: out, in, and the clock (row 21; [stripe.md](stripe.md)).
+    Required before any test-mode payment on the host.** Nothing here has
+    been checked; the Stripe gateway itself is unverified.
+    - _Out._ `php artisan shop:check-gateway` on the host, with test keys
+      set. Acceptable: Stripe is reached (HTTPS to `api.stripe.com`, port
+      443, TLS 1.2 or later) well inside the site's limits of 3 seconds to
+      connect and 10 in all, and the command ends with "Nothing wrong was
+      found".
+    - _The clock._ The same command reports the difference between the
+      server's clock and Stripe's. Acceptable: a few seconds. Over a
+      minute it fails: payment pages are asked to close at a set time, and
+      a message signed more than five minutes from the server's "now" is
+      refused.
+    - _In._ Stripe must be able to `POST` to
+      `/payments/stripe/messages` from the internet with no password, and
+      the request must arrive unchanged: the body byte for byte (no proxy,
+      CDN or security module re-encoding, decompressing or rewriting it)
+      and the `Stripe-Signature` header intact. The signature is over the
+      exact bytes, so any change shows as every delivery answered 400.
+      Check: send a test event from Stripe's dashboard to the staging
+      endpoint. Acceptable: 200.
+    - _Password protection._ Staging sits behind the host's password
+      (row 14). Stripe cannot give one. That one address, for `POST` only,
+      has to be let through, and nothing else. It answers only to a valid
+      signature and says nothing otherwise. Whether hPanel can except one
+      path is not known; if it cannot, test-mode checks on staging need
+      another arrangement, for the owner to decide.
+    - _Body size and time._ The host must pass a body of up to 256 KB to
+      PHP and allow the request 15 seconds: the site asks Stripe for the
+      facts before it answers.
+    - _A firewall or "bot protection"_ in front of the site must not
+      challenge or block Stripe's requests. Stripe publishes the addresses
+      it sends from; allow-listing them is optional, the signature is the
+      proof.
 
 ### The visitor's network address (row 23)
 

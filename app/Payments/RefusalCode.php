@@ -14,6 +14,9 @@ enum RefusalCode: string
     case CurrencyNotAccepted = 'currency_not_accepted';
     case CountryNotAccepted = 'country_not_accepted';
     case ClosesTooSoon = 'closes_too_soon';
+
+    /** The time for its page ran out, and the provider confirms that it never made one. */
+    case NeverMade = 'never_made';
     case Other = 'other';
 
     public function label(): string
@@ -23,6 +26,7 @@ enum RefusalCode: string
             self::CurrencyNotAccepted => 'The payment provider does not take that currency',
             self::CountryNotAccepted => 'The payment provider does not accept that country',
             self::ClosesTooSoon => 'The payment page was asked to close too soon',
+            self::NeverMade => 'No payment page was made before its time ran out',
             self::Other => 'The payment provider refused to make a payment page',
         };
     }

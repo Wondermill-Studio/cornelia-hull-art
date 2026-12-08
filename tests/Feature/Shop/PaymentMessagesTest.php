@@ -323,7 +323,8 @@ class PaymentMessagesTest extends TestCase
         $order = $this->waitingOrder();
         $signed = Control::signed(Control::pay($this->referenceOf($order)));
 
-        // Stripe's is not built yet; no other name is an address at all.
+        // Stripe's does not exist where Stripe is not set up (StripeInTheShopTest
+        // has it set up); no other name is an address at all.
         $this->postMessage($signed['body'], $signed['signature'], 'stripe')->assertNotFound();
         $this->postMessage($signed['body'], $signed['signature'], 'paypal')->assertNotFound();
         $this->get('/payments/fake/messages')->assertNotFound();

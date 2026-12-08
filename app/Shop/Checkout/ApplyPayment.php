@@ -568,7 +568,9 @@ final class ApplyPayment
 
     /**
      * A refund's state only moves on: from "on its way" to anything else,
-     * and from "went through" to "did not" (a provider can take one back).
+     * and from "went through" to "did not" or "cancelled" (a provider can
+     * take one back, and with Stripe a card refund that shows as gone
+     * through can still be cancelled in its dashboard for a short while).
      * Facts fetched a moment before a newer change was applied can
      * therefore never put it back.
      */
@@ -579,7 +581,7 @@ final class ApplyPayment
         }
 
         return $refund->state === RefundState::Pending
-            || ($refund->state === RefundState::Succeeded && $stated->state === RefundState::Failed);
+            || ($refund->state === RefundState::Succeeded && in_array($stated->state, [RefundState::Failed, RefundState::Cancelled], true));
     }
 
     /**

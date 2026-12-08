@@ -596,3 +596,7 @@ Acceptance of anything on the host waits for the hosting checks.
 | Orders and quotes are more for Cornelia to learn               | Plain statuses, one next action, guide chapters, exercise tasks                               |
 | Buyers' details in a public-repository project                 | Never in logs, tests, fixtures or screenshots; made-up buyers only                            |
 | Scope grows (invoices, accounts, tax rules)                    | Section 2's right-hand column; anything else is a new decision                                |
+
+## After work package 8
+
+The Stripe implementation is built and **unverified** ([stripe.md](../stripe.md), `D-199` to `D-203`). It differs from this plan in these ways: Laravel's HTTP client with a pinned API version is used, not Stripe's PHP library; a refusal is confirmed against Stripe's list of pages before it stands; nothing is posted after a page's closing time; an answer of 500 is remembered by Stripe with the request's key, so such a checkout is settled at its closing time; and a refund cancelled after it went through is recorded as cancelled and needs a person.

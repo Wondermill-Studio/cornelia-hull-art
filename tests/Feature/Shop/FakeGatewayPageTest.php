@@ -168,7 +168,7 @@ class FakeGatewayPageTest extends TestCase
 
     public function test_the_page_does_not_exist_beside_a_real_gateway(): void
     {
-        config(['shop.gateway' => 'stripe', 'shop.stripe.secret' => 'sk_test_made_up_for_this_test']);
+        config(['shop.gateway' => 'stripe', 'shop.stripe.secret' => 'sk_test_PLACEHOLDER']);
 
         $this->get($this->address)->assertNotFound();
         $this->post($this->address, $this->press('pay'))->assertNotFound();

@@ -333,9 +333,10 @@ What to know:
 
 ### Payments while the shop is being built
 
-Phase 5 is in progress: the services, the cart, checkout and the buyer's
-order page exist; the studio's order screens, emails and Stripe do not
-yet. What runs today, in the dev stack:
+Phase 5 is in progress. Everything runs on the fake gateway. A Stripe
+gateway is written and is **unverified against Stripe**
+([stripe.md](stripe.md)); no key for it exists. What runs today, in the
+dev stack:
 
 - **The shop is off** until an administrator turns it on under Site
   settings, "Shop". While it is off the public site shows no prices, has
@@ -388,11 +389,27 @@ yet. What runs today, in the dev stack:
   used in production. Tests tell it to misbehave through
   `App\Payments\Fake\FakeGatewayControl`.
 - **Messages from the gateway** are posted to
-  `/payments/fake/messages` (and, once its adapter is built,
-  `/payments/stripe/messages`): no session, no form token, known only by
-  their signature. The fake gateway's address is not registered in
+  `/payments/fake/messages` (and `/payments/stripe/messages`, which
+  answers "not found" until Stripe's keys and signing secret are set): no
+  session, no form token, known only by their signature. The fake gateway's address is not registered in
   production. Only messages whose signature fails are counted and
   limited; a true one never is.
+- **Stripe.** `app/Payments/Stripe` implements the same interface on
+  Stripe's hosted Checkout, written from its documentation of 8 December
+  2026 and never run against Stripe. It is used only when `STRIPE_SECRET`
+  is set, and then only with test keys outside production, a stated
+  `STRIPE_MODE` in production, and `STRIPE_WEBHOOK_SECRET`. Its tests
+  (`tests/Feature/Shop/Stripe*Test.php`,
+  `PaymentGatewayContractTest.php`) use a stand-in for Stripe's API
+  behind Laravel's faked HTTP client (`tests/Support/Shop/FakeStripe.php`)
+  and call nothing. Never put a key, or anything shaped like one, in the
+  repository: placeholders look like `sk_test_PLACEHOLDER`. Settings,
+  rules, sources and the test-mode checklist are in
+  [stripe.md](stripe.md).
+- **`php artisan shop:check-gateway`** says which gateway is in use and,
+  with Stripe's keys set, whether Stripe can be reached, in which mode,
+  with which API version, and how far the clocks differ. It only reads,
+  and prints no secret.
 - **`php artisan shop:reconcile`** runs each minute in the `scheduler`
   service. It delivers what is still to be told about orders, applies
   stored messages that were never applied, recovers payment pages that
@@ -436,8 +453,9 @@ Usable now, locally:
   a themed "not found". It shows only published pieces from the studio.
 
 Requests, quotes and invitations to pay are built (work package 7; see
-"Requests and quotes" above). Not built yet (the rest of Phase 5):
-Stripe. Prices show on the public site exactly while the shop is on
+"Requests and quotes" above). The Stripe gateway is written (work
+package 8) and not verified against Stripe: no payment has been taken
+through it, in test mode or otherwise ([stripe.md](stripe.md)). Prices show on the public site exactly while the shop is on
 (`D-131`); adding a page in code is described in
 [adding-pages.md](adding-pages.md).
 

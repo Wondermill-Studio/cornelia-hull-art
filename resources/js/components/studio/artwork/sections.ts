@@ -50,8 +50,9 @@ export const ARTWORK_SECTIONS: readonly ArtworkSection[] = [
     {
         id: 'selling',
         title: 'Selling',
-        description: 'Whether it is for sale, its price, and any prints of it.',
-        fields: ['availability', 'price', 'prints'],
+        description:
+            'How it is offered, whether it is for sale, its price, and any prints of it.',
+        fields: ['sales_method', 'availability', 'price', 'prints'],
     },
 ];
 
@@ -75,6 +76,7 @@ export const FIELD_IDS: Record<ArtworkField, string> = {
     description: 'artwork-description',
     is_featured: 'artwork-featured',
     private_note: 'artwork-private-note',
+    sales_method: 'artwork-sales-method',
     availability: 'artwork-availability',
     price: 'artwork-price',
     prints: 'artwork-prints',

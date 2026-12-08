@@ -544,7 +544,10 @@ export function useArtworkEditor(piece: PieceProps) {
 
     // As the server checks it: a price it would refuse, or did refuse, is
     // as missing as none.
-    if (values.availability === 'available') {
+    if (
+        values.availability === 'available' &&
+        values.sales_method === 'fixed_price'
+    ) {
         const text =
             values.price.trim() === ''
                 ? 'Give a price, because the piece is marked Available.'

@@ -32,7 +32,11 @@ final class SearchEngines
     /** Read this many rows at a time, so a large catalog is never held whole. */
     private const CHUNK = 200;
 
-    /** The studio and the addresses for signing in: not for crawlers. */
+    /**
+     * The studio, the addresses for signing in, and the shop's own
+     * addresses (a visitor's cart, checkout, a buyer's order, the fake
+     * payment page): not for crawlers. None of them is in the sitemap.
+     */
     private const DISALLOWED = [
         '/studio',
         '/login',
@@ -47,6 +51,10 @@ final class SearchEngines
         '/email',
         '/user',
         '/uploads',
+        '/cart',
+        '/checkout',
+        '/order',
+        '/fake-gateway',
     ];
 
     public function __construct(private readonly PublicCatalog $catalog) {}

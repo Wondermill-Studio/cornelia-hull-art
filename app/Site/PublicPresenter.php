@@ -3,13 +3,14 @@
 namespace App\Site;
 
 use App\Enums\Availability;
+use App\Enums\SalesMethod;
 use App\Models\Artwork;
 use App\Models\Page;
 use App\Models\Photograph;
-use App\Models\PrintOption;
 use App\Models\Subject;
 use App\Pages\PageBodyRenderer;
 use App\Photos\PhotoPublisher;
+use App\Shop\Cart\Cart;
 use App\Shop\PrintStock;
 use App\Site\Views\ImageView;
 use App\Site\Views\LinkView;
@@ -19,14 +20,20 @@ use App\Site\Views\PieceDetail;
 use App\Site\Views\PrintView;
 use App\Site\Views\ShareImage;
 use App\Support\RichText;
+use App\Support\SiteSettings;
 
 /**
  * Turns the public catalog's records into the views public pages are
  * given (App\Site\Views): the only place that decides which fields of a
  * piece, a photograph or a page leave the server. Never the private note,
  * source references, file names, checksums, who uploaded what, lock
- * versions, curation order or record ids; a price only when prices are
- * shown (config site.show_prices).
+ * versions, curation order or record ids. Never how a piece is sold, how
+ * many prints are recorded as in stock, or anything of a hold or an order.
+ *
+ * A price is shown exactly when the shop is on (D-131), and then only of
+ * what is offered at a set price: a piece that is shown only has none.
+ * What can be put in a cart from the piece's page is decided here too
+ * (purchase(), and each print's `canBuy`).
  *
  * Every image address comes from PhotoPublisher::url(); a photograph it
  * gives no address for is not shown. A page's main text, pictures and
@@ -39,9 +46,12 @@ final class PublicPresenter
         private readonly PageBodyRenderer $pageBody,
     ) {}
 
+    /**
+     * Prices are shown exactly when the shop is on (D-131).
+     */
     public static function showsPrices(): bool
     {
-        return (bool) config('site.show_prices', false);
+        return app(SiteSettings::class)->shopEnabled();
     }
 
     /**
@@ -189,6 +199,27 @@ final class PublicPresenter
         // buyers hold or have bought (App\Shop\PrintStock): the stock
         // number itself is never counted down.
         $reserved = PrintStock::reservedFor(array_values($piece->printOptions->pluck('id')->map(intval(...))->all()));
+        $shop = self::showsPrices();
+        $canBuyPrints = false;
+        $prints = [];
+
+        foreach ($piece->printOptions as $print) {
+            if (! $print->is_active || trim($print->label) === '') {
+                continue;
+            }
+
+            $soldOut = PrintStock::isSoldOut($print, $reserved);
+            $canBuy = $shop && ! $soldOut && $print->price_cents > 0;
+            $canBuyPrints = $canBuyPrints || $canBuy;
+            $prints[] = new PrintView(
+                label: trim($print->label),
+                price: $shop ? self::money($print->price_cents) : null,
+                soldOut: $soldOut ? true : null,
+                canBuy: $canBuy ? true : null,
+            );
+        }
+
+        $canBuyOriginal = $shop && $piece->canBeBought();
 
         return new PieceDetail(
             slug: (string) $piece->slug,
@@ -207,14 +238,12 @@ final class PublicPresenter
             support: self::text($piece->support),
             dimensions: self::text($piece->dimensions),
             price: $this->price($piece),
-            prints: array_values($piece->printOptions
-                ->filter(fn (PrintOption $print) => $print->is_active && trim($print->label) !== '')
-                ->map(fn (PrintOption $print) => new PrintView(
-                    label: trim($print->label),
-                    price: self::showsPrices() ? self::money($print->price_cents) : null,
-                    soldOut: PrintStock::isSoldOut($print, $reserved) ? true : null,
-                ))
-                ->all()),
+            prints: $prints,
+            canBuy: $canBuyOriginal ? true : null,
+            cart: $canBuyOriginal || $canBuyPrints ? [
+                'href' => route('cart.add', absolute: false),
+                'quantityMax' => Cart::maxQuantity(),
+            ] : null,
         );
     }
 
@@ -289,7 +318,9 @@ final class PublicPresenter
 
     private function price(Artwork $piece): ?string
     {
-        if (! self::showsPrices() || ! in_array($piece->availability, [Availability::Available, Availability::OnHold], true)) {
+        // Only of a piece offered at a set price: one that is shown only
+        // has no price on the site, whatever is recorded for it.
+        if (! self::showsPrices() || $piece->sales_method !== SalesMethod::FixedPrice || ! in_array($piece->availability, [Availability::Available, Availability::OnHold], true)) {
             return null;
         }
 

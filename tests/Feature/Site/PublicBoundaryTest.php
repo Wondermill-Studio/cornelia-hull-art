@@ -3,11 +3,15 @@
 namespace Tests\Feature\Site;
 
 use App\Enums\PhotoState;
+use App\Enums\ReservationState;
 use App\Enums\SettingKey;
 use App\Models\Artwork;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Page;
 use App\Models\Photograph;
 use App\Models\PrintOption;
+use App\Models\Reservation;
 use App\Models\Subject;
 use App\Models\User;
 use App\Photos\PhotoPublisher;
@@ -48,7 +52,6 @@ class PublicBoundaryTest extends TestCase
         parent::setUp();
 
         $this->setUpCatalog();
-        config(['site.show_prices' => false]);
     }
 
     /**
@@ -97,7 +100,28 @@ class PublicBoundaryTest extends TestCase
         // A photograph whose sizes are not made yet.
         $this->photoOf($this->piece, 900, 700, ['label' => 'PENDINGLABELMARKER', 'sizes_state' => 'pending', 'sizes' => null]);
 
-        PrintOption::factory()->create(['artwork_id' => $this->piece->id, 'label' => 'Visible print', 'price_cents' => 7654321, 'is_active' => true]);
+        $print = PrintOption::factory()->create(['artwork_id' => $this->piece->id, 'label' => 'Visible print', 'price_cents' => 7654321, 'stock' => 4242424, 'is_active' => true]);
+
+        // The shop's own records: an order somebody made, with a made-up
+        // buyer, and what it holds. None of it is any public page's business.
+        $order = Order::factory()->withBuyer()->create([
+            'name' => 'Buyermarker Person', 'email' => 'buyer-marker@example.test',
+            'shipping_name' => 'Buyermarker Person', 'shipping_line1' => 'SHIPLINEMARKER Street',
+            'studio_note' => 'STUDIONOTEMARKER', 'source_hash' => str_repeat('5a17ed00', 8),
+        ]);
+        OrderItem::factory()->ofPrint($print, $cover, 3)->create(['order_id' => $order->id, 'customer_note' => 'CUSTOMERNOTEMARKER']);
+        Reservation::factory()->create(['order_id' => $order->id, 'artwork_id' => null, 'print_option_id' => $print->id, 'quantity' => 3, 'state' => ReservationState::Held, 'close_after' => now()->addHour()]);
+        $this->markers += [
+            'order number' => $order->number,
+            'order token' => $order->public_token,
+            'order submission' => $order->submission_key,
+            'buyer name' => 'Buyermarker',
+            'buyer email' => 'buyer-marker@example.test',
+            'buyer address' => 'SHIPLINEMARKER',
+            'studio note on an order' => 'STUDIONOTEMARKER',
+            'customer note' => 'CUSTOMERNOTEMARKER',
+            'visitor hash' => str_repeat('5a17ed00', 8),
+        ];
         PrintOption::factory()->create(['artwork_id' => $this->piece->id, 'label' => 'INACTIVEPRINTMARKER', 'price_cents' => 5000, 'is_active' => false]);
 
         // Pieces that are not public, each with a photograph that would be.
@@ -153,6 +177,12 @@ class PublicBoundaryTest extends TestCase
             'price in cents' => '1234567',
             'print price' => '76,543',
             'print price in cents' => '7654321',
+            'print stock' => '4242424',
+            'print stock left' => '4242421',
+            'sales method' => 'fixed_price',
+            'sales method, the other' => 'display_only',
+            'sales method field' => 'sales_method',
+            'sales method label' => 'For sale at a set price',
             'original name' => 'ORIGINALNAMEMARKER',
             'source path' => 'SOURCEPATHMARKER',
             'photo source ref' => 'PHOTOREFMARKER',
@@ -205,6 +235,11 @@ class PublicBoundaryTest extends TestCase
             '/'.$this->pictured->slug,
             '/artwork/draft-title-marker',
             '/no-such-page',
+            // The shop is off: its addresses are "not found" like any other.
+            '/cart',
+            '/checkout',
+            '/order/'.str_repeat('a', 64),
+            '/made-to-order',
             ...array_values($this->hiddenSubjects),
         ];
     }
@@ -338,10 +373,10 @@ class PublicBoundaryTest extends TestCase
         }
     }
 
-    public function test_prices_are_shown_only_when_the_setting_is_on(): void
+    public function test_prices_are_shown_only_when_the_shop_is_on(): void
     {
         $this->plant();
-        config(['site.show_prices' => true]);
+        app(SiteSettings::class)->set(SettingKey::ShopEnabled, true);
 
         $this->get('/artwork/'.$this->piece->slug)->assertInertia(fn ($page) => $page
             ->where('piece.price', '$12,345.67')

@@ -67,12 +67,13 @@ On branch `phase-5-shop`, made from the Phase 4 branch
 gateway. **The Stripe implementation is not written and nothing has been
 tried against Stripe.**
 
-| #     | Package                                             | State                                                                                                                                        |
-| ----- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Data model, states, gateway interface, fake gateway | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                   |
-| 2     | Checkout lifecycle, webhook, reconciliation         | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7) |
-| 3     | Independent security review of 1 and 2              | Done; every finding fixed and re-tested (`D-183`)                                                                                            |
-| 4 – 9 | Pages, studio, series, commissions, Stripe, review  | Not started                                                                                                                                  |
+| #     | Package                                                                            | State                                                                                                                                        |
+| ----- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Data model, states, gateway interface, fake gateway                                | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                   |
+| 2     | Checkout lifecycle, webhook, reconciliation                                        | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7) |
+| 3     | Independent security review of 1 and 2                                             | Done; every finding fixed and re-tested (`D-183`)                                                                                            |
+| 4     | Cart, artwork page, checkout, the buyer's page, shop settings, pages added in code | Built (`D-184`); bought end to end in the browser against the test payment page, on three window sizes                                       |
+| 5 – 9 | Studio orders and emails, series, commissions, Stripe, final review                | Not started                                                                                                                                  |
 
 - **Verified for package 1:** `make ci` (1,476 PHP tests); two database
   connections trying to hold one original: the second waits, then is
@@ -116,6 +117,29 @@ tried against Stripe.**
 - **Not re-reviewed:** the fixes themselves were checked by the tests
   and by the steward, not by a second independent reader; the whole is
   reviewed again in package 9.
+- **Package 4 verified:** `make ci` (1,677 PHP tests); the full browser
+  suite once green (553 passed). In the browser, on a laptop, tablet and
+  phone window: an original bought through to Sold on its page and in
+  the gallery; prints bought until the size sold out; a payment page
+  abandoned and returned to; a second visitor told someone is paying,
+  then buying when the first let it lapse; a lost payment message found
+  by the order page itself; a price changed between cart and checkout.
+  With the shop off the site is as before (no price in any response, the
+  shop's addresses "not found"). The automated accessibility check on
+  the new pages in three themes: no finding left. Screens looked at by
+  the builder at three widths.
+- **Open after package 4:** (1) two existing gallery tests failed once
+  in five full runs, while studio tests were changing published pieces
+  as the gallery was measured; the cause is inferred, not proven, and
+  nothing was changed for it. **Not resolved.** (2) The browser's
+  console shows a 409 on each move to the payment page; harmless, the
+  framework's way of leaving for another site. (3) After her payment
+  page lapses a buyer waits about ten minutes before checking out with
+  the same original (`D-183`), and a buyer who changes her cart after
+  starting to pay waits for her own unpaid order to lapse; a "cancel my
+  unpaid order" action would remove both waits and is not built.
+  (4) In production the shop cannot be turned on until the Stripe
+  implementation exists (package 8).
 - **Not verified:** any database but MariaDB 11.8; Stripe's shortest
   page life (30 minutes) and how long its idempotency keys last (about a
   day), both to be read from its documentation in package 8.

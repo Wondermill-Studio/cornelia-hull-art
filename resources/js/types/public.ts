@@ -60,6 +60,8 @@ export type PrintOffer = {
     label: string;
     price?: string;
     soldOut?: boolean;
+    /** It can be put in a cart now (the shop is on, and it is not sold out). */
+    canBuy?: boolean;
 };
 
 /** Everything the artwork page shows (App\Site\Views\PieceDetail). */
@@ -81,6 +83,30 @@ export type PieceDetail = {
     dimensions?: string;
     price?: string;
     prints?: PrintOffer[];
+    /** The original can be put in a cart now. */
+    canBuy?: boolean;
+    /** Where "Add to cart" posts, and the most of one print on a line. */
+    cart?: { href: string; quantityMax: number };
+};
+
+/** One line of the cart (App\Site\Views\CartLineView). */
+export type CartLine = {
+    /** The line's own made-up name; never a record's number. */
+    line: string;
+    kind: 'original' | 'print' | 'made_to_order';
+    title: string;
+    quantity: number;
+    href?: string;
+    image?: PublicImage;
+    detail?: string;
+    unitPrice?: string;
+    total?: string;
+    quantityMax?: number;
+    /** Why the line cannot be ordered as it stands. */
+    problem?: string;
+    note?: string;
+    updateHref?: string;
+    removeHref?: string;
 };
 
 /** A published page (App\Site\Views\PageView). */

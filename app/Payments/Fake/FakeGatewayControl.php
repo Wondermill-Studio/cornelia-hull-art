@@ -399,6 +399,36 @@ final class FakeGatewayControl
     }
 
     /**
+     * What the fake payment page shows of a checkout and where it sends
+     * the buyer afterwards (App\Http\Controllers\Shop\FakeGatewayController);
+     * null if the fake gateway knows no such checkout.
+     *
+     * @return array{order: string, lines: list<array<string, mixed>>, subtotalCents: int, shippingCents: int, open: bool, paid: bool, closesAt: string, successUrl: string, cancelUrl: string}|null
+     */
+    public static function pageOf(string $reference): ?array
+    {
+        $checkout = DB::table('fake_gateway_checkouts')->where('reference', $reference)->first();
+
+        if ($checkout === null) {
+            return null;
+        }
+
+        $lines = json_decode((string) $checkout->lines, true);
+
+        return [
+            'order' => (string) $checkout->order_reference,
+            'lines' => is_array($lines) ? array_values(array_filter($lines, is_array(...))) : [],
+            'subtotalCents' => (int) $checkout->subtotal_cents,
+            'shippingCents' => (int) $checkout->shipping_cents,
+            'open' => $checkout->status === CheckoutStatus::Open->value && ! (bool) $checkout->paid,
+            'paid' => (bool) $checkout->paid,
+            'closesAt' => (string) $checkout->closes_at,
+            'successUrl' => (string) $checkout->success_url,
+            'cancelUrl' => (string) $checkout->cancel_url,
+        ];
+    }
+
+    /**
      * Make a message stating the checkout's facts as they are now. Returns
      * its number.
      *

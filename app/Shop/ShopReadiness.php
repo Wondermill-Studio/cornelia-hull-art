@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Shop;
+
+use App\Payments\Exceptions\GatewayNotAvailable;
+use App\Payments\Gateways;
+use Illuminate\Contracts\Foundation\Application;
+
+/**
+ * Whether the shop may be turned on (plan section 3, "the shop cannot be
+ * turned on in production without the policy pages").
+ *
+ * The rule, checked whenever Site settings are saved with the shop on:
+ *
+ * 1. Everywhere: the site must be able to take payment. With no payment
+ *    gateway to be had (in production, no Stripe keys) a visitor could
+ *    fill a cart and then be told the shop cannot take her money.
+ * 2. In production: the shipping, returns and privacy pages must each be
+ *    chosen and on the site. Anywhere else a missing one is only pointed
+ *    out, so that the shop can be built and tried before their words
+ *    exist.
+ *
+ * Turning the shop off is never refused. Nothing here looks again later:
+ * a policy page taken off the site while the shop is on stops being
+ * linked, and the settings screen says so (blocking()).
+ */
+final class ShopReadiness
+{
+    public const NO_GATEWAY = 'The site cannot take payments yet, so the shop cannot be turned on. The site’s owner needs to finish setting up payments first.';
+
+    public function __construct(
+        private readonly Application $app,
+        private readonly Gateways $gateways,
+        private readonly PolicyPages $policies,
+    ) {}
+
+    public function canTakePayment(): bool
+    {
+        try {
+            $this->gateways->current();
+            $this->gateways->taxStrategy();
+        } catch (GatewayNotAvailable) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /** Whether the policy pages are required here, or only advised. */
+    public function requiresPolicies(): bool
+    {
+        return $this->app->environment('production');
+    }
+
+    /**
+     * Why the shop cannot be on, in sentences for her; empty when it can.
+     *
+     * @param  list<string>  $missingPolicies  Kinds with no page on the site (PolicyPages::missing()), as the settings will be.
+     * @return list<string>
+     */
+    public function blocking(array $missingPolicies): array
+    {
+        $reasons = [];
+
+        if (! $this->canTakePayment()) {
+            $reasons[] = self::NO_GATEWAY;
+        }
+
+        if ($this->requiresPolicies() && $missingPolicies !== []) {
+            $reasons[] = self::policySentence($missingPolicies).' The shop cannot be turned on without '.(count($missingPolicies) === 1 ? 'it' : 'them').'.';
+        }
+
+        return $reasons;
+    }
+
+    /**
+     * What is worth pointing out without refusing; empty when nothing is.
+     *
+     * @param  list<string>  $missingPolicies
+     * @return list<string>
+     */
+    public function advice(array $missingPolicies): array
+    {
+        if ($missingPolicies === [] || $this->requiresPolicies()) {
+            return [];
+        }
+
+        return [self::policySentence($missingPolicies).' Buyers are shown a link to each of these pages you choose; one that is not chosen is not linked.'];
+    }
+
+    /**
+     * "There is no shipping page or privacy page chosen that is on your site."
+     *
+     * @param  list<string>  $missing
+     */
+    private static function policySentence(array $missing): string
+    {
+        $names = array_map(fn (string $kind): string => $kind.' page', $missing);
+        $last = array_pop($names);
+        $list = $names === [] ? $last : implode(', ', $names).' or '.$last;
+
+        return 'There is no '.$list.' chosen that is on your site.';
+    }
+
+    /**
+     * For the settings as they are stored now.
+     *
+     * @return list<string>
+     */
+    public function missingPoliciesNow(): array
+    {
+        return $this->policies->missing();
+    }
+}

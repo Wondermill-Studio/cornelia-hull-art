@@ -30,8 +30,17 @@ final class PieceDetail extends View
         public readonly ?string $medium = null,
         public readonly ?string $support = null,
         public readonly ?string $dimensions = null,
-        /** Formatted, and only when prices are shown. */
+        /** Formatted, and only when the shop is on and the piece is offered at a set price. */
         public readonly ?string $price = null,
         public readonly array $prints = [],
+        /** True when the original can be put in a cart now; left out otherwise. */
+        public readonly ?bool $canBuy = null,
+        /**
+         * Where "Add to cart" posts and the most of one print that may be
+         * asked for; only when something of the piece can be bought.
+         *
+         * @var array{href: string, quantityMax: int}|null
+         */
+        public readonly ?array $cart = null,
     ) {}
 }

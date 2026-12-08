@@ -1,11 +1,16 @@
 <?php
 
+use App\Http\Controllers\Shop\CartController;
+use App\Http\Controllers\Shop\CheckoutController;
+use App\Http\Controllers\Shop\FakeGatewayController;
+use App\Http\Controllers\Shop\OrderController;
 use App\Http\Controllers\Site\ArtworkController;
 use App\Http\Controllers\Site\ContactController;
 use App\Http\Controllers\Site\GalleryController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\StyleguideController;
+use App\Shop\ShopAddresses;
 use Illuminate\Support\Facades\Route;
 
 // Public, themed pages. Their page components live in resources/js/pages/site/.
@@ -21,6 +26,31 @@ Route::middleware('themed')->group(function () {
     // many may be sent is decided inside (App\Inquiries\ReceiveInquiry).
     Route::get('contact', [ContactController::class, 'show'])->name('contact');
     Route::post('contact', [ContactController::class, 'send'])->name('contact.send');
+
+    // The shop (Phase 5, work package 4; docs/adding-pages.md). With the
+    // shop off, the cart and checkout answer "not found", as they did
+    // before there was a shop. An order's page is honoured either way.
+    Route::get(ShopAddresses::CART_PATH, [CartController::class, 'show'])->name('cart');
+    Route::post('cart/items', [CartController::class, 'add'])->name('cart.add');
+    Route::patch('cart/items/{line}', [CartController::class, 'update'])->where('line', '[a-z0-9]{12}')->name('cart.update');
+    Route::delete('cart/items/{line}', [CartController::class, 'remove'])->where('line', '[a-z0-9]{12}')->name('cart.remove');
+    Route::post('checkout', [CheckoutController::class, 'start'])->name('checkout.start');
+    // Nothing is shown at /checkout: someone who lands there belongs at her cart.
+    Route::get('checkout', [CartController::class, 'instead'])->name('checkout');
+
+    // The buyer's own page for her order. The address is the secret
+    // (App\Http\Middleware\StartSession::SECRET_ADDRESSES).
+    Route::get(ShopAddresses::ORDER_PATH.'/{token}', [OrderController::class, 'show'])->where('token', '[A-Za-z0-9]{64}')->name('order.show');
+    Route::post(ShopAddresses::ORDER_PATH.'/{token}/check', [OrderController::class, 'check'])->where('token', '[A-Za-z0-9]{64}')->name('order.check');
+    Route::post(ShopAddresses::ORDER_PATH.'/{token}/pay', [OrderController::class, 'pay'])->where('token', '[A-Za-z0-9]{64}')->name('order.pay');
+
+    // FAKE. The fake gateway's payment page: never in production, and
+    // only while the fake gateway is the one taking payment
+    // (FakeGatewayController).
+    if (! app()->environment('production')) {
+        Route::get('fake-gateway/pay/{reference}', [FakeGatewayController::class, 'show'])->where('reference', '[A-Za-z0-9_]{1,64}')->name('fake-gateway.pay');
+        Route::post('fake-gateway/pay/{reference}', [FakeGatewayController::class, 'act'])->where('reference', '[A-Za-z0-9_]{1,64}')->name('fake-gateway.act');
+    }
 
     Route::get('styleguide', [StyleguideController::class, 'index'])->name('styleguide');
     Route::get('styleguide/home', [StyleguideController::class, 'home'])->name('styleguide.home');

@@ -79,17 +79,13 @@ class SiteSettingsScreenTest extends TestCase
             );
     }
 
-    public function test_the_screen_offers_no_shop_settings_and_no_preview_link_in_production(): void
+    public function test_the_screen_offers_no_preview_link_in_production(): void
     {
         $this->app->detectEnvironment(fn () => 'production');
 
         $this->get('/studio/site-settings')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('canPreview', false)
-                ->missing('shipping')
-                ->missing('shop')
-            );
+            ->assertInertia(fn (Assert $page) => $page->where('canPreview', false));
     }
 
     public function test_saving_stores_every_value_and_the_site_reads_them_back(): void

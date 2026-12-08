@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ActionBar, Field, PageHeader, SaveState } from '@/components/studio';
 import { DecisionDialog } from '@/components/studio/decision-dialog';
+import { ShopSection } from '@/components/studio/site-settings/shop-section';
+import type {
+    ShopChecks,
+    ShopValues,
+} from '@/components/studio/site-settings/shop-section';
 import { ThemePicker } from '@/components/studio/site-settings/theme-picker';
 import { SubjectsSection } from '@/components/studio/site-settings/subjects-section';
 import { Button } from '@/components/ui/button';
@@ -24,6 +29,11 @@ type Settings = {
 type Props = {
     /** What is saved now. */
     settings: Settings;
+    /** The shop's settings as saved now. */
+    shop: ShopValues;
+    /** Her pages that are on the site, to choose the policy pages from. */
+    policyPages: { id: number; title: string }[];
+    shopChecks: ShopChecks;
     themes: ThemeChoice[];
     canPreview: boolean;
     /** The server's limits (App\Enums\SettingKey), the one source for each. */
@@ -55,9 +65,9 @@ function clockTime(date: Date): string {
 }
 
 /**
- * Site settings: the look of the site, the words on the home page and the
- * contact email, kept together with one Save, then the gallery's subjects,
- * which change at once.
+ * Site settings: the look of the site, the words on the home page, the
+ * contact email and the shop, kept together with one Save, then the
+ * gallery's subjects, which change at once.
  *
  * Settings are a small plain form, not a record in the save queue
  * (useRecordSaver): nothing here autosaves, there is no draft and no
@@ -66,6 +76,9 @@ function clockTime(date: Date): string {
  */
 export default function SiteSettings({
     settings,
+    shop,
+    policyPages,
+    shopChecks,
     themes,
     canPreview,
     limits,
@@ -73,6 +86,7 @@ export default function SiteSettings({
     removedSubjects,
 }: Props) {
     const [values, setValues] = useState<Settings>(settings);
+    const [shopValues, setShopValues] = useState<ShopValues>(shop);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
     const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -85,7 +99,12 @@ export default function SiteSettings({
         values.theme !== settings.theme ||
         values.homeHeadline !== settings.homeHeadline ||
         values.homeText !== settings.homeText ||
-        values.contactEmail !== settings.contactEmail;
+        values.contactEmail !== settings.contactEmail ||
+        shopValues.enabled !== shop.enabled ||
+        shopValues.shippingRate !== shop.shippingRate ||
+        shopValues.shippingPage !== shop.shippingPage ||
+        shopValues.returnsPage !== shop.returnsPage ||
+        shopValues.privacyPage !== shop.privacyPage;
     const leaving = useUnsavedChangesGuard(dirty);
 
     // When a save is refused, take her to the first thing to put right.
@@ -106,6 +125,15 @@ export default function SiteSettings({
         setUnconfirmed(false);
     };
 
+    const changeShop = <K extends keyof ShopValues>(
+        key: K,
+        value: ShopValues[K],
+    ) => {
+        setShopValues((current) => ({ ...current, [key]: value }));
+        setSavedAt(null);
+        setUnconfirmed(false);
+    };
+
     const save = (event: FormEvent) => {
         event.preventDefault();
 
@@ -118,6 +146,11 @@ export default function SiteSettings({
                 home_headline: values.homeHeadline,
                 home_text: values.homeText,
                 contact_email: values.contactEmail,
+                shop_enabled: shopValues.enabled,
+                shipping_rate: shopValues.shippingRate,
+                shipping_policy_page: shopValues.shippingPage,
+                returns_policy_page: shopValues.returnsPage,
+                privacy_policy_page: shopValues.privacyPage,
             },
             {
                 errorBag: 'settings',
@@ -142,6 +175,7 @@ export default function SiteSettings({
 
                     // Show what the server kept: it trims and tidies.
                     setValues(page.props.settings as Settings);
+                    setShopValues(page.props.shop as ShopValues);
                     setSavedAt(clockTime(new Date()));
                     toast.success('Your site settings are saved.');
                 },
@@ -155,7 +189,7 @@ export default function SiteSettings({
 
             <PageHeader
                 title="Site settings"
-                description="The look of your site, the words on its home page, and where messages go."
+                description="The look of your site, the words on its home page, where messages go, and your shop."
             />
 
             <form
@@ -267,6 +301,15 @@ export default function SiteSettings({
                         />
                     </Field>
                 </section>
+
+                <ShopSection
+                    values={shopValues}
+                    saved={shop}
+                    pages={policyPages}
+                    checks={shopChecks}
+                    errors={errors}
+                    onChange={changeShop}
+                />
 
                 <ActionBar
                     label="Saving your site settings"

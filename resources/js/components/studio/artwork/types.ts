@@ -41,6 +41,8 @@ export type ArtworkValues = {
     dimensions: string;
     /** Rich text (HTML). */
     description: string;
+    /** fixed_price (for sale at a set price) or display_only (shown only). */
+    sales_method: string;
     availability: string;
     price: string;
     prints: PrintRow[];
@@ -65,6 +67,7 @@ export type ArtworkOptions = {
     categories: { id: number; name: string; singular: string }[];
     subjects: { id: number; name: string }[];
     availability: { value: string; label: string }[];
+    salesMethods: { value: string; label: string }[];
     labelSuggestions: string[];
 };
 

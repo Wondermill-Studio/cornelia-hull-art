@@ -4,6 +4,7 @@ namespace App\Testing;
 
 use App\Demo\SampleArtwork;
 use App\Enums\ActivityAction;
+use App\Enums\Availability;
 use App\Enums\ListingStatus;
 use App\Enums\PageStatus;
 use App\Enums\SettingKey;
@@ -61,6 +62,10 @@ final class BrowserFixturesController
             Route::post('demo-artwork', [self::class, 'loadDemoArtwork']);
             Route::get('artwork/{id}', [self::class, 'showArtwork'])->whereNumber('id');
             Route::delete('settings', [self::class, 'resetSettings']);
+            // The shop (tests/Browser/shop-support.ts).
+            Route::put('shop', [self::class, 'setShop']);
+            Route::post('shop/pieces', [self::class, 'createShopPiece']);
+            Route::patch('shop/pieces/{id}', [self::class, 'changeShopPiece'])->whereNumber('id');
             Route::post('contact', [self::class, 'openContact']);
             Route::post('activity', [self::class, 'addActivity']);
             Route::post('people', [self::class, 'createPerson']);
@@ -245,6 +250,58 @@ final class BrowserFixturesController
         DB::table('settings')->delete();
 
         return response()->noContent();
+    }
+
+    /**
+     * Turns the shop on or off and sets the flat shipping rate, as Site
+     * settings would store them. The shop changes every public page (the
+     * cart link, the prices), so the tests of the shop run after all the
+     * others (playwright.config.ts) and turn it off when they are done.
+     */
+    public function setShop(Request $request): JsonResponse
+    {
+        app(SiteSettings::class)->setMany([
+            SettingKey::ShopEnabled->value => $request->boolean('enabled'),
+            SettingKey::ShippingFlatCents->value => max(0, $request->integer('shipping', 1500)),
+        ]);
+
+        return new JsonResponse(['enabled' => (new SiteSettings)->shopEnabled(), 'shipping' => (new SiteSettings)->shippingFlatCents()]);
+    }
+
+    /**
+     * A piece on the site, for sale at a set price, with a real photograph
+     * and any prints asked for ([label, cents, stock or null]). Not one of
+     * the samples: each test of the shop buys its own.
+     */
+    public function createShopPiece(Request $request): JsonResponse
+    {
+        $prints = collect($request->array('prints'))
+            ->map(fn ($print) => [(string) ($print['label'] ?? 'A4 print'), (int) ($print['price'] ?? 4500), isset($print['stock']) ? (int) $print['stock'] : null])
+            ->values()->all();
+
+        $piece = app(SampleArtwork::class)->extra('e2e-shop:'.Str::uuid(), [
+            'title' => $request->string('title', 'Shop test piece')->toString(),
+            'collection' => 'stones',
+            'availability' => Availability::Available,
+            'price' => max(1, $request->integer('price', 12000)),
+            'prints' => $prints,
+            'photos' => [[null, 900, 1200]],
+        ]);
+
+        return $this->showArtwork($piece->id, 201);
+    }
+
+    /** Changes the price of a piece, or of its print with the given label, as the studio would between two views of a cart. */
+    public function changeShopPiece(Request $request, int $id): JsonResponse
+    {
+        if ($request->filled('print')) {
+            DB::table('print_options')->where('artwork_id', $id)->where('label', $request->string('print')->toString())
+                ->update(['price_cents' => max(1, $request->integer('price'))]);
+        } else {
+            DB::table('artworks')->where('id', $id)->update(['price_cents' => max(1, $request->integer('price'))]);
+        }
+
+        return $this->showArtwork($id);
     }
 
     /**

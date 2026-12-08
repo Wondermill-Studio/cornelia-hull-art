@@ -72,6 +72,15 @@ export function componentFor(path: string): string {
     if (path.startsWith('/artwork/')) {
         return 'site/artwork';
     }
+    if (path === '/cart') {
+        return 'site/cart';
+    }
+    if (path.startsWith('/order/')) {
+        return 'site/order';
+    }
+    if (path.startsWith('/fake-gateway/')) {
+        return 'site/fake-gateway';
+    }
 
     return 'site/page';
 }

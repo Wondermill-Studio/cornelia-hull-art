@@ -56,6 +56,10 @@ class StartSession extends LaravelStartSession
         'password.reset',
         'verification.verify',
         'email-change.confirm',
+        // A buyer's own page for her order (App\Http\Controllers\Shop\OrderController).
+        'order.show',
+        'order.check',
+        'order.pay',
     ];
 
     /** What she reads when a request could not have its turn. */

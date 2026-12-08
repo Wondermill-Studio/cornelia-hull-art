@@ -27,7 +27,10 @@ namespace App\Support;
  * every address the application answers is in the list, so it cannot fall
  * behind the routes. Folders and files the web server serves from public/
  * (themes, placeholders, fonts, icons) and names that common packages
- * would take are listed by hand.
+ * would take are listed by hand. So are the addresses of pages that are
+ * planned and not built yet (`made-to-order`, `commissions`, `quote`:
+ * Phase 5, work packages 6 and 7), so that no page she makes meanwhile
+ * takes one of them (docs/adding-pages.md).
  */
 final class ReservedPaths
 {
@@ -43,6 +46,7 @@ final class ReservedPaths
         'build',
         'cart',
         'checkout',
+        'commissions',
         'contact',
         'e2e',
         'email',
@@ -59,11 +63,13 @@ final class ReservedPaths
         'livewire',
         'login',
         'logout',
+        'made-to-order',
         'order',
         'passkeys',
         'payments',
         'placeholders',
         'pulse',
+        'quote',
         'register',
         'reset-password',
         'robots.txt',

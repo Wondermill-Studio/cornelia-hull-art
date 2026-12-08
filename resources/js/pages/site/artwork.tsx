@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { RichTextContent } from '@/components/rich-text/rich-text-content';
+import { AddToCart } from '@/components/site/add-to-cart';
 import { ArtworkCard, StatusBadge } from '@/components/site/artwork-card';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
 import { Eyebrow } from '@/components/site/eyebrow';
@@ -7,7 +8,7 @@ import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
 import { publicPage } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
-import { PageMotion } from '@/motion';
+import { PageMotion, useOwnPage } from '@/motion';
 import type { MotionHalf } from '@/motion';
 import type {
     PieceCard,
@@ -22,6 +23,8 @@ type ArtworkProps = PublicPageProps & {
     related: { title: string; href: string; pieces: PieceCard[] };
     /** The Contact form with this piece attached, when Contact is on the site. */
     askHref: string | null;
+    /** Said once after "Add to cart": what is in the cart now, and the way to it. */
+    added?: { message: string; href: string } | null;
 };
 
 /*
@@ -34,16 +37,25 @@ const linkStyle = cn('text-link underline-offset-4 hover:underline', focusRing);
 
 /**
  * One piece: the picture with its views and zoom, then whatever is known
- * about it. A detail she has not recorded is not shown at all. Prices are
- * shown only when the site is set to show them (config site.show_prices);
- * nothing can be bought here yet.
+ * about it. A detail she has not recorded is not shown at all.
+ *
+ * Prices, and "Add to cart", are there only while the shop is on, and only
+ * for what the server says can be bought now (`piece.canBuy`, each print's
+ * `canBuy`): a piece on hold or sold says so and has no button; a piece
+ * that is shown only has neither price nor button.
  */
 export default function Artwork({
     piece,
     breadcrumbs,
     related,
     askHref,
+    added,
 }: ArtworkProps) {
+    const refused = useOwnPage().props.errors as
+        | Partial<Record<'cart' | 'quantity', string>>
+        | undefined;
+    const refusal = refused?.cart ?? refused?.quantity;
+    const cart = piece.cart;
     const details: [string, string][] = (
         [
             ['Year', piece.year],
@@ -124,6 +136,44 @@ export default function Artwork({
                         )}
                     </div>
 
+                    {cart && piece.canBuy && (
+                        <AddToCart
+                            href={cart.href}
+                            piece={piece.slug}
+                            what={piece.title}
+                        />
+                    )}
+
+                    {cart && (
+                        <div
+                            data-test="cart-answer"
+                            className="flex min-h-6 flex-col gap-1 text-body"
+                        >
+                            <p
+                                role="alert"
+                                className="font-semibold text-destructive-foreground"
+                            >
+                                {refusal}
+                            </p>
+                            <p role="status">
+                                {added && !refusal && (
+                                    <>
+                                        {added.message}{' '}
+                                        <SiteLink
+                                            href={added.href}
+                                            className={cn(
+                                                linkStyle,
+                                                'underline',
+                                            )}
+                                        >
+                                            See your cart
+                                        </SiteLink>
+                                    </>
+                                )}
+                            </p>
+                        </div>
+                    )}
+
                     {piece.description && (
                         <RichTextContent html={piece.description} />
                     )}
@@ -193,15 +243,29 @@ export default function Artwork({
                                 {piece.prints.map((print) => (
                                     <li
                                         key={print.label}
-                                        className="flex flex-wrap justify-between gap-x-4"
+                                        className={cn(
+                                            'flex flex-col gap-2',
+                                            cart && print.canBuy && 'pb-3',
+                                        )}
                                     >
-                                        <span>{print.label}</span>
-                                        {(print.soldOut || print.price) && (
-                                            <span className="text-muted-foreground">
-                                                {print.soldOut
-                                                    ? 'Sold out'
-                                                    : print.price}
-                                            </span>
+                                        <div className="flex flex-wrap justify-between gap-x-4">
+                                            <span>{print.label}</span>
+                                            {(print.soldOut || print.price) && (
+                                                <span className="text-muted-foreground">
+                                                    {print.soldOut
+                                                        ? 'Sold out'
+                                                        : print.price}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {cart && print.canBuy && (
+                                            <AddToCart
+                                                href={cart.href}
+                                                piece={piece.slug}
+                                                print={print.label}
+                                                quantityMax={cart.quantityMax}
+                                                what={`the ${print.label} print of ${piece.title}`}
+                                            />
                                         )}
                                     </li>
                                 ))}

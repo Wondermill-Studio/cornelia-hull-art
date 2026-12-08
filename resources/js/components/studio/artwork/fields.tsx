@@ -553,6 +553,28 @@ function SellingFields({
     return (
         <div className="grid gap-8">
             <ChoiceGroup
+                field="sales_method"
+                legend="How is it offered?"
+                hint="“Shown only” puts the piece on your site without a price and without a way to buy it, whatever you choose below."
+                error={saver.errors.sales_method}
+            >
+                {options.salesMethods.map((choice, index) => (
+                    <Choice
+                        key={choice.value}
+                        id={index === 0 ? FIELD_IDS.sales_method : undefined}
+                        type="radio"
+                        name="sales_method"
+                        checked={values.sales_method === choice.value}
+                        onChange={() =>
+                            set(editor, 'sales_method', choice.value)
+                        }
+                    >
+                        {choice.label}
+                    </Choice>
+                ))}
+            </ChoiceGroup>
+
+            <ChoiceGroup
                 field="availability"
                 legend="For sale?"
                 error={saver.errors.availability}
@@ -577,10 +599,20 @@ function SellingFields({
                 <Field
                     id={FIELD_IDS.price}
                     label="Price"
-                    hint="In dollars, without the $ sign. Needed when the piece is Available."
+                    hint={
+                        values.sales_method === 'fixed_price'
+                            ? 'In dollars, without the $ sign. Needed when the piece is Available.'
+                            : 'In dollars, without the $ sign. Not shown on your site while the piece is shown only.'
+                    }
                     error={saver.errors.price}
-                    optional={values.availability !== 'available'}
-                    required={values.availability === 'available'}
+                    optional={
+                        values.availability !== 'available' ||
+                        values.sales_method !== 'fixed_price'
+                    }
+                    required={
+                        values.availability === 'available' &&
+                        values.sales_method === 'fixed_price'
+                    }
                 >
                     <Input
                         name="price"

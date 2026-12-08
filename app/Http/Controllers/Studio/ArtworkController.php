@@ -6,6 +6,7 @@ use App\Actions\Photos\StagedPhotos;
 use App\Enums\ActivityAction;
 use App\Enums\Availability;
 use App\Enums\ListingStatus;
+use App\Enums\SalesMethod;
 use App\Http\Controllers\Controller;
 use App\Models\Artwork;
 use App\Models\Category;
@@ -294,6 +295,7 @@ class ArtworkController extends Controller
                     ->map(fn (Subject $subject) => ['id' => $subject->id, 'name' => $subject->name])
                     ->values()->all(),
                 'availability' => array_map(fn (Availability $choice) => ['value' => $choice->value, 'label' => $choice->label()], $availability),
+                'salesMethods' => array_map(fn (SalesMethod $method) => ['value' => $method->value, 'label' => $method->label()], SalesMethod::cases()),
                 'labelSuggestions' => ArtworkForm::LABEL_SUGGESTIONS,
             ],
             'limits' => [

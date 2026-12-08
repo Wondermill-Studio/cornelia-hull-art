@@ -168,8 +168,12 @@ export function PieceReview({
                 )}
                 <dt className="font-semibold">For sale?</dt>
                 <dd>
-                    {availability?.label ?? stored.availability}
-                    {stored.price.trim() !== '' && `, $${stored.price}`}
+                    {stored.sales_method === 'display_only'
+                        ? 'Shown only: no price and no way to buy it on your site'
+                        : (availability?.label ?? stored.availability)}
+                    {stored.sales_method !== 'display_only' &&
+                        stored.price.trim() !== '' &&
+                        `, $${stored.price}`}
                 </dd>
                 {stored.prints.length > 0 && (
                     <>

@@ -209,8 +209,8 @@ php artisan demo:artwork --remove   # moves them to the trash again
 ```
 
 It is not part of `make seed`, refuses to run in production and touches
-only the pieces it made. `SITE_SHOW_PRICES=true` shows prices on the
-public site; they are hidden by default (`D-131`).
+only the pieces it made. Prices show on the public site exactly when the
+shop is turned on in Site settings (`D-131`); it is off by default.
 
 ### Contact form and search engines
 
@@ -308,8 +308,31 @@ What to know:
 
 ### Payments while the shop is being built
 
-Phase 5 is in progress: the services exist, the cart and the studio's
-order screens do not yet. What runs today, in the dev stack:
+Phase 5 is in progress: the services, the cart, checkout and the buyer's
+order page exist; the studio's order screens, emails and Stripe do not
+yet. What runs today, in the dev stack:
+
+- **The shop is off** until an administrator turns it on under Site
+  settings, "Shop". While it is off the public site shows no prices, has
+  no cart, and `/cart`, `/checkout` and `/order/…` are "not found". To
+  try buying locally: turn it on there, set a shipping rate, and make a
+  piece Available, "For sale at a set price", with a price. Outside
+  production the shop can be turned on without the three policy pages;
+  in production it cannot, and it cannot be turned on anywhere that no
+  payment can be taken.
+- **The cart** is kept in the visitor's session: which pieces and print
+  sizes, and how many. No price is ever stored in it or taken from the
+  browser; every view of `/cart` and every press of "Check out" reads the
+  prices again (`App\Shop\Cart`).
+- **The test payment page**, `/fake-gateway/pay/{reference}`, stands where
+  the payment provider's page will. It is headed "TEST PAYMENT PAGE — no
+  money moves", is filled in with a made-up buyer, and has buttons for
+  what goes wrong (pay and lose the message, pay a wrong amount, pay in
+  the last moment, let the page run out, leave). Its routes are not
+  registered in production. Use made-up details only.
+- **How often checkout may be started** is limited per visitor and per
+  network address (`SHOP_STARTS_PER_VISITOR_PER_HOUR`, 12, and
+  `SHOP_STARTS_PER_ADDRESS_PER_HOUR`, 40; `config/shop.php`).
 
 - **The fake gateway** takes payment wherever no Stripe key is set
   (`config/shop.php`). It takes no money, needs no keys and cannot be
@@ -360,10 +383,11 @@ Usable now, locally:
   filters, artwork pages with the view selector and zoom, her pages, and
   a themed "not found". It shows only published pieces from the studio.
 
-Not built yet: contact and inquiries, page transitions, share images and
-the sitemap (the rest of Phase 4); the shop, orders and made-to-order
-(Phase 5). Prices stay hidden on the public site until the shop exists
-(`D-131`).
+Not built yet (the rest of Phase 5): the studio's order screens, emails
+to buyers, refunds from the studio, made-to-order and commissions, and
+Stripe. Prices show on the public site exactly while the shop is on
+(`D-131`); adding a page in code is described in
+[adding-pages.md](adding-pages.md).
 
 Not verified on the host: the photo pipeline's limits and anything else
 in [hosting-verification.md](hosting-verification.md). Everything above

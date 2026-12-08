@@ -63,6 +63,8 @@ export default defineConfig({
                 '**/guide-screenshots.spec.ts',
                 /public-.*\.spec\.ts$/,
                 /public\.setup\.ts$/,
+                /[\\/]shop-[^\\/]*\.spec\.ts$/,
+                /[\\/]shop\.(setup|teardown)\.ts$/,
             ],
             dependencies: ['public-empty'],
         })),
@@ -79,6 +81,32 @@ export default defineConfig({
             use: viewports[name],
             testMatch: /public-(?!empty).*\.spec\.ts$/,
             dependencies: ['public-samples'],
+        })),
+        // 4. The shop. Turning it on changes every public page (the cart
+        //    link, the prices), and every test above expects the site as
+        //    it is with the shop off. So the shop is opened only once all
+        //    of them are done, its tests (shop-*.spec.ts) run, and it is
+        //    closed again.
+        {
+            name: 'shop-open',
+            testMatch: /shop\.setup\.ts$/,
+            use: viewports.desktop,
+            dependencies: [
+                ...viewportNames,
+                ...viewportNames.map((name) => `public-${name}`),
+            ],
+            teardown: 'shop-closed',
+        },
+        {
+            name: 'shop-closed',
+            testMatch: /shop\.teardown\.ts$/,
+            use: viewports.desktop,
+        },
+        ...viewportNames.map((name) => ({
+            name: `shop-${name}`,
+            use: viewports[name],
+            testMatch: /[\\/]shop-[^\\/]*\.spec\.ts$/,
+            dependencies: ['shop-open'],
         })),
     ],
 });

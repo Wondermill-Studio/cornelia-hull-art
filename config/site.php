@@ -88,21 +88,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Prices on the public site
-    |--------------------------------------------------------------------------
-    |
-    | Whether the public pages show the price of a piece and of its prints.
-    | Off until the owner decides otherwise (Phase 4 plan, question 1):
-    | nothing can be bought before the shop exists, so the pages show only
-    | whether a piece is available, sold or not for sale. While off, no
-    | price leaves the server at all (App\Site). One setting.
-    |
-    */
-
-    'show_prices' => (bool) env('SITE_SHOW_PRICES', false),
-
-    /*
-    |--------------------------------------------------------------------------
     | Two-factor "remember this device"
     |--------------------------------------------------------------------------
     |

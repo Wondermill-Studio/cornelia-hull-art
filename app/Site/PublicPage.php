@@ -4,9 +4,11 @@ namespace App\Site;
 
 use App\Models\Artwork;
 use App\Models\Page;
+use App\Shop\Cart\Cart;
 use App\Site\Views\LinkView;
 use App\Site\Views\ShareImage;
 use App\Support\ReservedPaths;
+use App\Support\SiteSettings;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,14 +29,17 @@ use Inertia\Response;
  * with no public piece has none.
  *
  * Navigation is Home and Gallery, then About and Contact when they are on
- * the site; the footer adds her other published pages. There is no sign-in
- * link on the public site.
+ * the site, then the cart while the shop is on; the footer adds her other
+ * published pages (the shipping, returns and privacy pages among them,
+ * being pages of hers). There is no sign-in link on the public site.
  */
 final class PublicPage
 {
     public function __construct(
         private readonly PublicCatalog $catalog,
         private readonly PublicPresenter $presenter,
+        private readonly SiteSettings $settings,
+        private readonly Cart $cart,
     ) {}
 
     public static function siteName(): string
@@ -115,9 +120,30 @@ final class PublicPage
 
         return [
             'name' => self::siteName(),
-            'nav' => $main,
+            'nav' => [...$main, ...$this->cartLink()],
             'footer' => [...array_slice($main, 1), ...$others],
         ];
+    }
+
+    /**
+     * The link to the cart, only while the shop is on: "Cart", or
+     * "Cart (2)" with how many things are in it. Read from the visitor's
+     * session, which the request has open anyway: it costs no query
+     * unless she has an order waiting for its payment. It says nothing
+     * about who she is.
+     *
+     * @return list<LinkView>
+     */
+    private function cartLink(): array
+    {
+        if (! $this->settings->shopEnabled()) {
+            return [];
+        }
+
+        $this->cart->settle();
+        $count = $this->cart->count();
+
+        return [new LinkView($count > 0 ? "Cart ({$count})" : 'Cart', route('cart', absolute: false))];
     }
 
     /**

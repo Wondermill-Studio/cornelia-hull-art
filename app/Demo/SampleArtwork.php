@@ -83,6 +83,27 @@ final class SampleArtwork
     }
 
     /**
+     * One more piece on the site, made the same way as a sample (a painted
+     * photograph through the real storage and conversion), but not one of
+     * the samples: its mark is the caller's own, so load() and remove()
+     * never touch it. For the browser tests of the shop, where every test
+     * buys a piece of its own.
+     *
+     * @param  array<string, mixed>  $sample  As in definitions(): title, collection, availability, price, prints, photos.
+     */
+    public function extra(string $reference, array $sample): Artwork
+    {
+        if (str_starts_with($reference, self::MARK)) {
+            throw new RuntimeException('An extra piece cannot carry the mark of the samples.');
+        }
+
+        $piece = $this->create($reference, $sample, Category::query()->pluck('id', 'slug'), Subject::query()->pluck('id', 'slug'));
+        $piece->publish();
+
+        return $piece->refresh();
+    }
+
+    /**
      * Moves every sample that is not already there to the trash, and
      * nothing else. Returns how many were moved.
      */

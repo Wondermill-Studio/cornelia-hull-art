@@ -185,15 +185,52 @@ return [
     |                   again; anyone else can buy it at once.
     |
     | "One visitor" is whatever the page that starts a checkout says it is
-    | (App\Shop\Checkout\CheckoutSubmission::$source): work package 4
-    | decides, and also limits how often a visitor may try at all. Zero
-    | switches a limit off.
+    | (App\Shop\Checkout\CheckoutSubmission::$source): a random name kept
+    | in her session (App\Shop\Cart\Cart::visitor()). How often checkout
+    | may be started at all is limited too (`starts`, below). Zero switches
+    | a limit off.
     |
     */
 
     'holds' => [
         'max_unpaid' => max(0, (int) (in_array(env('SHOP_MAX_UNPAID_PER_VISITOR'), [null, ''], true) ? 3 : env('SHOP_MAX_UNPAID_PER_VISITOR'))),
         'cooldown_minutes' => max(0, (int) (in_array(env('SHOP_HOLD_COOLDOWN_MINUTES'), [null, ''], true) ? 10 : env('SHOP_HOLD_COOLDOWN_MINUTES'))),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | The cart, and how often checkout may be started
+    |--------------------------------------------------------------------------
+    |
+    | A visitor's cart is kept in her session (App\Shop\Cart\Cart).
+    |
+    | cart.max_lines:    how many lines one cart may have.
+    | cart.max_quantity: the most of one print size on a line.
+    |
+    | Pressing "Check out" for a new cart writes an order and may hold an
+    | original. Besides the limits on holding (below), how often it may be
+    | pressed at all is limited, counted by the hour:
+    |
+    | starts.per_visitor_per_hour: by one visitor (one session).
+    | starts.per_address_per_hour: from one network address, whatever the
+    |                    session: a visitor who throws her cookie away is
+    |                    still counted here. Higher, since one address can
+    |                    be many households.
+    |
+    | Only a press that would write a new order counts; a press that goes
+    | back to an order's payment page does not. An empty value counts as
+    | not set.
+    |
+    */
+
+    'cart' => [
+        'max_lines' => 30,
+        'max_quantity' => 20,
+    ],
+
+    'starts' => [
+        'per_visitor_per_hour' => max(1, (int) (env('SHOP_STARTS_PER_VISITOR_PER_HOUR') ?: 12)),
+        'per_address_per_hour' => max(1, (int) (env('SHOP_STARTS_PER_ADDRESS_PER_HOUR') ?: 40)),
     ],
 
     /*

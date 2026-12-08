@@ -243,6 +243,27 @@ rule below exists because breaking it caused a real failure.
   `public-contact-mail.spec.ts` sets it, under the settings lock; while
   it is set, other tests' messages are emailed there too, so find an
   email by its visitor's name (`latestMessageTo(…, { containing })`).
+- **The shop.** Turning it on changes every public page (the cart link,
+  the prices), and every other test expects the site as it is with the
+  shop off. So the shop's tests are files named `shop-*.spec.ts` in
+  projects of their own (`shop-desktop`, `shop-tablet`, `shop-mobile`),
+  which start only after every other project has finished:
+  `shop.setup.ts` turns the shop on with the fake gateway and a $15
+  shipping rate, and `shop.teardown.ts` turns it off. They pay at the
+  test payment page; no money moves and every buyer is made up. Each
+  test makes a piece of its own to buy (`makePiece()` in
+  `shop-support.ts`) and never buys a sample. No shop test saves a site
+  setting. To run one file without the whole suite before it:
+  `make e2e ARGS="--project=shop-desktop --no-deps tests/Browser/shop-buy.spec.ts"`
+  (each file turns the shop on again itself). What the site is like with
+  the shop off is `public-shop-off.spec.ts`, in the public projects.
+- **Going to the payment page.** That is a whole new page, which Inertia
+  asks for with the answer 409 (`Inertia::location`); `watchShop()` in
+  `shop-support.ts` lists those three addresses as expected. The page
+  being left may still be fetching a small picture, which the browser
+  then cancels and `watchForProblems` reports: `checkOut()` and `open()`
+  wait for the pictures first (`pictures()`), and a test does the same
+  before any other press that leaves for the payment page.
 - **Waiting.** When the application has to finish a sequence of requests,
   wait for the specific request and its answer, not for a fixed time. The
   save queue re-sends an unanswered save unchanged before it sends newer

@@ -13,6 +13,7 @@ use App\Enums\Availability;
 use App\Enums\ListingStatus;
 use App\Enums\PhotoState;
 use App\Enums\ReservationState;
+use App\Enums\SalesMethod;
 use App\Models\Artwork;
 use App\Models\OrderItem;
 use App\Models\Photograph;
@@ -44,6 +45,7 @@ use Illuminate\Validation\Rule;
  * | description    | rich text (HTML), cleaned by the model's cast                                           |
  * | category_id    | the collection's number, or null                                                        |
  * | subjects       | the numbers of its subjects                                                             |
+ * | sales_method   | fixed_price (for sale at a set price) or display_only (shown only, D-178)              |
  * | availability   | not_for_sale, available or sold (on_hold only if the shop set it)                       |
  * | price          | what she typed: "120", "1,200.50", "$85"; empty is none. Stored in whole cents          |
  * | is_featured    | true or false                                                                           |
@@ -126,7 +128,7 @@ final class ArtworkForm extends RecordForm
             'photos', 'removed_photos',
             'title', 'category_id', 'subjects', 'summary',
             'year', 'medium', 'support', 'dimensions', 'description',
-            'availability', 'price', 'prints',
+            'sales_method', 'availability', 'price', 'prints',
             'is_featured', 'private_note',
         ];
     }
@@ -168,12 +170,16 @@ final class ArtworkForm extends RecordForm
                 'max:'.self::DESCRIPTION_MARKUP_MAX,
                 new RichTextMaxLength(self::DESCRIPTION_MAX, 'Keep the description to :max characters or fewer.'),
             ],
+            'sales_method' => ['required', 'string', Rule::in(array_map(fn (SalesMethod $method) => $method->value, SalesMethod::cases()))],
             'availability' => ['required', 'string', Rule::in($availability), $this->shopAllows($record)],
             'price' => [
                 'nullable',
+                // A price is needed only of a piece that is for sale at a
+                // set price and can be had (Artwork::needsPrice()): one
+                // that is shown only needs none, whatever else is chosen.
                 ...($publish ? [
-                    'required_if:availability,'.Availability::Available->value,
-                    Rule::when(fn (Fluent $input) => $input->get('availability') === Availability::Available->value, [$this->isNotFree(...)]),
+                    Rule::when(fn (Fluent $input) => $input->get('availability') === Availability::Available->value
+                        && $input->get('sales_method', SalesMethod::FixedPrice->value) === SalesMethod::FixedPrice->value, ['required', $this->isNotFree(...)]),
                 ] : []),
                 'string',
                 'max:20',
@@ -261,7 +267,10 @@ final class ArtworkForm extends RecordForm
             'description.max' => 'The description is too long to save. Keep it to '.number_format(self::DESCRIPTION_MAX).' characters or fewer.',
             'availability.required' => 'Choose whether the piece is for sale.',
             'availability.in' => 'Choose one of the choices for sale.',
-            'price.required_if' => 'Give a price, because the piece is marked Available.',
+            'sales_method.required' => 'Choose how the piece is offered.',
+            'sales_method.string' => 'Choose how the piece is offered.',
+            'sales_method.in' => 'Choose how the piece is offered.',
+            'price.required' => 'Give a price, because the piece is marked Available.',
             'price.string' => self::NOT_A_PRICE,
             'price.max' => self::NOT_A_PRICE,
             'is_featured.boolean' => 'Choose yes or no.',
@@ -330,6 +339,10 @@ final class ArtworkForm extends RecordForm
             $record->availability = Availability::from($values['availability']);
         }
 
+        if (array_key_exists('sales_method', $values) && is_string($values['sales_method'])) {
+            $record->sales_method = SalesMethod::from($values['sales_method']);
+        }
+
         if (array_key_exists('price', $values)) {
             $record->price_cents = self::cents($values['price']);
         }
@@ -385,6 +398,7 @@ final class ArtworkForm extends RecordForm
             'support' => $record->support ?? '',
             'dimensions' => $record->dimensions ?? '',
             'description' => $record->description ?? '',
+            'sales_method' => $record->sales_method->value,
             'availability' => $record->availability->value,
             'price' => self::dollars($record->price_cents),
             'prints' => $record->printOptions()->where('is_active', true)->get()

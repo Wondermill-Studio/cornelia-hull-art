@@ -8,8 +8,12 @@ export function themed(path: string, theme: ThemeSlug): string {
     return `${path}?theme=${theme}`;
 }
 
-/** A response a test asks for on purpose, such as a refusal it checks. */
-export type ExpectedResponse = { status: number; path: string };
+/**
+ * A response a test asks for on purpose, such as a refusal it checks. The
+ * path is given exactly, or, where part of it is made up by the server (an
+ * order's address), as a pattern for the whole path.
+ */
+export type ExpectedResponse = { status: number; path: string | RegExp };
 
 /**
  * Collects console errors, uncaught exceptions and failed requests while a
@@ -42,7 +46,11 @@ export function watchForProblems(
         const path = new URL(url, 'http://localhost').pathname;
 
         return expected.some(
-            (response) => response.status === status && response.path === path,
+            (response) =>
+                response.status === status &&
+                (typeof response.path === 'string'
+                    ? response.path === path
+                    : response.path.test(path)),
         );
     };
 

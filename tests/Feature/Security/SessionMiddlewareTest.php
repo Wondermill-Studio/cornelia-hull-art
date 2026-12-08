@@ -46,7 +46,7 @@ class SessionMiddlewareTest extends TestCase
         }
 
         $this->assertEqualsCanonicalizing(
-            ['invitation.open', 'set-up.open', 'password.reset', 'verification.verify', 'email-change.confirm'],
+            ['invitation.open', 'set-up.open', 'password.reset', 'verification.verify', 'email-change.confirm', 'order.show', 'order.check', 'order.pay'],
             StartSession::SECRET_ADDRESSES,
         );
     }

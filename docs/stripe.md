@@ -58,7 +58,7 @@ this repository are placeholders that are not keys, such as
 | `STRIPE_WEBHOOK_SECRET_PREVIOUS` | The secret before it, only while one is being rolled                                                                                             |
 | `STRIPE_TAX_CODE`                | Stripe's tax code for what is sold. Only used with `SHOP_TAX_STRATEGY=gateway`                                                                   |
 | `SHOP_TAX_STRATEGY`              | `none` (default) or `gateway` (Stripe Tax works it out). Not decided (`D-168`)                                                                   |
-| `SHOP_CHECKOUT_PAGE_MINUTES`     | How long a payment page stays open: 31 by default, held between 31 and 1430                                                                      |
+| `SHOP_CHECKOUT_PAGE_MINUTES`     | How long a payment page stays open: 35 by default, held between 32 and 1430 ("The clock", section 3)                                             |
 | `SHOP_GATEWAY`                   | Normally empty. `fake` forces the fake gateway outside production                                                                                |
 
 The guard (`StripeConfig::from`), each case tested in
@@ -112,15 +112,59 @@ repeated a few minutes after the first is, taken by itself, too late.
 Stripe's documentation says a repeat with the same key returns the stored
 answer, and does not say whether the repeat's parameters are checked
 first. So before a refusal stands, the site lists the sessions created in
-the only stretch this checkout's could have been created in
-(`created` from the closing time less 24 hours to the closing time less
-30 minutes, with ten minutes' slack each side) and looks for one whose
-`client_reference_id` is the order's number and whose
+the only stretch this checkout's could have been created in and looks for
+one whose `client_reference_id` is the order's number and whose
 `metadata[checkout]` is the fingerprint of this checkout's idempotency
 key ([List Sessions](https://docs.stripe.com/api/checkout/sessions/list);
 it cannot be filtered by reference, so the site reads through it, up to
-500 sessions). Found: that is the page. Not found, with the list read to
-its end: refused. List unreadable or longer than the site reads: unknown.
+500 sessions: `shop.stripe.lookup_pages`, a hundred to a page). Found:
+that is the page. Not found, with the list read to its end: refused. List
+unreadable or longer than the site reads: unknown.
+
+**The stretch that is listed, and its limit.** `created` from one hour
+before the checkout was first written (kept with the stored request as
+`made_at`) to the closing time less 30 minutes plus ten minutes' slack.
+With the default page of 35 minutes that is about an hour and a quarter
+of sessions, whatever the day's total, so 500 is not reached by a shop of
+this size: it would take more than six new payment pages a minute for
+over an hour. If it ever were reached the answer is "unknown", the hold
+is kept, and the order comes to the studio's attention after
+`SHOP_ATTENTION_AFTER_MINUTES`; nothing is released. The hour before is
+for a clock that is out: `created` is by Stripe's clock and `made_at` by
+the site's. A stored request from before `made_at` was kept is looked for
+through the whole 24 hours before its closing time, as earlier.
+
+**The same bytes on every repeat.** A repeat under the same idempotency
+key must be the same request, or Stripe answers 400 `idempotency_error`.
+Everything the request is built from is therefore stored with the
+checkout when it is first written (`checkouts.request`): the lines,
+shipping, currency, country, closing time, the two return addresses, the
+tax strategy, the buyer's email where one is known beforehand (a quote),
+and the gateway's own settings of that moment, which are the ways of
+paying (`payment_methods`) and the tax code (`STRIPE_TAX_CODE`). A change
+to any setting, or to the order's email, between the first send and a
+repeat does not change what is sent. Two things are still read at the
+moment of sending and are not part of the body: the secret key and the
+API version (a header). Changing the API version in code between a first
+send and its repeat is the one way left to send a different request under
+one key. What Stripe answers then is not documented; an
+`idempotency_error` is taken as "unknown" and settled through the list. The stored email is removed again
+when a buyer's details are removed from the order.
+
+**The clock.** `expires_at` is the site's time plus
+`SHOP_CHECKOUT_PAGE_MINUTES` (35 by default, never less than 32), and
+Stripe judges it by its own clock: at least 30 minutes ahead. So with the
+default the site's clock may be up to about four and a half minutes slow
+before Stripe refuses new pages for closing too soon (with the least, 32:
+about a minute and a half). A clock that is fast does no harm here; it
+only makes pages live that much longer. Messages are the other place the
+clock matters: one whose signed time differs from the site's clock by
+more than 300 seconds is refused (400), in either direction, and Stripe
+then retries it. `shop:check-gateway` measures the difference against the
+`Date` of Stripe's answer: more than 10 seconds is a warning, more than 60
+is a fault. The server should keep its clock set by itself (NTP); on
+shared hosting that is the host's doing, and the command is how to see
+whether it does.
 
 **After the page's closing time nothing is posted.** Stripe keeps a key
 "at least 24 hours" and then "generate[s] a new request if a key is
@@ -214,6 +258,53 @@ signatures manually".
 | `charge.dispute.*`                                                                                                | Look at this payment's page again  |
 | Anything else, or one of the above that names no page or payment                                                  | Stored, answered 200, nothing done |
 
+**`charge.refund.updated`.** The site takes it like the other refund
+messages if it arrives, but the endpoint in section 6 does not subscribe
+to it, on Stripe's own advice: it "occurs whenever a refund is updated on
+selected payment methods. For updates on all refunds, listen to
+`refund.updated` instead"
+([types of events](https://docs.stripe.com/api/events/types), read 8
+December 2026). `refund.created`, `refund.updated` and `refund.failed`
+are subscribed to. That `refund.updated` does tell the site of every
+change is on the list to check (section 5). Missing one loses nothing for
+long: every paid checkout, and every checkout that closed with a payment
+noted, is asked about again daily for 120 days.
+
+**How long the site may take, and the same message twice.** Stripe waits
+a limited time for the answer to a delivery, which its documentation does
+not state in seconds, and tries again later if none comes: "Your endpoint
+must quickly return a successful status code (`2xx`) before any complex
+logic that could cause a timeout"; "Stripe attempts to deliver events to
+your destination for up to three days with an exponential back off in
+live mode", and in a sandbox "three times over the course of a few hours"
+([webhooks](https://docs.stripe.com/webhooks), read 8 December 2026). The
+site does its work before it answers: it verifies the signature, stores
+the message, asks Stripe for the facts (one call for the session, and
+one more for its refunds when it has a charge; each limited by
+`shop.gateway_timeouts`, 3 seconds to connect and 10 in all) and
+applies them. So an answer normally takes well under a second and at the
+worst, with Stripe slow, some tens of seconds, which may be past what
+Stripe waits. That is allowed for rather than avoided:
+
+- If Stripe cannot be asked, the site answers 503 and the stored message
+  is applied by the next run of `shop:reconcile`, or by Stripe's retry,
+  whichever comes first.
+- If the site did the work and Stripe had stopped waiting, Stripe sends
+  the same message again. **Duplicate deliveries are expected**, also
+  without any timeout ("Webhook endpoints might occasionally receive the
+  same event more than once"). A retry carries a new signature and time
+  ("we generate a new signature and timestamp for the new delivery
+  attempt"), so it is not refused as too old. A message is kept once by
+  its event id
+  and applying the facts a second time changes nothing, so a repeat is
+  answered 200 and does nothing.
+- Messages may arrive in any order ("Stripe doesn’t guarantee the
+  delivery of events in the order that they’re generated"). None is
+  applied from its own contents; each only makes the site read the facts as they are now.
+
+What to look at on the host is the time the delivery took, in the
+dashboard's record of each delivery (checklist item 5).
+
 ## 4. Where the documentation differed from the design
 
 The plan (`docs/plans/phase-5-shop.md`, sections 5 to 7) made assumptions
@@ -222,7 +313,9 @@ Each is a choice made while building, to be recorded in the decision
 register by the owner or on his say; none is his decision yet.
 
 1. **How long a page may stay open.** Confirmed: 30 minutes at least, 24
-   hours at most. `SHOP_CHECKOUT_PAGE_MINUTES` is now held between 31 and 1430.
+   hours at most. `SHOP_CHECKOUT_PAGE_MINUTES` is held between 32 and 1430,
+   and is 35 unless set (after the review of Phase 5: 31 left about a
+   minute for a slow clock and a slow request).
 2. **A repeat is "late" almost at once.** Any repeat more than a minute
    after the first asks for a closing time under 30 minutes away. Whether
    Stripe answers such a repeat with the stored page or with a refusal is
@@ -276,7 +369,29 @@ register by the owner or on his say; none is his decision yet.
 ## 5. What is assumed and unverified
 
 Everything. In particular, things the documentation does not settle and
-the site has taken the safe side on:
+the site has taken the safe side on.
+
+**Check first in test mode**, before anything else, because a wrong name
+here means no payment page can be made at all (Stripe answers 400 for a
+parameter it does not know, and the shop then says it cannot take the
+order; nothing is lost and nothing works):
+
+- `ui_mode=hosted_page`. Written from the current reference for creating
+  a Session. An independent review doubted the value from memory (older
+  versions call the same thing `hosted`). Look at the first request in
+  Stripe's log: if it is refused for `ui_mode`, that is the fix, in
+  `SessionRequest::pairs()`.
+- `allowed_payment_method_types[]`. The same: written from the current
+  reference, doubted by the review (older versions have
+  `payment_method_types`, which this version no longer takes according
+  to the reference). Look at the same first request.
+- That `amount_received` on the PaymentIntent is what the payment took
+  (the site uses it only to judge whether a payment that did not match
+  its order has been given back in full).
+- That `refund.updated` arrives for every change of a refund the site
+  cares about (pending to succeeded, succeeded to failed or cancelled).
+
+The rest:
 
 - Whether a repeated request is checked before the stored answer is given.
 - What `expire` answers for a session already expired (status and code).
@@ -387,23 +502,25 @@ delivery in Stripe's dashboard, and write the result in section 8.
 
 **C. Each integrity case of the plan's section 7 that touches Stripe**
 
-| Case                                                   | How to provoke it in test mode                                                                                                                                      | Expected                                                                                              |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| The gateway times out while a page is being made       | Block `api.stripe.com` for a moment (or lower `shop.gateway_timeouts` in `config/shop.php` on a test site) and press Pay                                            | "Starting"; the piece held; the next run of `shop:reconcile` finds or makes the one page              |
-| The application stops after the page is made           | Stop the app container between the request appearing in Stripe's log and the redirect; start it again                                                               | One session in Stripe; the checkout recovers it; no second session                                    |
-| **A repeat of the same request**                       | From the log of the case above: note whether the second `POST` was answered 200 with `Idempotent-Replayed: true`, or 400 about `expires_at`                         | Either; write down which. This settles item 2 of section 4                                            |
-| The same message twice                                 | "Resend" on the event in the dashboard                                                                                                                              | 200 both times; nothing changes the second time                                                       |
-| Messages out of order                                  | Pay; then resend an older `checkout.session.expired` of another order's page, and resend `completed` after a refund                                                 | The order's state follows what Stripe states now, never the message                                   |
-| A message arrives while the site is down               | Stop the app; pay on an open page; start the app                                                                                                                    | Stripe retries, or `shop:reconcile` finds it; Paid either way                                         |
-| Amount, currency, status or order does not match       | Cannot be provoked honestly through Checkout. Create a session by hand in the dashboard's API shell with another amount and this order's number, and pay it         | Needs attention; not Paid; the piece still held                                                       |
-| The page expires unpaid                                | Open a page and wait 31 minutes; also: cancel the order from the order page                                                                                         | `checkout.session.expired` arrives; the piece is Available again. Cancelling expires the session      |
-| **Pay in the last moment**                             | Open the page, wait until a minute before its time, pay; and separately, cancel the order in one tab while paying in another                                        | Paid, or not completed, never both. Write down what `expire` answers when it loses (section 5)        |
-| The gateway cannot be reached when the time has passed | Block `api.stripe.com` past the closing time                                                                                                                        | The hold is kept; attention after the set time; settled when Stripe answers                           |
-| A full and a partial refund                            | Refund in the dashboard: part, then the rest. Then with card `…5126` (succeeds, then fails) and `…7726` (pending, then succeeds). Cancel a refund within 30 minutes | Partly refunded, Refunded; a refund taken back brings the order to attention; the original stays Sold |
-| A dispute                                              | Pay with `…0259`                                                                                                                                                    | The order needs attention: disputed                                                                   |
-| A forged message                                       | `curl` the address with a made-up body, with no signature, a wrong one, and a true one replayed after ten minutes                                                   | 400 each time; nothing stored                                                                         |
-| A quote paid twice, or after withdrawal                | As the fake gateway's tests, with real pages: withdraw a quote while its page is open                                                                               | The session is expired at Stripe before the quote is withdrawn                                        |
-| Rolling the signing secret                             | Roll it in the dashboard with a delay; put the old one in `STRIPE_WEBHOOK_SECRET_PREVIOUS` and the new one in `STRIPE_WEBHOOK_SECRET`                               | No delivery fails during the roll                                                                     |
+| Case                                                   | How to provoke it in test mode                                                                                                                                                                                                                                                                                 | Expected                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The gateway times out while a page is being made       | Block `api.stripe.com` for a moment (or lower `shop.gateway_timeouts` in `config/shop.php` on a test site) and press Pay                                                                                                                                                                                       | "Starting"; the piece held; the next run of `shop:reconcile` finds or makes the one page                                                                                                                                                                                  |
+| The application stops after the page is made           | Stop the app container between the request appearing in Stripe's log and the redirect; start it again                                                                                                                                                                                                          | One session in Stripe; the checkout recovers it; no second session                                                                                                                                                                                                        |
+| **A repeat of the same request**                       | From the log of the case above: note whether the second `POST` was answered 200 with `Idempotent-Replayed: true`, or 400 about `expires_at`                                                                                                                                                                    | Either; write down which. This settles item 2 of section 4                                                                                                                                                                                                                |
+| The same message twice                                 | "Resend" on the event in the dashboard                                                                                                                                                                                                                                                                         | 200 both times; nothing changes the second time                                                                                                                                                                                                                           |
+| Messages out of order                                  | Pay; then resend an older `checkout.session.expired` of another order's page, and resend `completed` after a refund                                                                                                                                                                                            | The order's state follows what Stripe states now, never the message                                                                                                                                                                                                       |
+| A message arrives while the site is down               | Stop the app; pay on an open page; start the app                                                                                                                                                                                                                                                               | Stripe retries, or `shop:reconcile` finds it; Paid either way                                                                                                                                                                                                             |
+| Amount, currency, status or order does not match       | Cannot be provoked honestly through Checkout. Create a session by hand in the dashboard's API shell with another amount and this order's number, and pay it                                                                                                                                                    | Needs attention; not Paid; the piece still held                                                                                                                                                                                                                           |
+| The page expires unpaid                                | Open a page and wait 36 minutes; also: cancel the order from the order page                                                                                                                                                                                                                                    | `checkout.session.expired` arrives; the piece is Available again. Cancelling expires the session                                                                                                                                                                          |
+| **Pay in the last moment**                             | Open the page, wait until a minute before its time, pay; and separately, cancel the order in one tab while paying in another                                                                                                                                                                                   | Paid, or not completed, never both. Write down what `expire` answers when it loses (section 5)                                                                                                                                                                            |
+| The gateway cannot be reached when the time has passed | Block `api.stripe.com` past the closing time                                                                                                                                                                                                                                                                   | The hold is kept; attention after the set time; settled when Stripe answers                                                                                                                                                                                               |
+| A full and a partial refund                            | Refund in the dashboard: part, then the rest. Then with card `…5126` (succeeds, then fails) and `…7726` (pending, then succeeds). Cancel a refund within 30 minutes                                                                                                                                            | Partly refunded, Refunded; a refund taken back brings the order to attention; the original stays Sold                                                                                                                                                                     |
+| **Page and payment disagree about the amount**         | Cannot be provoked through Checkout. In a sandbox: create a session by hand for this order's number, pay it, then compare the session's `amount_total` with its PaymentIntent's `amount_received`; if they can be made to differ (an amount changed on the PaymentIntent through the API before paying), do so | Needs attention, "the amount paid is not the amount of the order"; not Paid; the piece still held. After the whole of `amount_received` is refunded and "Check this payment again" is pressed: the order closes, the piece is Available, and the history shows the refund |
+| **A refund fails after the order closed on it**        | The case above with card `…5126` (its refund succeeds, then fails): refund in full, let the order close, wait for the refund to fail                                                                                                                                                                           | `refund.failed` (or the daily check) brings the order to attention, "a refund did not go through after the order was closed"; the order stays Not completed; nothing is held again                                                                                        |
+| A dispute                                              | Pay with `…0259`                                                                                                                                                                                                                                                                                               | The order needs attention: disputed                                                                                                                                                                                                                                       |
+| A forged message                                       | `curl` the address with a made-up body, with no signature, a wrong one, and a true one replayed after ten minutes                                                                                                                                                                                              | 400 each time; nothing stored                                                                                                                                                                                                                                             |
+| A quote paid twice, or after withdrawal                | As the fake gateway's tests, with real pages: withdraw a quote while its page is open                                                                                                                                                                                                                          | The session is expired at Stripe before the quote is withdrawn                                                                                                                                                                                                            |
+| Rolling the signing secret                             | Roll it in the dashboard with a delay; put the old one in `STRIPE_WEBHOOK_SECRET_PREVIOUS` and the new one in `STRIPE_WEBHOOK_SECRET`                                                                                                                                                                          | No delivery fails during the roll                                                                                                                                                                                                                                         |
 
 **D. Secrets**
 

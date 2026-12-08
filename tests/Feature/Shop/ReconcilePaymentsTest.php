@@ -65,8 +65,8 @@ class ReconcilePaymentsTest extends TestCase
         $piece = $this->pieceForSale();
         $order = $this->orderAtThePaymentPage(LineRequest::original($piece->id));
 
-        // 31 minutes of page, 5 of margin.
-        $this->travel(35)->minutes();
+        // 35 minutes of page, 5 of margin.
+        $this->travel(39)->minutes();
         $report = $this->reconcile();
         $this->assertSame([0, 0, true], [$report->closed, $report->paid, $report->isClean()]);
         $this->assertSame(CheckoutState::Open, $this->checkoutOf($order)->state);
@@ -100,7 +100,7 @@ class ReconcilePaymentsTest extends TestCase
 
         // The hold's time passes. The buyer paid in the page's last moment
         // and the gateway's word has not arrived; nor can it be asked yet.
-        $this->travel(40)->minutes();
+        $this->travel(44)->minutes();
         Control::pay($this->referenceOf($order), late: true);
         Control::script('close', Control::UNREACHABLE);
         $this->assertFalse($this->reconcile()->isClean());
@@ -131,7 +131,7 @@ class ReconcilePaymentsTest extends TestCase
         $order = $this->orderAtThePaymentPage(LineRequest::original($piece->id), LineRequest::print($size->id));
         Control::script('close', Control::UNREACHABLE, times: null);
 
-        $this->travel(37)->minutes();
+        $this->travel(41)->minutes();
         $report = $this->reconcile();
 
         $this->assertSame(['Order '.$order->number.': the payment provider could not be asked to close its payment page; what it holds is kept.'], $report->unsettled);
@@ -280,7 +280,7 @@ class ReconcilePaymentsTest extends TestCase
         foreach (range(1, 3) as $ignored) {
             $orders[] = $this->orderAtThePaymentPage(LineRequest::original($this->pieceForSale()->id));
         }
-        $this->travel(37)->minutes();
+        $this->travel(41)->minutes();
         Control::script('close', Control::UNREACHABLE, times: 1);
 
         // Two of three; the first cannot be closed and is reported.
@@ -395,7 +395,7 @@ class ReconcilePaymentsTest extends TestCase
 
         $paid = $this->orderAtThePaymentPage(LineRequest::original($this->pieceForSale()->id));
         $stuck = $this->orderAtThePaymentPage(LineRequest::original($this->pieceForSale()->id));
-        $this->travel(37)->minutes();
+        $this->travel(41)->minutes();
         Control::pay($this->referenceOf($paid), late: true);
         Control::script('close', Control::UNREACHABLE);
         // Asked in the order of their rows: the first cannot be asked

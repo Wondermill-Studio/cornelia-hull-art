@@ -4,6 +4,8 @@ namespace App\Notifications\Shop\Requests;
 
 use App\Models\PieceRequest;
 use App\Notifications\MailText;
+use App\Notifications\Shop\KeepsTrying;
+use App\Notifications\Shop\TiedToItsRecord;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,13 +16,10 @@ use Illuminate\Notifications\Notification;
  * with the short message Cornelia wrote for her, if she wrote one. Her
  * message is plain text, put in through MailText like everything else.
  */
-final class RequestDeclined extends Notification implements ShouldQueue
+final class RequestDeclined extends Notification implements ShouldQueue, TiedToItsRecord
 {
+    use KeepsTrying;
     use Queueable;
-
-    public int $tries = 3;
-
-    public int $timeout = 60;
 
     public function __construct(public readonly PieceRequest $request) {}
 

@@ -232,6 +232,13 @@ final class ApplyPayment
     {
         $wrong = $this->whatDoesNotAddUp($order, $facts);
 
+        if ($wrong !== null && $this->closedAsGivenBack($order, $checkout)) {
+            // Closed on these facts before. They are not said again, to
+            // someone who may have settled the matter since; the one
+            // thing that can still change is watched: the refunds.
+            return $this->refundsOfAClosedOrder($order, $checkout, $facts);
+        }
+
         if ($wrong !== null) {
             $applied = $this->attention($order, $wrong[0], $wrong[1]);
 
@@ -341,10 +348,86 @@ final class ApplyPayment
      */
     private function takenAndGivenBack(CheckoutFacts $facts): bool
     {
+        // The most that may have been taken: what the payment says and
+        // what the page says, whichever is more. Where the two disagree
+        // the total is not stated (D-200) and the payment's own word is
+        // what is left; where neither says, nothing is known to be back.
+        $taken = $facts->mostTakenCents();
+
         return $facts->paid
             && $facts->status !== CheckoutStatus::Open
-            && $facts->totalCents !== null && $facts->totalCents > 0
-            && $facts->refundedCents() >= $facts->totalCents;
+            && $taken !== null && $taken > 0
+            && $facts->refundedCents() >= $taken;
+    }
+
+    /**
+     * Whether this checkout is one that closeAsGivenBack() closed. Only
+     * there are refunds kept for an order that was never paid, so that is
+     * the mark: a page that merely ran out, and is then said to be paid,
+     * has none and is brought to a person as before.
+     */
+    private function closedAsGivenBack(Order $order, Checkout $checkout): bool
+    {
+        return $checkout->state === CheckoutState::Closed
+            && $order->payment_state === PaymentState::NotCompleted
+            && Refund::query()->where('order_id', $order->id)->where('gateway', $checkout->gateway)->exists();
+    }
+
+    /**
+     * The refunds of a payment that was never applied, as the gateway
+     * lists them now, kept with the order so that its history can say
+     * what was given back. Nothing else on the order is touched: it is
+     * not paid and so never "refunded", and nothing is held again.
+     *
+     * A refund that went through and that the gateway now says did not:
+     * the order was closed and what it held was let go on the gateway's
+     * word that the money was back, and it is not. That is brought to a
+     * person, once for each time a refund turns.
+     */
+    private function refundsOfAClosedOrder(Order $order, Checkout $checkout, CheckoutFacts $facts): Applied
+    {
+        $undone = false;
+
+        foreach ($facts->refunds as $stated) {
+            $refund = Refund::query()->where('gateway', $checkout->gateway)->where('gateway_reference', $stated->reference)->first();
+
+            if ($refund !== null && $refund->order_id !== $order->id) {
+                continue;
+            }
+
+            if ($refund === null) {
+                Refund::query()->create([
+                    'order_id' => $order->id,
+                    'amount_cents' => $stated->amountCents,
+                    'currency' => $order->currency,
+                    'gateway' => $checkout->gateway,
+                    'gateway_reference' => $stated->reference,
+                    'state' => $stated->state,
+                    'refunded_at' => $stated->state === RefundState::Succeeded ? now() : null,
+                ]);
+
+                continue;
+            }
+
+            if ($this->refundMayBecome($refund, $stated)) {
+                $undone = $undone || $refund->state === RefundState::Succeeded;
+                $refund->forceFill([
+                    'state' => $stated->state,
+                    'amount_cents' => $stated->amountCents,
+                    'refunded_at' => $stated->state === RefundState::Succeeded ? now() : $refund->refunded_at,
+                ])->save();
+            }
+        }
+
+        if ($undone) {
+            return $this->attention($order, AttentionReason::RefundNotGivenBack, 'The payment provider now says a refund of this order\'s '
+                .'payment did not go through after all, after saying it had. The order was closed, and what it held was let go, when the '
+                .'provider said everything was returned; that stays as it is. The buyer may still be owed money: check the payment in the '
+                .'provider\'s dashboard and refund it there again.');
+        }
+
+        // Not "refunded": that is said of orders that were paid.
+        return Applied::NoChange;
     }
 
     /**
@@ -376,6 +459,7 @@ final class ApplyPayment
         }
 
         $this->giveUp($order, $checkout->markClosed());
+        $this->refundsOfAClosedOrder($order, $checkout, $facts);
 
         return Applied::Closed;
     }

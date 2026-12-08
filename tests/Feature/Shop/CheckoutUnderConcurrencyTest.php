@@ -276,7 +276,7 @@ class CheckoutUnderConcurrencyTest extends TestCase
         $piece = $this->pieceForSale();
         $order = $this->orderAtThePaymentPage(LineRequest::original($piece->id));
         $checkout = $this->checkoutOf($order);
-        $this->travel(37)->minutes();
+        $this->travel(41)->minutes();
 
         // The first run has had the gateway's word that the page is closed
         // and is giving up the hold under the order's lock, uncommitted.
@@ -316,7 +316,7 @@ class CheckoutUnderConcurrencyTest extends TestCase
             // Without its link to the piece: this very moment the piece's
             // row is locked by the copy that is waiting to be told.
             OrderItem::factory()->create(['order_id' => $order->id, 'artwork_id' => null, 'unit_price_cents' => 8000]);
-            Checkout::query()->create(['order_id' => $order->id, 'gateway' => 'fake', 'closes_at' => now()->startOfSecond()->addMinutes(31)]);
+            Checkout::query()->create(['order_id' => $order->id, 'gateway' => 'fake', 'closes_at' => now()->startOfSecond()->addMinutes(35)]);
         } finally {
             DB::setDefaultConnection($this->usual);
         }

@@ -333,6 +333,8 @@ export type SentQuote = {
     payUntil: string;
     sent: string;
     opened: string | null;
+    /** Whether its invitation is still to be sent: never handed over, or could not be sent. */
+    invitation: 'owed' | 'failed' | null;
     /** The buyer started paying and has not finished. */
     paying: boolean;
     order: { number: string; url: string } | null;

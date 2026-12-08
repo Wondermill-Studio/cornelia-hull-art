@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Shop;
 
+use App\Models\Order;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\Support\Shop\CommitsItsData;
 use Tests\TestCase;
+use Throwable;
 
 /**
  * The shop's migrations can be taken back and applied again, over a
@@ -25,7 +27,11 @@ class ShopMigrationsTest extends TestCase
     use CommitsItsData;
     use RefreshDatabase;
 
-    private const SHOP_MIGRATIONS = 9;
+    /** Every migration since the shop began (7 December 2026), counted from the files. */
+    private static function shopMigrations(): int
+    {
+        return count(glob(database_path('migrations/2026_12_0[78]_*.php')) ?: []);
+    }
 
     private const TABLES = [
         'orders', 'order_items', 'reservations', 'checkouts', 'payment_events', 'refunds', 'shipments', 'order_item_shipment',
@@ -70,7 +76,7 @@ class ShopMigrationsTest extends TestCase
             'byte_size' => 1000, 'checksum_sha256' => str_repeat('a', 64), 'width' => 10, 'height' => 10, 'public_token' => str_repeat('b', 32),
         ]);
 
-        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => self::SHOP_MIGRATIONS, '--force' => true]), Artisan::output());
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => self::shopMigrations(), '--force' => true]), Artisan::output());
 
         foreach (self::TABLES as $table) {
             $this->assertFalse(Schema::hasTable($table), "{$table} is still there after going down");
@@ -98,9 +104,52 @@ class ShopMigrationsTest extends TestCase
 
         // A second time round, so that neither direction leaves anything
         // behind that the other trips over (an index, a constraint).
-        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => self::SHOP_MIGRATIONS, '--force' => true]), Artisan::output());
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => self::shopMigrations(), '--force' => true]), Artisan::output());
         $this->assertSame(0, Artisan::call('migrate', ['--force' => true]), Artisan::output());
         $this->assertTrue(Schema::hasTable('reservations'));
+    }
+
+    /**
+     * The review of Phase 5: taking a shop migration back drops what was
+     * sold and asked for. On the live site that is refused once there is
+     * anything to lose.
+     */
+    public function test_on_the_live_site_a_shop_migration_is_not_taken_back_once_there_are_orders(): void
+    {
+        foreach (glob(database_path('migrations/2026_12_0[78]_*.php')) ?: [] as $file) {
+            $this->assertMatchesRegularExpression('/function down\(\): void\s*\{\s*CommerceRecords::refuseToLoseThem\(/', (string) file_get_contents($file), basename($file).' does not ask first');
+        }
+
+        $order = Order::factory()->create()->id;
+
+        try {
+            $this->app->detectEnvironment(fn (): string => 'production');
+
+            try {
+                Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]);
+                $refused = null;
+            } catch (Throwable $error) {
+                $refused = $error->getMessage();
+            }
+
+            $this->assertTrue(Schema::hasColumn('orders', 'address_hash'), 'the latest shop migration was taken back on the live site with an order in it');
+            $this->assertStringContainsString('is not taken back on the live site', (string) $refused);
+            $this->assertStringContainsString('orders', (string) $refused);
+
+            // Elsewhere it goes down as before, whatever the tables hold.
+            $this->app->detectEnvironment(fn (): string => 'testing');
+            $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]), Artisan::output());
+            $this->assertFalse(Schema::hasColumn('orders', 'address_hash'));
+            $this->assertSame(0, Artisan::call('migrate', ['--force' => true]), Artisan::output());
+
+            // And on the live site too while there is nothing to lose.
+            DB::table('orders')->where('id', $order)->delete();
+            $this->app->detectEnvironment(fn (): string => 'production');
+            $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]), Artisan::output());
+        } finally {
+            $this->app->detectEnvironment(fn (): string => 'testing');
+            DB::table('orders')->where('id', $order)->delete();
+        }
     }
 
     public function test_the_rules_the_database_keeps_are_there_as_built(): void

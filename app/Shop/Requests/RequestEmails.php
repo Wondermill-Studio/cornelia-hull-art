@@ -4,6 +4,7 @@ namespace App\Shop\Requests;
 
 use App\Models\PieceRequest;
 use App\Models\RequestEmail;
+use App\Notifications\Shop\TiedToItsRecord;
 use App\Security\MailAllowance;
 use App\Security\MailOnlyTo;
 use App\Shop\Orders\OrderEmails;
@@ -41,7 +42,9 @@ use Illuminate\Support\Facades\Notification;
  *   site's total as every email the studio sends is.
  *
  * **What became of it** is kept with the row and shown in the request's
- * history, never "emailed" when it was not (D-167, D-180).
+ * history, never "emailed" when it was not (D-167, D-180). An email the
+ * queue gives up after a day of tries becomes "failed" there
+ * (couldNotBeSent()).
  */
 final class RequestEmails
 {
@@ -61,7 +64,7 @@ final class RequestEmails
      */
     public function acknowledge(PieceRequest $request, Email $email): ?string
     {
-        return $this->once($request, 'received', self::REQUESTER, 'received:'.$request->id, function () use ($request, $email): string {
+        return $this->once($request, 'received', self::REQUESTER, 'received:'.$request->id, $email, function () use ($request, $email): string {
             if ($request->routeNotificationForMail() === null) {
                 return OrderEmails::NO_ADDRESS;
             }
@@ -79,7 +82,7 @@ final class RequestEmails
     /** The studio is told of a new request, as it is of a new message. */
     public function tellTheStudio(PieceRequest $request, Email $email): ?string
     {
-        return $this->once($request, 'new_request', self::STUDIO, 'new-request:'.$request->id, function () use ($email): string {
+        return $this->once($request, 'new_request', self::STUDIO, 'new-request:'.$request->id, $email, function () use ($email): string {
             $address = trim((string) $this->settings->contactEmail());
 
             if ($address === '') {
@@ -105,7 +108,7 @@ final class RequestEmails
      */
     public function fromStudio(PieceRequest $request, string $kind, string $marker, Email $email): ?string
     {
-        return $this->once($request, $kind, self::REQUESTER, $marker, function () use ($request, $email): string {
+        return $this->once($request, $kind, self::REQUESTER, $marker, $email, function () use ($request, $email): string {
             if ($request->routeNotificationForMail() === null) {
                 return OrderEmails::NO_ADDRESS;
             }
@@ -118,10 +121,25 @@ final class RequestEmails
     }
 
     /**
+     * The queue gave an email up: its row says so, if it still says
+     * "sent". Called by the email itself (KeepsTrying::failed()).
+     */
+    public static function couldNotBeSent(string $marker): void
+    {
+        RequestEmail::query()->where('marker', $marker)->where('outcome', OrderEmails::SENT)->toBase()->update(['outcome' => OrderEmails::FAILED]);
+    }
+
+    /**
      * @param  callable(): string  $send  Hands the email over, or not, and says which.
      */
-    private function once(PieceRequest $request, string $kind, string $recipient, string $marker, callable $send): ?string
+    private function once(PieceRequest $request, string $kind, string $recipient, string $marker, Email $email, callable $send): ?string
     {
+        // So that the email can say in this row what became of it, should
+        // the queue give it up (App\Notifications\Shop\KeepsTrying).
+        if ($email instanceof TiedToItsRecord) {
+            $email->follows(TiedToItsRecord::REQUEST, $marker);
+        }
+
         // At READ COMMITTED: the count of the site's emails is kept in the
         // database too (the cache), and counting reads it plainly and then
         // locks it. At the default level a count that another request

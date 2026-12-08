@@ -18,6 +18,13 @@ use App\Enums\RefundState;
  * settled on the page). The site checks what is stated. For a page that
  * was paid every amount must be stated: facts that say "paid" without
  * saying how much are not applied (App\Shop\Checkout\ApplyPayment).
+ *
+ * `takenCents` is another thing: what the payment itself says was taken,
+ * whatever the page says the order came to. It is never checked against
+ * the order and never makes an order paid. It answers one question only:
+ * for a payment that did not add up, whether all of it has been given
+ * back (ApplyPayment::takenAndGivenBack()). Where the page and the
+ * payment disagree, the total is "not stated" and this still is.
  */
 final readonly class CheckoutFacts
 {
@@ -29,6 +36,7 @@ final readonly class CheckoutFacts
      * @param  CustomerFacts|null  $customer  Present once the page was completed. Not kept in stored messages.
      * @param  string|null  $paymentReference  The provider's reference for the payment itself, once there is one. Refunds and disputes name it.
      * @param  bool  $disputed  The buyer's bank disputes the payment or has taken it back.
+     * @param  int|null  $takenCents  What the payment itself says was taken; null when it does not say.
      */
     public function __construct(
         public string $reference,
@@ -44,12 +52,25 @@ final readonly class CheckoutFacts
         public ?CustomerFacts $customer = null,
         public ?string $paymentReference = null,
         public bool $disputed = false,
+        public ?int $takenCents = null,
     ) {}
 
     /** Whether every amount is stated, as it must be for a payment. */
     public function statesEveryAmount(): bool
     {
         return $this->subtotalCents !== null && $this->shippingCents !== null && $this->taxCents !== null && $this->totalCents !== null;
+    }
+
+    /**
+     * The most that may have been taken: the greater of what the payment
+     * says and what the page says. Null when neither says, and then
+     * nothing can be known to have been given back in full.
+     */
+    public function mostTakenCents(): ?int
+    {
+        $stated = array_filter([$this->takenCents, $this->totalCents], is_int(...));
+
+        return $stated === [] ? null : max($stated);
     }
 
     /** What has been given back, counting only refunds that went through. */
@@ -84,6 +105,7 @@ final readonly class CheckoutFacts
             'refunds' => array_map(fn (RefundFact $refund): array => $refund->toArray(), $this->refunds),
             'payment_reference' => $this->paymentReference,
             'disputed' => $this->disputed,
+            'taken_cents' => $this->takenCents,
         ];
     }
 
@@ -147,6 +169,7 @@ final readonly class CheckoutFacts
             customer: is_array($data['customer'] ?? null) ? CustomerFacts::fromArray($data['customer']) : null,
             paymentReference: is_string($data['payment_reference'] ?? null) && $data['payment_reference'] !== '' ? $data['payment_reference'] : null,
             disputed: ($data['disputed'] ?? false) === true,
+            takenCents: is_int($data['taken_cents'] ?? null) && $data['taken_cents'] >= 0 ? $data['taken_cents'] : null,
         );
     }
 }

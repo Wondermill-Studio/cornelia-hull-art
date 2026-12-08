@@ -143,9 +143,21 @@ final class QuoteController extends Controller
             redirect(route('quote.show', ['token' => $token], absolute: false), 303)->with(self::NOTICE, $notice)
         );
 
-        // An order that is paid or may still be paid: go on from wherever it is.
+        // An order that is paid or may still be paid: go on from wherever
+        // it is. But once the quote is no longer "sent" (it is being
+        // withdrawn or replaced), the payment provider is not asked for a
+        // new payment page on its account: a page that is already open is
+        // still hers to finish (the provider is being asked to close it,
+        // and if she pays first the payment stands, D-197); a checkout
+        // that never got a page gets none now.
         if (($order = self::liveOrder($quote)) !== null) {
-            return $this->answer($checkout->advance($order), $back);
+            if ($quote->state === QuoteState::Sent || $order->payment_state->wasPaid()) {
+                return $this->answer($checkout->advance($order), $back);
+            }
+
+            $start = $checkout->advance($order, mayOpen: false);
+
+            return $start->status === StartStatus::PayAt ? $this->answer($start, $back) : $back();
         }
 
         // Not open: the page says which way. No order is written for a

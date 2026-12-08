@@ -47,7 +47,10 @@ Four things should be ready first.
 4. **Your email address for messages**, in **Site settings** under
    **Contact email**. This is where the studio writes to you when an order
    is paid. Without it you get no email about a new order, and would have
-   to look in the studio to find out.
+   to look in the studio to find out. The **Shop** part of Site settings
+   says so while the address is missing: "The site has no contact email
+   address, so nobody is emailed when an order is paid or a request
+   arrives." On the live site the shop cannot be turned on without it.
 
 ## Turning the shop on, and off
 

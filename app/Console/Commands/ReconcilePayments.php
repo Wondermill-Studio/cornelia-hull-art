@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Order;
 use App\Shop\Checkout\Reconcile;
+use App\Shop\OwedEmails;
 use App\Shop\Requests\Quotes;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -17,7 +18,8 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
  * Scheduled each minute; safe to run at any time, any number of times,
  * and at the same moment as itself.
  *
- * The same run settles quotes (App\Shop\Requests\Quotes::sweep()).
+ * The same run settles quotes (App\Shop\Requests\Quotes::sweep()) and
+ * sends the emails that are owed (App\Shop\OwedEmails).
  *
  * It never gives up what an order holds because the gateway could not be
  * asked: it says so here, and tries again on the next run.
@@ -30,7 +32,7 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 #[Description('Check payments with the payment gateway: apply stored messages, recover and close payment pages')]
 class ReconcilePayments extends Command
 {
-    public function handle(Reconcile $reconcile, Quotes $quotes): int
+    public function handle(Reconcile $reconcile, Quotes $quotes, OwedEmails $emails): int
     {
         $number = $this->option('order');
 
@@ -55,6 +57,14 @@ class ReconcilePayments extends Command
 
             if (array_sum($swept) > 0) {
                 $this->line(sprintf('Quotes: %d withdrawn, %d still being withdrawn, %d ran out.', $swept['withdrawn'], $swept['waiting'], $swept['ranOut']));
+            }
+
+            // Emails the studio's own actions owe and that never went
+            // (a decline, a withdrawal, an invitation, a cancellation).
+            $owed = $emails->send();
+
+            if ($owed > 0) {
+                $this->line(sprintf('Emails that were owed: %d.', $owed));
             }
         }
 

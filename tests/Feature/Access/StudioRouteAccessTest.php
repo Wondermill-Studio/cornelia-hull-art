@@ -136,6 +136,7 @@ class StudioRouteAccessTest extends TestCase
         'studio.requests.quote.discard' => ['request' => 'request'],
         'studio.requests.quote.send' => ['request' => 'request'],
         'studio.requests.quote.withdraw' => ['request' => 'request'],
+        'studio.requests.quote.invite' => ['request' => 'request'],
         'studio.requests.decline' => ['request' => 'request'],
         'studio.requests.close' => ['request' => 'request'],
         'studio.requests.reopen' => ['request' => 'request'],

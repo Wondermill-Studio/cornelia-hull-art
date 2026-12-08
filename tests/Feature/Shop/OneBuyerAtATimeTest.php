@@ -261,6 +261,6 @@ class OneBuyerAtATimeTest extends TestCase
      */
     private function hold(int $orderId, array $what): array
     {
-        return ['order_id' => $orderId, 'quantity' => 1, 'state' => 'held', 'close_after' => now()->addMinutes(36), 'created_at' => now(), 'updated_at' => now(), ...$what];
+        return ['order_id' => $orderId, 'quantity' => 1, 'state' => 'held', 'close_after' => now()->addMinutes(40), 'created_at' => now(), 'updated_at' => now(), ...$what];
     }
 }

@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
+import { InlineConfirm } from '@/components/site/inline-confirm';
 import { Panel } from '@/components/site/panel';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
@@ -272,59 +273,20 @@ export default function Quote({
                         </Button>
                     </div>
                     {cancelHref && (
-                        <div
-                            data-test="quote-cancel"
-                            className="flex flex-col gap-3 border-t border-border pt-4"
-                        >
-                            {cancelling ? (
-                                <>
-                                    <p className="text-body">
-                                        Cancel this payment? If you have not
-                                        paid, nothing is charged. The quote
-                                        stays open until its last day.
-                                    </p>
-                                    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                                        <Button
-                                            type="button"
-                                            size="lg"
-                                            disabled={busy}
-                                            onClick={() =>
-                                                press(cancelHref, () =>
-                                                    setCancelling(false),
-                                                )
-                                            }
-                                            className="text-small tracking-caps uppercase"
-                                        >
-                                            Yes, cancel it
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="lg"
-                                            disabled={busy}
-                                            onClick={() => setCancelling(false)}
-                                            className="text-small tracking-caps uppercase"
-                                        >
-                                            Keep it
-                                        </Button>
-                                    </div>
-                                </>
-                            ) : (
-                                <p className="text-small text-muted-foreground">
-                                    Changed your mind?{' '}
-                                    <button
-                                        type="button"
-                                        onClick={() => setCancelling(true)}
-                                        className={cn(
-                                            linkStyle,
-                                            'cursor-pointer underline',
-                                        )}
-                                    >
-                                        Cancel this payment
-                                    </button>
-                                </p>
-                            )}
-                        </div>
+                        <InlineConfirm
+                            test="quote-cancel"
+                            open={cancelling}
+                            onOpenChange={setCancelling}
+                            question="Cancel this payment? If you have not paid, nothing is charged. The quote stays open until its last day."
+                            lead="Changed your mind?"
+                            ask="Cancel this payment"
+                            yes="Yes, cancel it"
+                            no="Keep it"
+                            busy={busy}
+                            onYes={() =>
+                                press(cancelHref, () => setCancelling(false))
+                            }
+                        />
                     )}
                 </div>
             )}

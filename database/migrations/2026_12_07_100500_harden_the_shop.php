@@ -1,5 +1,6 @@
 <?php
 
+use App\Shop\CommerceRecords;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -98,6 +99,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        CommerceRecords::refuseToLoseThem('2026_12_07_100500_harden_the_shop');
+
         Schema::table('fake_gateway_checkouts', function (Blueprint $table) {
             $table->dropUnique(['payment_reference']);
             $table->dropColumn(['payment_reference', 'disputed']);

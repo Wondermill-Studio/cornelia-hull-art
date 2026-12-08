@@ -13,13 +13,18 @@ use App\Events\Shop\OrderPaid;
 use App\Events\Shop\OrderRefunded;
 use App\Models\Order;
 use App\Models\PaymentEvent;
+use App\Payments\CheckoutLine;
+use App\Payments\CheckoutRequest;
 use App\Payments\GatewayEventKind;
 use App\Payments\RefusalCode;
+use App\Payments\TaxStrategy;
 use App\Shop\Checkout\CloseCheckout;
 use App\Shop\Checkout\LineRequest;
 use App\Shop\Checkout\Reconcile;
 use App\Shop\Checkout\StartStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -215,7 +220,7 @@ class StripeInTheShopTest extends TestCase
         $order = $this->orderAtThePaymentPage(LineRequest::original($piece->id));
         $reference = $this->referenceOf($order);
 
-        $this->travel(32)->minutes();
+        $this->travel(36)->minutes();
         $this->post_($this->stripe->sessionEvent('checkout.session.expired', $reference))->assertOk();
 
         $this->assertSame([PaymentState::NotCompleted, CheckoutState::Closed], [$order->refresh()->payment_state, $this->checkoutOf($order)->state]);
@@ -233,6 +238,44 @@ class StripeInTheShopTest extends TestCase
 
         $this->post_($late)->assertOk();
         $this->assertSame(PaymentState::Paid, $order->refresh()->payment_state);
+    }
+
+    /**
+     * The review of Phase 5, M4(a). Where the page and the payment
+     * disagree about the amount, the total is "not stated" (D-200), so
+     * "all of it was given back" could never be worked out and the order
+     * held its piece for ever. What the payment itself says was taken is
+     * a fact of its own.
+     */
+    public function test_a_payment_that_disagrees_with_its_page_closes_once_all_that_was_taken_is_given_back(): void
+    {
+        $piece = $this->pieceForSale(12000);
+        $order = $this->orderAtThePaymentPage(LineRequest::original($piece->id));
+        $reference = $this->referenceOf($order);
+        $intent = $this->stripe->pay($reference);
+        // The payment took more than the page says.
+        $this->stripe->intents[$intent] = [...$this->stripe->intents[$intent], 'amount' => 20000, 'amount_received' => 20000,
+            'latest_charge' => [...$this->stripe->intents[$intent]['latest_charge'], 'amount' => 20000, 'amount_captured' => 20000]];
+        $this->post_($this->stripe->sessionEvent('checkout.session.completed', $reference))->assertOk();
+
+        $this->assertSame([PaymentState::Waiting, AttentionReason::AmountMismatch], [$order->refresh()->payment_state, $order->attention_reason]);
+        $this->assertSame(Availability::OnHold, $piece->refresh()->availability);
+
+        // Part of it back: still held.
+        $part = $this->stripe->refund($reference, 13500);
+        app(Reconcile::class)->order($order);
+        $this->assertSame(PaymentState::Waiting, $order->refresh()->payment_state, 'what the page says is not what was taken');
+        $this->assertSame(Availability::OnHold, $piece->refresh()->availability);
+
+        // All of it back.
+        $this->stripe->refund($reference, 6500);
+        app(Reconcile::class)->order($order);
+
+        $this->assertSame(PaymentState::NotCompleted, $order->refresh()->payment_state);
+        $this->assertSame(CheckoutState::Closed, $this->checkoutOf($order)->state);
+        $this->assertSame(Availability::Available, $piece->refresh()->availability);
+        $this->assertTrue($order->needsAttention());
+        $this->assertNotSame('', $part);
     }
 
     public function test_refunds_made_in_stripes_dashboard_are_followed(): void
@@ -333,6 +376,44 @@ class StripeInTheShopTest extends TestCase
 
     // Starting, and what reconciliation does with it ---------------------------
 
+    /**
+     * The review of Phase 5, L1: the ways of paying and the tax code were
+     * read from the settings of the moment, and the email from the order,
+     * on every repeat. A change between the first send and the repeat
+     * changed the bytes under the same key, which Stripe refuses.
+     */
+    public function test_a_repeat_sends_the_same_bytes_whatever_the_settings_and_the_orders_email_have_become(): void
+    {
+        config(['shop.tax.strategy' => 'gateway', 'shop.stripe.payment_methods' => ['card'], 'shop.stripe.tax_code' => 'txcd_99999999']);
+        $this->stripe->script('create', 'lost');
+        $start = $this->pressPay([LineRequest::original($this->pieceForSale()->id)]);
+        $order = $start->order;
+        $this->assertNotNull($order);
+
+        config(['shop.stripe.payment_methods' => ['card', 'link'], 'shop.stripe.tax_code' => 'txcd_00000000']);
+        DB::table('orders')->where('id', $order->id)->update(['email' => 'changed@example.test']);
+        app(Reconcile::class)->order($order);
+
+        $posts = $this->stripe->requestsTo('POST', '#/v1/checkout/sessions\z#');
+        $this->assertGreaterThanOrEqual(2, count($posts));
+        $this->assertSame($posts[0]['body'], $posts[1]['body'], 'the same bytes under the same key');
+        $this->assertStringContainsString('txcd_99999999', $posts[1]['body']);
+        $this->assertStringNotContainsString('changed%40example.test', $posts[1]['body']);
+    }
+
+    public function test_the_stored_request_keeps_the_email_it_was_first_made_with(): void
+    {
+        $request = new CheckoutRequest('key-1', 'CH-1', [new CheckoutLine('A piece', 100, 1)], 0, 'USD', 'US', CarbonImmutable::now()->addHour(),
+            'https://example.test/a', 'https://example.test/b', TaxStrategy::None, 'first@example.test', ['payment_methods' => ['card']]);
+
+        $again = CheckoutRequest::fromStoredArray($request->toStoredArray(), 'changed@example.test');
+
+        $this->assertNotNull($again);
+        $this->assertSame('first@example.test', $again->customerEmail);
+        $this->assertSame(['payment_methods' => ['card']], $again->options);
+        $this->assertSame($request->fingerprint(), $again->fingerprint());
+    }
+
     public function test_a_lost_answer_keeps_the_hold_and_the_page_is_found_again_with_the_same_key(): void
     {
         $piece = $this->pieceForSale();
@@ -414,7 +495,7 @@ class StripeInTheShopTest extends TestCase
         $reference = $this->referenceOf($order);
 
         // Stripe cannot be reached: time alone releases nothing.
-        $this->travel(40)->minutes();
+        $this->travel(44)->minutes();
         $this->stripe->script('expire', 'no_answer');
         $this->stripe->script('retrieve', 'no_answer', 5);
         $this->stripe->sessions[$reference]['expires_at'] += 3600; // not yet expired by itself, as far as Stripe says
@@ -452,7 +533,7 @@ class StripeInTheShopTest extends TestCase
         $order = $this->orderAtThePaymentPage(LineRequest::original($piece->id));
         unset($this->stripe->sessions[$this->referenceOf($order)]);
 
-        $this->travel(40)->minutes();
+        $this->travel(44)->minutes();
         app(Reconcile::class)->run();
 
         $this->assertSame(PaymentState::Waiting, $order->refresh()->payment_state);
@@ -472,7 +553,7 @@ class StripeInTheShopTest extends TestCase
         $this->assertSame(Availability::OnHold, $piece->refresh()->availability);
 
         // It fails, and its page's time is over: now it is closed, unpaid.
-        $this->travel(40)->minutes();
+        $this->travel(44)->minutes();
         $this->stripe->completeUnpaid($reference, 'requires_payment_method', ['last_payment_error' => ['code' => 'made_up']]);
         $this->post_($this->stripe->sessionEvent('checkout.session.async_payment_failed', $reference))->assertOk();
 

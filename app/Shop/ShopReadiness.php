@@ -21,6 +21,10 @@ use Illuminate\Contracts\Foundation\Application;
  *    chosen and on the site. Anywhere else a missing one is only pointed
  *    out, so that the shop can be built and tried before their words
  *    exist.
+ * 3. The site's contact email, the address the studio's own emails go
+ *    to: without one nobody is emailed when an order is paid or a
+ *    request arrives. In production the shop cannot be on without it;
+ *    anywhere else that is pointed out.
  *
  * Turning the shop off is never refused. Nothing here looks again later:
  * a policy page taken off the site while the shop is on stops being
@@ -29,6 +33,10 @@ use Illuminate\Contracts\Foundation\Application;
 final class ShopReadiness
 {
     public const NO_GATEWAY = 'The site cannot take payments yet, so the shop cannot be turned on. The site’s owner needs to finish setting up payments first.';
+
+    public const NO_CONTACT_EMAIL = 'The site has no contact email address, so nobody is emailed when an order is paid or a request arrives. Enter one under “Contact email” on this page.';
+
+    public const NO_CONTACT_EMAIL_REFUSED = 'The site has no contact email address, so nobody would be emailed when an order is paid or a request arrives. Enter one under “Contact email” on this page. The shop cannot be turned on without it.';
 
     public const FOR_THE_OWNER = 'What is missing, for the person who looks after the site:';
 
@@ -73,9 +81,10 @@ final class ShopReadiness
      * Why the shop cannot be on, in sentences for her; empty when it can.
      *
      * @param  list<string>  $missingPolicies  Kinds with no page on the site (PolicyPages::missing()), as the settings will be.
+     * @param  bool  $hasContactEmail  Whether the site has a contact email, as the settings will be.
      * @return list<string>
      */
-    public function blocking(array $missingPolicies): array
+    public function blocking(array $missingPolicies, bool $hasContactEmail = true): array
     {
         $reasons = [];
 
@@ -91,6 +100,10 @@ final class ShopReadiness
             $reasons[] = self::policySentence($missingPolicies).' The shop cannot be turned on without '.(count($missingPolicies) === 1 ? 'it' : 'them').'.';
         }
 
+        if ($this->requiresPolicies() && ! $hasContactEmail) {
+            $reasons[] = self::NO_CONTACT_EMAIL_REFUSED;
+        }
+
         return $reasons;
     }
 
@@ -98,15 +111,19 @@ final class ShopReadiness
      * What is worth pointing out without refusing; empty when nothing is.
      *
      * @param  list<string>  $missingPolicies
+     * @param  bool  $hasContactEmail  Whether the site has a contact email.
      * @return list<string>
      */
-    public function advice(array $missingPolicies): array
+    public function advice(array $missingPolicies, bool $hasContactEmail = true): array
     {
-        if ($missingPolicies === [] || $this->requiresPolicies()) {
+        if ($this->requiresPolicies()) {
             return [];
         }
 
-        return [self::policySentence($missingPolicies).' Buyers are shown a link to each of these pages you choose; one that is not chosen is not linked.'];
+        return [
+            ...($missingPolicies === [] ? [] : [self::policySentence($missingPolicies).' Buyers are shown a link to each of these pages you choose; one that is not chosen is not linked.']),
+            ...($hasContactEmail ? [] : [self::NO_CONTACT_EMAIL]),
+        ];
     }
 
     /**

@@ -10,9 +10,12 @@ use App\Notifications\Shop\NewPaidOrder;
 use App\Notifications\Shop\OrderConfirmed;
 use App\Notifications\Shop\OrderNeedsYourAttention;
 use App\Notifications\Shop\OrderRefunded;
+use App\Shop\Announcements;
 use App\Shop\Orders\OrderEmails;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Events\Dispatcher;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * The emails that follow a change to an order's payment (plan section
@@ -30,6 +33,9 @@ use Illuminate\Events\Dispatcher;
  * announcement's. An announcement is delivered at least once and may
  * come twice, or to two workers at once: each email is tied to the
  * announcement's number, and OrderEmails sends it once.
+ *
+ * Tried five times over about twenty minutes. If all fail, failed()
+ * gives the announcement back, so the work is not lost with the job.
  */
 final class SendOrderEmails implements ShouldQueue
 {
@@ -89,6 +95,49 @@ final class SendOrderEmails implements ShouldQueue
             new OrderNeedsYourAttention($order),
             always: $event->reason->gravity() >= 3,
         );
+    }
+
+    /**
+     * The queue has given this listener up, after its tries, for one
+     * event. The announcement was marked delivered when the listener was
+     * queued, so without this the emails would simply never go out. It is
+     * given back and fired again later (Announcements::giveBack()); each
+     * email is still sent once, by its marker.
+     *
+     * When that has been done too often, the order's history is told
+     * which emails were never sent. A paid order is in the studio's list
+     * all the same; the log has an error.
+     */
+    public function failed(OrderPaid|OrderRefundedEvent|OrderNeedsAttention $event, ?Throwable $error = null): void
+    {
+        if ($event->announcementId !== null && Announcements::giveBack($event->announcementId)) {
+            return;
+        }
+
+        $order = Order::query()->find($event->orderId);
+
+        if ($order === null) {
+            return;
+        }
+
+        $what = match (true) {
+            $event instanceof OrderPaid => 'paid',
+            $event instanceof OrderRefundedEvent => 'refunded',
+            default => 'attention',
+        };
+        $marker = self::marker($event->announcementId, $what, $order);
+
+        foreach (match ($what) {
+            'paid' => [['new_order', OrderEmails::STUDIO], ['confirmed', OrderEmails::BUYER]],
+            'refunded' => [['refunded', OrderEmails::BUYER]],
+            default => [['attention', OrderEmails::STUDIO]],
+        } as [$kind, $recipient]) {
+            OrderEmails::neverSent($order, $kind, $recipient, $marker.':'.$recipient);
+        }
+
+        Log::error('The emails that follow a change to an order could not be made, and are given up. The order\'s history says so.', [
+            'order' => $order->number, 'what' => $what, 'error' => $error !== null ? $error::class : null,
+        ]);
     }
 
     /**

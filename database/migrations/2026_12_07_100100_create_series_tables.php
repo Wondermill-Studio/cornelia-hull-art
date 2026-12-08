@@ -1,5 +1,6 @@
 <?php
 
+use App\Shop\CommerceRecords;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -101,6 +102,8 @@ return new class extends Migration
      */
     public function down(): void
     {
+        CommerceRecords::refuseToLoseThem('2026_12_07_100100_create_series_tables');
+
         Schema::dropIfExists('photograph_series_style');
 
         DB::statement('ALTER TABLE photographs DROP CONSTRAINT photographs_one_owner');

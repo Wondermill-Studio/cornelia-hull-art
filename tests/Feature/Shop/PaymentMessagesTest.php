@@ -102,15 +102,19 @@ class PaymentMessagesTest extends TestCase
         }
 
         // Nothing was written, and nothing of the shop's was even read.
-        $touched = array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/payment_events|orders|checkouts|reservations|artworks|fake_gateway/', $query['query']) === 1);
-        DB::disableQueryLog();
-        $this->assertSame([], array_column($touched, 'query'));
+        $shops = fn (): array => array_column(array_filter(DB::getQueryLog(), fn (array $query): bool => preg_match('/payment_events|orders|checkouts|reservations|artworks|fake_gateway/', $query['query']) === 1), 'query');
+        $this->assertSame([], $shops());
         $this->assertSame(0, PaymentEvent::query()->count());
         $this->assertSame(PaymentState::Waiting, $order->refresh()->payment_state);
         Event::assertNothingDispatched();
 
-        // The same bytes with their true signature are believed.
+        // The same bytes with their true signature are believed: and
+        // then the same log does show the shop's tables, so the check
+        // above could have failed.
+        DB::flushQueryLog();
         $this->postMessage($signed['body'], FakeGateway::sign($signed['body']))->assertOk();
+        $this->assertNotSame([], $shops(), 'a believed message reads and writes the shop\'s tables, and the log sees it');
+        DB::disableQueryLog();
         $this->assertSame(PaymentState::Paid, $order->refresh()->payment_state);
     }
 

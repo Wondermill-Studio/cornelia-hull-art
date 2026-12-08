@@ -73,6 +73,10 @@ for (const theme of themes) {
                 name: `Add the A4 print of ${title} to cart`,
             })
             .click();
+        // One answer at a time, as a person reads them: the print's first.
+        await expect(
+            page.locator('[data-test="cart-answer"] [role="status"]'),
+        ).toContainText('A4 print');
         await page
             .getByRole('button', { name: `Add ${title} to cart` })
             .click();

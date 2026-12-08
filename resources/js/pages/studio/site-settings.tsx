@@ -288,7 +288,7 @@ export default function SiteSettings({
                         id={FIELD_IDS.contact_email}
                         label="Your email address for messages"
                         optional
-                        hint="Questions about your work, and later order emails, will be sent to this address. Nothing is sent to it yet."
+                        hint="Questions about your work, and the emails that tell you about orders and requests, are sent to this address."
                         error={errors.contact_email}
                     >
                         <Input

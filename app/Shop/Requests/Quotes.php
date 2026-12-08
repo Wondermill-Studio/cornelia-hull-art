@@ -10,6 +10,7 @@ use App\Enums\RequestState;
 use App\Models\Order;
 use App\Models\PieceRequest;
 use App\Models\Quote;
+use App\Models\RequestEmail;
 use App\Models\User;
 use App\Notifications\Shop\Requests\QuoteInvitation;
 use App\Notifications\Shop\Requests\QuoteWithdrawn;
@@ -17,10 +18,13 @@ use App\Payments\Exceptions\GatewayNotAvailable;
 use App\Payments\Gateways;
 use App\Shop\Checkout\CloseCheckout;
 use App\Shop\Checkout\Closing;
+use App\Shop\Orders\OrderEmails;
 use App\Shop\ShopBusy;
 use App\Shop\ShopTransaction;
 use App\Support\ActivityRecorder;
+use App\Support\ReadCommittedTransaction;
 use App\Support\SiteSettings;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -58,6 +62,20 @@ use Throwable;
  *    (App\Shop\Checkout\ApplyPayment). If the provider cannot be reached,
  *    the quote stays "being withdrawn", Cornelia is told so, and sweep()
  *    tries again each minute.
+ *
+ * **The invitation is recoverable.** The quote is written in one
+ * transaction and its invitation handed to the mail queue after it, so a
+ * process that stops in between leaves a quote that can be paid and that
+ * nobody was told of; and since only the token's hash is kept, its link
+ * could not be had again. invite() mends that: for a quote that is still
+ * open and whose invitation no row says was handed over, it makes a new
+ * token (nobody has the old one), stores its hash and hands the email
+ * over, all under the request's lock and in one transaction, so that a
+ * stop at any step leaves either the old state or the new, never a new
+ * link without its email. It is what send() itself uses, what a second
+ * press of "Send to the buyer" does, what the minute's run does
+ * (App\Shop\OwedEmails), and what "Send the invitation again" does in the
+ * studio after an invitation that could not be sent.
  *
  * **Running out.** A quote past its date cannot be opened to pay
  * (Quote::isOpen()). sweep() marks it "ran out" once no payment page is
@@ -109,7 +127,7 @@ final class Quotes
         if ($draft === null) {
             $last = $request->lastQuote();
 
-            return $last !== null && $last->state->isLive() ? new Sending(Sending::ALREADY_SENT, $last) : new Sending(Sending::NOT_READY);
+            return $last !== null && $last->state->isLive() ? $this->alreadySent($last, $by) : new Sending(Sending::NOT_READY);
         }
 
         if (in_array($request->state, [RequestState::Declined, RequestState::Closed], true)) {
@@ -176,19 +194,123 @@ final class Quotes
             $last = $request->lastQuote();
 
             return $last !== null && $last->state->isLive() && $request->draft === null
-                ? new Sending(Sending::ALREADY_SENT, $last)
+                ? $this->alreadySent($last, $by)
                 : new Sending(Sending::NOT_READY);
         }
 
         [$quote, $token] = $written;
         $replaces = $earlier !== null || $request->quotes->isNotEmpty();
-        $earlier?->noteReplacement($quote);
+
+        // Every earlier quote that gave way and names no successor yet.
+        Quote::query()->where('request_id', $request->id)->where('id', '<', $quote->id)
+            ->where('state', QuoteState::Replaced)->whereNull('replaced_by_id')
+            ->toBase()->update(['replaced_by_id' => $quote->id]);
 
         $request = PieceRequest::query()->whereKey($request->id)->firstOrFail();
-        $email = $this->emails->fromStudio($request, 'invitation', 'invitation:'.$quote->id, new QuoteInvitation($quote, $token, $replaces));
         ActivityRecorder::record(ActivityAction::QuoteSent, $request, $request->inWords().': a quote was sent'.($replaces ? ', replacing the earlier one' : ''), $by);
 
-        return new Sending(Sending::SENT, $quote, $token, $email, replaced: $replaces);
+        $invited = $this->invite($quote, $token);
+
+        // Null only if the minute's run sent it in this very moment.
+        return $invited === null
+            ? new Sending(Sending::ALREADY_SENT, $quote)
+            : new Sending(Sending::SENT, $quote, $invited['token'], $invited['email'], replaced: $replaces);
+    }
+
+    /**
+     * What a press of "Send to the buyer" finds when the quote is already
+     * written: nothing to do, unless its invitation never went (the
+     * process that wrote it stopped before handing the email over). Then
+     * this press sends it.
+     */
+    private function alreadySent(Quote $quote, User $by): Sending
+    {
+        if ($quote->isOpen() && self::invitationState($quote) === self::INVITATION_OWED) {
+            $invited = $this->invite($quote);
+
+            if ($invited !== null) {
+                return new Sending(Sending::SENT, $quote, $invited['token'], $invited['email'], replaced: Quote::query()->where('request_id', $quote->request_id)->where('id', '<', $quote->id)->exists());
+            }
+        }
+
+        return new Sending(Sending::ALREADY_SENT, $quote);
+    }
+
+    /** No row says what became of the invitation: it was never handed over. */
+    public const INVITATION_OWED = 'owed';
+
+    /** The queue gave the invitation up after a day of tries. */
+    public const INVITATION_FAILED = 'failed';
+
+    /**
+     * Whether an open quote's invitation still has to be sent: "owed",
+     * "failed", or null when a row says it was handed over (or withheld,
+     * or there was no address: then the studio was shown the link).
+     *
+     * @return self::INVITATION_OWED|self::INVITATION_FAILED|null
+     */
+    public static function invitationState(Quote $quote): ?string
+    {
+        $outcomes = self::invitationRows($quote)->pluck('outcome');
+
+        return match (true) {
+            $outcomes->isEmpty() => self::INVITATION_OWED,
+            $outcomes->every(fn (string $outcome): bool => $outcome === OrderEmails::FAILED) => self::INVITATION_FAILED,
+            default => null,
+        };
+    }
+
+    /**
+     * Hand over the invitation of a quote that can be paid and whose
+     * invitation no row says was handed over. See the class comment.
+     *
+     * @param  string|null  $token  The token the quote was just written with. Left out, a new one is made and takes its place: nobody has the old one.
+     * @return array{token: string, email: string}|null The link's token, the one time it can be had, and what became of the email; null when there was nothing to send (not open any more, or sent meanwhile).
+     */
+    public function invite(Quote $quote, ?string $token = null): ?array
+    {
+        // At READ COMMITTED, like the counting of the email inside it
+        // (RequestEmails::once()), which then runs at this transaction's level.
+        return ReadCommittedTransaction::run(function () use ($quote, $token): ?array {
+            // The request's row is the lock, as in send(): two who would
+            // both invite go one after the other, and the second finds
+            // the first one's row.
+            $request = PieceRequest::query()->whereKey($quote->request_id)->lockForUpdate()->firstOrFail();
+            $quote = Quote::query()->whereKey($quote->id)->firstOrFail();
+
+            if (! $quote->isOpen() || self::invitationState($quote) === null) {
+                return null;
+            }
+
+            // A marker is for ever, so a further try has one of its own
+            // and the history keeps the try that failed.
+            $tries = self::invitationRows($quote)->count();
+            $marker = 'invitation:'.$quote->id.($tries > 0 ? ':again:'.$tries : '');
+
+            if ($token === null && ($token = $quote->renewToken()) === null) {
+                return null;
+            }
+
+            $replaces = Quote::query()->where('request_id', $quote->request_id)->where('id', '<', $quote->id)->exists();
+            $email = $this->emails->fromStudio($request, 'invitation', $marker, new QuoteInvitation($quote, $token, $replaces));
+
+            return $email === null ? null : ['token' => $token, 'email' => $email];
+        });
+    }
+
+    /**
+     * The rows that say what became of a quote's invitation: the first
+     * try's and any further one's.
+     *
+     * @return Collection<int, RequestEmail>
+     */
+    private static function invitationRows(Quote $quote): Collection
+    {
+        $marker = 'invitation:'.$quote->id;
+
+        return RequestEmail::query()->where('request_id', $quote->request_id)
+            ->where(fn ($rows) => $rows->where('marker', $marker)->orWhere('marker', 'like', $marker.':again:%'))
+            ->orderBy('id')->get();
     }
 
     /**

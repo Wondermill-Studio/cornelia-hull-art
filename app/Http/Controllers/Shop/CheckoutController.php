@@ -91,7 +91,7 @@ final class CheckoutController extends Controller
         }
 
         try {
-            $submission = new CheckoutSubmission($key, $lines, shownShippingCents: $shipping, source: $cart->visitor());
+            $submission = new CheckoutSubmission($key, $lines, shownShippingCents: $shipping, source: $cart->visitor(), address: $request->ip());
         } catch (InvalidArgumentException) {
             return CartController::backToCart([CartWords::CART_CHANGED]);
         }

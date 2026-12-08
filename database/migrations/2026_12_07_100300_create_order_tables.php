@@ -1,5 +1,6 @@
 <?php
 
+use App\Shop\CommerceRecords;
 use App\Support\StudioRoles;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -264,6 +265,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        CommerceRecords::refuseToLoseThem('2026_12_07_100300_create_order_tables');
+
         Schema::dropIfExists('order_item_shipment');
         Schema::dropIfExists('shipments');
         Schema::dropIfExists('refunds');

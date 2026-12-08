@@ -17,6 +17,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Photograph;
 use App\Models\Reservation;
+use App\Payments\Fake\FakeGateway;
 use App\Payments\Fake\FakeGatewayControl as Control;
 use App\Payments\Fake\ProcessStopped;
 use App\Payments\RefusalCode;
@@ -120,7 +121,7 @@ class StartCheckoutTest extends TestCase
         $this->assertSame('https://shop.example.test/order/'.$order->public_token, $page?->success_url);
         $this->assertSame('https://shop.example.test/cart', $page?->cancel_url);
         $this->assertTrue($checkout->closes_at->equalTo($page?->closes_at));
-        $this->assertEqualsWithDelta(31 * 60, now()->diffInSeconds($checkout->closes_at), 2);
+        $this->assertEqualsWithDelta(35 * 60, now()->diffInSeconds($checkout->closes_at), 2);
     }
 
     // Section 7: "The checkout form is sent twice" ----------------------------
@@ -157,7 +158,7 @@ class StartCheckoutTest extends TestCase
         $again = fn () => $this->pressPay([LineRequest::original($piece->id)], $key);
 
         // The page's time has come: it is not offered again.
-        $this->travel(32)->minutes();
+        $this->travel(36)->minutes();
         $this->assertSame(StartStatus::SeeOrder, $again()->status);
         $this->travelBack();
 
@@ -284,7 +285,7 @@ class StartCheckoutTest extends TestCase
                 $slipped = true;
                 DB::table('reservations')->insert([
                     'order_id' => $theirs->id, 'artwork_id' => $piece->id, 'quantity' => 1, 'state' => 'held',
-                    'close_after' => now()->addMinutes(36), 'created_at' => now(), 'updated_at' => now(),
+                    'close_after' => now()->addMinutes(40), 'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
         });
@@ -502,6 +503,12 @@ class StartCheckoutTest extends TestCase
         } catch (LogicException $e) {
             $this->assertStringContainsString('transaction open', $e->getMessage());
         }
+
+        // Remembered too, for callers that swallow the refusal; this one
+        // was on purpose, so it is taken off the list every shop test
+        // checks at its end (RunsTheShop).
+        $this->assertCount(1, FakeGateway::transactionViolations());
+        FakeGateway::forgetTransactionViolations();
 
         // …and with it in force, a whole purchase goes through.
         $this->assertSame(DB::transactionLevel(), config('shop.fake.max_transaction_level'));

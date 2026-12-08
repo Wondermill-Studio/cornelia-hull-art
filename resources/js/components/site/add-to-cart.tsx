@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,6 +18,16 @@ type AddToCartProps = {
     what: string;
 };
 
+/** A name for one press of "Add to cart": random, and never used again. */
+export function pressName(): string {
+    const random = new Uint8Array(16);
+    crypto.getRandomValues(random);
+
+    return Array.from(random, (byte) =>
+        byte.toString(16).padStart(2, '0'),
+    ).join('');
+}
+
 /**
  * "Add to cart": an ordinary form post. It names the piece by its address
  * and a print by its size, never a price and never a record's number; the
@@ -34,24 +44,34 @@ export function AddToCart({
     const id = useId();
     const [quantity, setQuantity] = useState('1');
     const [sending, setSending] = useState(false);
+    // Set at once, not when the page next draws: two presses in one
+    // moment are one press. The press also names itself, so that the
+    // server adds once if it does arrive twice.
+    const inFlight = useRef(false);
 
     const add = (event: FormEvent) => {
         event.preventDefault();
 
-        if (sending) {
+        if (sending || inFlight.current) {
             return;
         }
+
+        inFlight.current = true;
+        const press = pressName();
 
         router.post(
             href,
             print === undefined
-                ? { piece }
-                : { piece, print, quantity: quantity.trim() },
+                ? { piece, press }
+                : { piece, print, quantity: quantity.trim(), press },
             {
                 preserveScroll: true,
                 preserveState: true,
                 onStart: () => setSending(true),
-                onFinish: () => setSending(false),
+                onFinish: () => {
+                    inFlight.current = false;
+                    setSending(false);
+                },
             },
         );
     };

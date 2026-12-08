@@ -156,9 +156,14 @@ test('prints are bought several at a time, and the last of them sells the size o
     ).not.toBeEmpty();
 
     await page.getByLabel('How many').fill('2');
+    // Pressed twice in one moment (the form sent twice before the page
+    // has drawn again): two are added, not four.
     await page
         .getByRole('button', { name: `Add the A4 print of ${title} to cart` })
-        .click();
+        .evaluate((button: HTMLButtonElement) => {
+            button.form?.requestSubmit(button);
+            button.form?.requestSubmit(button);
+        });
     await expect(
         page.locator('[data-test="cart-answer"] [role="status"]'),
     ).toContainText('in your cart');

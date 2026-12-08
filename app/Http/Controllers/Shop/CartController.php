@@ -118,11 +118,46 @@ final class CartController extends Controller
         return self::backToCart();
     }
 
+    /** Session key: the last presses of "Add to cart" that were taken, by the name each press gave itself. */
+    private const PRESSES = 'shop.presses';
+
+    /**
+     * "Add to cart", once for each press. The page gives every press a
+     * name of its own (`press`); one that arrives a second time (the
+     * button pressed twice in a moment, a request sent again) is answered
+     * as the first was and adds nothing. A press that was refused is not
+     * remembered: it added nothing, and is simply judged again. A request
+     * with no such name is taken as it comes.
+     */
+    public function add(Request $request, Cart $cart, PublicCatalog $catalog, PublicPresenter $presenter): RedirectResponse
+    {
+        $press = $request->input('press');
+        $press = is_string($press) && preg_match('/\A[A-Za-z0-9-]{8,64}\z/', $press) === 1 ? $press : null;
+        $taken = (array) $request->session()->get(self::PRESSES, []);
+        $before = $press !== null && is_array($taken[$press] ?? null) ? $taken[$press] : null;
+
+        if ($before !== null && is_string($before['to'] ?? null)) {
+            $this->shopMustBeOn();
+
+            return redirect($before['to'])->with(self::ADDED, $before['said'] ?? null);
+        }
+
+        $answer = $this->addForOnePress($request, $cart, $catalog, $presenter);
+
+        if ($press !== null) {
+            $taken[$press] = ['to' => $answer->getTargetUrl(), 'said' => $request->session()->get(self::ADDED)];
+            // The last few are enough: a repeat follows its press at once.
+            $request->session()->put(self::PRESSES, array_slice($taken, -8, null, true));
+        }
+
+        return $answer;
+    }
+
     /**
      * "Add to cart" on a piece's page: the original, or one of its print
      * sizes with how many.
      */
-    public function add(Request $request, Cart $cart, PublicCatalog $catalog, PublicPresenter $presenter): RedirectResponse
+    private function addForOnePress(Request $request, Cart $cart, PublicCatalog $catalog, PublicPresenter $presenter): RedirectResponse
     {
         $this->shopMustBeOn();
 

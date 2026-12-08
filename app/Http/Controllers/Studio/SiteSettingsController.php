@@ -58,8 +58,8 @@ class SiteSettingsController extends Controller
             // What stands in the way of the shop being on, as things are
             // saved now, and what is only worth pointing out.
             'shopChecks' => [
-                'blocking' => $readiness->blocking($missing),
-                'advice' => $readiness->advice($missing),
+                'blocking' => $readiness->blocking($missing, $settings->contactEmail() !== null),
+                'advice' => $readiness->advice($missing, $settings->contactEmail() !== null),
                 'policiesRequired' => $readiness->requiresPolicies(),
             ],
             'themes' => array_values(array_map(fn (Theme $theme): array => [

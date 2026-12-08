@@ -64,6 +64,9 @@ final class FakeGateway implements PaymentGateway
 
     public const SIGNATURE_HEADER = 'Fake-Gateway-Signature';
 
+    /** @var list<string> Calls made with a database transaction open deeper than allowed (refuseInsideATransaction()). */
+    private static array $transactionViolations = [];
+
     public function __construct()
     {
         if (app()->environment('production')) {
@@ -76,6 +79,11 @@ final class FakeGateway implements PaymentGateway
         return Gateways::FAKE;
     }
 
+    public function requestOptions(): array
+    {
+        return [];
+    }
+
     public function signatureHeader(): string
     {
         return self::SIGNATURE_HEADER;
@@ -83,7 +91,7 @@ final class FakeGateway implements PaymentGateway
 
     public function openCheckout(CheckoutRequest $request): OpenedCheckout
     {
-        $this->refuseInsideATransaction();
+        $this->refuseInsideATransaction('openCheckout');
 
         $existing = DB::table('fake_gateway_checkouts')->where('idempotency_key', $request->idempotencyKey)->first();
 
@@ -117,7 +125,7 @@ final class FakeGateway implements PaymentGateway
 
     public function facts(string $reference): CheckoutFacts
     {
-        $this->refuseInsideATransaction();
+        $this->refuseInsideATransaction('facts');
 
         $script = FakeGatewayControl::take('facts');
 
@@ -140,7 +148,7 @@ final class FakeGateway implements PaymentGateway
         $reference = DB::table('fake_gateway_checkouts')->where('payment_reference', $paymentReference)->value('reference');
 
         if (! is_string($reference)) {
-            $this->refuseInsideATransaction();
+            $this->refuseInsideATransaction('factsByPayment');
 
             throw new CheckoutNotFound('The fake gateway knows no payment by that reference.');
         }
@@ -150,7 +158,7 @@ final class FakeGateway implements PaymentGateway
 
     public function close(string $reference): CloseResult
     {
-        $this->refuseInsideATransaction();
+        $this->refuseInsideATransaction('close');
 
         $script = FakeGatewayControl::take('close');
 
@@ -336,12 +344,35 @@ final class FakeGateway implements PaymentGateway
      * gateway holds it to that: tests set it to the depth they themselves
      * run at (1 inside the usual test transaction, 0 without one).
      */
-    private function refuseInsideATransaction(): void
+    private function refuseInsideATransaction(string $operation): void
     {
         $allowed = config('shop.fake.max_transaction_level');
 
         if (is_int($allowed) && DB::transactionLevel() > $allowed) {
+            // Remembered as well as thrown: much of the shop catches
+            // whatever a gateway call throws and carries on (a message
+            // is answered 500, a reconciliation run reports and goes on),
+            // so the exception alone would pass unseen. The shop's tests
+            // look here when each one ends (Tests\Support\Shop\RunsTheShop).
+            self::$transactionViolations[] = sprintf('%s at transaction level %d (allowed: %d)', $operation, DB::transactionLevel(), $allowed);
+
             throw new LogicException('The payment gateway was called with a database transaction open.');
         }
+    }
+
+    /**
+     * Every call refused for having been made with a transaction open,
+     * since the list was last emptied.
+     *
+     * @return list<string>
+     */
+    public static function transactionViolations(): array
+    {
+        return self::$transactionViolations;
+    }
+
+    public static function forgetTransactionViolations(): void
+    {
+        self::$transactionViolations = [];
     }
 }

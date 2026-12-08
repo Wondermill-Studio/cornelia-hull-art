@@ -6,9 +6,7 @@ use App\Enums\QuoteState;
 use App\Enums\RequestKind;
 use App\Enums\RequestState;
 use App\Http\Controllers\Controller;
-use App\Models\Order;
 use App\Models\PieceRequest;
-use App\Models\Quote;
 use App\Shop\Requests\CommissionForm;
 use App\Site\PublicCatalog;
 use App\Site\PublicPage;
@@ -33,6 +31,11 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *   her if her request was declined. Nothing of Cornelia's private notes,
  *   nothing of a quote that is being written, and no price: a quote has
  *   its own page, reached only by the link in its own email.
+ *
+ * It does not lead to the paid order's page: that page shows the buyer's
+ * name and postal address, and this page's link was sent before anything
+ * was agreed and may have been passed on. It says where the order's link
+ * is: in the confirmation email.
  *
  * It works whether or not the shop or commission requests are on: a
  * request that exists is honoured.
@@ -64,7 +67,6 @@ final class RequestPageController extends Controller
                 'declineNote' => $state === 'declined' ? $request->decline_note : null,
                 'payUntil' => $state === 'quoted' && $quote !== null ? $quote->lastDay()->format('F j, Y') : null,
             ], fn (mixed $value): bool => $value !== null),
-            'orderHref' => $state === 'paid' ? self::orderHref($request) : null,
             'contactHref' => $catalog->page('contact') !== null ? route('contact', absolute: false) : null,
             'galleryHref' => route('gallery', absolute: false),
         ])->toResponse($http);
@@ -138,14 +140,5 @@ final class RequestPageController extends Controller
         }
 
         return $date !== null ? $date->format('F j, Y') : $value;
-    }
-
-    /** The buyer's page of the order that paid this request's quote. */
-    private static function orderHref(PieceRequest $request): ?string
-    {
-        $paid = $request->quotes->first(fn (Quote $quote): bool => $quote->state === QuoteState::Paid);
-        $order = $paid !== null ? Order::query()->where('quote_id', $paid->id)->whereNotNull('paid_at')->first() : null;
-
-        return $order !== null ? route('order.show', ['token' => $order->public_token], absolute: false) : null;
     }
 }

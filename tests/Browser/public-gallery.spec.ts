@@ -182,6 +182,39 @@ test('every picture in the gallery is whole and the page fits', async ({
     expect(problems).toEqual([]);
 });
 
+test('every picture is waited for when a batch of pieces lands late', async ({
+    page,
+}) => {
+    // Of loadEverything (support.ts), which most tests of pictures lean on.
+    // The order of events of a failure seen on 8 December 2026: the third
+    // batch arrives after the scrolling is over, while pictures of the
+    // second are still on their way. Without the delays this order is rare.
+    await page.route(/\/gallery\?.*page=3/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        await route.continue();
+    });
+    await page.route(/\/storage\/photos\//, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        await route.continue();
+    });
+    await page.goto('/gallery');
+    await settle(page);
+    await loadEverything(page);
+
+    const pictures = await page.evaluate(() =>
+        Array.from(
+            document.querySelectorAll<HTMLImageElement>(
+                'main ul[aria-label^="Pieces"] img',
+            ),
+            (image) => image.complete && image.naturalWidth > 0,
+        ),
+    );
+    // All three batches: the late one was not left behind.
+    expect(pictures.length).toBeGreaterThan(2 * 24);
+    expect(pictures).not.toContain(false);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('the grid tells the browser the width its pictures are really drawn at', async ({
     page,
 }) => {

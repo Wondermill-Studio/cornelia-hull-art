@@ -87,7 +87,7 @@ class ShopKeepsGoingTest extends TestCase
             'attempts' => 65535,
         ]);
 
-        $this->travel(37)->minutes();
+        $this->travel(41)->minutes();
         $report = app(Reconcile::class)->run();
 
         $this->assertSame(1, $report->closed, 'The run did not get as far as the checkout that was due.');
@@ -111,7 +111,7 @@ class ShopKeepsGoingTest extends TestCase
         // A checkout whose gateway cannot be had as the site is configured now.
         DB::table('checkouts')->where('order_id', $stuck->id)->update(['gateway' => 'stripe']);
 
-        $this->travel(37)->minutes();
+        $this->travel(41)->minutes();
 
         foreach (range(1, 5) as $ignored) {
             app(Reconcile::class)->run(batch: 1);
@@ -137,7 +137,7 @@ class ShopKeepsGoingTest extends TestCase
         $reference = $this->referenceOf($order);
         Control::script('close', Control::UNREACHABLE, times: null);
 
-        $this->travel(31 + 121)->minutes();
+        $this->travel(35 + 121)->minutes();
         app(Reconcile::class)->run();
         $this->assertSame(AttentionReason::HeldTooLong, $order->refresh()->attention_reason);
 
@@ -325,7 +325,7 @@ class ShopKeepsGoingTest extends TestCase
         Control::script('open', Control::NO_ANSWER, times: null);
         $order = $this->pressPay([LineRequest::original($piece->id)])->order;
         $this->assertNotNull($order);
-        $this->travel(40)->minutes();
+        $this->travel(44)->minutes();
         $this->assertSame(Closing::Closed, app(CloseCheckout::class)->endUnoffered($order, User::factory()->owner()->create(), 'No answer.'));
 
         $reference = (string) DB::table('fake_gateway_checkouts')->where('order_reference', $order->number)->value('reference');
@@ -405,7 +405,7 @@ class ShopKeepsGoingTest extends TestCase
     {
         $first = $this->orderAtThePaymentPage(LineRequest::original($this->pieceForSale()->id));
         $second = $this->orderAtThePaymentPage(LineRequest::original($this->pieceForSale()->id));
-        $this->travel(37)->minutes();
+        $this->travel(41)->minutes();
 
         config(['shop.reconcile.max_seconds' => 0]);
         $report = app(Reconcile::class)->run();
@@ -492,7 +492,7 @@ class ShopKeepsGoingTest extends TestCase
 
         // Asked to close it, the gateway denies the page: nothing is given up, and a person is told at once.
         Control::script('close', Control::NOT_FOUND, times: null);
-        $this->travel(37)->minutes();
+        $this->travel(41)->minutes();
         $report = app(Reconcile::class)->run();
 
         $this->assertSame(0, $report->closed);

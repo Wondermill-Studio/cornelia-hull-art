@@ -20,6 +20,7 @@ import {
 } from '@/routes/studio/requests';
 import {
     discard,
+    invite,
     save as saveQuote,
     send as sendQuote,
     withdraw,
@@ -412,6 +413,39 @@ export default function RequestShow({ request, limits }: Props) {
                                         Open order {quote.order.number}
                                     </Link>
                                 </p>
+                            )}
+                            {quote.invitation && (
+                                <div
+                                    role="status"
+                                    data-test="quote-invitation"
+                                    data-state={quote.invitation}
+                                    className="grid justify-items-start gap-3 rounded-xl border-2 border-foreground bg-card p-4 text-base font-semibold text-card-foreground"
+                                >
+                                    <p>
+                                        {quote.invitation === 'failed'
+                                            ? 'The email with this quote’s link could not be sent, so the buyer does not have it.'
+                                            : 'The email with this quote’s link has not gone out, so the buyer does not have it yet.'}{' '}
+                                        You can send it now. The buyer gets a
+                                        new link.
+                                    </p>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="lg"
+                                        className="text-base"
+                                        disabled={busy || !request.canBePaid}
+                                        onClick={() =>
+                                            act(
+                                                'post',
+                                                invite.url(request.id),
+                                                {},
+                                                afterQuote,
+                                            )
+                                        }
+                                    >
+                                        Send the invitation again
+                                    </Button>
+                                </div>
                             )}
                             <p className="text-base text-muted-foreground">
                                 A quote that was sent is never changed. To offer

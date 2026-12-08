@@ -18,13 +18,10 @@ use Illuminate\Notifications\Notification;
  * to send it to is not in the email; it is on the order in the studio,
  * behind the sign-in.
  */
-final class NewPaidOrder extends Notification implements ShouldQueue
+final class NewPaidOrder extends Notification implements ShouldQueue, TiedToItsRecord
 {
+    use KeepsTrying;
     use Queueable;
-
-    public int $tries = 3;
-
-    public int $timeout = 60;
 
     public function __construct(public readonly Order $order) {}
 
@@ -61,7 +58,7 @@ final class NewPaidOrder extends Notification implements ShouldQueue
                 ? 'Something in it is to be made, then sent. The address to send it to is on the order in the studio.'
                 : 'It is waiting to be sent. The address to send it to is on the order in the studio.'))
             ->action(__('Open the order in the studio'), OrderMail::studioUrl($order))
-            ->line(MailText::line('The buyer has been sent a confirmation. When you have sent the order, mark it as sent in the studio, and the buyer is told.'))
+            ->line(MailText::line('The site sends the buyer a confirmation of its own; the order’s history in the studio says what became of it. When you have sent the order, mark it as sent in the studio, and the buyer is told.'))
             ->salutation(MailText::signOff());
     }
 }

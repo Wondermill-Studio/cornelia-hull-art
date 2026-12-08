@@ -354,7 +354,7 @@ its settings say.
 - Does she untick the print? If she marks everything as sent, does she
   notice, and does she find **Not sent after all…**?
 - Carrier and tracking number: does she fill both in? What does she make
-  of "The buyer is given it as you type it."?
+  of "The buyer is given it exactly as you type it."?
 - Does she leave the email tick on? Does she know the buyer was emailed,
   and what it said?
 - Afterwards, can she say what the order still wants from her?

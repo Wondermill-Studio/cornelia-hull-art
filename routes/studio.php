@@ -204,7 +204,7 @@ Route::prefix('studio')
                 ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
                 ->name('account-email.show');
             Route::post('email', [EmailController::class, 'store'])
-                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class, 'throttle:6,1'])
+                ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class, 'throttle:studio-account-change'])
                 ->name('account-email.store');
             Route::delete('email', [EmailController::class, 'destroy'])
                 ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
@@ -214,7 +214,7 @@ Route::prefix('studio')
                 ->middleware([$needs(StudioPermission::UseStudio), RequirePassword::class])
                 ->name('user-password.edit');
             Route::put('password', [SecurityController::class, 'update'])
-                ->middleware([$needs(StudioPermission::UseStudio), 'throttle:6,1'])
+                ->middleware([$needs(StudioPermission::UseStudio), 'throttle:studio-account-change'])
                 ->name('user-password.update');
 
             Route::get('two-factor', [SecurityController::class, 'editTwoFactor'])
@@ -270,11 +270,11 @@ Route::prefix('studio')
                 Route::get('/', [PeopleController::class, 'index'])->name('studio.people');
 
                 Route::post('invitations', [StudioInvitationController::class, 'store'])
-                    ->middleware('throttle:10,1')
+                    ->middleware('throttle:studio-people-email')
                     ->name('studio.people.invitations.store');
                 Route::post('invitations/{invitation}/resend', [StudioInvitationController::class, 'resend'])
                     ->whereNumber('invitation')
-                    ->middleware('throttle:10,1')
+                    ->middleware('throttle:studio-people-email')
                     ->name('studio.people.invitations.resend');
                 Route::delete('invitations/{invitation}', [StudioInvitationController::class, 'cancel'])
                     ->whereNumber('invitation')
@@ -286,7 +286,7 @@ Route::prefix('studio')
                     Route::post('enable', [PeopleController::class, 'enable'])->name('studio.people.enable');
                     Route::post('reset-two-factor', [PeopleController::class, 'resetTwoFactor'])->name('studio.people.reset-two-factor');
                     Route::post('set-up-link', [PeopleController::class, 'sendSetUpLink'])
-                        ->middleware('throttle:10,1')
+                        ->middleware('throttle:studio-people-email')
                         ->name('studio.people.set-up-link');
                 });
             });
@@ -320,7 +320,7 @@ Route::prefix('studio')
                     Route::post('cancel', [OrderController::class, 'cancel'])->name('studio.orders.cancel');
                     Route::post('end', [OrderController::class, 'end'])->name('studio.orders.end');
                     // Each press asks the payment provider.
-                    Route::post('check', [OrderController::class, 'check'])->middleware('throttle:20,1')->name('studio.orders.check');
+                    Route::post('check', [OrderController::class, 'check'])->middleware('throttle:studio-order-check')->name('studio.orders.check');
                     Route::post('settled', [OrderController::class, 'settle'])->name('studio.orders.settle');
                     Route::put('note', [OrderController::class, 'note'])->name('studio.orders.note');
 
@@ -349,6 +349,8 @@ Route::prefix('studio')
                     // Each of these two may ask the payment provider to close a page.
                     Route::post('quote/send', [RequestController::class, 'send'])->middleware('throttle:quote-send')->name('studio.requests.quote.send');
                     Route::post('quote/withdraw', [RequestController::class, 'withdraw'])->middleware('throttle:quote-send')->name('studio.requests.quote.withdraw');
+                    // An invitation that never went, or could not be sent: again, with a new link.
+                    Route::post('quote/invite', [RequestController::class, 'invite'])->middleware('throttle:quote-send')->name('studio.requests.quote.invite');
                     Route::post('decline', [RequestController::class, 'decline'])->name('studio.requests.decline');
                     Route::post('close', [RequestController::class, 'close'])->name('studio.requests.close');
                     Route::post('reopen', [RequestController::class, 'reopen'])->name('studio.requests.reopen');
@@ -367,7 +369,7 @@ Route::prefix('studio')
 // a link from an email rather than a studio page; a change can only be asked
 // for from inside the studio, past every check of the group.
 Route::get('account/email/confirm/{id}/{hash}', [EmailController::class, 'confirm'])
-    ->middleware(['auth', SignOutDisabledAccounts::class, 'signed', 'throttle:6,1'])
+    ->middleware(['auth', SignOutDisabledAccounts::class, 'signed', 'throttle:studio-account-change'])
     ->whereNumber('id')
     ->name('email-change.confirm');
 

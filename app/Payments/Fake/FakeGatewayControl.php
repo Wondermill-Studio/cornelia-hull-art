@@ -395,6 +395,8 @@ final class FakeGatewayControl
             customer: (bool) $checkout->paid && is_array($customer) ? CustomerFacts::fromArray($customer) : null,
             paymentReference: is_string($checkout->payment_reference) ? $checkout->payment_reference : null,
             disputed: (bool) $checkout->disputed,
+            // What it really took, whatever it was told to misstate.
+            takenCents: (bool) $checkout->paid ? (int) $checkout->total_cents : null,
         );
     }
 

@@ -238,6 +238,31 @@ class OrderEmailsTest extends TestCase
         $this->assertContains('The buyer was emailed the news that the order was sent.', $this->history($order->refresh()));
     }
 
+    /**
+     * The history said "the order was sent" after the first of two
+     * parcels, though the email said that part of it was.
+     */
+    public function test_the_history_says_whether_part_the_rest_or_all_of_the_order_was_sent(): void
+    {
+        $order = $this->paidOrder();
+        $this->forget();
+        [$first, $second] = $order->items->modelKeys();
+
+        app(Sending::class)->markSent($order, [$first], 'USPS', '9400 1', true, $this->administrator());
+        $this->assertStringContainsString('Part of your order', $this->mails()[0]['subject']);
+        $history = $this->history($order->refresh());
+        $this->assertContains('The buyer was emailed the news that part of the order was sent.', $history);
+        $this->assertNotContains('The buyer was emailed the news that the order was sent.', $history);
+
+        $this->forget();
+        app(Sending::class)->markSent($order->refresh(), [$second], 'USPS', '9400 2', true, $this->administrator());
+        $this->assertStringContainsString('The rest of your order', $this->mails()[0]['subject']);
+        $history = $this->history($order->refresh());
+        $this->assertContains('The buyer was emailed the news that part of the order was sent.', $history, 'what was said of the first parcel stays as it was');
+        $this->assertContains('The buyer was emailed the news that the rest of the order was sent.', $history);
+        $this->assertNotContains('The buyer was emailed the news that the order was sent.', $history);
+    }
+
     public function test_the_cancelled_email_is_short_and_says_nothing_was_charged(): void
     {
         $order = $this->paidOrder(withPrint: false);

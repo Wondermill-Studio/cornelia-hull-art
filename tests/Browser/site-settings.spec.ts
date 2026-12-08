@@ -179,6 +179,15 @@ test.describe('the look, the words and the email', () => {
         const headline = headlineField(page);
         const words = page.getByLabel('A few words under the headline');
         const email = page.getByLabel('Your email address for messages');
+        // What the address is for, as it is now: order and request emails are sent.
+        await expect(
+            page.getByText('Questions about your work, and the emails'),
+        ).toHaveText(
+            'Questions about your work, and the emails that tell you about orders and requests, are sent to this address.',
+        );
+        await expect(page.getByText('Nothing is sent to it yet')).toHaveCount(
+            0,
+        );
 
         // The headline suggestion follows the look chosen here, before saving.
         await expect(
@@ -201,7 +210,7 @@ test.describe('the look, the words and the email', () => {
 
         // The email's hint says what it is for.
         await expect(email).toHaveAccessibleDescription(
-            /order emails.*will be sent to this address/,
+            /emails that tell you about orders and requests, are sent to this address/,
         );
 
         // Not an email: the server refuses in plain words, the

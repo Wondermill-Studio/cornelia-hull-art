@@ -1,5 +1,6 @@
 <?php
 
+use App\Shop\CommerceRecords;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -86,6 +87,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        CommerceRecords::refuseToLoseThem('2026_12_07_100400_create_fake_gateway_tables');
+
         Schema::dropIfExists('fake_gateway_scripts');
         Schema::dropIfExists('fake_gateway_messages');
         Schema::dropIfExists('fake_gateway_refunds');

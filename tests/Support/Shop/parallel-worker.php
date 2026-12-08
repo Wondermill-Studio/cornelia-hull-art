@@ -173,6 +173,18 @@ try {
             return ['status' => $sending->status, 'quote' => $sending->quote?->id, 'email' => $sending->email];
         })(),
         'quote-withdraw' => ['withdrawal' => app(Quotes::class)->withdraw(Quote::query()->findOrFail((int) $arguments['quote']), User::query()->findOrFail((int) $arguments['by']))->name],
+        // Any route, through the HTTP kernel, as a visitor or as someone
+        // signed in to the studio (the review of Phase 5: L11, L13).
+        'http' => (function () use ($app, $arguments): array {
+            if (isset($arguments['as'])) {
+                $app['auth']->guard('web')->setUser(User::query()->findOrFail((int) $arguments['as']));
+            }
+
+            $request = Request::create((string) $arguments['path'], (string) ($arguments['method'] ?? 'POST'), (array) ($arguments['data'] ?? []), [], [], ['REMOTE_ADDR' => '203.0.113.'.random_int(1, 250)]);
+            $response = $app->make(HttpKernel::class)->handle($request);
+
+            return ['http' => $response->getStatusCode(), 'to' => (string) ($response->headers->get('X-Inertia-Location') ?? $response->headers->get('Location'))];
+        })(),
         'remove-details' => ['removed' => app(RemoveBuyerDetails::class)->from(Order::query()->findOrFail((int) $arguments['order']))],
         default => throw new InvalidArgumentException('No such action.'),
     };

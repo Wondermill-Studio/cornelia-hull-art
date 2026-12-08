@@ -6,6 +6,8 @@ use App\Enums\RequestKind;
 use App\Inquiries\InquiryText;
 use App\Models\PieceRequest;
 use App\Notifications\MailText;
+use App\Notifications\Shop\KeepsTrying;
+use App\Notifications\Shop\TiedToItsRecord;
 use App\Shop\Requests\CommissionForm;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,13 +23,10 @@ use Illuminate\Notifications\Notification;
  * Replying goes to the visitor (Reply-To): the address was validated as
  * one plain address before it was stored.
  */
-final class NewRequest extends Notification implements ShouldQueue
+final class NewRequest extends Notification implements ShouldQueue, TiedToItsRecord
 {
+    use KeepsTrying;
     use Queueable;
-
-    public int $tries = 3;
-
-    public int $timeout = 60;
 
     public function __construct(public readonly PieceRequest $request)
     {

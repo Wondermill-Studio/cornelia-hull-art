@@ -33,7 +33,7 @@ final class CartWords
 
     public const CANNOT_TAKE_PAYMENT = 'The shop cannot take payments at the moment, so nothing was ordered. Please try again later.';
 
-    public const TOO_MANY_UNPAID = 'You have several orders waiting for payment already. Please finish paying for one of them, or wait until they have run out (about 40 minutes), and then check out again.';
+    public const TOO_MANY_UNPAID = 'Several orders started from your browser or your connection are waiting for payment already. Please finish paying for one of them, or wait until they have run out (about 40 minutes), and then check out again.';
 
     public const TOO_MANY_TRIES = 'Checking out has been started many times from your connection in the last hour, so this time it was not. Nothing was ordered. Please try again later.';
 
@@ -100,7 +100,7 @@ final class CartWords
     {
         $minutes = max(1, (int) config('shop.holds.cooldown_minutes'));
 
-        return 'You started paying for '.self::within($what).' a short while ago and did not finish. So that others have a chance to buy it, please wait about '.$minutes.' minutes before checking out with it again.';
+        return 'Paying for '.self::within($what).' was started from your browser or your connection a short while ago and not finished. So that others have a chance to buy it, please wait about '.$minutes.' minutes before checking out with it again.';
     }
 
     /** More of one made-to-order piece than may be ordered at a time. */

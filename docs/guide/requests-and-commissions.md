@@ -226,6 +226,15 @@ addresses), the studio says so and shows **The buyer’s link to the
 quote**, with **Copy the link**. Send that link to the buyer yourself. Do
 it then: "It is shown only this once."
 
+**If the quote's email did not go.** Now and then an email cannot be sent
+at all. The quote then says so on the request: "The email with this
+quote’s link could not be sent, so the buyer does not have it." Press
+**Send the invitation again**. The buyer gets a new link, and the studio
+answers "The invitation has been sent to" their address, "with a new link
+to pay." If it still cannot be emailed, the studio shows the link for you
+to copy, as above. The site does not send it again by itself once it has
+given up, so do press it.
+
 ## Changing a quote: write a new one
 
 A quote that was sent is never changed. The buyer may already have read

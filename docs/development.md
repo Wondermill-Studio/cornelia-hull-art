@@ -359,6 +359,13 @@ dev stack:
 - **How often checkout may be started** is limited per visitor and per
   network address (`SHOP_STARTS_PER_VISITOR_PER_HOUR`, 12, and
   `SHOP_STARTS_PER_ADDRESS_PER_HOUR`, 40; `config/shop.php`).
+- **Holding without paying** is limited per visitor and per network
+  address (`D-205`): `SHOP_MAX_UNPAID_PER_ADDRESS` (6),
+  `SHOP_HOLD_EXEMPTION_LOOKBACK_MINUTES` (60), and
+  `SHOP_HOLDS_BY_ADDRESS` (`false` turns counting by address off, as the
+  browser-test instance does). Returning to a payment page is limited by
+  `SHOP_ORDER_PAYS_PER_MINUTE` (12). A payment page lasts 35 minutes by
+  default.
 - **Emails about orders** have their own ceiling,
   `SHOP_ORDER_EMAILS_PER_DAY` (40). The studio is told of every paid
   order whatever the count. To run the orders browser tests alone:

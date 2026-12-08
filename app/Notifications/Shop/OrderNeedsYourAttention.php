@@ -19,13 +19,10 @@ use Illuminate\Notifications\Notification;
  * It names the order and, if known, the buyer. No address of the buyer's,
  * and nothing of the payment but what the guide says in words.
  */
-final class OrderNeedsYourAttention extends Notification implements ShouldQueue
+final class OrderNeedsYourAttention extends Notification implements ShouldQueue, TiedToItsRecord
 {
+    use KeepsTrying;
     use Queueable;
-
-    public int $tries = 3;
-
-    public int $timeout = 60;
 
     public function __construct(public readonly Order $order) {}
 

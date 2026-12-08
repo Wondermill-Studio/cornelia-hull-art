@@ -126,6 +126,8 @@ final class SessionFacts
             customer: $withBuyer && $session['status'] === 'complete' ? self::customer($session) : null,
             paymentReference: self::intentId($session),
             disputed: ($charge['disputed'] ?? null) === true,
+            // What the payment itself took, whatever the page says.
+            takenCents: $intentStatus === 'succeeded' ? self::amount($intent['amount_received'] ?? $intent['amount'] ?? null) : null,
         );
     }
 

@@ -31,8 +31,9 @@ enum StartStatus: string
     case SeeOrder = 'see_order';
 
     /**
-     * The visitor this came from already has as many unpaid orders
-     * waiting as one visitor may (`shop.holds.max_unpaid`). Nothing was
+     * The visitor this came from, or the network address, already has as
+     * many unpaid orders waiting as one may (`shop.holds.max_unpaid`,
+     * `shop.holds.max_unpaid_per_address`). Nothing was
      * written. She can pay for one of them or wait for one to run out.
      */
     case TooManyUnpaid = 'too_many_unpaid';

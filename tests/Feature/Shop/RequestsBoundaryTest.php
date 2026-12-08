@@ -192,7 +192,7 @@ class RequestsBoundaryTest extends TestCase
     {
         $pages = [
             '/request/'.$this->openRequest->public_token => ['SERIESMESSAGEMARKER'],
-            '/request/'.$this->paidRequest->public_token => ['COMMISSIONMESSAGEMARKER', 'SUBJECTMARKER', 'OCCASIONMARKER', $this->order->public_token],
+            '/request/'.$this->paidRequest->public_token => ['COMMISSIONMESSAGEMARKER', 'SUBJECTMARKER', 'OCCASIONMARKER'],
             '/quote/'.$this->quoteTokens[$this->openQuote->id] => ['OPENQUOTETITLEMARKER', 'OPENQUOTEDESCRIPTIONMARKER', 'OPENQUOTECONDITIONSMARKER', 'OPENQUOTELEADTIMEMARKER', '4,321'],
             '/quote/'.$this->quoteTokens[$this->paidQuote->id] => ['PAIDQUOTETITLEMARKER', 'PAIDQUOTEDESCRIPTIONMARKER', '5,678', $this->order->public_token],
         ];

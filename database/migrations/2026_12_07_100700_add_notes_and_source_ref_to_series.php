@@ -1,5 +1,6 @@
 <?php
 
+use App\Shop\CommerceRecords;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -31,6 +32,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        CommerceRecords::refuseToLoseThem('2026_12_07_100700_add_notes_and_source_ref_to_series');
+
         Schema::table('series', function (Blueprint $table) {
             $table->dropUnique(['source_ref']);
             $table->dropColumn(['accepts_notes', 'note_prompt', 'source_ref']);

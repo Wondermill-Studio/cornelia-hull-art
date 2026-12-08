@@ -32,6 +32,9 @@ class CheckGateway extends Command
     /** How far the site's clock may differ from the provider's before it is called a fault, in seconds. */
     private const CLOCK_SECONDS = 60;
 
+    /** How far before it is worth saying: a clock that is kept set by itself is within a second or two. */
+    private const CLOCK_WARN_SECONDS = 10;
+
     public function handle(Gateways $gateways, Config $config): int
     {
         $name = $gateways->name();
@@ -127,6 +130,8 @@ class CheckGateway extends Command
             if (abs($skew) > self::CLOCK_SECONDS) {
                 $this->error('The clocks differ by more than '.self::CLOCK_SECONDS.' s. Payment pages are asked to close at a set time and messages are refused when they seem too old: set the server\'s clock.');
                 $faults++;
+            } elseif (abs($skew) > self::CLOCK_WARN_SECONDS) {
+                $this->warn('That is within what the site allows ('.self::CLOCK_SECONDS.' s), but more than a clock that is kept set should be out: check that the server keeps its clock set by itself (time synchronisation).');
             }
         } else {
             $this->warn('Stripe\'s clock could not be read from its answer, so the site\'s clock was not checked.');

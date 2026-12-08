@@ -257,6 +257,13 @@ class StripeSetUpTest extends TestCase
         ]);
         $this->artisan('shop:check-gateway')->expectsOutputToContain('180 s ahead')->expectsOutputToContain('set the server\'s clock')->assertFailed();
 
+        // A smaller difference is not a fault, and is still said (the review of Phase 5, L2).
+        $stripe->instead = fn () => Http::response(['object' => 'list', 'data' => [], 'has_more' => false, 'livemode' => false], 200, [
+            'Date' => now()->subSeconds(30)->utc()->format('D, d M Y H:i:s').' GMT', 'Stripe-Version' => '2026-11-18.endive',
+        ]);
+        $this->artisan('shop:check-gateway')->expectsOutputToContain('30 s ahead')
+            ->expectsOutputToContain('check that the server keeps its clock set by itself')->doesntExpectOutputToContain('set the server\'s clock.');
+
         // Another version answers, and the other mode.
         $stripe->instead = fn () => Http::response(['object' => 'list', 'data' => [], 'has_more' => false, 'livemode' => true], 200, [
             'Date' => now()->utc()->format('D, d M Y H:i:s').' GMT', 'Stripe-Version' => '2020-01-01',

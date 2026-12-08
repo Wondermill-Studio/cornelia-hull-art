@@ -21,6 +21,7 @@ use App\Shop\Requests\Withdrawal;
 use App\Shop\ShopAddresses;
 use App\Support\ActivityRecorder;
 use App\Support\MailNotSent;
+use App\Support\ReadCommittedTransaction;
 use App\Support\SiteSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -203,6 +204,41 @@ class RequestController extends Controller
         };
     }
 
+    /**
+     * "Send the invitation again": for a quote that can be paid and whose
+     * invitation never went or could not be sent. A new link is made (the
+     * old one reached nobody) and emailed. A quote whose invitation did
+     * go is left alone, so the link in the buyer's inbox stays good.
+     */
+    public function invite(Request $http, PieceRequest $request, Quotes $quotes): RedirectResponse
+    {
+        self::person($http);
+        $request->load('quotes');
+        $quote = $request->liveQuote();
+        $invited = $quote !== null && $quote->isOpen() && $quotes->canBePaid() ? $quotes->invite($quote) : null;
+        $email = (string) $request->email;
+
+        if ($invited === null) {
+            return self::answer($request, 'Nothing was sent: there is no open quote here whose invitation is still to be sent. Look below to see where the request stands.', 'warning');
+        }
+
+        return match ($invited['email']) {
+            OrderEmails::SENT => self::answer($request, 'The invitation has been sent to '.$email.', with a new link to pay.'),
+            OrderEmails::WITHHELD => self::answer(
+                $request,
+                'The invitation was not emailed. '.MailNotSent::words($email).' Copy the link below and send it to the buyer yourself. It is shown only this once.',
+                'warning',
+                ShopAddresses::quote($invited['token']),
+            ),
+            default => self::answer(
+                $request,
+                'Nobody was emailed: this request has no email address any more. Copy the link below and send it to the buyer yourself. It is shown only this once.',
+                'warning',
+                ShopAddresses::quote($invited['token']),
+            ),
+        };
+    }
+
     /** "Withdraw this quote", and "Try again" while it is being withdrawn. */
     public function withdraw(Request $http, PieceRequest $request, Quotes $quotes): RedirectResponse
     {
@@ -248,15 +284,16 @@ class RequestController extends Controller
 
         $note = RequestText::tidy($data['message'] ?? null);
 
-        // One conditional update: only a request that is still open and
-        // has no quote that can be paid, is being withdrawn or was paid.
-        $declined = self::stillOpen($request)->toBase()->update([
+        // Under the request's lock, which sending a quote takes too
+        // (underLock()): only a request that is still open and has no
+        // quote that can be paid, is being withdrawn or was paid.
+        $declined = self::underLock($request, fn (): bool => self::stillOpen($request)->toBase()->update([
             'state' => RequestState::Declined->value,
             'declined_at' => now(),
             'decline_note' => $note,
             'draft' => null,
             'updated_at' => now(),
-        ]) === 1;
+        ]) === 1);
 
         if (! $declined) {
             return self::answer($request, 'The request was not declined. Withdraw its quote first if one is open; look below to see where it stands.', 'warning');
@@ -279,12 +316,12 @@ class RequestController extends Controller
         self::letRunOut($request, $quotes);
 
         $by = self::person($http);
-        $closed = self::stillOpen($request)->toBase()->update([
+        $closed = self::underLock($request, fn (): bool => self::stillOpen($request)->toBase()->update([
             'state' => RequestState::Closed->value,
             'closed_at' => now(),
             'closed_by' => $by->id,
             'updated_at' => now(),
-        ]) === 1;
+        ]) === 1);
 
         if (! $closed) {
             return self::answer($request, 'The request was not closed. Withdraw its quote first if one is open; look below to see where it stands.', 'warning');
@@ -297,12 +334,12 @@ class RequestController extends Controller
 
     public function reopen(Request $http, PieceRequest $request): RedirectResponse
     {
-        $reopened = PieceRequest::query()->whereKey($request->id)->where('state', RequestState::Closed)->toBase()->update([
+        $reopened = self::underLock($request, fn (): bool => PieceRequest::query()->whereKey($request->id)->where('state', RequestState::Closed)->toBase()->update([
             'state' => $request->quotes()->exists() ? RequestState::Quoted->value : RequestState::Waiting->value,
             'closed_at' => null,
             'closed_by' => null,
             'updated_at' => now(),
-        ]) === 1;
+        ]) === 1);
 
         if ($reopened) {
             ActivityRecorder::record(ActivityAction::RequestReopened, $request, $request->inWords(), self::person($http));
@@ -395,6 +432,30 @@ class RequestController extends Controller
         return PieceRequest::query()->whereKey($request->id)
             ->whereIn('state', [RequestState::Waiting, RequestState::Quoted])
             ->whereDoesntHave('quotes', fn (Builder $quotes) => $quotes->whereIn('state', [QuoteState::Sent, QuoteState::BeingWithdrawn, QuoteState::Paid]));
+    }
+
+    /**
+     * A change to whether the request is open, made holding the request's
+     * row lock: the lock Quotes::send() and Quotes::invite() hold while
+     * they write a quote or its invitation. So a decline and a "Send to
+     * the buyer" pressed at the same instant go one after the other, and
+     * whichever is second sees what the first did: a declined request
+     * gets no quote, and a request with a quote is not declined. Without
+     * the lock the UPDATE's own check for a live quote could be made
+     * against a moment before the other's commit.
+     *
+     * At READ COMMITTED, so the check made after the lock is given reads
+     * what is committed then, not a snapshot from before the wait.
+     *
+     * @param  callable(): bool  $change
+     */
+    private static function underLock(PieceRequest $request, callable $change): bool
+    {
+        return ReadCommittedTransaction::run(function () use ($request, $change): bool {
+            PieceRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+
+            return $change();
+        });
     }
 
     private static function person(Request $http): User

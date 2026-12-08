@@ -44,6 +44,18 @@ interface PaymentGateway
     public function name(): string;
 
     /**
+     * What of its own settings this gateway puts into a request for a
+     * payment page (which ways of paying, a tax code…), as they are now.
+     * The shop keeps them with the request when it is first made
+     * (CheckoutRequest::$options) and an implementation builds the
+     * request from those, never from its settings of the moment: a
+     * repeat under the same idempotency key must be the same request.
+     *
+     * @return array<string, mixed> Plain values that survive being stored as JSON. No secret.
+     */
+    public function requestOptions(): array;
+
+    /**
      * Make a payment page for one checkout.
      *
      * Safe to ask again: the same idempotency key with the same request

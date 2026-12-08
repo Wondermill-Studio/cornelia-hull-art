@@ -18,13 +18,10 @@ use Illuminate\Notifications\Notification;
  * order sent in two parcels gets two emails, each worded for what it is:
  * the whole order, part of it, or the rest.
  */
-final class OrderSent extends Notification implements ShouldQueue
+final class OrderSent extends Notification implements ShouldQueue, TiedToItsRecord
 {
+    use KeepsTrying;
     use Queueable;
-
-    public int $tries = 3;
-
-    public int $timeout = 60;
 
     /** A parcel that was marked sent by mistake and taken back before this ran: nothing to say. */
     public bool $deleteWhenMissingModels = true;

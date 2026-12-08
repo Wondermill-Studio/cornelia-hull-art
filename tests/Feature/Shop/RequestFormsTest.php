@@ -444,7 +444,7 @@ class RequestFormsTest extends TestCase
                 ['label' => 'How many', 'value' => '2'],
             ])
             ->where('request.message', 'With black faces, please.')
-            ->where('orderHref', null)
+            ->missing('orderHref')
         );
 
         foreach (OrderController::HEADERS as $name => $value) {
@@ -462,12 +462,14 @@ class RequestFormsTest extends TestCase
             $this->assertStringNotContainsString($never, $body);
         }
 
-        // Paid: the way to her order.
+        // Paid: it says so, and does not lead to the order's page, which
+        // shows a name and a postal address (the review of Phase 5, L8).
         $order = $this->payQuote($quote);
-        $this->get($address)->assertInertia(fn (Assert $page) => $page
+        $paid = $this->get($address)->assertInertia(fn (Assert $page) => $page
             ->where('request.state', 'paid')
-            ->where('orderHref', '/order/'.$order->public_token)
+            ->missing('orderHref')
         );
+        $this->assertStringNotContainsString($order->public_token, (string) $paid->getContent());
     }
 
     public function test_a_wrong_address_for_a_request_is_not_found_whatever_it_looks_like(): void

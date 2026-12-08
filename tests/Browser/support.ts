@@ -170,21 +170,51 @@ export async function settle(page: Page): Promise<void> {
     });
 }
 
-/** Scrolls through the page so lazy images load, then waits for them. */
+/**
+ * Scrolls through the page so lazy images load, waits for them, and ends at
+ * the top.
+ *
+ * A page that fetches more as its end comes near (the gallery) may get a
+ * batch after the scrolling is over. Seen on 8 December 2026: the third
+ * batch landed 135 ms after the scroll back to the top, while a picture of
+ * the second was still on its way; its pictures were lazy and far below, so
+ * they never loaded and the wait ran out the test's time. So the wait goes
+ * to whatever is still missing, and is over only when nothing is being
+ * fetched (`aria-busy`), every picture is in and the page has kept its
+ * height for a few frames: the time a batch asked for at the very end
+ * takes to show that it is on its way.
+ */
 export async function loadEverything(page: Page): Promise<void> {
     await page.evaluate(async () => {
         for (let y = 0; y < document.body.scrollHeight; y += 400) {
             window.scrollTo(0, y);
             await new Promise((resolve) => requestAnimationFrame(resolve));
         }
-        window.scrollTo(0, 0);
     });
-    // Images that are not rendered (a hidden face) are never fetched.
-    await page.waitForFunction(() =>
-        Array.from(document.images)
-            .filter((image) => image.getClientRects().length > 0)
-            .every((image) => image.complete),
-    );
+    // Asked again at every frame. Images that are not rendered (a hidden
+    // face) are never fetched.
+    await page.waitForFunction(() => {
+        const seen = window as unknown as {
+            loadEverything?: { height: number; frames: number };
+        };
+        const height = document.body.scrollHeight;
+        const missing = Array.from(document.images).find(
+            (image) => image.getClientRects().length > 0 && !image.complete,
+        );
+        const fetching = document.querySelector('[aria-busy="true"]') !== null;
+
+        if (missing || fetching || seen.loadEverything?.height !== height) {
+            seen.loadEverything = { height, frames: 0 };
+            missing?.scrollIntoView({ behavior: 'instant', block: 'center' });
+
+            return false;
+        }
+
+        seen.loadEverything.frames += 1;
+
+        return seen.loadEverything.frames >= 5;
+    });
+    await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 /**

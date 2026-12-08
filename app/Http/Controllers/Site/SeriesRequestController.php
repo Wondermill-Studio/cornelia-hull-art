@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Shop\OrderController;
 use App\Http\Requests\Site\SendSeriesRequest;
 use App\Inquiries\InquiryStamp;
 use App\Inquiries\InquiryText;
@@ -20,6 +21,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -48,9 +50,10 @@ final class SeriesRequestController extends Controller
     /** Flashed for the page after a request was sent: the way to its own page, or true for none. */
     public const SENT = 'request.sent';
 
-    public function show(Request $request, string $slug, PublicCatalog $catalog, PublicPresenter $presenter, PublicPage $page): Response
+    public function show(Request $request, string $slug, PublicCatalog $catalog, PublicPresenter $presenter, PublicPage $page): Response|HttpResponse
     {
         $series = self::seriesFor($slug, $catalog) ?? throw new NotFoundHttpException;
+        $sent = self::sent($request);
         $chosen = $presenter->styleByKey($series, $request->query('style'));
         $detail = $presenter->seriesDetail($series, $chosen);
         $keys = $presenter->styleKeys($series);
@@ -60,7 +63,7 @@ final class SeriesRequestController extends Controller
             $styles[] = ['value' => $keys[$style->id], 'label' => $style->label];
         }
 
-        return $page->render('site/series-request', 'Ask for a piece from '.$series->title, null, [
+        return self::notStoredOnceSent($request, $sent, $page->render('site/series-request', 'Ask for a piece from '.$series->title, null, [
             'series' => array_filter([
                 'title' => $series->title,
                 'href' => PublicPresenter::seriesHref($detail->slug, $detail->style),
@@ -84,9 +87,9 @@ final class SeriesRequestController extends Controller
                     'email' => InquiryText::EMAIL_MAX,
                     'message' => RequestText::SERIES_MESSAGE_MAX,
                 ],
-                ...self::sent($request),
+                ...$sent,
             ],
-        ]);
+        ]));
     }
 
     public function send(SendSeriesRequest $request, ReceiveRequest $receive): RedirectResponse
@@ -139,13 +142,38 @@ final class SeriesRequestController extends Controller
     }
 
     /**
+     * The page that says "sent" carries the way to her request's own
+     * page: like that page, it is not to be stored by the browser or
+     * anything between, and its address is not passed on. Any other view
+     * of the form is an ordinary public page.
+     *
+     * @param  array{sent: bool, requestHref: string|null}  $sent
+     */
+    public static function notStoredOnceSent(Request $request, array $sent, Response $page): Response|HttpResponse
+    {
+        if ($sent['requestHref'] === null) {
+            return $page;
+        }
+
+        $response = $page->toResponse($request);
+
+        foreach (OrderController::HEADERS as $name => $value) {
+            $response->headers->set($name, $value);
+        }
+
+        return $response;
+    }
+
+    /**
      * What the page is told after a request was sent from it.
      *
      * @return array{sent: bool, requestHref: string|null}
      */
     public static function sent(Request $request): array
     {
-        $sent = $request->session()->get(self::SENT);
+        // Taken out as it is read: it holds the way to her request's own
+        // page, and is said once, whatever kept it in the session.
+        $sent = $request->session()->pull(self::SENT);
 
         return [
             'sent' => $sent === true || is_string($sent),

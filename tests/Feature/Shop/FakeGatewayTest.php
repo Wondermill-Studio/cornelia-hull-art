@@ -210,7 +210,7 @@ class FakeGatewayTest extends TestCase
 
         // Exactly the minimum is enough.
         $this->gateway->openCheckout($this->request(closesAt: now()->toImmutable()->addMinutes(FakeGateway::MINIMUM_MINUTES)));
-        $this->assertSame(31, config('shop.checkout.page_minutes'), 'the site asks for a minute more than the minimum');
+        $this->assertSame(35, config('shop.checkout.page_minutes'), 'the site asks for five minutes more than the minimum, for a clock that is slow and a request that takes a moment');
     }
 
     // Told to misbehave ------------------------------------------------------
@@ -785,6 +785,27 @@ class FakeGatewayTest extends TestCase
 
         $this->assertSame(1, DB::table('fake_gateway_checkouts')->count());
         $this->assertSame(CheckoutStatus::Open, $this->gateway->facts($opened->reference)->status);
+    }
+
+    /** L12: most of the shop catches whatever a gateway call throws, so the refusal alone could pass unseen. */
+    public function test_a_call_inside_a_transaction_is_remembered_even_when_its_caller_swallowed_the_refusal(): void
+    {
+        config(['shop.fake.max_transaction_level' => DB::transactionLevel()]);
+        $opened = $this->gateway->openCheckout($this->request());
+        FakeGateway::forgetTransactionViolations();
+
+        DB::transaction(function () use ($opened): void {
+            try {
+                $this->gateway->facts($opened->reference);
+            } catch (\Throwable) {
+                // As ReceiveMessage, Reconcile and Quotes::sweep() do.
+            }
+        });
+
+        $violations = FakeGateway::transactionViolations();
+        FakeGateway::forgetTransactionViolations();
+        $this->assertCount(1, $violations);
+        $this->assertStringStartsWith('facts at transaction level ', $violations[0]);
     }
 
     public function test_everything_it_remembers_can_be_forgotten(): void

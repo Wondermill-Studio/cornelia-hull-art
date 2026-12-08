@@ -9,6 +9,8 @@ use App\Models\ActivityLogEntry;
 use App\Models\Checkout;
 use App\Models\Order;
 use App\Models\OrderEmail;
+use App\Models\OrderItem;
+use App\Models\Shipment;
 use App\Models\User;
 use App\Shop\Money;
 use Carbon\CarbonInterface;
@@ -113,7 +115,7 @@ final class OrderHistory
         }
 
         foreach ($order->emails()->get() as $email) {
-            $add($email->created_at, self::email($email));
+            $add($email->created_at, self::email($email, self::howMuchWasSent($order, $email)));
         }
 
         $log = ActivityLogEntry::query()->with('user')
@@ -136,16 +138,58 @@ final class OrderHistory
         return array_map(fn (array $line): array => ['at' => $line[0]->toIso8601String(), 'text' => $line[2]], $lines);
     }
 
-    /** What became of one email, in a sentence. */
-    public static function email(OrderEmail $email): string
+    /**
+     * For the email about one parcel: whether it told the buyer that the
+     * whole order was sent, part of it, or the rest, as
+     * App\Notifications\Shop\OrderSent words it. Worked out from the
+     * parcels up to and including this one, so what is said of an
+     * earlier parcel does not change when a later one goes.
+     *
+     * @return 'all'|'part'|'rest'|null Null for any other email, or a parcel that is no longer there.
+     */
+    private static function howMuchWasSent(Order $order, OrderEmail $email): ?string
     {
-        $what = self::EMAILS[$email->kind] ?? 'an email about the order';
+        if ($email->kind !== 'sent' || preg_match('/\Ashipment:(\d+)\z/', (string) $email->marker, $found) !== 1) {
+            return null;
+        }
+
+        $parcels = $order->shipments()->with('items')->orderBy('id')->get();
+        $parcel = $parcels->firstWhere('id', (int) $found[1]);
+
+        if ($parcel === null) {
+            return null;
+        }
+
+        $toSend = $order->items()->get()->reject(fn (OrderItem $item): bool => $item->isDeclined())->modelKeys();
+        $inThis = $parcel->items->modelKeys();
+        $upToThis = $parcels->where('id', '<=', $parcel->id)->flatMap(fn (Shipment $one): array => $one->items->modelKeys())->unique()->all();
+
+        return match (true) {
+            array_diff($toSend, $inThis) === [] => 'all',
+            array_diff($toSend, $upToThis) === [] => 'rest',
+            default => 'part',
+        };
+    }
+
+    /**
+     * What became of one email, in a sentence.
+     *
+     * @param  'all'|'part'|'rest'|null  $howMuch  For the news of a parcel: how much of the order it said was sent.
+     */
+    public static function email(OrderEmail $email, ?string $howMuch = null): string
+    {
+        $what = match ($email->kind === 'sent' ? $howMuch : null) {
+            'part' => 'the news that part of the order was sent',
+            'rest' => 'the news that the rest of the order was sent',
+            default => self::EMAILS[$email->kind] ?? 'an email about the order',
+        };
         $to = $email->recipient === OrderEmails::STUDIO ? 'studio' : 'buyer';
 
         return match ($email->outcome) {
             OrderEmails::SENT => 'The '.$to.' was emailed '.$what.'.',
             OrderEmails::WITHHELD => 'An email to the '.$to.' was withheld: this test site only writes to listed addresses. It was '.$what.'.',
             OrderEmails::HELD_BACK => 'The '.$to.' was not emailed '.$what.': the day’s limit for emails about orders had been reached.',
+            OrderEmails::FAILED => 'The site tried to email the '.$to.' '.$what.', but the email could not be sent.'.($to === 'buyer' ? ' You can write to them yourself.' : ''),
             default => $to === 'studio'
                 ? 'The studio was not emailed '.$what.': the site has no contact email address. You can set one in Site settings.'
                 : 'The buyer was not emailed '.$what.': the order has no email address for them.',

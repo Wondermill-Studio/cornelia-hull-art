@@ -5,6 +5,7 @@ namespace Tests\Feature\Shop;
 use App\Enums\AttentionReason;
 use App\Enums\PaymentState;
 use App\Enums\QuoteState;
+use App\Enums\RequestState;
 use App\Models\ActivityLogEntry;
 use App\Models\Order;
 use App\Models\PieceRequest;
@@ -214,5 +215,37 @@ class QuotesAtOnceTest extends TestCase
             $this->assertNull($quote->being_withdrawn_at);
         }
 
+    }
+
+    /**
+     * The review of Phase 5, L11: declining took no lock, while sending a
+     * quote holds the request's row. Both pressed at the same instant, by
+     * two people in the studio, through the routes: whichever is second
+     * must see what the first did. Never a declined request with a quote
+     * that can be paid.
+     */
+    public function test_a_decline_and_a_send_at_the_same_instant_never_leave_a_declined_request_with_a_live_quote(): void
+    {
+        $other = User::factory()->owner()->create();
+
+        foreach (range(1, 8) as $round) {
+            $request = $this->commissionRequest(['email' => "decline-or-send-{$round}@example.test"]);
+            $this->draftFor($request);
+
+            $results = $this->atOnce([
+                ['http', ['path' => '/studio/requests/'.$request->id.'/decline', 'as' => $other->id, 'data' => ['message' => 'Not this time.']]],
+                ['quote-send', ['request' => $request->id, 'by' => $this->owner->id]],
+            ]);
+
+            $this->assertNoErrors($results);
+            $this->assertSame(302, $results[0]['http'], json_encode($results) ?: '');
+
+            $request->refresh();
+            $live = Quote::query()->where('request_id', $request->id)->whereIn('state', [QuoteState::Sent, QuoteState::BeingWithdrawn, QuoteState::Paid])->count();
+            $declined = $request->state === RequestState::Declined;
+
+            $this->assertFalse($declined && $live > 0, 'declined, and yet a quote that can be paid: '.json_encode($results));
+            $this->assertSame($declined ? 0 : 1, $live, 'one of the two happened: '.json_encode($results));
+        }
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Shop\CommerceRecords;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -41,6 +42,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        CommerceRecords::refuseToLoseThem('2026_12_07_100600_add_order_emails_and_telling_the_buyer');
+
         Schema::table('shipments', function (Blueprint $table) {
             $table->dropColumn('buyer_told_at');
         });

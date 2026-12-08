@@ -178,6 +178,16 @@ for example "The buyer was emailed the order confirmation." On a practice
 site, set up for trying things out, emails go only to a few listed
 addresses, and the line then says that the email "was withheld".
 
+After a parcel, the line says how much of the order the email was about:
+"the news that the order was sent", "the news that part of the order was
+sent" or "the news that the rest of the order was sent".
+
+If an email cannot be sent, the site keeps trying for about a day. If it
+still cannot, the line says "The site tried to email the buyer the order
+confirmation, but the email could not be sent. You can write to them
+yourself." The site does not send it again later, so write to the buyer
+yourself.
+
 ## Your own note
 
 **Your own note**, near the bottom of the order, is for you: "Frame
@@ -438,6 +448,19 @@ another currency**, **The payment names another order**
 - What to do: "This cannot be put right from the studio." Tell the person
   who looks after the site. When they say it is put right, press **Check
   this payment again**.
+
+**A refund did not go through after the order was closed**
+
+- What happened: an order was paid an amount that did not match it, you
+  refunded the payment at the provider, and the provider now says that
+  refund did not go through after all.
+- What the site did: it had closed the order when the provider said
+  everything was returned, and what the order held can be bought again.
+  "That stays as it is. The order was never marked as paid."
+- What to do: look at the payment at the provider. If the buyer's money
+  has not been returned, refund all of it there again, and write to the
+  buyer if they are waiting for it. The provider shows their email
+  address; the site does not have it.
 
 **The buyer's bank disputes the payment**
 

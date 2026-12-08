@@ -30,11 +30,34 @@ use Symfony\Component\HttpFoundation\Response;
  * openTheShop() also holds the shop to its rule that the gateway is never
  * called with a database transaction open (D-165): the fake gateway
  * refuses any call made deeper inside transactions than the test itself
- * runs at, so every test that uses this trait checks the rule on every
- * gateway call it causes.
+ * runs at, and remembers each such call, and every test that uses this
+ * trait fails at its end if there was one: so the rule is checked on
+ * every gateway call a test causes, also where the shop caught the
+ * refusal and went on.
  */
 trait RunsTheShop
 {
+    /** Called by Laravel's TestCase for every test that uses this trait. */
+    protected function setUpRunsTheShop(): void
+    {
+        FakeGateway::forgetTransactionViolations();
+    }
+
+    /**
+     * The rule holds even where the shop swallowed the fake gateway's
+     * refusal: most callers catch whatever a gateway call throws and
+     * carry on (ReceiveMessage, Reconcile, Quotes::sweep()), so the
+     * exception alone proves nothing. A test that breaks the rule on
+     * purpose empties the list itself.
+     */
+    protected function tearDownRunsTheShop(): void
+    {
+        $violations = FakeGateway::transactionViolations();
+        FakeGateway::forgetTransactionViolations();
+
+        $this->assertSame([], $violations, 'The payment gateway was called with a database transaction open (D-165).');
+    }
+
     protected function openTheShop(int $shippingCents = 1500): void
     {
         app(SiteSettings::class)->setMany([

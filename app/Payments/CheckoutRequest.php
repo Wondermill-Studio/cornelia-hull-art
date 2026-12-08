@@ -30,6 +30,8 @@ final readonly class CheckoutRequest
      * @param  string  $successUrl  Where the buyer returns after paying: her order's page.
      * @param  string  $cancelUrl  Where she returns if she leaves without paying.
      * @param  string|null  $customerEmail  Known beforehand only for a quote.
+     * @param  CarbonImmutable|null  $madeAt  When the checkout was first written: no page was made for it before then. Not part of what the provider is sent.
+     * @param  array<string, mixed>  $options  What the gateway's own settings add to the request (PaymentGateway::requestOptions()), as they were when it was first made.
      */
     public function __construct(
         public string $idempotencyKey,
@@ -43,6 +45,8 @@ final readonly class CheckoutRequest
         public string $cancelUrl,
         public TaxStrategy $tax = TaxStrategy::None,
         public ?string $customerEmail = null,
+        public array $options = [],
+        public ?CarbonImmutable $madeAt = null,
     ) {
         if ($idempotencyKey === '' || $orderReference === '') {
             throw new InvalidArgumentException('A payment page is asked for with an idempotency key and the order it is for.');
@@ -77,11 +81,16 @@ final readonly class CheckoutRequest
             $this->cancelUrl,
             $this->tax->value,
             $this->customerEmail,
+            ...($this->options === [] ? [] : [$this->options]),
         ], JSON_THROW_ON_ERROR));
     }
 
     /**
-     * Everything but the buyer's email, to be stored with the checkout.
+     * Everything the request is made from, to be stored with the checkout:
+     * the email and the gateway's own options too, so that a repeat is
+     * the same request whatever the order or the settings have become
+     * (the review of Phase 5, L1). The email is taken out again when the
+     * buyer's details are removed (App\Shop\Orders\RemoveBuyerDetails).
      *
      * @return array<string, mixed>
      */
@@ -98,15 +107,19 @@ final readonly class CheckoutRequest
             'success_url' => $this->successUrl,
             'cancel_url' => $this->cancelUrl,
             'tax' => $this->tax->value,
+            'customer_email' => $this->customerEmail,
+            'options' => $this->options,
+            'made_at' => $this->madeAt?->getTimestamp(),
         ];
     }
 
     /**
-     * The request toStoredArray() kept, with the order's email put back.
+     * The request toStoredArray() kept.
      * Null if what was stored is not whole: the caller then has no
      * request to repeat, and must not make up another.
      *
      * @param  array<array-key, mixed>  $stored
+     * @param  string|null  $customerEmail  The order's email, used only for a request stored without one.
      */
     public static function fromStoredArray(array $stored, ?string $customerEmail): ?self
     {
@@ -143,7 +156,13 @@ final readonly class CheckoutRequest
             successUrl: $stored['success_url'],
             cancelUrl: $stored['cancel_url'],
             tax: $tax,
-            customerEmail: $customerEmail,
+            // As first made. A request stored before the email was kept
+            // with it has no such entry, and the order's is used.
+            customerEmail: array_key_exists('customer_email', $stored)
+                ? (is_string($stored['customer_email']) && $stored['customer_email'] !== '' ? $stored['customer_email'] : null)
+                : $customerEmail,
+            options: is_array($stored['options'] ?? null) ? $stored['options'] : [],
+            madeAt: is_int($stored['made_at'] ?? null) ? CarbonImmutable::createFromTimestamp($stored['made_at']) : null,
         );
     }
 }

@@ -35,7 +35,8 @@ final readonly class CheckoutSubmission
      * @param  int|null  $shownShippingCents  The shipping the visitor was shown; compared like a price. Left out, it is not.
      * @param  string|null  $customerEmail  Known beforehand only for a quote; a cart's buyer gives hers on the gateway's page.
      * @param  int|null  $shippingCents  The shipping, when it was settled beforehand: a quote's own, which is part of what was agreed. Null: the site's flat rate as it stands when the order is written.
-     * @param  string|null  $source  Which visitor this comes from, for the limits on holding without paying (`shop.holds`): any text that is the same for the same visitor and different for another, such as a session's identifier or a network address. Only an HMAC of it is stored. Null: no limit applies (a quote).
+     * @param  string|null  $source  Which visitor this comes from, for the limits on holding without paying (`shop.holds`): any text that is the same for the same visitor and different for another, such as a name kept in her session. Only an HMAC of it is stored. Null: no limit by visitor applies (a quote).
+     * @param  string|null  $address  The network address it comes from, for the same limits: a visitor's name lives in a cookie she can throw away, her address she cannot change so cheaply. Only a keyed HMAC of it is stored. Null: no limit by address applies (a quote).
      */
     public function __construct(
         string $key,
@@ -46,6 +47,7 @@ final readonly class CheckoutSubmission
         public ?string $customerEmail = null,
         public ?string $source = null,
         public ?int $shippingCents = null,
+        public ?string $address = null,
     ) {
         if (! Str::isUuid($key)) {
             throw new InvalidArgumentException('A checkout is started with the submission key of its form.');

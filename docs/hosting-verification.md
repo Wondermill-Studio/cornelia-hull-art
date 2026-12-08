@@ -141,14 +141,178 @@ To be run when the account can be reached; each has an acceptable answer.
    wait and then be refused. The queries of
    `tests/Feature/Shop/OneBuyerAtATimeTest.php` are the ones to run
    there. Verified only on MariaDB 11.8 in development.
+
+    _How to run it on the host_, without touching the shop's own tables.
+    Over SSH, with the database's own user (`mysql -u … -p <database>`,
+    the details from hPanel; never typed into a file that is kept). Four
+    rules, each a stored generated column under a unique index, are what
+    stops two buyers of one original, two live checkouts of one order, two
+    orders of one quote, and two live quotes of one request. The check
+    makes four small tables of its own with the same expressions as
+    `database/migrations/2026_12_07_100300_create_order_tables.php` and
+    `…100800_add_request_pages_quote_drafts_and_request_emails.php`, tries
+    each rule, and drops them:
+
+    ```sql
+    CREATE TABLE hv_reservations (id INT PRIMARY KEY, artwork_id INT NULL, print_option_id INT NULL,
+      quantity INT NOT NULL, state VARCHAR(20) NOT NULL,
+      live_artwork_id INT AS (if(state in ('held', 'taken'), artwork_id, null)) STORED, UNIQUE (live_artwork_id),
+      CONSTRAINT hv_one_thing CHECK ((artwork_id IS NULL) <> (print_option_id IS NULL)),
+      CONSTRAINT hv_quantity CHECK (quantity >= 1 AND (artwork_id IS NULL OR quantity = 1))) ENGINE=InnoDB;
+    CREATE TABLE hv_checkouts (id INT PRIMARY KEY, order_id INT NOT NULL, state VARCHAR(20) NOT NULL,
+      live_order_id INT AS (if(state in ('starting', 'open', 'paid'), order_id, null)) STORED, UNIQUE (live_order_id)) ENGINE=InnoDB;
+    CREATE TABLE hv_orders (id INT PRIMARY KEY, quote_id INT NULL, payment_state VARCHAR(20) NOT NULL,
+      token VARCHAR(64) COLLATE utf8mb4_bin NOT NULL UNIQUE,
+      live_quote_id INT AS (if(payment_state = 'not_completed', null, quote_id)) STORED, UNIQUE (live_quote_id)) ENGINE=InnoDB;
+    CREATE TABLE hv_quotes (id INT PRIMARY KEY, request_id INT NOT NULL, state VARCHAR(20) NOT NULL,
+      live_request_id INT AS (if(state in ('sent', 'being_withdrawn', 'paid'), request_id, null)) STORED, UNIQUE (live_request_id)) ENGINE=InnoDB;
+
+    -- 1. One original, one live hold. The second line must fail: "Duplicate entry".
+    INSERT INTO hv_reservations (id, artwork_id, quantity, state) VALUES (1, 7, 1, 'held');
+    INSERT INTO hv_reservations (id, artwork_id, quantity, state) VALUES (2, 7, 1, 'held');
+    -- Released, the piece can be held again: both lines must succeed.
+    UPDATE hv_reservations SET state = 'released' WHERE id = 1;
+    INSERT INTO hv_reservations (id, artwork_id, quantity, state) VALUES (2, 7, 1, 'taken');
+    -- The CHECK rules are enforced: each of these three must fail.
+    INSERT INTO hv_reservations (id, artwork_id, print_option_id, quantity, state) VALUES (3, 8, 9, 1, 'held');
+    INSERT INTO hv_reservations (id, quantity, state) VALUES (4, 1, 'held');
+    INSERT INTO hv_reservations (id, artwork_id, quantity, state) VALUES (5, 8, 2, 'held');
+
+    -- 2. One order, one live checkout. The second must fail; after "closed" a new one must succeed.
+    INSERT INTO hv_checkouts VALUES (1, 5, 'open', DEFAULT);
+    INSERT INTO hv_checkouts VALUES (2, 5, 'starting', DEFAULT);
+    UPDATE hv_checkouts SET state = 'closed' WHERE id = 1;
+    INSERT INTO hv_checkouts VALUES (2, 5, 'starting', DEFAULT);
+
+    -- 3. One quote, one order that is not "not completed". The second must fail; the third must succeed.
+    INSERT INTO hv_orders VALUES (1, 3, 'waiting', 'Abc', DEFAULT);
+    INSERT INTO hv_orders VALUES (2, 3, 'paid', 'abc', DEFAULT);
+    INSERT INTO hv_orders VALUES (3, 3, 'not_completed', 'abC', DEFAULT);
+    -- The collation tells "Abc" from "abc": this must return exactly one row (id 1).
+    SELECT id FROM hv_orders WHERE token = 'Abc';
+
+    -- 4. One request, one live quote. The second must fail; after "replaced" a new one must succeed.
+    INSERT INTO hv_quotes VALUES (1, 4, 'sent', DEFAULT);
+    INSERT INTO hv_quotes VALUES (2, 4, 'being_withdrawn', DEFAULT);
+    UPDATE hv_quotes SET state = 'replaced' WHERE id = 1;
+    INSERT INTO hv_quotes VALUES (2, 4, 'sent', DEFAULT);
+    ```
+
+    Then the waiting. In a second `mysql` session, while the first holds
+    its transaction open:
+
+    ```sql
+    -- First session:
+    DELETE FROM hv_reservations; START TRANSACTION;
+    INSERT INTO hv_reservations (id, artwork_id, quantity, state) VALUES (10, 20, 1, 'held');
+    -- Second session: this must WAIT, not answer at once.
+    INSERT INTO hv_reservations (id, artwork_id, quantity, state) VALUES (11, 20, 1, 'held');
+    -- First session:
+    COMMIT;
+    -- The second session now answers "Duplicate entry". (Had the first
+    -- said ROLLBACK instead, the second would have succeeded.)
+
+    -- Both sessions, at the end:
+    DROP TABLE hv_reservations, hv_checkouts, hv_orders, hv_quotes;
+    ```
+
+    Acceptable: every line marked "must fail" fails, every other succeeds,
+    the second session waits and is then refused, and the collation query
+    returns one row. Anything else: the shop must not be turned on there,
+    and the result goes to the person who looks after the site. If the
+    second session gives up waiting by itself ("Lock wait timeout
+    exceeded"), note `SELECT @@innodb_lock_wait_timeout;`: the site
+    expects to be allowed to wait a few seconds.
+
+    1b. **The level emails are counted at.** The site sends each email
+    about an order or a request at most once, and counts the day's emails,
+    inside a transaction at READ COMMITTED
+    (`App\Support\ReadCommittedTransaction`). At the server's default
+    level MariaDB 11.6 and later refuse to lock a row that changed after
+    the transaction's first read (error 1020, "Record has changed since
+    last read"), which showed as an email not sent while two were being
+    sent at once. Check that the level can be set and holds:
+    `SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED; SELECT
+   @@transaction_isolation;` must answer `READ-COMMITTED`, and item 1's
+    query must not show `@@binlog_format` as `STATEMENT` with `@@log_bin`
+    on (then the level is not set at all, the application logs a warning
+    once per process, and the 1020 failure can return).
+
+    1c. **If the server is MySQL and not MariaDB.** Development and the
+    tests run on MariaDB 11.8 only. Known differences that matter here:
+    - CHECK constraints are enforced only from MySQL 8.0.16; before that
+      they are read and ignored, and the three "must fail" lines of rule 1
+      above would succeed. Not acceptable.
+    - The level is named by `@@transaction_isolation` from MySQL 8.0 (5.7
+      has `@@tx_isolation`); `@@innodb_snapshot_isolation` does not exist
+      and item 1's query fails on that name: leave it out. Error 1020 does
+      not arise in MySQL in this way; a conflict shows as a deadlock
+      (1213) or a lock wait timeout (1205) instead, both of which the shop
+      runs again (`App\Shop\ShopTransaction`).
+    - The generated-column expressions use `if(…)`, which both have. Run
+      the procedure of 1a whatever the engine: it is the proof, not this
+      list.
+      Nothing has been run on MySQL. If the host offers only MySQL, the PHP
+      test suite must be run against that version before the shop is used.
+
 2. **Lock store.** The cache store must be the database (or Redis or
    Memcached) and the `cache_locks` table must exist. Take a lock in one
    process and try it in a second: the second must be refused.
+   2a. **The queue, the cache and the application on one database
+   connection.** On this host all three are the database
+   (`QUEUE_CONNECTION=database`, `CACHE_STORE=database`), and unless
+   `DB_QUEUE_CONNECTION`, `DB_CACHE_CONNECTION` and
+   `DB_CACHE_LOCK_CONNECTION` name another, they use the application's
+   own connection. So a job queued, a limit counted or a lock taken
+   inside an open transaction is part of that transaction: undone if it
+   rolls back, and not seen by any other process until it commits. The
+   shop is written with that in mind (an order's announcement is a row
+   written with the change and delivered afterwards), and the
+   development and browser-test stacks run in the same arrangement; the
+   PHP tests do not (there the queue runs at once). It has not been
+   audited line by line for this review. What to check on the host is
+   that the three settings
+   are what is expected: `php artisan about` shows the cache and queue
+   drivers; `php artisan tinker --execute="echo config('queue.connections.database.connection') ?? 'default', ' ', config('cache.stores.database.connection') ?? 'default', ' ', config('cache.stores.database.lock_connection') ?? 'default';"`
+   should print `default default default`. If the host is ever given
+   Redis for either, this item is void and the lock test above is the
+   one that counts.
+   2b. **Failed jobs.** The table `failed_jobs` must exist (`php artisan
+   queue:failed` answers without an error). An email about an order or a
+   request is tried for about a day; when it fails for good its job is
+   kept there and the order's or request's history says the email could
+   not be sent. Emails that carry a link to a quote are stored encrypted,
+   in the queue and in `failed_jobs`. Failed jobs older than fourteen
+   days are removed daily by the scheduler (`queue:prune-failed
+   --hours=336`): check after two weeks of staging that old ones are
+   going (`php artisan queue:failed` lists none older), which also shows
+   that the scheduler's daily tasks run. Nobody should run `queue:retry
+   all` on the shop's emails without reading what they are: a retried
+   email goes out again.
 3. **Workers and time limits.** The web server's own request time limit
    and the plan's limit on PHP processes. Acceptable: room for two or
    three waiting tabs beside public visitors.
 4. **Mail.** Time one message sent from the host (under three seconds),
    and learn the real daily allowance, to set `D-116`'s ceiling.
+   4a. **The mailbox's daily allowance against the shop's emails.** The
+   site keeps daily ceilings of its own: `SHOP_ORDER_EMAILS_PER_DAY` (40:
+   emails about orders), `SHOP_REQUEST_ACKNOWLEDGEMENTS_PER_DAY` (20) and
+   `MAIL_OUTSIDER_DAILY_LIMIT` (40: once that many emails of any kind
+   have gone in a day, those a stranger can cause stop; `config/site.php`
+   and `config/shop.php` say exactly what each counts). Past a ceiling an
+   email is not sent and the history says so ("the day’s limit for emails
+   about orders had been reached"); it is not sent later. The host's
+   documented allowance is about 100 messages a day for the whole site
+   and is not yet verified. How the three ceilings add up on the busiest
+   day they permit has not been worked out for this review; until it is,
+   take their sum, 100, as what the site may try to send, which leaves
+   nothing to spare. Either the real allowance must be comfortably more,
+   or the ceilings must be lowered to fit:
+   if the host refuses a message first, the site sees a failure, tries
+   for about a day, and then writes "could not be sent". One order sends
+   two emails when it is paid (the buyer's and the studio's) and one for
+   each parcel, so forty a day is roughly thirteen orders; raise it, within
+   the host's allowance, before a day that is expected to be busier.
 5. **Buffering.** Send a large file slowly and note when PHP starts.
    Acceptable: only after the whole body has arrived.
 6. **"Try again" through the host.** On staging, hold a session lock and
@@ -231,6 +395,28 @@ file over SSH, wherever the account shows it).
 
 The access log shows what the web server saw; the steward will confirm
 what the application itself sees on staging before the form is relied on.
+
+**The shop counts by network address too** (after the review of Phase
+5). Behind an address shared by a proxy, every buyer would share:
+
+- how many unpaid orders may be waiting at once from one address
+  (`SHOP_MAX_UNPAID_PER_ADDRESS`, 6), and the wait before an original
+  that was let go unpaid can be checked out again from the same address
+  (`SHOP_HOLD_COOLDOWN_MINUTES`, 10). With one address for everyone, the
+  seventh unpaid order in the shop would be refused whoever started it,
+  and one buyer leaving a piece unpaid would make every other buyer wait
+  ten minutes for it;
+- how often "Go on to payment", "Pay for this" and "Cancel this order"
+  may be pressed in a minute (12, 12 and 10 from one address);
+- the request forms, which have the Contact form's numbers.
+
+So this check must be done before the shop is turned on, not only before
+the Contact form is relied on. If the host does show one address for all
+and the trusted-proxy setting cannot be made right at once, set
+`SHOP_HOLDS_BY_ADDRESS=false`: the two holding limits are then counted
+by browser only, as before the review, which a visitor who clears her
+cookies escapes. That is weaker, and for the owner to accept knowingly;
+the limits on pressing stay as they are and would need the same fix.
 
 ## 3. Sources
 

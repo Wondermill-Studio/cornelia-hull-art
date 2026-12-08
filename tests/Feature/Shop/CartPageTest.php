@@ -5,6 +5,7 @@ namespace Tests\Feature\Shop;
 use App\Enums\Availability;
 use App\Enums\SalesMethod;
 use App\Enums\SettingKey;
+use App\Http\Controllers\Shop\CartController;
 use App\Models\Order;
 use App\Models\Page;
 use App\Models\PrintOption;
@@ -357,5 +358,35 @@ class CartPageTest extends TestCase
         }
 
         $this->post('/cart/items', ['piece' => $piece->slug])->assertRedirect($page);
+    }
+
+    /**
+     * The review of Phase 5: "Add to cart" pressed twice in one moment
+     * added a print twice. Each press now carries its own name, and a
+     * press that arrives a second time is answered as the first was and
+     * adds nothing.
+     */
+    public function test_one_press_of_add_to_cart_that_arrives_twice_adds_once(): void
+    {
+        $piece = $this->sellable();
+        $print = $this->printOf($piece, 4500, 10, 'A4');
+        $press = ['piece' => $piece->slug, 'print' => 'A4', 'quantity' => 2, 'press' => '0b8f6c0e-52a4-4a2b-9a57-0d7f0c3e9a11'];
+
+        $first = $this->post('/cart/items', $press)->assertRedirect();
+        $said = session(CartController::ADDED);
+        $second = $this->post('/cart/items', $press)->assertRedirect($first->headers->get('Location'));
+
+        $this->assertNotNull($said);
+        $this->assertSame($said, session(CartController::ADDED), 'answered as the first was');
+        $this->assertSame([2], array_column($this->cartPage()['lines'], 'quantity'), 'and nothing was added again');
+
+        // Another press is another press.
+        $this->post('/cart/items', [...$press, 'press' => '7d1f2a3b-0000-4000-8000-000000000001'])->assertRedirect();
+        $this->assertSame([4], array_column($this->cartPage()['lines'], 'quantity'));
+
+        // A press without a name behaves as before; a name that is not one is ignored.
+        $this->post('/cart/items', [...$press, 'press' => ['x']])->assertRedirect();
+        $this->addPrint($piece, $print, 1)->assertRedirect();
+        $this->assertSame([7], array_column($this->cartPage()['lines'], 'quantity'));
     }
 }

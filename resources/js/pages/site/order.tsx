@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArtworkImage } from '@/components/site/artwork-image';
 import { Panel } from '@/components/site/panel';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
+import { InlineConfirm } from '@/components/site/inline-confirm';
 import { Button } from '@/components/ui/button';
 import { publicPage } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
@@ -286,55 +287,18 @@ export default function Order({
                         </p>
                     )}
                     {cancelHref && (
-                        <div
-                            data-test="order-cancel"
-                            className="flex flex-col gap-3 border-t border-border pt-4"
-                        >
-                            {cancelling ? (
-                                <>
-                                    <p className="text-body">
-                                        Cancel this order? If you have not paid,
-                                        nothing is charged, and what you chose
-                                        is no longer kept for you.
-                                    </p>
-                                    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                                        <Button
-                                            type="button"
-                                            size="lg"
-                                            disabled={busy}
-                                            onClick={cancelOrder}
-                                            className="text-small tracking-caps uppercase"
-                                        >
-                                            Yes, cancel it
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="lg"
-                                            disabled={busy}
-                                            onClick={() => setCancelling(false)}
-                                            className="text-small tracking-caps uppercase"
-                                        >
-                                            Keep the order
-                                        </Button>
-                                    </div>
-                                </>
-                            ) : (
-                                <p className="text-small text-muted-foreground">
-                                    Changed your mind?{' '}
-                                    <button
-                                        type="button"
-                                        onClick={() => setCancelling(true)}
-                                        className={cn(
-                                            linkStyle,
-                                            'cursor-pointer underline',
-                                        )}
-                                    >
-                                        Cancel this order
-                                    </button>
-                                </p>
-                            )}
-                        </div>
+                        <InlineConfirm
+                            test="order-cancel"
+                            open={cancelling}
+                            onOpenChange={setCancelling}
+                            question="Cancel this order? If you have not paid, nothing is charged, and what you chose is no longer kept for you."
+                            lead="Changed your mind?"
+                            ask="Cancel this order"
+                            yes="Yes, cancel it"
+                            no="Keep the order"
+                            busy={busy}
+                            onYes={cancelOrder}
+                        />
                     )}
                 </div>
             )}

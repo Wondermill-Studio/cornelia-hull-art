@@ -168,6 +168,9 @@ test.describe('as the artist', () => {
             const sending = page.getByRole('region', { name: 'Mark as sent' });
             await expect(sending.getByRole('checkbox').first()).toBeChecked();
             await sending.getByLabel(/^Carrier/).fill('USPS');
+            await expect(sending).toContainText(
+                'The buyer is given it exactly as you type it.',
+            );
             await sending.getByLabel(/^Tracking number/).fill('9400 1000 22');
             await sending.getByRole('button', { name: 'Mark as sent' }).click();
 
@@ -433,6 +436,21 @@ test.describe('as a buyer', () => {
         const cancel = page.locator('[data-test="order-cancel"]');
         await cancel.getByRole('button', { name: 'Cancel this order' }).click();
         await expect(cancel).toContainText('Cancel this order?');
+        // Focus goes to the answer that changes nothing, the question is
+        // in a region that is read out politely, and keeping the order
+        // puts focus back where she pressed (the review of Phase 5, L14).
+        await expect(
+            cancel.getByRole('button', { name: 'Keep the order' }),
+        ).toBeFocused();
+        await expect(cancel.locator('[aria-live="polite"]')).toContainText(
+            'Cancel this order?',
+        );
+        await cancel.getByRole('button', { name: 'Keep the order' }).click();
+        await expect(
+            cancel.getByRole('button', { name: 'Cancel this order' }),
+        ).toBeFocused();
+        await expect(cancel.locator('[aria-live="polite"]')).toBeEmpty();
+        await cancel.getByRole('button', { name: 'Cancel this order' }).click();
         await expectNoSidewaysScroll(page);
         expect(await accessibilityFindings(page)).toEqual([]);
         await cancel.getByRole('button', { name: 'Yes, cancel it' }).click();

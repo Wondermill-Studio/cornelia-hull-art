@@ -99,15 +99,28 @@ use LogicException;
  * (`orders.live_quote_id`), and a second press finds that order.
  *
  * **One visitor cannot hold the shop** (`shop.holds`). A submission may
- * say which visitor it comes from (CheckoutSubmission::$source: whatever
- * work package 4 chooses, a session's or a network address's name; only
- * an HMAC of it is stored). Then: no more than `max_unpaid` unpaid orders
- * waiting at once for one visitor, and an original she held and let go
- * unpaid cannot be held by her again for `cooldown_minutes` (one order she
- * cancelled herself does not count: that was not left to lapse). Without a
- * source, as for a quote, neither applies. Both are counted with plain
- * reads, so two forms sent at the same instant can pass a limit by one:
- * they limit a nuisance, they guard nothing that must be exact.
+ * say which visitor it comes from (CheckoutSubmission::$source: a random
+ * name kept in her session) and from which network address
+ * (CheckoutSubmission::$address). Only a keyed HMAC of each is stored.
+ * Then:
+ *
+ * - no more than `max_unpaid` unpaid orders waiting at once for one
+ *   visitor, and no more than `max_unpaid_per_address` from one address
+ *   (higher: an address can be a household, an office or a proxy). An
+ *   order that waits for the studio (it needs attention) is not counted:
+ *   it is not hers to settle, and she cannot make such orders cheaply
+ *   (unpaidFrom());
+ * - an original that was held and let go unpaid, by this visitor or from
+ *   this address, cannot be held from either again for `cooldown_minutes`
+ *   (heldAndLetGoBy(), which also says when one order she cancelled
+ *   herself does not count).
+ *
+ * The visitor's name alone would not bind: it lives in a cookie, and a
+ * visitor who throws the cookie away is a new visitor. The address is
+ * what she cannot change so cheaply. Without a source and an address, as
+ * for a quote, nothing applies. All of it is counted with plain reads, so
+ * two forms sent at the same instant can pass a limit by one: they limit
+ * a nuisance, they guard nothing that must be exact.
  */
 final class StartCheckout
 {
@@ -136,15 +149,15 @@ final class StartCheckout
             }
 
             $source = self::sourceHash($submission->source);
-            $most = (int) config('shop.holds.max_unpaid');
+            $address = config('shop.holds.by_address') ? self::addressHash($submission->address) : null;
 
-            if ($source !== null && $most > 0
-                && Order::query()->where('source_hash', $source)->where('payment_state', PaymentState::Waiting)->count() >= $most) {
+            if ($this->unpaidFrom('source_hash', $source) >= self::limit('shop.holds.max_unpaid')
+                || $this->unpaidFrom('address_hash', $address) >= self::limit('shop.holds.max_unpaid_per_address')) {
                 return new CheckoutStart(StartStatus::TooManyUnpaid);
             }
 
             try {
-                $written = $this->write($submission, $gateway, $source);
+                $written = $this->write($submission, $gateway, $source, $address);
             } catch (ShopBusy) {
                 return new CheckoutStart(StartStatus::TryAgain);
             }
@@ -164,13 +177,22 @@ final class StartCheckout
      * form does. Whether the shop is still on is not asked: the order has
      * its own copy of everything, and a checkout that has started is
      * honoured.
+     *
+     * @param  bool  $mayOpen  False: the gateway is not asked for a payment page; one that is already open is still given.
      */
-    public function advance(Order $order): CheckoutStart
+    public function advance(Order $order, bool $mayOpen = true): CheckoutStart
     {
         $order = Order::query()->whereKey($order->id)->firstOrFail();
         $checkout = $this->unsettledCheckout($order);
 
         if ($checkout !== null && $checkout->state === CheckoutState::Starting) {
+            // Whoever may not have a new page opened (a quote that is no
+            // longer open, QuoteController::pay()) is shown where the
+            // order stands; settling the checkout is the run's.
+            if (! $mayOpen) {
+                return new CheckoutStart(StartStatus::SeeOrder, $order);
+            }
+
             if ($this->open($order, $checkout) === Opening::Unknown) {
                 return new CheckoutStart(StartStatus::TryAgain, $order);
             }
@@ -279,7 +301,8 @@ final class StartCheckout
      * What the gateway is asked for: the request that was written with
      * the checkout, so that it is the same request every time it is made,
      * whatever the site's address, country or tax setting have become
-     * since. Only the buyer's email is read from the order.
+     * since, and whatever the gateway's own settings or the order's
+     * email have become.
      */
     public function request(Order $order, Checkout $checkout): CheckoutRequest
     {
@@ -315,6 +338,8 @@ final class StartCheckout
             cancelUrl: $order->quote_id !== null ? ShopAddresses::order($order) : ShopAddresses::cart(),
             tax: $this->gateways->taxStrategy(),
             customerEmail: $order->email,
+            options: $this->gateways->named($checkout->gateway)->requestOptions(),
+            madeAt: CarbonImmutable::parse($checkout->created_at ?? now()),
         );
     }
 
@@ -332,7 +357,7 @@ final class StartCheckout
      *
      * @return Order|list<LineChange>
      */
-    private function write(CheckoutSubmission $submission, string $gateway, ?string $source): Order|array
+    private function write(CheckoutSubmission $submission, string $gateway, ?string $source, ?string $address): Order|array
     {
         // Which pieces the print sizes belong to never changes. Learnt
         // before the transaction, so that inside it nothing is read
@@ -347,7 +372,7 @@ final class StartCheckout
         $pieceIds = array_values(array_unique($pieceIds));
 
         try {
-            return ShopTransaction::run(fn (): Order|array => $this->writeUnderLocks($submission, $gateway, $source, $pieceIds, $sizeIds));
+            return ShopTransaction::run(fn (): Order|array => $this->writeUnderLocks($submission, $gateway, $source, $address, $pieceIds, $sizeIds));
         } catch (HeldBySomeoneElse $held) {
             return [new LineChange(ChangeKind::BeingBought, $held->position, artworkId: $held->artworkId)];
         } catch (UniqueConstraintViolationException $duplicate) {
@@ -376,11 +401,53 @@ final class StartCheckout
     }
 
     /**
+     * Which network address, without keeping it: an HMAC with the
+     * application's key. Keyed on purpose. There are few enough network
+     * addresses that a plain hash of one could be undone by hashing them
+     * all; without the key this cannot be. The address itself is never
+     * written anywhere by the shop.
+     */
+    public static function addressHash(?string $address): ?string
+    {
+        return $address === null || trim($address) === '' ? null : hash_hmac('sha256', 'shop-address|'.trim($address), (string) config('app.key'));
+    }
+
+    /** A limit from the configuration; zero switches it off. */
+    private static function limit(string $key): int
+    {
+        $most = (int) config($key);
+
+        return $most > 0 ? $most : PHP_INT_MAX;
+    }
+
+    /**
+     * How many orders from this visitor, or from this address, wait to be
+     * paid and are hers to settle.
+     *
+     * One that needs the studio's attention is left out (D-193: it no
+     * longer blocks her next checkout). It still holds its own pieces;
+     * what is not counted is only her allowance of further orders. That
+     * does not reopen holding for nothing: an order comes to need
+     * attention only when money was taken and does not add up, or when
+     * the provider could not be asked about it for hours
+     * (`shop.checkout.attention_after_minutes`), and a visitor can bring
+     * about neither by pressing buttons.
+     */
+    private function unpaidFrom(string $column, ?string $hash): int
+    {
+        return $hash === null ? 0 : Order::query()
+            ->where($column, $hash)
+            ->where('payment_state', PaymentState::Waiting)
+            ->where(fn ($hers) => $hers->whereNull('attention_reason')->orWhereNotNull('attention_resolved_at'))
+            ->count();
+    }
+
+    /**
      * @param  list<int>  $pieceIds
      * @param  list<int>  $sizeIds
      * @return Order|list<LineChange>
      */
-    private function writeUnderLocks(CheckoutSubmission $submission, string $gateway, ?string $source, array $pieceIds, array $sizeIds): Order|array
+    private function writeUnderLocks(CheckoutSubmission $submission, string $gateway, ?string $source, ?string $address, array $pieceIds, array $sizeIds): Order|array
     {
         // The pieces: the originals asked for, and the pieces whose prints
         // are. Locked first and in the order of their numbers, then the
@@ -419,7 +486,7 @@ final class StartCheckout
 
         foreach ($submission->lines as $number => $line) {
             $read = match ($line->kind) {
-                OrderItemKind::Original => $this->readOriginal($number, $line, $pieces, $source),
+                OrderItemKind::Original => $this->readOriginal($number, $line, $pieces, $source, $address),
                 OrderItemKind::Print => $this->readPrint($number, $line, $pieces, $sizes),
                 OrderItemKind::MadeToOrder => $line->fromSeries ? $this->readFromSeries($number, $line) : $this->readMadeToOrder($line),
             };
@@ -458,6 +525,7 @@ final class StartCheckout
             'origin' => $submission->origin,
             'quote_id' => $submission->quoteId,
             'source_hash' => $source,
+            'address_hash' => $address,
             'email' => $submission->customerEmail,
             ...$totals->toColumns(),
         ]);
@@ -501,7 +569,7 @@ final class StartCheckout
      * @param  Collection<int, Artwork>  $pieces
      * @return LineChange|array<string, mixed>
      */
-    private function readOriginal(int $number, LineRequest $line, Collection $pieces, ?string $source): LineChange|array
+    private function readOriginal(int $number, LineRequest $line, Collection $pieces, ?string $source, ?string $address): LineChange|array
     {
         $piece = $pieces->get((int) $line->artworkId);
         $change = fn (ChangeKind $kind, ?int $now = null): LineChange => new LineChange(
@@ -538,7 +606,7 @@ final class StartCheckout
             return $change(ChangeKind::PriceChanged, $price);
         }
 
-        if ($this->heldAndLetGoBy($source, $piece->id)) {
+        if ($this->heldAndLetGoBy($source, $address, $piece->id)) {
             return $change(ChangeKind::HeldRecently);
         }
 
@@ -607,40 +675,69 @@ final class StartCheckout
     }
 
     /**
-     * Whether this visitor held this original a short while ago and let
-     * it go unpaid (`shop.holds.cooldown_minutes`).
+     * Whether this original was held a short while ago and let go unpaid,
+     * by this visitor or from this network address
+     * (`shop.holds.cooldown_minutes`).
+     *
+     * "Let go" is a page that closed unpaid: left to run out, or
+     * cancelled by its buyer or by the studio. Not one the gateway
+     * refused to open.
+     *
+     * **One cancellation of her own does not start the wait** (D-186):
+     * she closed the page on purpose, the gateway confirmed it, and she
+     * may have her piece again at once (changing her mind about the cart,
+     * say). But only when that cancellation is the only letting go of
+     * this piece, by her or from her address, in the longer look-back
+     * (`shop.holds.exemption_lookback_minutes`). Counted over the wait
+     * alone, the exemption renewed itself: cancel, hold again, keep it a
+     * little longer than the wait, cancel, and the earlier cancellation
+     * was already forgotten, so the piece could be held for ever without
+     * one wait. Over the look-back, a second letting go starts the wait
+     * like any other, and the exemption returns only after that long
+     * with nothing else let go.
      */
-    private function heldAndLetGoBy(?string $source, int $artworkId): bool
+    private function heldAndLetGoBy(?string $source, ?string $address, int $artworkId): bool
     {
         $minutes = (int) config('shop.holds.cooldown_minutes');
 
-        if ($source === null || $minutes < 1) {
+        if (($source === null && $address === null) || $minutes < 1) {
             return false;
         }
+
+        $lookBack = max($minutes, (int) config('shop.holds.exemption_lookback_minutes'));
 
         $letGo = Reservation::query()
             ->where('artwork_id', $artworkId)
             ->where('state', ReservationState::Released)
-            ->where('released_at', '>', now()->subMinutes($minutes))
-            ->whereHas('order', fn ($order) => $order->where('source_hash', $source)
-                // Let go by her: its page closed unpaid. Not one the gateway refused to open.
+            ->where('released_at', '>', now()->subMinutes($lookBack))
+            ->whereHas('order', fn ($order) => $order
+                ->where(function ($from) use ($source, $address): void {
+                    // Never "where source_hash is null": an order that named nobody is nobody's.
+                    $from->whereRaw('1 = 0');
+
+                    if ($source !== null) {
+                        $from->orWhere('source_hash', $source);
+                    }
+
+                    if ($address !== null) {
+                        $from->orWhere('address_hash', $address);
+                    }
+                })
+                // Let go: its page closed unpaid. Not one the gateway refused to open.
                 ->whereHas('checkouts', fn ($checkout) => $checkout->where('state', CheckoutState::Closed)))
             ->with('order')
+            ->orderByDesc('released_at')
             ->limit(2)
             ->get();
 
-        // One order she cancelled herself is not a page left to run out:
-        // she closed it on purpose, the gateway confirmed it, and she may
-        // have her piece again at once (changing her mind about the cart,
-        // say). Only one: cancelling and holding again and again is held
-        // to the wait like any other letting go, and so is an order the
-        // studio cancelled. How many unpaid orders she may hold at once,
-        // and how often she may start, apply as ever (D-183).
-        if ($letGo->count() === 1 && $letGo[0]->order->cancelled_at !== null && $letGo[0]->order->cancelled_by === null) {
+        if ($letGo->isEmpty() || $letGo[0]->released_at === null || $letGo[0]->released_at->lte(now()->subMinutes($minutes))) {
+            // Nothing let go inside the wait itself.
             return false;
         }
 
-        return $letGo->isNotEmpty();
+        // The only letting go in the whole look-back, and she cancelled it
+        // herself (not the studio, and not a page left to run out).
+        return ! ($letGo->count() === 1 && $letGo[0]->order->cancelled_at !== null && $letGo[0]->order->cancelled_by === null);
     }
 
     /**

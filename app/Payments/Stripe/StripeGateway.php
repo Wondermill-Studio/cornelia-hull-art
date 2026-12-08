@@ -90,6 +90,9 @@ final class StripeGateway implements PaymentGateway
     /** How far Stripe's record of when a page was made may differ from the site's reckoning, in seconds. */
     private const SLACK_SECONDS = 600;
 
+    /** How long before a checkout was first written its page is still looked for: for a clock that is out. */
+    private const LOOK_BACK_SECONDS = 3600;
+
     private readonly StripeClient $client;
 
     public function __construct(private readonly StripeConfig $config, ?StripeClient $client = null)
@@ -100,6 +103,11 @@ final class StripeGateway implements PaymentGateway
     public function name(): string
     {
         return Gateways::STRIPE;
+    }
+
+    public function requestOptions(): array
+    {
+        return ['payment_methods' => $this->config->paymentMethods, 'tax_code' => $this->config->taxCode];
     }
 
     public function signatureHeader(): string
@@ -344,9 +352,17 @@ final class StripeGateway implements PaymentGateway
      * found is the answer; none found, with the list read to its end,
      * lets the refusal stand; anything less is "unknown".
      *
-     * A page with a closing time T was made no earlier than T less 24
-     * hours and no later than T less 30 minutes, since Stripe takes no
-     * other (`expires_at`), so only that stretch is listed.
+     * A page with a closing time T was made no later than T less 30
+     * minutes, since Stripe takes no other (`expires_at`), and no
+     * earlier than the checkout itself was first written
+     * (CheckoutRequest::$madeAt), so only that stretch is listed, with
+     * an hour before it for a clock that is out: Stripe's `created` is by
+     * its clock. However many pages a day brings, the stretch is about an
+     * hour and a half of them, so the number the site reads through
+     * (`shop.stripe.lookup_pages`, a hundred each) is not reached. A
+     * request that does not say when it was made is looked for through
+     * the whole day before T, as Stripe allows a page to live that long.
+     * A list that cannot be read to its end is still "unknown".
      *
      * @throws CheckoutRefused
      * @throws OutcomeUnknown
@@ -357,11 +373,14 @@ final class StripeGateway implements PaymentGateway
         $mark = SessionRequest::fingerprint($request->idempotencyKey);
         $after = null;
         $found = [];
+        $from = $request->madeAt !== null && $request->madeAt->getTimestamp() < $closesAt
+            ? max($closesAt - SessionRequest::MAXIMUM_SECONDS - self::SLACK_SECONDS, $request->madeAt->getTimestamp() - self::LOOK_BACK_SECONDS)
+            : $closesAt - SessionRequest::MAXIMUM_SECONDS - self::SLACK_SECONDS;
 
         for ($page = 0; $page < $this->config->lookupPages; $page++) {
             $answer = $this->client->get('/v1/checkout/sessions', [
                 ['limit', '100'],
-                ['created[gte]', (string) ($closesAt - SessionRequest::MAXIMUM_SECONDS - self::SLACK_SECONDS)],
+                ['created[gte]', (string) $from],
                 ['created[lte]', (string) ($closesAt - SessionRequest::MINIMUM_SECONDS + self::SLACK_SECONDS)],
                 ...($after !== null ? [['starting_after', $after]] : []),
             ]);

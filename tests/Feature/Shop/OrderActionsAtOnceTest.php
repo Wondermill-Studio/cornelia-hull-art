@@ -18,6 +18,7 @@ use App\Payments\Fake\FakeGatewayControl as Control;
 use App\Shop\Announcements;
 use App\Shop\Checkout\LineRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\Shop\CommitsItsData;
 use Tests\Support\Shop\RunsAtOnce;
@@ -132,6 +133,46 @@ class OrderActionsAtOnceTest extends TestCase
         $this->assertNotNull($order->cancelled_at);
         $this->assertSame(Availability::Available, $piece->refresh()->availability);
         $this->assertSame(ReservationState::Released, Reservation::query()->where('order_id', $order->id)->sole()->state);
+    }
+
+    /**
+     * The review of Phase 5, L13: the same through the routes, which is
+     * where the emails, the activity log and the answers are made: three
+     * presses of the buyer's "Cancel this order" and three of the
+     * studio's, in six processes at one instant.
+     */
+    public function test_a_buyer_and_the_studio_cancelling_at_once_through_their_routes_cancel_once(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $piece = $this->pieceForSale();
+        $order = $this->orderAtThePaymentPage(LineRequest::original($piece->id));
+        DB::table('orders')->where('id', $order->id)->update(['email' => 'at-once-buyer@example.test']);
+
+        $results = $this->atOnce([
+            ...array_fill(0, 3, ['http', ['path' => '/order/'.$order->public_token.'/cancel']]),
+            ...array_fill(0, 3, ['http', ['path' => '/studio/orders/'.$order->id.'/cancel', 'as' => $owner->id]]),
+        ]);
+
+        $this->assertNoErrors($results);
+
+        foreach ($results as $result) {
+            $this->assertContains($result['http'], [302, 303], json_encode($results) ?: '');
+        }
+
+        $order->refresh();
+        $this->assertSame(PaymentState::NotCompleted, $order->payment_state);
+        $this->assertNotNull($order->cancelled_at);
+        $this->assertSame(Availability::Available, $piece->refresh()->availability);
+        $this->assertSame(1, DB::table('reservations')->where('order_id', $order->id)->whereNotNull('released_at')->count());
+        $this->assertSame(1, DB::table('checkouts')->where('order_id', $order->id)->where('state', 'closed')->count());
+
+        // Cancelled once: said once in the activity log, by whoever it was,
+        // and the buyer emailed at most once (only when the studio did it).
+        $entries = ActivityLogEntry::query()->where('action', ActivityAction::OrderCancelled)->get();
+        $this->assertCount(1, $entries, json_encode($results) ?: '');
+        $this->assertSame($order->cancelled_by, $entries[0]->user_id, 'the log names whoever the order says cancelled it');
+        $emails = DB::table('order_emails')->where('order_id', $order->id)->where('kind', 'cancelled')->count();
+        $this->assertSame($order->cancelled_by !== null ? 1 : 0, $emails);
     }
 
     public function test_putting_a_refunded_piece_back_on_sale_six_times_at_once_does_it_once(): void

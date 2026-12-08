@@ -294,6 +294,43 @@ class StripeGatewayTest extends TestCase
         app(PaymentGateway::class)->openCheckout($tooSoon);
     }
 
+    /**
+     * The review of Phase 5, L3: the confirmation of a refusal read
+     * through a whole day of pages, so a busy day could make it give up
+     * ("unknown") for ever. Only pages made since this checkout was first
+     * written can be its page.
+     */
+    public function test_pages_made_before_this_checkout_was_written_do_not_blind_the_confirmation_of_a_refusal(): void
+    {
+        config(['shop.stripe.lookup_pages' => 2]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 05:00:00'));
+        for ($i = 0; $i < 201; $i++) {
+            $this->gateway->openCheckout($this->request(key: 'co_earlier_'.$i, order: '2000-'.$i, closesAt: CarbonImmutable::parse('2026-12-07 05:35:00')));
+        }
+
+        // Written at 09:56, to close at 10:31; asked about at 10:10, too late for a new page.
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 10:10:00'));
+        $request = $this->request(key: 'co_never_made', order: '3000-1', madeAt: CarbonImmutable::parse('2026-12-07 09:56:00'));
+
+        try {
+            app(PaymentGateway::class)->openCheckout($request);
+            $this->fail('No page exists for it.');
+        } catch (CheckoutRefused $refused) {
+            $this->assertSame(RefusalCode::ClosesTooSoon, $refused->why);
+        }
+
+        $listed = $this->stripe->requestsTo('GET', '#/v1/checkout/sessions\z#');
+        $query = end($listed)['query'] ?? [];
+        $this->assertSame(CarbonImmutable::parse('2026-12-07 08:56:00')->getTimestamp(), (int) ($query['created']['gte'] ?? 0), 'an hour of slack before it was written, for a clock that is out');
+
+        // A page that was made for it, in that stretch, is found.
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 09:57:00'));
+        $made = $this->gateway->openCheckout($this->request(key: 'co_made', order: '3000-2', madeAt: CarbonImmutable::parse('2026-12-07 09:56:00')));
+        $this->stripe->forgetKeys();
+        $this->travelTo(CarbonImmutable::parse('2026-12-07 10:10:00'));
+        $this->assertSame($made->reference, app(PaymentGateway::class)->openCheckout($this->request(key: 'co_made', order: '3000-2', madeAt: CarbonImmutable::parse('2026-12-07 09:56:00')))->reference);
+    }
+
     public function test_the_page_is_found_however_far_down_the_list_it_is(): void
     {
         $this->stripe->validateBeforeReplay = true;
@@ -791,6 +828,7 @@ class StripeGatewayTest extends TestCase
         ?CarbonImmutable $closesAt = null,
         TaxStrategy $tax = TaxStrategy::None,
         ?string $email = null,
+        ?CarbonImmutable $madeAt = null,
     ): CheckoutRequest {
         return new CheckoutRequest(
             idempotencyKey: $key,
@@ -805,6 +843,7 @@ class StripeGatewayTest extends TestCase
             cancelUrl: 'https://shop.example.test/cart',
             tax: $tax,
             customerEmail: $email,
+            madeAt: $madeAt,
         );
     }
 }

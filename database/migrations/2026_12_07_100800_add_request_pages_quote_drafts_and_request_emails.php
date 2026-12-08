@@ -1,5 +1,6 @@
 <?php
 
+use App\Shop\CommerceRecords;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -72,6 +73,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        CommerceRecords::refuseToLoseThem('2026_12_07_100800_add_request_pages_quote_drafts_and_request_emails');
+
         Schema::dropIfExists('request_emails');
 
         Schema::table('quotes', function (Blueprint $table) {

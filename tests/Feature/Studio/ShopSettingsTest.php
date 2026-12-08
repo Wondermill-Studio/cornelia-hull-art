@@ -33,6 +33,8 @@ class ShopSettingsTest extends TestCase
         $this->admin = User::factory()->administrator()->create();
         $this->actingAs($this->admin);
         config(['shop.gateway' => 'fake']);
+        // The address the studio's emails go to: without it the shop is advised against, or refused.
+        app(SiteSettings::class)->set(SettingKey::ContactEmail, 'studio@example.test');
     }
 
     /**
@@ -41,7 +43,7 @@ class ShopSettingsTest extends TestCase
     private function save(array $changes = []): TestResponse
     {
         return $this->from('/studio/site-settings')->put('/studio/site-settings', [
-            'theme' => 'misty-lake', 'home_headline' => '', 'home_text' => '', 'contact_email' => '',
+            'theme' => 'misty-lake', 'home_headline' => '', 'home_text' => '', 'contact_email' => 'studio@example.test',
             ...$changes,
         ]);
     }
@@ -206,6 +208,48 @@ class ShopSettingsTest extends TestCase
             // Turning it off is never refused.
             $this->save(['shop_enabled' => false, 'privacy_policy_page' => null])->assertSessionHasNoErrors();
             $this->assertFalse((new SiteSettings)->shopEnabled());
+        } finally {
+            $this->app->detectEnvironment(fn () => 'testing');
+        }
+    }
+
+    /**
+     * The shop on with no contact email: a paid order is announced to
+     * nobody (the studio's emails go to that address). Outside production
+     * it is pointed out; in production the shop cannot be on without one.
+     */
+    public function test_the_shop_without_a_contact_email_is_pointed_out_and_in_production_refused(): void
+    {
+        $advice = 'The site has no contact email address, so nobody is emailed when an order is paid or a request arrives. Enter one under “Contact email” on this page.';
+        $refusal = 'The site has no contact email address, so nobody would be emailed when an order is paid or a request arrives. Enter one under “Contact email” on this page. The shop cannot be turned on without it.';
+        [$shipping, $returns, $privacy] = $this->policies();
+        $pages = ['shipping_policy_page' => $shipping->id, 'returns_policy_page' => $returns->id, 'privacy_policy_page' => $privacy->id];
+
+        // Elsewhere: allowed, and said on the screen while it is so.
+        $this->save(['shop_enabled' => true, 'contact_email' => '', ...$pages])->assertSessionHasNoErrors();
+        $this->get('/studio/site-settings')->assertInertia(fn (Assert $page) => $page->where('shopChecks.blocking', [])->where('shopChecks.advice', [$advice]));
+
+        $this->save(['contact_email' => 'studio@example.test'])->assertSessionHasNoErrors();
+        $this->get('/studio/site-settings')->assertInertia(fn (Assert $page) => $page->where('shopChecks.advice', []));
+
+        $this->app->detectEnvironment(fn () => 'production');
+
+        try {
+            $this->withoutMiddleware(PreventRequestForgery::class);
+            $readiness = app(ShopReadiness::class);
+
+            $this->assertContains($refusal, $readiness->blocking([], hasContactEmail: false));
+            $this->assertNotContains($refusal, $readiness->blocking([], hasContactEmail: true));
+            $this->assertSame([], $readiness->advice([], hasContactEmail: false), 'in production it is a refusal, not advice');
+
+            // Through the screen: taking the address away while the shop is on is refused whole.
+            // (Production here has no payment provider set up, which is said first.)
+            $noProvider = ShopReadiness::NO_GATEWAY.' '.ShopReadiness::FOR_THE_OWNER.' No payment provider is set up for this site.';
+            $this->save(['shop_enabled' => true, 'contact_email' => ''])->assertSessionHasErrors(['shop_enabled' => $noProvider.' '.$refusal]);
+            $this->assertSame('studio@example.test', (new SiteSettings)->contactEmail());
+
+            // With the address it is not among the reasons.
+            $this->save(['shop_enabled' => true, 'contact_email' => 'studio@example.test'])->assertSessionHasErrors(['shop_enabled' => $noProvider]);
         } finally {
             $this->app->detectEnvironment(fn () => 'testing');
         }

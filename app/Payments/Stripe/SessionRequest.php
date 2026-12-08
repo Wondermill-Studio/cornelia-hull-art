@@ -53,6 +53,15 @@ final class SessionRequest
         $taxed = $request->tax === TaxStrategy::Gateway;
         $mark = self::fingerprint($request->idempotencyKey);
 
+        // As they were when the request was first made, if it says
+        // (CheckoutRequest::$options): a repeat is the same bytes.
+        $methods = is_array($request->options['payment_methods'] ?? null) && $request->options['payment_methods'] !== []
+            ? array_values(array_filter($request->options['payment_methods'], is_string(...)))
+            : $config->paymentMethods;
+        $taxCode = array_key_exists('tax_code', $request->options)
+            ? (is_string($request->options['tax_code']) && $request->options['tax_code'] !== '' ? $request->options['tax_code'] : null)
+            : $config->taxCode;
+
         $pairs = [
             ['mode', 'payment'],
             ['ui_mode', 'hosted_page'],
@@ -71,7 +80,7 @@ final class SessionRequest
             $pairs[] = ['customer_email', $request->customerEmail];
         }
 
-        foreach ($config->paymentMethods as $number => $method) {
+        foreach ($methods as $number => $method) {
             $pairs[] = ['allowed_payment_method_types['.$number.']', $method];
         }
 
@@ -89,8 +98,8 @@ final class SessionRequest
             if ($taxed) {
                 $pairs[] = [$at.'[price_data][tax_behavior]', 'exclusive'];
 
-                if ($config->taxCode !== null) {
-                    $pairs[] = [$at.'[price_data][product_data][tax_code]', $config->taxCode];
+                if ($taxCode !== null) {
+                    $pairs[] = [$at.'[price_data][product_data][tax_code]', $taxCode];
                 }
             }
         }

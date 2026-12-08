@@ -306,7 +306,7 @@ class CheckoutPageTest extends TestCase
             $this->assertNotSame('', CartWords::explain(new LineChange($kind), null), $kind->value.' without a name or amounts');
         }
 
-        $this->assertSame('You started paying for “A Stone” a short while ago and did not finish. So that others have a chance to buy it, please wait about 10 minutes before checking out with it again.', CartWords::heldRecently('“A Stone”'));
+        $this->assertSame('Paying for “A Stone” was started from your browser or your connection a short while ago and not finished. So that others have a chance to buy it, please wait about 10 minutes before checking out with it again.', CartWords::heldRecently('“A Stone”'));
     }
 
     public function test_a_buyer_who_let_a_piece_go_is_asked_to_wait_before_holding_it_again(): void

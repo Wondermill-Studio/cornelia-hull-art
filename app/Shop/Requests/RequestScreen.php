@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Notifications\Shop\Requests\QuoteInvitation;
 use App\Shop\Money;
 use App\Shop\Orders\OrderEmails;
+use App\Shop\OwedEmails;
 use App\Support\SiteSettings;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
@@ -153,10 +154,24 @@ final class RequestScreen
             'payUntil' => RequestPageController::date($quote->lastDay()->toDateString()),
             'sent' => $quote->created_at?->toIso8601String(),
             'opened' => $quote->first_opened_at?->toIso8601String(),
+            // Whether its invitation is still to be sent: "owed" (no row
+            // says it was ever handed over; the minute's run sends it, or
+            // she does) or "failed" (it could not be sent). Null: it went,
+            // or the quote is over.
+            'invitation' => $quote->isOpen() ? self::invitation($quote) : null,
             // The buyer started paying and has not finished.
             'paying' => $order !== null && $order->payment_state->value === 'waiting',
             'order' => $paidOrder !== null ? ['number' => $paidOrder->number, 'url' => route('studio.orders.show', $paidOrder->id)] : null,
         ];
+    }
+
+    /** @return 'owed'|'failed'|null */
+    private static function invitation(Quote $quote): ?string
+    {
+        $state = Quotes::invitationState($quote);
+
+        // In its first moments it is simply being sent.
+        return $state === Quotes::INVITATION_OWED && $quote->created_at?->gt(now()->subSeconds(OwedEmails::GRACE_SECONDS)) ? null : $state;
     }
 
     private static function quoteState(Quote $quote): string
@@ -302,6 +317,7 @@ final class RequestScreen
             OrderEmails::SENT => 'The '.$to.' was emailed '.$what.'.',
             OrderEmails::WITHHELD => 'An email to the '.$to.' was withheld: this test site only writes to listed addresses. It was '.$what.'.',
             OrderEmails::HELD_BACK => 'The '.$to.' was not emailed '.$what.': the day’s limit for emails caused by visitors had been reached.',
+            OrderEmails::FAILED => 'The site tried to email the '.$to.' '.$what.', but the email could not be sent.'.($to === 'requester' ? ' You can write to them yourself.' : ''),
             default => $to === 'studio'
                 ? 'The studio was not emailed '.$what.': the site has no contact email address. You can set one in Site settings.'
                 : 'The requester was not emailed '.$what.': the request has no email address for them.',

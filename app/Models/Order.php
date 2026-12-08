@@ -49,6 +49,7 @@ use LogicException;
  * @property OrderOrigin $origin
  * @property int|null $quote_id
  * @property string|null $source_hash Which visitor it came from, as an HMAC: never who.
+ * @property string|null $address_hash Which network address it was started from, as a keyed HMAC: never the address.
  * @property string|null $name
  * @property string|null $email
  * @property string|null $shipping_name

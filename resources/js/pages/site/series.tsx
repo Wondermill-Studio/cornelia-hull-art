@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useId, useRef, useState } from 'react';
 import { RichTextContent } from '@/components/rich-text/rich-text-content';
+import { pressName } from '@/components/site/add-to-cart';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
 import { Eyebrow } from '@/components/site/eyebrow';
 import { NoteField, noteLength } from '@/components/site/note-field';
@@ -279,6 +280,8 @@ function OrderForm({
     // Said by the page itself, before anything is sent.
     const [own, setOwn] = useState<Refusals>({});
     const answer = useRef<HTMLDivElement>(null);
+    // Two presses in one moment are one press (as on a piece's page).
+    const inFlight = useRef(false);
     const needsStyle = (series.styles?.length ?? 0) > 0 && !series.style;
     const styleError = own.style ?? undefined;
     const noteError = own.note ?? refused.note;
@@ -307,9 +310,16 @@ function OrderForm({
 
         setOwn({});
 
+        if (inFlight.current) {
+            return;
+        }
+
+        inFlight.current = true;
+
         router.post(
             cart.href,
             {
+                press: pressName(),
                 series: series.slug,
                 ...(series.style ? { style: series.style } : {}),
                 quantity: quantity.trim(),
@@ -319,7 +329,10 @@ function OrderForm({
                 preserveScroll: true,
                 preserveState: true,
                 onStart: () => setSending(true),
-                onFinish: () => setSending(false),
+                onFinish: () => {
+                    inFlight.current = false;
+                    setSending(false);
+                },
                 // Taken: the form is ready for another.
                 onSuccess: (page) => {
                     if (Object.keys(page.props.errors ?? {}).length === 0) {

@@ -18,13 +18,10 @@ use Illuminate\Notifications\Notification;
  * site says it too, briefly. The amounts are read when the email is
  * made: what has been returned so far, of what was paid.
  */
-final class OrderRefunded extends Notification implements ShouldQueue
+final class OrderRefunded extends Notification implements ShouldQueue, TiedToItsRecord
 {
+    use KeepsTrying;
     use Queueable;
-
-    public int $tries = 3;
-
-    public int $timeout = 60;
 
     public function __construct(public readonly Order $order) {}
 

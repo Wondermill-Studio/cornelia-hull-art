@@ -5,6 +5,8 @@ namespace App\Notifications\Shop\Requests;
 use App\Enums\RequestKind;
 use App\Models\PieceRequest;
 use App\Notifications\MailText;
+use App\Notifications\Shop\KeepsTrying;
+use App\Notifications\Shop\TiedToItsRecord;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -25,13 +27,10 @@ use Illuminate\Notifications\Notification;
  * Queued, and addressed to the request: the queue holds the request's
  * number in the table and nothing of hers.
  */
-final class RequestReceived extends Notification implements ShouldQueue
+final class RequestReceived extends Notification implements ShouldQueue, TiedToItsRecord
 {
+    use KeepsTrying;
     use Queueable;
-
-    public int $tries = 3;
-
-    public int $timeout = 60;
 
     public function __construct(public readonly PieceRequest $request) {}
 

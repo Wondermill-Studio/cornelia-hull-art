@@ -33,6 +33,9 @@ enum AttentionReason: string
     /** The buyer's bank disputes the payment or has taken it back. */
     case Disputed = 'payment_disputed';
 
+    /** A refund the site closed an unpaid order on did not go through after all. */
+    case RefundNotGivenBack = 'refund_not_given_back';
+
     public function label(): string
     {
         return match ($this) {
@@ -47,6 +50,7 @@ enum AttentionReason: string
             self::MessageNotApplied => 'A message about the payment could not be applied',
             self::PageNotFound => 'The payment provider does not know this order\'s payment page',
             self::Disputed => 'The buyer\'s bank disputes the payment',
+            self::RefundNotGivenBack => 'A refund did not go through after the order was closed',
         };
     }
 
@@ -61,7 +65,7 @@ enum AttentionReason: string
         return match ($this) {
             self::HeldTooLong, self::MessageNotApplied => 1,
             self::Other, self::PageNotFound, self::PaymentIncomplete => 2,
-            self::AmountMismatch, self::CurrencyMismatch, self::WrongOrder, self::PaidAfterClosed, self::QuoteWithdrawn => 3,
+            self::AmountMismatch, self::CurrencyMismatch, self::WrongOrder, self::PaidAfterClosed, self::QuoteWithdrawn, self::RefundNotGivenBack => 3,
             self::Disputed => 4,
         };
     }

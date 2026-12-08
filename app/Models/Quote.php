@@ -144,6 +144,30 @@ class Quote extends Model
         return $hash === null ? null : self::query()->where('token_hash', $hash)->first();
     }
 
+    /**
+     * A new invitation token for a quote that can still be paid, in place
+     * of the one it had: for an invitation that never reached anyone
+     * (App\Shop\Requests\Quotes::invite()). The earlier link stops
+     * working at once. Returned once, like the first; null if the quote
+     * is no longer "sent".
+     */
+    public function renewToken(): ?string
+    {
+        $token = LinkToken::generate();
+        $hash = LinkToken::hash($token);
+
+        $renewed = self::query()->whereKey($this->id)->where('state', QuoteState::Sent)
+            ->toBase()->update(['token_hash' => $hash, 'updated_at' => now()]) === 1;
+
+        if (! $renewed) {
+            return null;
+        }
+
+        $this->forceFill(['token_hash' => $hash])->syncOriginalAttribute('token_hash');
+
+        return $token;
+    }
+
     /** @return BelongsTo<PieceRequest, $this> */
     public function request(): BelongsTo
     {
@@ -196,6 +220,26 @@ class Quote extends Model
     public function markReplaced(): bool
     {
         return $this->become(QuoteState::Replaced, 'replaced_at');
+    }
+
+    /**
+     * It gave way to a newer quote that was then never written
+     * (markReplaced(), and the writing failed). "Replaced" would not be
+     * true: it is withdrawn. The one change of state out of a final one,
+     * and only for a quote that names no successor.
+     */
+    public function replacementDidNotFollow(): bool
+    {
+        $now = now();
+        $changed = self::query()->whereKey($this->id)
+            ->where('state', QuoteState::Replaced)->whereNull('replaced_by_id')
+            ->toBase()->update(['state' => QuoteState::Withdrawn->value, 'withdrawn_at' => $now, 'updated_at' => $now]) === 1;
+
+        if ($changed) {
+            $this->setRawAttributes([...$this->getAttributes(), 'state' => QuoteState::Withdrawn->value, 'withdrawn_at' => $now->toDateTimeString()], true);
+        }
+
+        return $changed;
     }
 
     /** Which quote took this one's place. Not a term and not a state: said once. */

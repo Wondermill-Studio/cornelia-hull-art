@@ -628,7 +628,7 @@ export default function OrderShow({ order, limits }: Props) {
                                 <Field
                                     label="Tracking number"
                                     optional
-                                    hint="The buyer is given it as you type it."
+                                    hint="The buyer is given it exactly as you type it."
                                     error={errors.tracking}
                                 >
                                     <Input

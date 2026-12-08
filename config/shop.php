@@ -111,12 +111,18 @@ return [
     | page_minutes:    how long a payment page stays open. Stripe takes
     |                  "anywhere from 30 minutes to 24 hours after Checkout
     |                  Session creation" (its documentation of `expires_at`,
-    |                  read 8 December 2026). The default is a minute more
-    |                  than the least, so that a request that takes a
-    |                  moment to arrive is not refused for asking too
-    |                  little; a value from the environment is held between
-    |                  31 minutes and 23 hours 50 minutes for the same
-    |                  reason at both ends.
+    |                  read 8 December 2026), by its own clock. The default
+    |                  is five minutes more than the least, so that a
+    |                  request that takes a moment to arrive, from a
+    |                  server whose clock is up to about four minutes
+    |                  slow, is not refused for asking too little; a value
+    |                  from the environment is held between 32 minutes
+    |                  (two minutes to spare) and 23 hours 50 minutes for
+    |                  the same reason at both ends. docs/stripe.md says
+    |                  how far the clock may be out; `shop:check-gateway`
+    |                  measures it.
+    | pay_per_minute:  presses of "Go on to payment" on one order's page,
+    |                  and from one network address, in a minute.
     | close_margin_minutes: how long after that the site begins closing a
     |                  page it has not heard about (plan section 5).
     | give_up_minutes: how long a checkout may stay "starting" (a payment
@@ -135,7 +141,8 @@ return [
     */
 
     'checkout' => [
-        'page_minutes' => min(1430, max(31, (int) (env('SHOP_CHECKOUT_PAGE_MINUTES') ?: 31))),
+        'pay_per_minute' => max(1, (int) (env('SHOP_ORDER_PAYS_PER_MINUTE') ?: 12)),
+        'page_minutes' => min(1430, max(32, (int) (env('SHOP_CHECKOUT_PAGE_MINUTES') ?: 35))),
         'close_margin_minutes' => max(0, (int) (env('SHOP_CHECKOUT_CLOSE_MARGIN_MINUTES') ?: 5)),
         'give_up_minutes' => max(1, (int) (env('SHOP_CHECKOUT_GIVE_UP_MINUTES') ?: 5)),
         'attention_after_minutes' => max(1, (int) (env('SHOP_ATTENTION_AFTER_MINUTES') ?: 120)),
@@ -228,22 +235,46 @@ return [
     |
     | max_unpaid:       how many unpaid orders one visitor may have waiting
     |                   at once. A further one is refused until one is paid
-    |                   or runs out.
-    | cooldown_minutes: how long after letting an original go unpaid the
-    |                   same visitor must wait before holding that original
-    |                   again; anyone else can buy it at once.
+    |                   or runs out. An order that waits for the studio (it
+    |                   needs attention) is not counted.
+    | max_unpaid_per_address: the same, counted by network address. Twice
+    |                   the visitor's number by default: one address is
+    |                   often a household and sometimes an office or a
+    |                   proxy, and two people there each with a full
+    |                   allowance of unpaid orders must not stop each
+    |                   other; one person with many cookies is stopped at
+    |                   that number all the same.
+    | cooldown_minutes: how long after an original was let go unpaid the
+    |                   same visitor, or anyone at the same address, must
+    |                   wait before holding that original again; anyone
+    |                   else can buy it at once. By address this touches a
+    |                   neighbour only if she wants the very piece that
+    |                   was let go from her address minutes ago.
+    | exemption_lookback_minutes: one order a buyer cancelled herself does
+    |                   not start that wait, but only if nothing else was
+    |                   let go of that piece, by her or from her address,
+    |                   in this long. Never shorter than the wait.
+    | by_address:       whether to count by network address at all. To be
+    |                   switched off (SHOP_HOLDS_BY_ADDRESS=false) only
+    |                   where the host shows the site one address for every
+    |                   visitor (docs/hosting-verification.md): there the
+    |                   limits by address would be limits on everyone.
     |
-    | "One visitor" is whatever the page that starts a checkout says it is
-    | (App\Shop\Checkout\CheckoutSubmission::$source): a random name kept
-    | in her session (App\Shop\Cart\Cart::visitor()). How often checkout
-    | may be started at all is limited too (`starts`, below). Zero switches
-    | a limit off.
+    | "One visitor" is a random name kept in her session
+    | (App\Shop\Cart\Cart::visitor()). It lives in a cookie she can throw
+    | away, which is why the same limits are also counted by address
+    | (App\Shop\Checkout\StartCheckout). Of the address only a keyed HMAC
+    | is kept, on the order. How often checkout may be started at all is
+    | limited too (`starts`, below). Zero switches a limit off.
     |
     */
 
     'holds' => [
         'max_unpaid' => max(0, (int) (in_array(env('SHOP_MAX_UNPAID_PER_VISITOR'), [null, ''], true) ? 3 : env('SHOP_MAX_UNPAID_PER_VISITOR'))),
+        'max_unpaid_per_address' => max(0, (int) (in_array(env('SHOP_MAX_UNPAID_PER_ADDRESS'), [null, ''], true) ? 6 : env('SHOP_MAX_UNPAID_PER_ADDRESS'))),
         'cooldown_minutes' => max(0, (int) (in_array(env('SHOP_HOLD_COOLDOWN_MINUTES'), [null, ''], true) ? 10 : env('SHOP_HOLD_COOLDOWN_MINUTES'))),
+        'exemption_lookback_minutes' => max(0, (int) (in_array(env('SHOP_HOLD_EXEMPTION_LOOKBACK_MINUTES'), [null, ''], true) ? 60 : env('SHOP_HOLD_EXEMPTION_LOOKBACK_MINUTES'))),
+        'by_address' => filter_var(env('SHOP_HOLDS_BY_ADDRESS', true), FILTER_VALIDATE_BOOL),
     ],
 
     /*

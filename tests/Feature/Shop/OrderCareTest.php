@@ -7,6 +7,7 @@ use App\Enums\AttentionReason;
 use App\Enums\Availability;
 use App\Enums\CheckoutState;
 use App\Enums\PaymentState;
+use App\Enums\RefundState;
 use App\Models\ActivityLogEntry;
 use App\Models\Order;
 use App\Models\PrintOption;
@@ -44,6 +45,20 @@ class OrderCareTest extends TestCase
     }
 
     // Removing a buyer's details ------------------------------------------------
+
+    public function test_removing_a_buyers_details_also_takes_the_email_out_of_the_stored_payment_request(): void
+    {
+        $order = $this->unpaidOrder(withPrint: false);
+        $stored = (array) json_decode((string) DB::table('checkouts')->where('order_id', $order->id)->value('request'), true);
+        $this->assertArrayHasKey('customer_email', $stored, 'the request is stored with the email it was made with');
+        DB::table('checkouts')->where('order_id', $order->id)->update(['request' => json_encode([...$stored, 'customer_email' => 'kept@example.test'])]);
+
+        $this->assertTrue(app(RemoveBuyerDetails::class)->from($order, $this->administrator()));
+
+        $after = (array) json_decode((string) DB::table('checkouts')->where('order_id', $order->id)->value('request'), true);
+        $this->assertNull($after['customer_email']);
+        $this->assertSame($stored['lines'], $after['lines']);
+    }
 
     public function test_a_buyers_details_can_be_removed_from_an_order_that_is_kept(): void
     {
@@ -166,6 +181,79 @@ class OrderCareTest extends TestCase
 
         $order->resolveAttention($this->administrator(), 'Refunded in full at the provider; wrote to the buyer.');
         $this->assertSame('Not completed', $this->studioOrder($order->refresh())['status']['label']);
+    }
+
+    /**
+     * The review of Phase 5, M4(b). The order closed on the provider's
+     * word that everything was given back. If the provider later says the
+     * refund did not go through after all, the buyer's money is with the
+     * studio and nothing on the site said so: such a checkout was never
+     * asked about again.
+     */
+    public function test_a_refund_that_fails_after_the_order_closed_on_it_is_brought_back_to_her(): void
+    {
+        $order = $this->unpaidOrder(withPrint: false);
+        $piece = $this->boughtPiece;
+        $reference = $this->referenceOf($order);
+        Control::misstate($reference, ['total_cents' => 100]);
+        $this->deliver(Control::pay($reference, $this->markedBuyer()));
+        Control::refund($reference);
+        app(Reconcile::class)->order($order);
+        $order->refresh();
+        $this->assertSame(PaymentState::NotCompleted, $order->payment_state);
+
+        // The refund is in the order's history, though the order was never paid.
+        $told = implode("\n", array_column($this->studioOrder($order)['history'], 'text'));
+        $this->assertStringContainsString('The payment provider confirmed a refund of', $told);
+        $this->assertSame(PaymentState::NotCompleted, $order->refresh()->payment_state, 'recording it changes nothing else');
+
+        $order->resolveAttention($this->administrator(), 'Refunded in full at the provider.');
+        $this->assertFalse($order->refresh()->needsAttention());
+
+        // A day later the run asks again: nothing new, so nothing is said again.
+        $this->travel(25)->hours();
+        app(Reconcile::class)->run();
+        $this->assertFalse($order->refresh()->needsAttention(), 'a matter she settled is not raised again by the daily check');
+
+        // Then the provider takes the refund back.
+        DB::table('fake_gateway_refunds')->update(['status' => RefundState::Failed->value]);
+        $this->travel(25)->hours();
+        app(Reconcile::class)->run();
+
+        $order->refresh();
+        $this->assertTrue($order->needsAttention(), 'the refund failed after the order closed on it');
+        $this->assertSame(AttentionReason::RefundNotGivenBack, $order->attention_reason);
+        $this->assertSame(PaymentState::NotCompleted, $order->payment_state, 'nothing is held again and nothing is marked paid');
+        $this->assertSame(Availability::Available, $piece?->refresh()->availability);
+        $guide = $this->studioOrder($order)['attention'];
+        $this->assertStringContainsString('did not go through', $guide['happened']);
+        $this->assertStringContainsString('did not go through', implode("\n", array_column($this->studioOrder($order)['history'], 'text')));
+
+        // Said once.
+        $order->resolveAttention($this->administrator(), 'Refunded again at the provider.');
+        $this->travel(25)->hours();
+        app(Reconcile::class)->run();
+        $this->assertFalse($order->refresh()->needsAttention());
+    }
+
+    public function test_a_closed_checkout_with_a_payment_is_asked_about_for_as_long_as_a_paid_one(): void
+    {
+        $order = $this->unpaidOrder(withPrint: false);
+        $reference = $this->referenceOf($order);
+        Control::misstate($reference, ['total_cents' => 100]);
+        $this->deliver(Control::pay($reference, $this->markedBuyer()));
+        Control::refund($reference);
+        app(Reconcile::class)->order($order);
+        $checked = $this->checkoutOf($order)->last_checked_at;
+
+        $this->travel(25)->hours();
+        app(Reconcile::class)->run();
+        $this->assertTrue($this->checkoutOf($order)->last_checked_at?->greaterThan($checked), 'asked again within the window');
+
+        $this->travel((int) config('shop.reconcile.refund_window_days') + 1)->days();
+        $then = $this->checkoutOf($order)->last_checked_at;
+        app(Reconcile::class)->run();
+        $this->assertEquals($then, $this->checkoutOf($order)->last_checked_at, 'and no longer after it');
     }
 
     public function test_a_wrong_amount_that_is_only_partly_refunded_stays_held_and_on_her_list(): void

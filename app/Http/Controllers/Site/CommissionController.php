@@ -17,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -42,16 +43,17 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class CommissionController extends Controller
 {
-    public function show(Request $request, PublicCatalog $catalog, PublicPresenter $presenter, PublicPage $page, SiteSettings $settings): Response
+    public function show(Request $request, PublicCatalog $catalog, PublicPresenter $presenter, PublicPage $page, SiteSettings $settings): Response|HttpResponse
     {
         if (! $settings->commissionsEnabled()) {
             throw new NotFoundHttpException;
         }
 
+        $sent = SeriesRequestController::sent($request);
         $stored = $catalog->page('commissions');
         $title = $stored !== null && trim($stored->title) !== '' ? $stored->title : PublicPage::COMMISSIONS;
 
-        return $page->render(
+        return SeriesRequestController::notStoredOnceSent($request, $sent, $page->render(
             'site/commissions',
             $title,
             $stored !== null ? ($stored->meta_description ?? $stored->intro ?? $stored->body) : 'Ask Cornelia to make a piece for you: a painted stone, a painted object, a painting or a drawing.',
@@ -71,11 +73,11 @@ final class CommissionController extends Controller
                         'message' => RequestText::COMMISSION_MESSAGE_MAX,
                         'short' => RequestText::SHORT_MAX,
                     ],
-                    ...SeriesRequestController::sent($request),
+                    ...$sent,
                 ],
             ],
             canonical: route('commissions', absolute: false),
-        );
+        ));
     }
 
     public function send(SendCommissionRequest $request, ReceiveRequest $receive): RedirectResponse

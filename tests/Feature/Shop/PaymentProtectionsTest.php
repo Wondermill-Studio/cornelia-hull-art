@@ -82,7 +82,7 @@ class PaymentProtectionsTest extends TestCase
         $this->assertSame(Availability::OnHold, $piece->refresh()->availability);
 
         // And the next run finds the payment.
-        $this->travel(37)->minutes();
+        $this->travel(41)->minutes();
         $this->assertSame(1, app(Reconcile::class)->run()->paid);
         $this->assertSame(Availability::Sold, $piece->refresh()->availability);
     }

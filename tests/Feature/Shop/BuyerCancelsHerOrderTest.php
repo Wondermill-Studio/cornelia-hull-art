@@ -228,6 +228,48 @@ class BuyerCancelsHerOrderTest extends TestCase
         $this->assertSame(PaymentState::Waiting, $order->refresh()->payment_state);
     }
 
+    /** The review of Phase 5, L6: each press may ask the payment provider for a page. */
+    public function test_going_back_to_the_payment_page_is_limited_for_one_order_and_one_network_address(): void
+    {
+        config(['shop.checkout.pay_per_minute' => 3]);
+        $order = $this->startPaying();
+
+        foreach (range(1, 3) as $ignored) {
+            $this->assertNotSame(429, $this->post('/order/'.$order->public_token.'/pay')->getStatusCode());
+        }
+
+        $this->post('/order/'.$order->public_token.'/pay')->assertStatus(429);
+
+        // From another address the same order is still limited; a minute later it is not.
+        $this->call('POST', '/order/'.$order->public_token.'/pay', [], [], [], ['REMOTE_ADDR' => '203.0.113.77'])->assertStatus(429);
+        $this->travel(61)->seconds();
+        $this->assertNotSame(429, $this->post('/order/'.$order->public_token.'/pay')->getStatusCode());
+    }
+
+    /**
+     * The review of Phase 5, L6: the studio's limits written as
+     * `throttle:N,1` all counted in one counter for each person, so
+     * presses of one button used up another's.
+     */
+    public function test_one_studio_buttons_presses_do_not_use_up_anothers_limit(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $order = $this->startPaying();
+
+        foreach (range(1, 7) as $ignored) {
+            $this->assertNotSame(429, $this->actingAs($owner)->post('/studio/orders/'.$order->id.'/check')->getStatusCode());
+        }
+
+        // Six a minute is the limit of changing a password: none of them used.
+        $this->assertNotSame(429, $this->actingAs($owner)->put(route('user-password.update'), [])->getStatusCode());
+
+        // And its own limit still holds.
+        foreach (range(1, 14) as $ignored) {
+            $last = $this->actingAs($owner)->post('/studio/orders/'.$order->id.'/check')->getStatusCode();
+        }
+        $this->assertSame(429, $last, 'twenty a minute for one person and one button');
+    }
+
     public function test_cancelling_is_limited_for_one_order_and_one_network_address(): void
     {
         $order = $this->startPaying();

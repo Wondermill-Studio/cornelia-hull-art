@@ -44,6 +44,17 @@ final class RemoveBuyerDetails
                 ->toBase()->update($values) === 1;
 
             if ($removed) {
+                // The email kept with a payment page's stored request
+                // (App\Payments\CheckoutRequest::toStoredArray()) goes too.
+                foreach (DB::table('checkouts')->where('order_id', $order->id)->whereNotNull('request')->get(['id', 'request']) as $checkout) {
+                    $stored = json_decode((string) $checkout->request, true);
+
+                    if (is_array($stored) && ($stored['customer_email'] ?? null) !== null) {
+                        DB::table('checkouts')->where('id', $checkout->id)
+                            ->update(['request' => json_encode([...$stored, 'customer_email' => null], JSON_THROW_ON_ERROR)]);
+                    }
+                }
+
                 $order->forceFill($values)->syncOriginalAttributes(array_keys($values));
                 ActivityRecorder::record(ActivityAction::OrderBuyerDetailsRemoved, $order, 'Order '.$order->number, $by);
             }

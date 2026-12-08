@@ -5,6 +5,7 @@ namespace App\Shop\Orders;
 use App\Enums\ActivityAction;
 use App\Models\Order;
 use App\Models\OrderEmail;
+use App\Notifications\Shop\TiedToItsRecord;
 use App\Security\Allowance;
 use App\Security\MailOnlyTo;
 use App\Support\ActivityRecorder;
@@ -35,7 +36,11 @@ use Illuminate\Support\Facades\Notification;
  * **What became of it** is kept with the row and shown in the order's
  * history, never "emailed" when it was not:
  *
- * - `sent`: handed to the mail queue.
+ * - `sent`: handed to the mail queue, which tries it for most of a day
+ *   (App\Notifications\Shop\KeepsTrying).
+ * - `failed`: the queue gave it up after all those tries, or the emails
+ *   of an announcement could never be made (couldNotBeSent(),
+ *   neverSent()). The history says it could not be sent.
  * - `withheld`: this is a test site that writes only to listed addresses
  *   (App\Security\MailOnlyTo, D-161), and this address is not listed. Asked
  *   beforehand, like every screen that says so (D-180); the email is still
@@ -54,6 +59,8 @@ use Illuminate\Support\Facades\Notification;
 final class OrderEmails
 {
     public const SENT = 'sent';
+
+    public const FAILED = 'failed';
 
     public const WITHHELD = 'withheld';
 
@@ -94,7 +101,7 @@ final class OrderEmails
      */
     public function toBuyer(Order $order, string $kind, string $marker, Email $email): ?string
     {
-        return $this->once($order, $kind, self::BUYER, $marker, function () use ($order, $email): string {
+        return $this->once($order, $kind, self::BUYER, $marker, $email, function () use ($order, $email): string {
             $address = (string) $order->email;
 
             if (trim($address) === '' || $order->buyer_details_removed_at !== null) {
@@ -118,7 +125,7 @@ final class OrderEmails
      */
     public function toStudio(Order $order, string $kind, string $marker, Email $email, bool $always): ?string
     {
-        return $this->once($order, $kind, self::STUDIO, $marker, function () use ($order, $email, $always): string {
+        return $this->once($order, $kind, self::STUDIO, $marker, $email, function () use ($order, $email, $always): string {
             $address = trim((string) $this->settings->contactEmail());
 
             if ($address === '') {
@@ -140,8 +147,14 @@ final class OrderEmails
     /**
      * @param  callable(): string  $send  Hands the email over, or not, and says which.
      */
-    private function once(Order $order, string $kind, string $recipient, string $marker, callable $send): ?string
+    private function once(Order $order, string $kind, string $recipient, string $marker, Email $email, callable $send): ?string
     {
+        // So that the email can say in this row what became of it, should
+        // the queue give it up.
+        if ($email instanceof TiedToItsRecord) {
+            $email->follows(TiedToItsRecord::ORDER, $marker);
+        }
+
         // At READ COMMITTED, as App\Shop\Requests\RequestEmails::once()
         // does and for its reason: the day's count is kept in the database
         // too, and at the default level a count committed by another
@@ -170,6 +183,32 @@ final class OrderEmails
 
             return $outcome;
         });
+    }
+
+    /**
+     * The queue gave an email up: its row says so, if it still says
+     * "sent". Called by the email itself (KeepsTrying::failed()).
+     */
+    public static function couldNotBeSent(string $marker): void
+    {
+        OrderEmail::query()->where('marker', $marker)->where('outcome', self::SENT)->toBase()->update(['outcome' => self::FAILED]);
+    }
+
+    /**
+     * An email that could never even be handed to the queue (the
+     * listener that makes it failed for good): a row that says so, unless
+     * the email has a row already.
+     */
+    public static function neverSent(Order $order, string $kind, string $recipient, string $marker): void
+    {
+        OrderEmail::query()->insertOrIgnore([
+            'order_id' => $order->id,
+            'kind' => $kind,
+            'recipient' => $recipient,
+            'marker' => $marker,
+            'outcome' => self::FAILED,
+            'created_at' => now(),
+        ]);
     }
 
     /**

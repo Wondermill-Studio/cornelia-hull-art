@@ -64,20 +64,20 @@ refinement milestone after Phase 5 and blocks nothing (`D-158`).
 
 On branch `phase-5-shop`, made from the Phase 4 branch
 ([plan](plans/phase-5-shop.md), `D-164`). Local only, on the fake
-gateway. **The Stripe implementation is not written and nothing has been
-tried against Stripe.**
+gateway. **The Stripe implementation is written and nothing has been
+tried against Stripe** ([stripe.md](stripe.md)).
 
-| #   | Package                                                                                                    | State                                                                                                                                             |
-| --- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Data model, states, gateway interface, fake gateway                                                        | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                        |
-| 2   | Checkout lifecycle, webhook, reconciliation                                                                | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7)      |
-| 3   | Independent security review of 1 and 2                                                                     | Done; every finding fixed and re-tested (`D-183`)                                                                                                 |
-| 4   | Cart, artwork page, checkout, the buyer's page, shop settings, pages added in code                         | Built (`D-184`); bought end to end in the browser against the test payment page, on three window sizes                                            |
-| 5   | Orders in the studio, parcels, a buyer cancelling her own unpaid order, emails about orders                | Built (`D-185` to `D-188`); the journey from purchase to "Sent" run in the browser                                                                |
-| 6   | Made-to-order series with styles and photographs, the buyer's note, buying directly                        | Built (`D-189` to `D-193`); a series made in the studio and bought from in the browser. Series approved first hand off to Contact until package 7 |
-| 7   | Requests for a series piece and for a commission, quotes with an invitation to pay, Requests in the studio | Built (`D-194` to `D-198`); request to quote to payment to order run in the browser                                                               |
-| 8   | The Stripe implementation of the payment interface, an operator's check command, [stripe.md](stripe.md)    | Written from Stripe's documentation (`D-199` to `D-203`). **Unverified against Stripe: no account, key or call exists**                           |
-| 9   | Guide, usability exercise and final review                                                                 | Not started                                                                                                                                       |
+| #   | Package                                                                                                    | State                                                                                                                                                                                                                                                      |
+| --- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Data model, states, gateway interface, fake gateway                                                        | Built (`D-181`); 105 new PHP tests; applied to the local database without changing a piece                                                                                                                                                                 |
+| 2   | Checkout lifecycle, webhook, reconciliation                                                                | Built as services and one webhook address (`D-182`); every integrity case of the plan's section 7 has a named test except quotes (package 7)                                                                                                               |
+| 3   | Independent security review of 1 and 2                                                                     | Done; every finding fixed and re-tested (`D-183`)                                                                                                                                                                                                          |
+| 4   | Cart, artwork page, checkout, the buyer's page, shop settings, pages added in code                         | Built (`D-184`); bought end to end in the browser against the test payment page, on three window sizes                                                                                                                                                     |
+| 5   | Orders in the studio, parcels, a buyer cancelling her own unpaid order, emails about orders                | Built (`D-185` to `D-188`); the journey from purchase to "Sent" run in the browser                                                                                                                                                                         |
+| 6   | Made-to-order series with styles and photographs, the buyer's note, buying directly                        | Built (`D-189` to `D-193`); a series made in the studio and bought from in the browser. Series approved first hand off to Contact until package 7                                                                                                          |
+| 7   | Requests for a series piece and for a commission, quotes with an invitation to pay, Requests in the studio | Built (`D-194` to `D-198`); request to quote to payment to order run in the browser                                                                                                                                                                        |
+| 8   | The Stripe implementation of the payment interface, an operator's check command, [stripe.md](stripe.md)    | Written from Stripe's documentation (`D-199` to `D-203`). **Unverified against Stripe: no account, key or call exists**                                                                                                                                    |
+| 9   | Guide, usability exercise and final review                                                                 | Guide chapters 13 to 17 with pictures and the exercise's shop tasks written (tasks proposed, for the owner to confirm; not run). Second independent review done and its findings fixed (`D-204` to `D-207`). **The fixes were not independently reviewed** |
 
 - **Verified for package 1:** `make ci` (1,476 PHP tests); two database
   connections trying to hold one original: the second waits, then is
@@ -132,6 +132,33 @@ tried against Stripe.**
   shop's addresses "not found"). The automated accessibility check on
   the new pages in three themes: no finding left. Screens looked at by
   the builder at three widths.
+- **After the second review, verified:** `make ci` (2,052 PHP tests);
+  the full browser suite green on its fourth run (618 passed). The
+  three earlier runs failed on an assertion of changed wording, on the
+  new address-based limits stopping tests that share one address (now
+  off on the test instance, proven in PHP), and once on a test that
+  pressed two "Add to cart" buttons without waiting (the test now
+  waits; the builder believes two posts raced in one session and did
+  not prove it).
+- **The two browser-test timeouts.** `public-gallery.spec.ts:185`:
+  **cause proven and fixed.** The helper that loads the whole gallery
+  scrolled back before the next batch arrived, so pictures below were
+  never fetched; reproduced five times in five with that ordering,
+  fixed in the helper, with a test. `account-security.spec.ts:376`:
+  **explained, not removed.** A probe showed the test server strands
+  connections behind the 70-second request that loads the sample
+  artwork; the real fix is to load the samples off a web worker, and it
+  is not made. It can recur.
+- **Open after the second review:** (1) the new "Send the invitation
+  again" notice was not looked at in a browser. (2) Playwright still
+  writes an `error-context.md` for a failed account-security test;
+  nothing uploads it (CI keeps no artifacts), but it should be checked
+  against the no-secrets rule. (3) How the mail ceilings add up against
+  the host mailbox's daily allowance is not worked out. (4) Left for
+  the owner's judgment: the studio's Home lists only draft pieces under
+  "Needs your attention", not orders or requests; "To refund" names the
+  item's price and says nothing about shipping; the artist's first name
+  is written into public pages and emails.
 - **Package 8 verified:** `make ci` (1,997 PHP tests) against a
   hand-built stand-in for Stripe made from its reference, **not a
   recording**: every mapping rule of `D-200`, every signature case, a

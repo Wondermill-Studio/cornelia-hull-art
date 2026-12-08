@@ -4,9 +4,12 @@ namespace App\Notifications\Shop\Requests;
 
 use App\Models\Quote;
 use App\Notifications\MailText;
+use App\Notifications\Shop\KeepsTrying;
 use App\Notifications\Shop\OrderMail;
+use App\Notifications\Shop\TiedToItsRecord;
 use App\Shop\ShopAddresses;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -22,18 +25,17 @@ use Illuminate\Notifications\Notification;
  *
  * **The token.** A quote's token is kept in the database only as a hash,
  * so this email is the one place the link is written. The token travels
- * in the queued job until the email is sent, as an invitation's or a
- * set-up link's does. It is never logged.
+ * in the queued job until the email is sent, and the job is encrypted
+ * (ShouldBeEncrypted): neither the `jobs` table nor `failed_jobs` holds
+ * the token in a form that can be read without the application's key. It
+ * is never logged.
  *
  * Addressed to the request (PieceRequest::routeNotificationForMail()).
  */
-final class QuoteInvitation extends Notification implements ShouldQueue
+final class QuoteInvitation extends Notification implements ShouldBeEncrypted, ShouldQueue, TiedToItsRecord
 {
+    use KeepsTrying;
     use Queueable;
-
-    public int $tries = 3;
-
-    public int $timeout = 60;
 
     /**
      * @param  bool  $replaces  Whether an earlier quote for the same request gave way to this one.

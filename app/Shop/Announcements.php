@@ -37,6 +37,11 @@ use Throwable;
  * failure is the announcement's alone: it is never the failure of the
  * payment or the message that caused it.
  *
+ * **"Delivered" means handed to the queue**, since listeners are queued.
+ * A queued listener that then fails for good gives its announcement back
+ * (giveBack()), so it is fired again by the minute's run, later each
+ * time and at most MAX_ATTEMPTS times.
+ *
  * So an event is delivered at least once, and now and then twice (a
  * process that stopped between firing it and marking the row; one
  * listener that threw after another had finished). **Listeners must
@@ -46,6 +51,13 @@ use Throwable;
  */
 final class Announcements
 {
+    /**
+     * How often an announcement is taken up before it is given up
+     * (giveBack()). With the waits between (one minute, doubling to six
+     * hours) that is about five days.
+     */
+    public const MAX_ATTEMPTS = 24;
+
     /** Whether something was written that has not been handed over yet. */
     private static bool $waiting = false;
 
@@ -111,6 +123,49 @@ final class Announcements
     }
 
     /**
+     * A queued listener says it failed for good with an announcement that
+     * was already marked delivered (it was: to the queue). The row is
+     * undelivered again and waits its turn, later each time, so the
+     * minute's run fires its event once more.
+     *
+     * Not for ever: after MAX_ATTEMPTS it stays delivered, and false is
+     * answered so the listener can write down what was never done.
+     * Listeners do their work once per announcement, so what one of them
+     * had finished before another failed is not done twice.
+     *
+     * @return bool Whether it will be fired again.
+     */
+    public static function giveBack(int $announcementId): bool
+    {
+        $announcement = OrderAnnouncement::query()->find($announcementId);
+
+        if ($announcement === null) {
+            return false;
+        }
+
+        if ($announcement->attempts >= self::MAX_ATTEMPTS) {
+            Log::error('Something that follows a change to an order has failed too often and is given up.', [
+                'announcement' => $announcement->id, 'kind' => $announcement->kind->value, 'attempts' => $announcement->attempts,
+            ]);
+
+            return false;
+        }
+
+        OrderAnnouncement::query()->whereKey($announcement->id)->toBase()->update([
+            'delivered_at' => null,
+            'retry_at' => now()->addMinutes(self::waitMinutes($announcement->attempts)),
+        ]);
+
+        return true;
+    }
+
+    /** One minute after the first attempt, doubling, six hours at most. */
+    private static function waitMinutes(int $attempts): int
+    {
+        return min(360, 2 ** min(9, max(0, $attempts)));
+    }
+
+    /**
      * Deliver what is waiting, oldest first. Never throws.
      *
      * @return int How many were delivered.
@@ -137,7 +192,7 @@ final class Announcements
                     ->where(fn ($due) => $due->whereNull('retry_at')->orWhere('retry_at', '<=', now()))
                     ->toBase()->update([
                         'attempts' => DB::raw('least(attempts + 1, 1000000)'),
-                        'retry_at' => now()->addMinutes(min(360, 2 ** min(9, $announcement->attempts))),
+                        'retry_at' => now()->addMinutes(self::waitMinutes($announcement->attempts)),
                     ]);
 
                 if ($taken !== 1) {

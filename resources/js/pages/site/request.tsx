@@ -28,7 +28,6 @@ type RequestProps = PublicPageProps & {
         payUntil?: string;
     };
     /** The order that paid for it. */
-    orderHref: string | null;
     contactHref: string | null;
     galleryHref: string;
 };
@@ -52,7 +51,7 @@ const words: Record<RequestState, { title: string; text: string }> = {
     },
     paid: {
         title: 'Agreed and paid',
-        text: 'Thank you. Your piece will be made for you, then sent. Your order’s own page shows how it is getting on.',
+        text: 'Thank you. Your piece will be made for you, then sent. The link to your order’s own page, which shows how it is getting on, is in your confirmation email.',
     },
     declined: {
         title: 'Cornelia could not take this request',
@@ -72,7 +71,6 @@ const words: Record<RequestState, { title: string; text: string }> = {
  */
 export default function Request({
     request,
-    orderHref,
     contactHref,
     galleryHref,
 }: RequestProps) {
@@ -118,8 +116,6 @@ export default function Request({
                     </p>
                 </section>
             )}
-
-            {orderHref && <MoreLink href={orderHref}>See your order</MoreLink>}
 
             <Panel asChild variant="solid" className="p-6 sm:p-8 lg:p-8">
                 <section

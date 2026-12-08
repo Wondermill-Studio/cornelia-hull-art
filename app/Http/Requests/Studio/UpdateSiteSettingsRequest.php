@@ -166,7 +166,9 @@ class UpdateSiteSettingsRequest extends FormRequest
             }
         }
 
-        $reasons = app(ShopReadiness::class)->blocking($missing);
+        $email = $this->has('contact_email') ? $this->input('contact_email') : $settings->contactEmail();
+
+        $reasons = app(ShopReadiness::class)->blocking($missing, is_string($email) && trim($email) !== '');
 
         if ($reasons !== []) {
             $fail(implode(' ', $reasons));

@@ -33,6 +33,7 @@ use App\Models\Order;
  * | Message could not be applied   | As it was, perhaps out of date     | "Check this payment again"; otherwise the person who looks after the site   |
  * | Page not known to the provider | Waiting, its pieces on hold        | The person who looks after the site puts the connection right               |
  * | Disputed                       | Paid                               | She answers at the provider; the outcome is noted when settling             |
+ * | Refund failed after closing    | Not completed already              | She refunds again at the provider. Nothing on the site to release           |
  *
  * In every case the matter is closed on the site by "Mark as settled",
  * with a note of what was done (Order::resolveAttention()).
@@ -167,6 +168,16 @@ final class AttentionGuide
                     'This cannot be put right from the studio. It usually means the site is connected to a different payment account than when the order was placed.',
                     'Tell the person who looks after the site. The details at the bottom of this page are for them.',
                     'When the connection is right again, press “Check this payment again” on this page.',
+                    self::SETTLE,
+                ],
+            ],
+            AttentionReason::RefundNotGivenBack => [
+                'This order was paid an amount that did not match it, the payment was refunded at the payment provider, and the provider now says that refund did not go through after all.',
+                'The site had closed the order when the provider said everything was returned, and what it held can be bought again. That stays as it is. The order was never marked as paid.',
+                [
+                    self::DASHBOARD,
+                    'If it shows that the buyer’s money has not been returned, refund all of it there again.',
+                    'Write to the buyer if they are waiting for their money. The dashboard shows their email address. The site does not have it, because the order was never paid here.',
                     self::SETTLE,
                 ],
             ],

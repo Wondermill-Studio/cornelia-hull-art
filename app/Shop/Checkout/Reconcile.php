@@ -109,6 +109,18 @@ final class Reconcile
             ->orderByRaw('last_checked_at is not null')->orderBy('last_checked_at')->orderBy('id')
             ->limit(max(1, min($batch, (int) config('shop.reconcile.refund_batch'))))->get(), fn (Checkout $checkout) => $this->askAgain($checkout, $report));
 
+        // A checkout that closed with a payment noted: a payment that did
+        // not add up and was given back, or one attempted on a page that
+        // then ran out. Asked about for as long as a paid one, in case a
+        // refund turns or money arrives after all.
+        $this->each($report, 'the closed checkouts with a payment could not be read', fn () => Checkout::query()
+            ->where('state', CheckoutState::Closed)->whereNotNull('gateway_reference')->whereNotNull('payment_reference')
+            ->where('closed_at', '>=', now()->subDays(max(1, (int) config('shop.reconcile.refund_window_days'))))
+            ->where(fn (Builder $due) => $due->whereNull('last_checked_at')
+                ->orWhere('last_checked_at', '<=', now()->subHours(max(1, (int) config('shop.reconcile.refund_check_hours')))))
+            ->orderByRaw('last_checked_at is not null')->orderBy('last_checked_at')->orderBy('id')
+            ->limit(max(1, min($batch, (int) config('shop.reconcile.refund_batch'))))->get(), fn (Checkout $checkout) => $this->askAgain($checkout, $report));
+
         Announcements::deliverPending();
 
         return $report;
@@ -157,7 +169,9 @@ final class Reconcile
                 $this->start->lookForPageOfEnded($order, $checkout);
             }
 
-            if (! in_array($checkout->state, [CheckoutState::Open, CheckoutState::Paid, CheckoutState::Ended], true) || $checkout->gateway_reference === null) {
+            $closedWithAPayment = $checkout->state === CheckoutState::Closed && $checkout->payment_reference !== null;
+
+            if ((! $closedWithAPayment && ! in_array($checkout->state, [CheckoutState::Open, CheckoutState::Paid, CheckoutState::Ended], true)) || $checkout->gateway_reference === null) {
                 continue;
             }
 

@@ -256,7 +256,11 @@ class PieceThumbnailTest extends TestCase
         );
 
         $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('featured.lead.image.authored', true)
+            // The small picture a visitor chooses the piece by is the thumbnail;
+            // the picture shown large is a whole photograph, and not the one she left out.
+            ->where('featured.pieces.0.image.authored', true)
+            ->missing('featured.pieces.0.picture.authored')
+            ->where('featured.pieces.0.picture.label', 'View 2')
             ->where('collections.0.image.authored', true)
             ->where('collections.0.image.mask.type', 'ellipse')
         );

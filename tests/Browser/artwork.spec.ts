@@ -1107,6 +1107,65 @@ test('the selling question: shown only or for sale, and what each brings out', a
     expect(problems).toEqual([]);
 });
 
+test('Featured on homepage is in plain view under What it is, saves with the piece and does not put it on the site', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const title = uniqueTitle(testInfo, 'Featured heron');
+    const piece = await createPiece(request, { title });
+
+    await openPiece(page, piece.id);
+    const about = page.locator('[data-section="about"]');
+    const featured = about.getByRole('checkbox', {
+        name: 'Featured on homepage',
+    });
+
+    // Seen without opening anything, and no longer under More details.
+    await expect(featured).toBeVisible();
+    await expect(featured).not.toBeChecked();
+    await expect(featured).toHaveAttribute('id', 'artwork-featured');
+    await expect(
+        page.locator('[data-section="details"] [data-field="is_featured"]'),
+    ).toHaveCount(0);
+    await expect(about.locator('#artwork-featured-hint')).toContainText(
+        'featuring a piece does not put it on the site',
+    );
+    await expect(about.locator('#artwork-featured-hint')).toContainText(
+        'in the order of your artwork list',
+    );
+
+    await featured.check();
+    await expect(saveState(page)).toHaveAttribute('data-status', 'saved', {
+        timeout: 20_000,
+    });
+
+    let stored = await storedPiece(request, piece.id);
+    expect(Number(stored.is_featured)).toBe(1);
+    // Still a draft: featuring is not publishing.
+    expect(stored.status).toBe('draft');
+    expect(stored.published_at).toBeNull();
+
+    await page.reload();
+    await expect(featured).toBeChecked();
+
+    // The list says so.
+    await page.goto(`/studio/artwork?search=${encodeURIComponent(title)}`);
+    await expect(
+        page.locator(`[data-piece-id="${piece.id}"]`),
+    ).toContainText('Featured on homepage');
+
+    await openPiece(page, piece.id);
+    await featured.uncheck();
+    await expect(saveState(page)).toHaveAttribute('data-status', 'saved', {
+        timeout: 20_000,
+    });
+    stored = await storedPiece(request, piece.id);
+    expect(Number(stored.is_featured)).toBe(0);
+    expect(problems).toEqual([]);
+});
+
 test('View on site opens the public page in another tab, and is switched off for a piece visitors cannot see', async ({
     page,
     request,

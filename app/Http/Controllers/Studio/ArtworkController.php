@@ -15,6 +15,7 @@ use App\Models\Subject;
 use App\Saving\ArtworkForm;
 use App\Saving\RecordSaver;
 use App\Saving\ValidationLevel;
+use App\Site\PublicCatalog;
 use App\Support\ActivityRecorder;
 use App\Support\Studio\ArtworkListFilters;
 use App\Support\Studio\ArtworkSummary;
@@ -311,6 +312,12 @@ class ArtworkController extends Controller
                 'availability' => array_map(fn (Availability $choice) => ['value' => $choice->value, 'label' => $choice->label()], $availability),
                 'salesMethods' => array_map(fn (SalesMethod $method) => ['value' => $method->value, 'label' => $method->label()], SalesMethod::cases()),
                 'labelSuggestions' => ArtworkForm::LABEL_SUGGESTIONS,
+                // For the "Featured on homepage" hint: how many the home
+                // page offers, and how many public pieces she has marked.
+                'featured' => [
+                    'limit' => PublicCatalog::FEATURED_LIMIT,
+                    'count' => app(PublicCatalog::class)->featuredCount(),
+                ],
             ],
             'limits' => [
                 'title' => ArtworkForm::TITLE_MAX,

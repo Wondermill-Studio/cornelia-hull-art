@@ -1,6 +1,8 @@
 import { Head } from '@inertiajs/react';
 import { ArtworkImage } from '@/components/site/artwork-image';
 import { CategoryCard } from '@/components/site/category-card';
+import { FeaturedPieces } from '@/components/site/featured-pieces';
+import type { FeaturedPieceData } from '@/components/site/featured-pieces';
 import { Panel } from '@/components/site/panel';
 import { QuoteBlock } from '@/components/site/quote-block';
 import { SceneryHero } from '@/components/site/scenery-hero';
@@ -9,9 +11,11 @@ import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { TurnItOver } from '@/components/site/turn-it-over';
 import {
     placeholderImages,
+    sampleArtworks,
     sampleCategories,
     sampleSiteName,
 } from '@/components/styleguide/sample-content';
+import type { SampleArtwork } from '@/components/styleguide/sample-content';
 import SiteLayout from '@/layouts/site-layout';
 import { cn } from '@/lib/utils';
 import { useOwnPage } from '@/motion';
@@ -88,10 +92,30 @@ export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
         { label: 'Contact', href: '#contact' },
     ];
 
+    // Several, of different shapes, some with a sentence and something to
+    // buy: the section keeps one size whichever is chosen.
+    const featuredPiece = (
+        { id, title, image, original, print }: SampleArtwork,
+        summary?: string,
+    ): FeaturedPieceData => ({
+        slug: `sample-${id}`,
+        href: galleryHref,
+        title,
+        summary,
+        original,
+        print,
+        image,
+        picture: image,
+    });
     const featured = [
-        placeholderImages.paintingPortrait,
-        placeholderImages.stoneRound,
-        placeholderImages.stoneTall,
+        featuredPiece(
+            sampleArtworks[1],
+            'Placeholder description of the featured piece, a sentence or so long.',
+        ),
+        featuredPiece(sampleArtworks[0]),
+        featuredPiece(sampleArtworks[6], 'A second placeholder sentence.'),
+        featuredPiece(sampleArtworks[2]),
+        featuredPiece(sampleArtworks[5]),
     ];
 
     return (
@@ -112,31 +136,7 @@ export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
                 />
 
                 <div className="relative z-10 -mt-14 px-4 sm:px-10 lg:px-24">
-                    <Panel asChild className="mx-auto max-w-[84rem]">
-                        <section
-                            aria-labelledby="featured-title"
-                            className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10"
-                        >
-                            <div className="flex flex-col gap-4 lg:col-span-4">
-                                <SectionHeading
-                                    id="featured-title"
-                                    eyebrow="Featured"
-                                    title="A sample featured piece"
-                                    lead="Placeholder description of the featured piece, a sentence or so long."
-                                />
-                                <MoreLink href={galleryHref}>
-                                    View the piece
-                                </MoreLink>
-                            </div>
-                            <ul className="grid grid-cols-3 items-end gap-4 sm:gap-7 lg:col-span-8">
-                                {featured.map((image) => (
-                                    <li key={image.src}>
-                                        <ArtworkImage image={image} />
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    </Panel>
+                    <FeaturedPieces pieces={featured} />
                 </div>
 
                 <section

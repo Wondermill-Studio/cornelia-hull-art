@@ -104,6 +104,13 @@ export type PieceCard = {
     photos?: TilePhoto[];
 };
 
+/**
+ * A featured piece of the home page: a card, with the picture shown large.
+ * `image` may be her authored thumbnail (the small picture the piece is
+ * chosen by); `picture` is always the cover photograph, whole.
+ */
+export type FeaturedPiece = PieceCard & { picture: PublicImage };
+
 export type PrintOffer = {
     label: string;
     price?: string;

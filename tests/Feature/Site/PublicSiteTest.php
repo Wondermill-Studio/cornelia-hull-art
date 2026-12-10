@@ -58,7 +58,8 @@ class PublicSiteTest extends TestCase
         $newer = $this->publicPiece(['title' => 'Newer']);
 
         $this->get('/')->assertInertia(fn (Assert $page) => $page
-            ->where('featured.lead.title', 'Newer')
+            ->missing('featured.lead')
+            ->where('featured.pieces.0.title', 'Newer')
             ->where('featured.pieces.1.title', 'Older')
         );
 
@@ -66,7 +67,88 @@ class PublicSiteTest extends TestCase
 
         $this->get('/')->assertInertia(fn (Assert $page) => $page
             ->has('featured.pieces', 1)
-            ->where('featured.lead.title', 'Older')
+            ->where('featured.pieces.0.title', 'Older')
+            ->where('featured.pieces.0.href', '/artwork/'.$older->slug)
+            // The picture shown large is the cover photograph, whole.
+            ->where('featured.pieces.0.picture.width', 3000)
+            ->where('featured.pieces.0.picture.height', 2000)
+            ->missing('featured.pieces.0.picture.authored')
+        );
+    }
+
+    public function test_featured_pieces_are_in_the_default_order_and_at_most_the_limit(): void
+    {
+        $titles = [];
+
+        // Two more than the home page offers, each first published later than the one before.
+        for ($i = 1; $i <= PublicCatalog::FEATURED_LIMIT + 2; $i++) {
+            $this->publicPiece(['title' => $titles[] = "Piece {$i}", 'is_featured' => true]);
+        }
+
+        $this->publicPiece(['title' => 'Not marked']);
+        // Her own order comes before the order of publishing.
+        Artwork::query()->where('title', 'Piece 1')->sole()->forceFill(['sort_order' => 1])->saveQuietly();
+
+        $expected = ['Piece 1', ...array_slice(array_reverse(array_slice($titles, 1)), 0, PublicCatalog::FEATURED_LIMIT - 1)];
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('featured.pieces', PublicCatalog::FEATURED_LIMIT)
+            ->where('featured.pieces', fn ($pieces): bool => collect($pieces)->pluck('title')->all() === $expected)
+        );
+
+        $catalog = app(PublicCatalog::class);
+        $this->assertSame(PublicCatalog::FEATURED_LIMIT + 2, $catalog->featuredCount());
+        // The same answer each time it is asked.
+        $this->assertSame($catalog->featured()->modelKeys(), $catalog->featured()->modelKeys());
+    }
+
+    public function test_with_none_marked_the_newest_few_stand_in(): void
+    {
+        for ($i = 1; $i <= PublicCatalog::FEATURED_FALLBACK + 2; $i++) {
+            $this->publicPiece(['title' => "Piece {$i}"]);
+        }
+
+        $newest = PublicCatalog::FEATURED_FALLBACK + 2;
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('featured.pieces', PublicCatalog::FEATURED_FALLBACK)
+            ->where('featured.pieces.0.title', "Piece {$newest}")
+        );
+        $this->assertSame(0, app(PublicCatalog::class)->featuredCount());
+    }
+
+    public function test_marking_a_piece_as_featured_never_shows_one_that_is_not_public(): void
+    {
+        $shown = $this->publicPiece(['title' => 'On the site', 'is_featured' => true]);
+
+        // A draft, with a photograph ready.
+        $draft = Artwork::factory()->create(['title' => 'Draft', 'is_featured' => true, 'category_id' => $this->collection('stones')->id]);
+        $this->photoOf($draft);
+        // Taken off the site again.
+        $hidden = $this->publicPiece(['title' => 'Hidden', 'is_featured' => true]);
+        $hidden->archive();
+        // On the site, then put in the trash.
+        $this->publicPiece(['title' => 'Trashed', 'is_featured' => true])->delete();
+        // Published without a photograph that can be shown.
+        $this->publicPiece(['title' => 'No photograph', 'is_featured' => true], photos: 0);
+
+        // Marking it changed nothing else about any of them.
+        $this->assertSame('draft', $draft->refresh()->status->value);
+        $this->assertNull($draft->published_at);
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('featured.pieces', 1)
+            ->where('featured.pieces.0.slug', $shown->slug)
+        );
+        $this->assertSame(1, app(PublicCatalog::class)->featuredCount());
+
+        // With the only public one unmarked, the others still do not appear:
+        // the newest public piece stands in.
+        $shown->forceFill(['is_featured' => false])->saveQuietly();
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('featured.pieces', 1)
+            ->where('featured.pieces.0.slug', $shown->slug)
         );
     }
 

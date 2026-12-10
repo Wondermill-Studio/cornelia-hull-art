@@ -382,6 +382,68 @@ function AboutFields({
                 max={limits.summary}
                 rows={2}
             />
+
+            <div
+                data-slot="studio-field"
+                data-field="is_featured"
+                data-invalid={saver.errors.is_featured ? true : undefined}
+                className={cn(
+                    'grid gap-2',
+                    saver.errors.is_featured &&
+                        'border-l-4 border-destructive pl-4',
+                )}
+            >
+                <label
+                    className={cn(
+                        'flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-input px-4 py-2 text-base has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
+                        values.is_featured && 'border-primary bg-accent',
+                    )}
+                >
+                    <input
+                        id={FIELD_IDS.is_featured}
+                        type="checkbox"
+                        checked={values.is_featured}
+                        onChange={(event) =>
+                            set(editor, 'is_featured', event.target.checked)
+                        }
+                        className="size-5 shrink-0 accent-primary"
+                        aria-describedby={
+                            saver.errors.is_featured
+                                ? 'artwork-featured-error artwork-featured-hint'
+                                : 'artwork-featured-hint'
+                        }
+                    />
+                    <span className="font-semibold">Featured on homepage</span>
+                </label>
+                <div
+                    id="artwork-featured-hint"
+                    className="grid gap-1 text-base text-muted-foreground"
+                >
+                    <p>
+                        Shows this piece in the Featured part of the home page,
+                        where visitors choose among your featured pieces. It
+                        appears there only while the piece is on the site:
+                        featuring a piece does not put it on the site.
+                    </p>
+                    <p>
+                        Featured pieces are shown in the order of your artwork
+                        list, the first {options.featured.limit} of them. While
+                        none is featured, the home page shows your newest
+                        pieces.
+                    </p>
+                    {options.featured.count > options.featured.limit && (
+                        <p data-slot="featured-over-limit">
+                            {options.featured.count} pieces on the site are
+                            featured now, so the home page shows only the first{' '}
+                            {options.featured.limit} of them.
+                        </p>
+                    )}
+                </div>
+                <FieldError
+                    id="artwork-featured-error"
+                    error={saver.errors.is_featured}
+                />
+            </div>
         </div>
     );
 }
@@ -399,7 +461,7 @@ function DetailsFields({
 }) {
     const { values, saver } = editor;
     const [openHere, setOpenHere] = useState(false);
-    const hasMore = values.private_note.trim() !== '' || values.is_featured;
+    const hasMore = values.private_note.trim() !== '';
     const errorInside = MORE_DETAILS.some((field) => saver.errors[field]);
     const open = (moreOpen ?? openHere) || errorInside;
     const descriptionId = FIELD_IDS.description;
@@ -514,41 +576,6 @@ function DetailsFields({
                     </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent className="mt-4 grid gap-8" forceMount>
-                    <div data-field="is_featured" className="grid gap-2">
-                        <label className="flex min-h-12 cursor-pointer items-start gap-3 text-base">
-                            <input
-                                id={FIELD_IDS.is_featured}
-                                type="checkbox"
-                                checked={values.is_featured}
-                                onChange={(event) =>
-                                    set(
-                                        editor,
-                                        'is_featured',
-                                        event.target.checked,
-                                    )
-                                }
-                                className="mt-1 size-5 shrink-0 accent-primary"
-                                aria-describedby="artwork-featured-hint"
-                            />
-                            <span>
-                                <span className="font-semibold">
-                                    Feature this piece
-                                </span>
-                                <span
-                                    id="artwork-featured-hint"
-                                    className="block text-muted-foreground"
-                                >
-                                    Featured pieces are picked out on the site,
-                                    for example on the home page.
-                                </span>
-                            </span>
-                        </label>
-                        <FieldError
-                            id="artwork-featured-error"
-                            error={saver.errors.is_featured}
-                        />
-                    </div>
-
                     <TextArea
                         editor={editor}
                         field="private_note"

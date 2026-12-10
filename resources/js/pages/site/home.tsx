@@ -1,16 +1,17 @@
 import { ArtworkThumbnail } from '@/components/site/artwork-thumbnail';
 import { CategoryCard } from '@/components/site/category-card';
+import { FeaturedPieces } from '@/components/site/featured-pieces';
 import { Panel } from '@/components/site/panel';
 import { QuoteBlock } from '@/components/site/quote-block';
 import { SceneryHero } from '@/components/site/scenery-hero';
 import { SectionHeading } from '@/components/site/section-heading';
-import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
+import { MoreLink } from '@/components/site/site-link';
 import { TurnItOver } from '@/components/site/turn-it-over';
 import { publicPage } from '@/layouts/public-layout';
 import { useActiveSiteHeadline } from '@/lib/site-theme';
 import { cn } from '@/lib/utils';
 import { PageMotion } from '@/motion';
-import type { PieceCard, PublicImage, PublicPageProps } from '@/types';
+import type { FeaturedPiece, PublicImage, PublicPageProps } from '@/types';
 
 type HomeProps = PublicPageProps & {
     hero: {
@@ -19,7 +20,7 @@ type HomeProps = PublicPageProps & {
         text?: string;
         galleryHref: string;
     };
-    featured: { lead: PieceCard; pieces: PieceCard[] } | null;
+    featured: { pieces: FeaturedPiece[] } | null;
     collections: {
         name: string;
         href: string;
@@ -74,63 +75,7 @@ export default function Home({
             <PageMotion order={1} className="relative z-10">
                 {featured && (
                     <div className="relative z-10 -mt-14 px-4 sm:px-10 lg:px-24">
-                        <Panel asChild className="mx-auto max-w-[84rem]">
-                            <section
-                                aria-labelledby="featured-title"
-                                className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10"
-                            >
-                                <div className="flex flex-col gap-4 lg:col-span-4">
-                                    <SectionHeading
-                                        id="featured-title"
-                                        eyebrow="Featured"
-                                        title={featured.lead.title}
-                                        lead={featured.lead.summary}
-                                    />
-                                    <MoreLink href={featured.lead.href}>
-                                        View the piece
-                                    </MoreLink>
-                                </div>
-                                {/*
-                                 * Side by side from tablets up, as on the boards.
-                                 * On a phone a column is about a third of 300px,
-                                 * where a wide piece would be a sliver: there
-                                 * the pieces stand one above the other, each the
-                                 * full width, still whole and at its own shape.
-                                 */}
-                                <ul
-                                    className={cn(
-                                        'grid grid-cols-1 items-end gap-6 sm:gap-7 lg:col-span-8',
-                                        featured.pieces.length === 2
-                                            ? 'sm:grid-cols-2'
-                                            : featured.pieces.length > 2 &&
-                                                  'sm:grid-cols-3',
-                                    )}
-                                >
-                                    {featured.pieces.map((piece, index) => (
-                                        <li key={piece.slug}>
-                                            <SiteLink
-                                                href={piece.href}
-                                                className={cn(
-                                                    'block rounded-tile',
-                                                    focusRing,
-                                                )}
-                                            >
-                                                <ArtworkThumbnail
-                                                    thumbnail={piece.image}
-                                                    sizes="(min-width: 1024px) 22vw, (min-width: 640px) 30vw, 90vw"
-                                                    loading={
-                                                        index === 0
-                                                            ? 'eager'
-                                                            : 'lazy'
-                                                    }
-                                                    maxHeight="min(28rem, 70svh)"
-                                                />
-                                            </SiteLink>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
-                        </Panel>
+                        <FeaturedPieces pieces={featured.pieces} />
                     </div>
                 )}
 

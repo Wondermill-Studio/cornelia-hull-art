@@ -22,6 +22,8 @@ export type ArtworkListRow = ArtworkSummary & {
     availability: string | null;
     /** "$120", when a price is recorded. */
     price: string | null;
+    /** She marked it "Featured on homepage". */
+    featured: boolean;
     /** The cover's small size, at the studio's private address. */
     cover: { url: string; width: number; height: number } | null;
     trashed: boolean;

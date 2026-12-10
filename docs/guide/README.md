@@ -125,7 +125,8 @@ picture.
 **Then the words.** Press **Next** at the bottom to move on:
 
 - **What it is**: its **Title**, which **Collection** it belongs to, its
-  **Subjects**, and **A sentence about it**.
+  **Subjects**, **A sentence about it**, and **Featured on homepage**
+  (see [Featuring a piece on the home page](#featuring-a-piece-on-the-home-page)).
 - **Details**: **Year**, **Size**, **Made with**, **Painted on**, and a
   longer **Description** if you want to tell its story. Leave empty
   whatever you do not know; empty things are simply not shown.
@@ -213,6 +214,25 @@ Either way, nothing you wrote and none of its photos are lost, and **Put
 on the site** (for a hidden piece, **Put back on the site**) brings it
 back. If these buttons are grey, you have changes waiting: save or discard
 them first.
+
+### Featuring a piece on the home page
+
+Near the top of your site's home page is a part called **Featured**. It
+shows one piece at a time, large, with its title, and visitors press a
+small picture to see another of your featured pieces.
+
+To put a piece there, open it, and under **What it is** tick **Featured
+on homepage**. Untick it to take the piece out again. In your **Artwork**
+list, a featured piece says **Featured on homepage** under its title.
+
+- Featuring a piece does not put it on the site. A draft, a piece you
+  took off the site, or one in the trash is never shown to visitors,
+  featured or not; it appears under Featured once it is on the site.
+- Featured pieces are shown in the order of your Artwork list. The home
+  page shows the first six; if you feature more, the studio tells you so
+  beside the tick box.
+- While no piece is featured, the home page shows your three newest
+  pieces there instead.
 
 ## 6. Changing the photographs
 

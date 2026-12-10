@@ -447,7 +447,7 @@ class PublicBoundaryTest extends TestCase
         );
 
         // No other list carries them.
-        $this->get('/')->assertInertia(fn ($page) => $page->has('featured.pieces', 1)->missing('featured.pieces.0.photos')->missing('featured.lead.photos'));
+        $this->get('/')->assertInertia(fn ($page) => $page->has('featured.pieces', 1)->missing('featured.pieces.0.photos')->missing('featured.lead'));
     }
 
     public function test_the_public_piece_itself_is_shown_with_its_public_fields(): void

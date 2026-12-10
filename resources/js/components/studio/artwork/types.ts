@@ -134,6 +134,11 @@ export type ArtworkOptions = {
     availability: { value: string; label: string }[];
     salesMethods: { value: string; label: string }[];
     labelSuggestions: string[];
+    /**
+     * The home page's featured pieces: how many it offers at most, and how
+     * many pieces that are on the site she has marked (as last saved).
+     */
+    featured: { limit: number; count: number };
 };
 
 /** The server's limits (App\Saving\ArtworkForm), one source for each. */

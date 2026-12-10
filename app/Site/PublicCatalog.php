@@ -48,6 +48,12 @@ final class PublicCatalog
 {
     public const PER_PAGE = 24;
 
+    /** The most featured pieces the home page offers to choose among. */
+    public const FEATURED_LIMIT = 6;
+
+    /** How many of the newest pieces stand in while none is marked as featured. */
+    public const FEATURED_FALLBACK = 3;
+
     /**
      * Public pieces, in no particular order.
      *
@@ -255,20 +261,45 @@ final class PublicCatalog
     }
 
     /**
-     * The pieces she marked as featured, in the default order; if she has
-     * marked none, the most recently published (Phase 4 plan, question 2).
+     * The pieces she marked "Featured on homepage" that are public, in the
+     * default order (D-083), at most FEATURED_LIMIT of them: the home
+     * page shows one at a time and a visitor chooses among them. If she
+     * has marked none that is public, the most recently published stand in
+     * (Phase 4 plan, question 2), FEATURED_FALLBACK of them.
+     *
+     * Marking a piece does nothing else: it is read through pieces(), so
+     * a draft, a hidden piece, one in the trash or one without a
+     * photograph that can be shown is never among them.
      *
      * @return Collection<int, Artwork>
      */
-    public function featured(int $limit = 3): Collection
+    public function featured(): Collection
     {
-        $featured = $this->cards($this->pieces()->where('artworks.is_featured', true)->inDefaultOrder()->limit($limit));
+        $featured = $this->cards($this->markedFeatured()->inDefaultOrder()->limit(self::FEATURED_LIMIT));
 
         if ($featured->isNotEmpty()) {
             return $featured;
         }
 
-        return $this->cards($this->pieces()->latest('artworks.published_at')->latest('artworks.id')->limit($limit));
+        return $this->cards($this->pieces()->latest('artworks.published_at')->latest('artworks.id')->limit(self::FEATURED_FALLBACK));
+    }
+
+    /**
+     * How many public pieces she has marked as featured: more than
+     * FEATURED_LIMIT and the home page shows only the first of them, which
+     * the studio tells her.
+     */
+    public function featuredCount(): int
+    {
+        return $this->markedFeatured()->count();
+    }
+
+    /**
+     * @return Builder<Artwork>
+     */
+    private function markedFeatured(): Builder
+    {
+        return $this->pieces()->where('artworks.is_featured', true);
     }
 
     /**

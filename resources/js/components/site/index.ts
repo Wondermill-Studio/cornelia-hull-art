@@ -5,6 +5,8 @@ export { ArtworkImage } from './artwork-image';
 export { CategoryCard } from './category-card';
 export { CommerceFlags, originalWords, printWords } from './commerce-flags';
 export { Eyebrow } from './eyebrow';
+export { FeaturedPieces } from './featured-pieces';
+export type { FeaturedPieceData } from './featured-pieces';
 export { FilterPills } from './filter-pills';
 export type { FilterOption } from './filter-pills';
 export { MasonryGrid } from './masonry-grid';

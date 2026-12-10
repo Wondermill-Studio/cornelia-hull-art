@@ -29,8 +29,8 @@ export const ARTWORK_SECTIONS: readonly ArtworkSection[] = [
         id: 'about',
         title: 'What it is',
         description:
-            'Its name, which collection it belongs to, and its subjects.',
-        fields: ['title', 'category_id', 'subjects', 'summary'],
+            'Its name, which collection it belongs to, its subjects, and whether it is featured on the home page.',
+        fields: ['title', 'category_id', 'subjects', 'summary', 'is_featured'],
     },
     {
         id: 'details',
@@ -43,7 +43,6 @@ export const ARTWORK_SECTIONS: readonly ArtworkSection[] = [
             'support',
             'dimensions',
             'description',
-            'is_featured',
             'private_note',
         ],
     },
@@ -96,7 +95,4 @@ export function sectionOf(field: ArtworkField): SectionId {
 }
 
 /** Fields shown under "More details" rather than at once. */
-export const MORE_DETAILS: readonly ArtworkField[] = [
-    'is_featured',
-    'private_note',
-];
+export const MORE_DETAILS: readonly ArtworkField[] = ['private_note'];

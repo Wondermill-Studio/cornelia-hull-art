@@ -51,19 +51,33 @@ final class HomeController extends Controller
     }
 
     /**
-     * @return array{lead: array<string, mixed>, pieces: list<array<string, mixed>>}|null
+     * The featured pieces, of which the page shows one at a time. Each is
+     * a card (`image` is her authored thumbnail when she made one, for the
+     * small picture a visitor chooses the piece by) with `picture`, the
+     * piece's cover photograph, whole: the one shown large.
+     *
+     * @return array{pieces: list<array<string, mixed>>}|null
      */
     private function featured(PublicCatalog $catalog, PublicPresenter $presenter): ?array
     {
-        $cards = $presenter->cards($catalog->featured());
+        $pieces = $catalog->featured();
+        $covers = [];
+
+        foreach ($pieces as $piece) {
+            $covers[(string) $piece->slug] = $presenter->cover($piece);
+        }
+
+        $cards = $presenter->cards($pieces);
 
         if ($cards === []) {
             return null;
         }
 
         return [
-            'lead' => $cards[0]->toArray(),
-            'pieces' => array_map(fn ($card) => $card->toArray(), $cards),
+            'pieces' => array_map(fn ($card) => [
+                ...$card->toArray(),
+                'picture' => ($covers[$card->slug] ?? $card->image)->toArray(),
+            ], $cards),
         ];
     }
 

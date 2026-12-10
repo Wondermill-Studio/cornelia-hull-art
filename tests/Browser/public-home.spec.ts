@@ -85,6 +85,80 @@ for (const theme of themes) {
     });
 }
 
+test('the featured pieces are offered one at a time, and choosing another changes the picture, the title and the link together', async ({
+    page,
+}) => {
+    const problems = watchForProblems(page);
+
+    await page.goto('/');
+    await settle(page);
+
+    const section = page.locator('section[aria-labelledby="featured-title"]');
+    const buttons = section
+        .getByRole('group', { name: 'Featured pieces' })
+        .getByRole('button');
+    const title = section.getByRole('heading', { level: 2 });
+    const picture = section.locator('[data-slot="featured-stage"] a img');
+    const pictureLink = section.locator('[data-slot="featured-stage"] a');
+    const more = section.getByRole('link', { name: /View the piece/ });
+
+    // The samples mark several pieces as featured, so the picker is there;
+    // never more than the home page offers (PublicCatalog::FEATURED_LIMIT).
+    const count = await buttons.count();
+    expect(count).toBeGreaterThan(1);
+    expect(count).toBeLessThanOrEqual(6);
+
+    await expect(title).toHaveCount(1);
+    await expect(picture).toHaveCount(1);
+    await expect(buttons.first()).toHaveAttribute('aria-current', 'true');
+
+    const size = async () => {
+        const box = await section.boundingBox();
+
+        return [box?.width, box?.height];
+    };
+    const before = await size();
+    const seen = new Set<string>();
+
+    for (let index = 0; index < count; index++) {
+        await buttons.nth(index).click();
+        await expect(buttons.nth(index)).toHaveAttribute(
+            'aria-current',
+            'true',
+        );
+
+        // "Title, 2 of 3": the words, both links and the picture are that piece's.
+        const name = (await buttons.nth(index).getAttribute('aria-label'))!;
+        const pieceTitle = name.replace(/, \d+ of \d+$/, '');
+        await expect(title).toHaveText(pieceTitle);
+
+        const href = (await more.getAttribute('href'))!;
+        expect(href).toMatch(/^\/artwork\//);
+        await expect(pictureLink).toHaveAttribute('href', href);
+        await expect(picture).toHaveCount(1);
+        await expect
+            .poll(() =>
+                picture.evaluate(
+                    (image: HTMLImageElement) =>
+                        image.complete && image.naturalWidth > 0,
+                ),
+            )
+            .toBe(true);
+        seen.add(href);
+        expect(await size()).toEqual(before);
+    }
+
+    expect(seen.size).toBe(count);
+    await expect(page).toHaveURL(/\/$/);
+
+    const artwork = await findCroppedArtwork(
+        page,
+        'section[aria-labelledby="featured-title"] img',
+    );
+    expect(artwork.found).toEqual([]);
+    expect(problems).toEqual([]);
+});
+
 test('"Enter the gallery" leads to the gallery', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: /Enter the gallery/i }).click();

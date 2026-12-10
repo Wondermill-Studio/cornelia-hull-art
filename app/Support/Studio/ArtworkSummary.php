@@ -35,8 +35,9 @@ final class ArtworkSummary
 
     /**
      * A row of the Artwork list: the summary, with its cover's small size
-     * (the studio's private address), its collection and whether it is for
-     * sale. Details are given only when known: a piece that is shown only
+     * (the studio's private address), its collection, whether it is for
+     * sale and whether she marked it as featured. Details are given only
+     * when known: a piece that is shown only
      * says nothing of selling, and a price she keeps on record for it is not
      * listed as if it were asked. Expects `category` and `photographs`
      * loaded.
@@ -52,6 +53,9 @@ final class ArtworkSummary
             'collection' => $artwork->category?->singular,
             'availability' => $forSale ? $artwork->availability->label() : null,
             'price' => $forSale && $artwork->price_cents !== null ? '$'.ArtworkForm::dollars($artwork->price_cents) : null,
+            // She marked it "Featured on homepage". It is shown there only
+            // while it is on the site (PublicCatalog::featured()).
+            'featured' => (bool) $artwork->is_featured,
             'cover' => $artwork->trashed() ? null : self::cover($artwork),
             'trashed' => $artwork->trashed(),
             'trashedAgo' => $artwork->deleted_at?->diffForHumans(),

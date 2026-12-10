@@ -460,9 +460,12 @@ function PieceRow({
     restoring: number | null;
     onRestore: () => void;
 }) {
-    const details = [piece.collection, piece.availability, piece.price].filter(
-        (detail): detail is string => Boolean(detail),
-    );
+    const details = [
+        piece.collection,
+        piece.availability,
+        piece.price,
+        piece.featured && !piece.trashed ? 'Featured on homepage' : null,
+    ].filter((detail): detail is string => Boolean(detail));
     const titleClass = cn(
         'text-lg font-semibold break-words',
         !piece.hasTitle && 'font-medium text-muted-foreground italic',

@@ -268,3 +268,219 @@ test.describe('with reduced motion', () => {
         expect(animated).toEqual([]);
     });
 });
+
+/**
+ * The featured pieces (FeaturedPieces): the sample page has five, of
+ * different shapes, some with a sentence and something to buy.
+ */
+function featuredParts(page: Page) {
+    const section = page.locator('[data-slot="featured-pieces"]');
+
+    return {
+        section,
+        picker: section.getByRole('group', { name: 'Featured pieces' }),
+        buttons: section
+            .getByRole('group', { name: 'Featured pieces' })
+            .getByRole('button'),
+        words: section.locator('[data-slot="featured-words"][data-shown]'),
+        stage: section.locator('[data-slot="featured-stage"]'),
+        picture: section.locator('[data-slot="featured-stage"] a img'),
+    };
+}
+
+test('the featured pieces are shown one at a time, and the picker changes picture, title, link and what can be bought together', async ({
+    page,
+}) => {
+    await page.goto(themed(home, 'morning-mist'));
+    await fontsReady(page);
+
+    const { section, buttons, words, stage, picture } = featuredParts(page);
+
+    await expect(buttons).toHaveCount(5);
+    await expect(buttons.first()).toHaveAttribute('aria-current', 'true');
+    await expect(buttons.first()).toHaveAccessibleName(
+        'Sample painting one, 1 of 5',
+    );
+    await expect(section.locator('[aria-current="true"]')).toHaveCount(1);
+
+    // One piece at a time: one heading, one picture, one way to the piece.
+    await expect(section.getByRole('heading', { level: 2 })).toHaveCount(1);
+    await expect(
+        section.getByRole('heading', { level: 2, name: 'Sample painting one' }),
+    ).toBeVisible();
+    await expect(picture).toHaveCount(1);
+    await expect(picture).toHaveAttribute('src', /painting-portrait/);
+    await expect(words.locator('[data-test="commerce-flags"]')).toHaveCount(0);
+
+    // Targets of at least 24 pixels, in one row at this width.
+    const targets = await buttons.evaluateAll((elements) =>
+        elements.map((element) => {
+            const box = element.getBoundingClientRect();
+
+            return { width: box.width, height: box.height, top: box.top };
+        }),
+    );
+    for (const target of targets) {
+        expect(target.width).toBeGreaterThanOrEqual(24);
+        expect(target.height).toBeGreaterThanOrEqual(24);
+        expect(target.top).toBe(targets[0].top);
+    }
+
+    const sizeOf = async () => {
+        const box = await section.boundingBox();
+        const stageBox = await stage.boundingBox();
+
+        return [box?.width, box?.height, stageBox?.width, stageBox?.height];
+    };
+    const before = await sizeOf();
+    const address = page.url();
+
+    await buttons.nth(1).click();
+
+    await expect(buttons.nth(1)).toHaveAttribute('aria-current', 'true');
+    await expect(section.locator('[aria-current="true"]')).toHaveCount(1);
+    await expect(
+        section.getByRole('heading', { level: 2, name: 'Sample stone one' }),
+    ).toBeVisible();
+    await expect(section.getByRole('heading', { level: 2 })).toHaveCount(1);
+    await expect(picture).toHaveAttribute('src', /stone-wide/);
+    await expect(picture).toHaveAttribute(
+        'alt',
+        'Placeholder: a wide painted stone',
+    );
+    await expect(words.locator('[data-flag="original"]')).toHaveText(
+        'Original: $000',
+    );
+    await expect(words.locator('[data-flag="print"]')).toHaveText(
+        'Print: from $00',
+    );
+    await expect(section.locator('[aria-live="polite"]')).toHaveText(
+        'Showing Sample stone one, 2 of 5',
+    );
+    // Local to the page: no visit, no change of address.
+    expect(page.url()).toBe(address);
+
+    // Each in turn: the section and the stage keep one size, and the
+    // picture is whole, inside the stage and never enlarged.
+    for (let index = 0; index < 5; index++) {
+        await buttons.nth(index).click();
+        await expect(buttons.nth(index)).toHaveAttribute(
+            'aria-current',
+            'true',
+        );
+        await expect(stage.locator('> div')).toHaveCount(1);
+        expect(await sizeOf()).toEqual(before);
+
+        const fit = await picture.evaluate((image: HTMLImageElement) => {
+            const box = image.getBoundingClientRect();
+            const outer = image
+                .closest('[data-slot="featured-stage"]')!
+                .getBoundingClientRect();
+
+            return {
+                inside:
+                    box.left >= outer.left - 1 &&
+                    box.right <= outer.right + 1 &&
+                    box.top >= outer.top - 1 &&
+                    box.bottom <= outer.bottom + 1,
+                enlarged: box.width > Number(image.getAttribute('width')) + 1,
+            };
+        });
+        expect(fit).toEqual({ inside: true, enlarged: false });
+    }
+
+    const artwork = await findCroppedArtwork(
+        page,
+        '[data-slot="featured-pieces"] img',
+    );
+    expect(artwork.found).toEqual([]);
+});
+
+test('the featured picker is one stop for the keyboard, and the arrows go round', async ({
+    page,
+}, testInfo) => {
+    test.skip(
+        testInfo.project.name === 'mobile',
+        'The keys are the same at every width.',
+    );
+    await page.goto(themed(home, 'blue-hour'));
+    await fontsReady(page);
+
+    const { section, buttons } = featuredParts(page);
+    const title = section.getByRole('heading', { level: 2 });
+
+    await buttons.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(buttons.nth(1)).toBeFocused();
+    await expect(buttons.nth(1)).toHaveAttribute('aria-current', 'true');
+    await expect(title).toHaveText('Sample stone one');
+    expect(
+        await buttons.nth(1).evaluate((element) => {
+            const style = getComputedStyle(element);
+
+            return (
+                style.outlineStyle !== 'none' &&
+                parseFloat(style.outlineWidth) >= 2
+            );
+        }),
+    ).toBe(true);
+
+    await page.keyboard.press('End');
+    await expect(buttons.nth(4)).toBeFocused();
+    await expect(title).toHaveText('Sample painting two');
+
+    await page.keyboard.press('ArrowRight');
+    await expect(buttons.first()).toBeFocused();
+    await expect(title).toHaveText('Sample painting one');
+
+    await page.keyboard.press('ArrowLeft');
+    await expect(buttons.nth(4)).toBeFocused();
+
+    await page.keyboard.press('Home');
+    await expect(buttons.first()).toBeFocused();
+
+    // One stop: the others are reached by the arrows, and Tab goes on to
+    // the piece.
+    expect(
+        await buttons.evaluateAll((elements) =>
+            elements.map((element) => (element as HTMLElement).tabIndex),
+        ),
+    ).toEqual([0, -1, -1, -1, -1]);
+    await page.keyboard.press('Tab');
+    await expect(
+        section.getByRole('link', { name: /View the piece/ }),
+    ).toBeFocused();
+});
+
+test.describe('the featured pieces with reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' });
+
+    test('another piece replaces the one on show at once', async ({ page }) => {
+        await page.goto(themed(home, 'morning-mist'));
+        await fontsReady(page);
+
+        const { section, buttons, stage, picture } = featuredParts(page);
+
+        await buttons.nth(2).click();
+        await expect(
+            section.getByRole('heading', { level: 2 }),
+        ).toHaveText('Sample stone three');
+        await expect(picture).toHaveAttribute('src', /stone-tall/);
+        // Nothing is kept to fade out, and nothing animates.
+        await expect(stage.locator('> div')).toHaveCount(1);
+        expect(
+            await section.evaluate((element) =>
+                [element, ...element.querySelectorAll('*')].filter(
+                    (part) => {
+                        const style = getComputedStyle(part);
+
+                        return (
+                            style.animationName !== 'none' &&
+                            parseFloat(style.animationDuration) > 0
+                        );
+                    },
+                ).length,
+            ),
+        ).toBe(0);
+    });
+});

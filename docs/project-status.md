@@ -26,16 +26,16 @@ branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                                                                                                                                                                                                        |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Foundation         | Done and merged                                                                                                                                                                                                              |
-| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                                                                                                                        |
-| 3. Studio and catalog | In progress; see below                                                                                                                                                                                                       |
-| 4. Public site        | In progress; see below                                                                                                                                                                                                       |
-| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                               |
+| Phase                 | State                                                                                                                                                                                                                                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation         | Done and merged                                                                                                                                                                                                                                                                                     |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                                                                                                                                                                                               |
+| 3. Studio and catalog | In progress; see below                                                                                                                                                                                                                                                                              |
+| 4. Public site        | In progress; see below                                                                                                                                                                                                                                                                              |
+| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                                                                                                      |
 | Design refinement     | Five painterly themes, navigation and signature approved by eye; the work packages of the next pass built on `design-refinement-themes` (`D-214` to `D-232`); everything from package 5 on has had **no automated check of any kind**; waiting for the owner's visual review and his word to verify |
-| 6. Launch             | Not started                                                                                                                                                                                                                  |
-| After launch          | Not started                                                                                                                                                                                                                  |
+| 6. Launch             | Not started                                                                                                                                                                                                                                                                                         |
+| After launch          | Not started                                                                                                                                                                                                                                                                                         |
 
 ## What stands in the way (7 December)
 
@@ -128,11 +128,11 @@ December. The ban on every test, lint, format, static-analysis and
 type-check command still holds: **nothing below has been checked by a
 tool.**
 
-| Commit    | What                                                                        |
-| --------- | --------------------------------------------------------------------------- |
-| `6a8905e` | The featured picker at the section's lower left (`D-229`)                   |
-| `aaa570b` | Shared exhibition components; the gallery unchanged (`D-231`)               |
-| `c265e5c` | Made to order laid out as the gallery's companion (`D-232`)                 |
+| Commit    | What                                                          |
+| --------- | ------------------------------------------------------------- |
+| `6a8905e` | The featured picker at the section's lower left (`D-229`)     |
+| `aaa570b` | Shared exhibition components; the gallery unchanged (`D-231`) |
+| `c265e5c` | Made to order laid out as the gallery's companion (`D-232`)   |
 
 - **Development data changed, as asked:** a sample short description on
   each of the three featured pieces (`D-230`). Provisional; not hers.
@@ -206,12 +206,12 @@ says otherwise. **Nothing below has been checked by a tool.** The code was
 written and formatted by hand; the only feedback was the development site
 in a headless browser and its console.
 
-| Commit    | Package                                                                  |
-| --------- | ------------------------------------------------------------------------ |
-| `a094f40` | 5. The footer theme picker is one dot that opens the pill (`D-225`)      |
-| `d2fe2df` | The phone menu's close button: no ring for mouse and touch (`D-226`)     |
-| `a023657` | 7. The home page's featured pieces as a carousel; studio mark (`D-228`)  |
-| `6d21f5a` | 6. A drag sweeps the next photograph in behind a feathered edge (`D-227`)|
+| Commit    | Package                                                                   |
+| --------- | ------------------------------------------------------------------------- |
+| `a094f40` | 5. The footer theme picker is one dot that opens the pill (`D-225`)       |
+| `d2fe2df` | The phone menu's close button: no ring for mouse and touch (`D-226`)      |
+| `a023657` | 7. The home page's featured pieces as a carousel; studio mark (`D-228`)   |
+| `6d21f5a` | 6. A drag sweeps the next photograph in behind a feathered edge (`D-227`) |
 
 No migration and no change to stored data.
 

@@ -257,7 +257,10 @@ export function FeaturedPieces({
                         count === 1 && 'lg:row-span-2 lg:self-center',
                     )}
                 >
-                    <Eyebrow id={id} className="order-1 -mb-4 lg:order-none lg:mb-0">
+                    <Eyebrow
+                        id={id}
+                        className="order-1 -mb-4 lg:order-none lg:mb-0"
+                    >
                         {eyebrow}
                     </Eyebrow>
 
@@ -384,7 +387,7 @@ export function FeaturedPieces({
                             key={leaving.slug}
                             aria-hidden="true"
                             className={cn(
-                                'pointer-events-none absolute inset-0 flex items-center justify-center animate-out fill-mode-forwards fade-out-0',
+                                'pointer-events-none absolute inset-0 flex animate-out items-center justify-center fade-out-0 fill-mode-forwards',
                                 timing,
                             )}
                             onAnimationEnd={() =>

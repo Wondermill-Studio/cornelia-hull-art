@@ -517,24 +517,25 @@ test.describe('the featured pieces with reduced motion', () => {
         const { section, buttons, stage, picture } = featuredParts(page);
 
         await buttons.nth(2).click();
-        await expect(
-            section.getByRole('heading', { level: 2 }),
-        ).toHaveText('Sample stone three');
+        await expect(section.getByRole('heading', { level: 2 })).toHaveText(
+            'Sample stone three',
+        );
         await expect(picture).toHaveAttribute('src', /stone-tall/);
         // Nothing is kept to fade out, and nothing animates.
         await expect(stage.locator('> div')).toHaveCount(1);
         expect(
-            await section.evaluate((element) =>
-                [element, ...element.querySelectorAll('*')].filter(
-                    (part) => {
-                        const style = getComputedStyle(part);
+            await section.evaluate(
+                (element) =>
+                    [element, ...element.querySelectorAll('*')].filter(
+                        (part) => {
+                            const style = getComputedStyle(part);
 
-                        return (
-                            style.animationName !== 'none' &&
-                            parseFloat(style.animationDuration) > 0
-                        );
-                    },
-                ).length,
+                            return (
+                                style.animationName !== 'none' &&
+                                parseFloat(style.animationDuration) > 0
+                            );
+                        },
+                    ).length,
             ),
         ).toBe(0);
     });

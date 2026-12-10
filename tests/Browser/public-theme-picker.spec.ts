@@ -360,9 +360,7 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
             // No transition to wait for: it is whole as soon as it is there.
             await expect(picker).toHaveCSS('transition-duration', '0s');
             await expect(picker).toHaveCSS('opacity', '1');
-            await expect(picker.getByRole('button')).toHaveCount(
-                themes.length,
-            );
+            await expect(picker.getByRole('button')).toHaveCount(themes.length);
 
             const box = await picker.boundingBox();
             expect(box).not.toBeNull();

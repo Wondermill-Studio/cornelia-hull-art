@@ -699,9 +699,7 @@ test('a drag draws the next photograph in from the right and the previous from t
     // Half the frame to the left: the second, half way across, from the
     // right; the first is still on show under it and its dot is current.
     await dragTo(page, four.frame, 0.8, 0.3);
-    await expect
-        .poll(async () => (await reveal(four.frame)).coming)
-        .toBe(2);
+    await expect.poll(async () => (await reveal(four.frame)).coming).toBe(2);
     let now = await reveal(four.frame);
     expect(now.side).toBe('next');
     expect(now.crossed).toBeCloseTo(0.5, 1);
@@ -722,14 +720,10 @@ test('a drag draws the next photograph in from the right and the previous from t
     // Back through where it began and on to the right: the last, from the
     // left. Never more than the one coming in over the one on show.
     const box = (await four.frame.boundingBox())!;
-    await page.mouse.move(
-        box.x + box.width * 1.2,
-        box.y + box.height / 2 + 4,
-        { steps: 8 },
-    );
-    await expect
-        .poll(async () => (await reveal(four.frame)).coming)
-        .toBe(4);
+    await page.mouse.move(box.x + box.width * 1.2, box.y + box.height / 2 + 4, {
+        steps: 8,
+    });
+    await expect.poll(async () => (await reveal(four.frame)).coming).toBe(4);
     now = await reveal(four.frame);
     expect(now.side).toBe('previous');
     expect(now.crossed).toBeCloseTo(0.4, 1);
@@ -782,9 +776,7 @@ test('a dot or a key sweeps its photograph in by the motion tokens, and a sweep 
 
                     const look = () => {
                         const layer =
-                            element.querySelector<HTMLElement>(
-                                '.photo-reveal',
-                            );
+                            element.querySelector<HTMLElement>('.photo-reveal');
                         const crossed = Number(
                             element.style.getPropertyValue('--photo-reveal') ||
                                 0,

@@ -131,9 +131,7 @@ export function SiteThemePicker({
 
     const open = useCallback(() => {
         setPhase((current) =>
-            current === 'closed' || current === 'closing'
-                ? 'opening'
-                : current,
+            current === 'closed' || current === 'closing' ? 'opening' : current,
         );
     }, []);
 
@@ -159,9 +157,9 @@ export function SiteThemePicker({
 
         place();
         pill?.getBoundingClientRect();
-        pill
-            ?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
-            ?.focus({ preventScroll: true });
+        pill?.querySelector<HTMLButtonElement>(
+            'button[aria-pressed="true"]',
+        )?.focus({ preventScroll: true });
         setPhase('open');
     }, [phase, place]);
 

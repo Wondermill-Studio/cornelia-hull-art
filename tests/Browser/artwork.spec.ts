@@ -1152,9 +1152,9 @@ test('Featured on homepage is in plain view under What it is, saves with the pie
 
     // The list says so.
     await page.goto(`/studio/artwork?search=${encodeURIComponent(title)}`);
-    await expect(
-        page.locator(`[data-piece-id="${piece.id}"]`),
-    ).toContainText('Featured on homepage');
+    await expect(page.locator(`[data-piece-id="${piece.id}"]`)).toContainText(
+        'Featured on homepage',
+    );
 
     await openPiece(page, piece.id);
     await featured.uncheck();

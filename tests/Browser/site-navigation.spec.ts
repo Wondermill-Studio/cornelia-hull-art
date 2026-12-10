@@ -191,8 +191,7 @@ test.describe('phones', () => {
             const style = getComputedStyle(button);
 
             return {
-                round:
-                    parseFloat(style.borderRadius) >= button.offsetWidth / 2,
+                round: parseFloat(style.borderRadius) >= button.offsetWidth / 2,
                 colour: style.outlineColor,
             };
         });

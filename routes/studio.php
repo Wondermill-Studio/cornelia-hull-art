@@ -168,6 +168,16 @@ Route::prefix('studio')
                 });
         }
 
+        // A piece's authored thumbnail: how its files stand, and "try
+        // again". The definition itself travels in the piece's own save.
+        Route::prefix('artwork/{artwork}/thumbnail')
+            ->middleware($needs(StudioPermission::ManageArtwork))
+            ->whereNumber('artwork')
+            ->group(function () {
+                Route::get('/', [PhotoController::class, 'thumbnail'])->name('studio.artwork.thumbnail.show');
+                Route::post('try-again', [PhotoController::class, 'thumbnailTryAgain'])->name('studio.artwork.thumbnail.try-again');
+            });
+
         // For an editor whose save was refused because she was signed out:
         // who is signed in now (JSON), and where "Sign in again" leads.
         Route::get('session', [SessionController::class, 'check'])

@@ -23,6 +23,21 @@ export type StoredPhoto = {
     public_thumbnail: string;
 };
 
+export type StoredThumbnail = {
+    photo_id: number;
+    crop: { x: number; y: number; width: number; height: number };
+    preset: string;
+    mask: { type: string } | null;
+    hides_source: boolean;
+    render_state: string;
+    /** Its files are of the definition as it stands. */
+    current: boolean;
+    sizes: Record<string, { width: number; height: number }>;
+    public_token: string;
+    /** Where its large size is, or would be, on the public site. */
+    public_large: string;
+};
+
 export type StoredPiece = {
     id: number;
     title: string;
@@ -35,6 +50,8 @@ export type StoredPiece = {
     lock_version: number;
     deleted_at: string | null;
     photos: StoredPhoto[];
+    /** Its authored thumbnail, if it has one. */
+    thumbnail: StoredThumbnail | null;
     prints: {
         id: number;
         label: string;
@@ -49,7 +66,11 @@ export type ImageFile = { name: string; mimeType: string; buffer: Buffer };
 
 export async function createPiece(
     request: APIRequestContext,
-    data: { title: string; status?: 'draft' | 'published' },
+    data: {
+        title: string;
+        status?: 'draft' | 'published';
+        featured?: boolean;
+    },
 ): Promise<StoredPiece> {
     const response = await request.post('/e2e/fixtures/artwork', { data });
     expect(response.status()).toBe(201);

@@ -4,6 +4,7 @@
  * empty, so every optional field here may be missing.
  */
 import type { RichTextBlock } from '@/components/rich-text/types';
+import type { ThumbnailMask } from '@/lib/thumbnail/mask';
 import type { ArtworkImageData, ArtworkStatus, SiteNavLink } from './site';
 
 /** A published photograph of a piece (App\Site\Views\ImageView). */
@@ -13,6 +14,13 @@ export type PublicImage = ArtworkImageData & {
     label?: string;
     /** The largest published size, for zooming in. */
     fullSrc?: string;
+    /**
+     * True when this is the piece's authored thumbnail, a part of one
+     * photograph: in lists only (PublicPresenter::thumbnail()).
+     */
+    authored?: boolean;
+    /** The shape she chose to show her thumbnail through. */
+    mask?: ThumbnailMask;
 };
 
 /**
@@ -81,6 +89,7 @@ export type PieceCard = {
     slug: string;
     href: string;
     title: string;
+    /** Her authored thumbnail, or the cover photograph, whole. */
     image: PublicImage;
     medium?: string;
     year?: string;
@@ -89,7 +98,8 @@ export type PieceCard = {
     summary?: string;
     /**
      * The piece's other photographs, in order, when it has any and the
-     * list cycles through them (the gallery). `image` is the first.
+     * list cycles through them (the gallery). `image` is the first. With
+     * an authored thumbnail, its source photograph is not among them.
      */
     photos?: TilePhoto[];
 };

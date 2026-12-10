@@ -9,12 +9,17 @@ use Illuminate\Support\Str;
 
 /**
  * The generated web sizes, on the private `derivatives` disk, as
- * `{photograph id}/{size name}.webp`. Regenerable at will from the source,
- * so they may be replaced, and stray ones deleted, freely: once PhotoDisks
- * has checked that this disk is kept apart from the others.
+ * `{photograph id}/{size name}.webp`; and the cropped sizes of authored
+ * thumbnails, as `thumbnails/{artwork id}/{size name}.webp`. Regenerable
+ * at will from the source, so they may be replaced, and stray ones
+ * deleted, freely: once PhotoDisks has checked that this disk is kept
+ * apart from the others.
  */
 final class DerivativeStore
 {
+    /** The folder of authored thumbnails: never a photograph's id. */
+    public const THUMBNAILS = 'thumbnails';
+
     public function disk(): Filesystem
     {
         return Storage::disk((string) config('photos.disks.derivatives'));
@@ -44,8 +49,12 @@ final class DerivativeStore
      */
     public function put(Photograph $photo, string $name, string $localFile): void
     {
+        $this->store($this->path($photo, $name), $localFile);
+    }
+
+    private function store(string $final, string $localFile): void
+    {
         $disk = $this->disk();
-        $final = $this->path($photo, $name);
         $partial = $final.'.partial-'.Str::lower(Str::random(8));
         $stream = fopen($localFile, 'rb');
 
@@ -91,7 +100,79 @@ final class DerivativeStore
      */
     public function folders(): array
     {
-        return array_values($this->disk()->directories());
+        return array_values(array_filter(
+            $this->disk()->directories(),
+            fn (string $folder): bool => $folder !== self::THUMBNAILS,
+        ));
+    }
+
+    // Authored thumbnails ---------------------------------------------------
+
+    /**
+     * The widths an authored thumbnail is made at, as name => pixels.
+     *
+     * @return array<string, int>
+     */
+    public static function thumbnailWidths(): array
+    {
+        /** @var array<string, int|string> $widths */
+        $widths = config('photos.thumbnails.widths', []);
+
+        return array_map(intval(...), $widths);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function thumbnailNames(): array
+    {
+        return array_map(strval(...), array_keys(self::thumbnailWidths()));
+    }
+
+    public function thumbnailPath(int $artworkId, string $name): string
+    {
+        return self::THUMBNAILS.'/'.$artworkId.'/'.$name.'.webp';
+    }
+
+    public function putThumbnail(int $artworkId, string $name, string $localFile): void
+    {
+        $this->store($this->thumbnailPath($artworkId, $name), $localFile);
+    }
+
+    /**
+     * Whether every one of the named sizes of a piece's thumbnail is there.
+     *
+     * @param  list<string>  $names
+     */
+    public function thumbnailComplete(int $artworkId, array $names): bool
+    {
+        foreach ($names as $name) {
+            if (! $this->disk()->exists($this->thumbnailPath($artworkId, $name))) {
+                return false;
+            }
+        }
+
+        return $names !== [];
+    }
+
+    /**
+     * The folders of thumbnails on the disk, as paths (`thumbnails/12`).
+     *
+     * @return list<string>
+     */
+    public function thumbnailFolders(): array
+    {
+        return array_values($this->disk()->directories(self::THUMBNAILS));
+    }
+
+    /**
+     * Loose files directly in the thumbnails folder, which has none of ours.
+     *
+     * @return list<string>
+     */
+    public function looseThumbnailFiles(): array
+    {
+        return array_values($this->disk()->files(self::THUMBNAILS));
     }
 
     public function deleteFolder(string $folder): void

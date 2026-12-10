@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Enums\SizesState;
 use App\Jobs\GeneratePhotoSizes;
+use App\Jobs\GenerateThumbnail;
+use App\Models\ArtworkThumbnail;
 use App\Models\Photograph;
 use App\Photos\DerivativeStore;
 use App\Photos\PhotoPublisher;
@@ -21,6 +23,9 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
  *   any public file that should not be there, restores any that is missing.
  * - Sizes: asks again for sizes that are recorded but missing, and for
  *   photographs that have waited for theirs for over an hour.
+ * - Thumbnails: asks again for an authored thumbnail whose files are
+ *   missing, that is out of date with its definition, or that has waited
+ *   for over an hour; one whose source photograph was removed waits.
  * - Sources: reports a photograph whose source is missing, and a file on
  *   the originals disk that no photograph names. It never deletes or moves
  *   anything there; a person decides.
@@ -69,6 +74,29 @@ class ReconcilePhotos extends Command
         }
 
         $this->line("Sizes asked for again: {$asked}.");
+
+        $thumbnails = 0;
+
+        foreach (ArtworkThumbnail::query()->with('photograph')->orderBy('id')->lazyById(100) as $thumbnail) {
+            $source = $thumbnail->photograph;
+
+            // Nothing to cut it from for now: it waits for the photograph.
+            if ($source === null || $source->trashed() || ! $sources->exists($source)) {
+                continue;
+            }
+
+            $waiting = in_array($thumbnail->render_state, [SizesState::Pending, SizesState::Regenerating], true);
+            $stale = $waiting && $thumbnail->updated_at?->lt(now()->subHour());
+            $lost = $thumbnail->hasRender() && ! $derivatives->thumbnailComplete($thumbnail->artwork_id, array_keys($thumbnail->renderedSizes()));
+            $outdated = $thumbnail->render_state === SizesState::Ready && $thumbnail->render_error === null && ! $thumbnail->isCurrent();
+
+            if ($stale || $lost || $outdated) {
+                GenerateThumbnail::queueFor($thumbnail);
+                $thumbnails++;
+            }
+        }
+
+        $this->line("Thumbnails asked for again: {$thumbnails}.");
 
         foreach ($missingSources as $photo) {
             $this->error('Photograph '.$photo->id.' ('.OutputFormatter::escape($photo->original_name).'): its source file is missing from the originals disk.');

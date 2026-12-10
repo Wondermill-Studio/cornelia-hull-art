@@ -233,6 +233,52 @@ on the site until you save**. Press **Save changes** when you are happy.
 If you add a photograph the piece already has, the studio asks **Keep
 both?** so you do not end up with the same picture twice by accident.
 
+### The thumbnail
+
+The thumbnail is the small picture that stands for a piece in the gallery
+and on the home page. If you do nothing, it is the Cover photo, whole.
+You can choose a part of any of the piece's photos instead.
+
+1. Under the photo you want, press **Use as thumbnail**. A window opens
+   with the whole photo on one side and the thumbnail on the other.
+2. On the photo, drag the box to the part you want. Drag a corner or an
+   edge to make it larger or smaller. You can also drag the picture in the
+   thumbnail itself. Both sides always show the same thing.
+3. **Shape** sets the proportions: **Square**, **Wide**, **Tall**, **Same
+   as photo**, or **Free** for any shape you like. With **Free**, hold
+   Shift while you drag a corner to keep the shape it has.
+4. **Mask** shows the thumbnail through a shape. **Oval** suits a round
+   stone; **No mask** leaves it a rectangle.
+5. Press **Use this thumbnail**. **Reset** puts the box back as it was
+   when the window opened, and **Cancel** closes it with nothing changed.
+
+Without a mouse: the arrow keys move the box (hold Shift for bigger
+steps), the Tab key goes to each corner and edge in turn, and under
+**Exact size** you can type numbers.
+
+Afterwards the **Thumbnail** box under your photos shows what you chose.
+**Edit thumbnail** opens the window again, and **Remove thumbnail** goes
+back to the Cover photo.
+
+**Leave this photo out of the piece's photos** is for a photo you took
+only to make the thumbnail from. Visitors then see the thumbnail in the
+gallery, and do not see that photo among the piece's other photos. The
+piece itself stays on the site. If it is the piece's only photo, it is
+still shown on the piece's own page.
+
+Three more things:
+
+- Your photograph is never changed. The thumbnail is only a note of
+  which part to show, and you can change it as often as you like.
+- The piece's own page always shows your photos whole.
+- If you **Replace** the photo a thumbnail was cut from, the thumbnail
+  moves to the new photo. The studio asks you to look at it, since the
+  new picture may sit differently. If you remove that photo, the site
+  shows the Cover photo again until you restore it or choose another.
+
+As with photos, on a piece that is on the site the thumbnail is marked
+**Not on the site until you save**.
+
 ## 7. Removing things, and getting them back
 
 **A photo.** Press **Remove** beside it. It moves to **Removed photos** at

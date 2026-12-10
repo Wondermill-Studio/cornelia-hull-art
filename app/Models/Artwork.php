@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use LogicException;
 
@@ -66,6 +67,7 @@ use LogicException;
  * @property-read Collection<int, Subject> $subjects
  * @property-read Collection<int, PrintOption> $printOptions
  * @property-read Collection<int, Photograph> $photographs Not removed, in order.
+ * @property-read ArtworkThumbnail|null $thumbnail Her authored thumbnail, if she made one.
  */
 #[Fillable([
     'category_id', 'title', 'summary', 'description', 'availability', 'sales_method', 'year', 'medium',
@@ -157,6 +159,18 @@ class Artwork extends Model implements PhotoOwner
     }
 
     // Photographs ----------------------------------------------------------
+
+    /**
+     * The authored thumbnail, if she made one: a definition of which part
+     * of one of its photographs stands for the piece in lists
+     * (App\Site\PieceMedia decides where it is shown).
+     *
+     * @return HasOne<ArtworkThumbnail, $this>
+     */
+    public function thumbnail(): HasOne
+    {
+        return $this->hasOne(ArtworkThumbnail::class);
+    }
 
     public function photoPermission(): StudioPermission
     {

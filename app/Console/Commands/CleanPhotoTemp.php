@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ArtworkThumbnail;
 use App\Models\Photograph;
 use App\Photos\DerivativeStore;
 use App\Photos\PhotoDisks;
@@ -15,7 +16,9 @@ use Illuminate\Support\Facades\Storage;
  * "Interrupted uploads and orphans"): files on the temp disk older than
  * photos.temp_lifetime_hours, and sizes on the derivatives disk that no
  * photograph owns, or that are no longer in configuration, or that were
- * left half-written.
+ * left half-written. Authored thumbnails are kept by the same rule: the
+ * folder of a piece that has a thumbnail, and in it the sizes in
+ * configuration.
  *
  * It NEVER deletes anything on the originals disk: it only ever opens the
  * temp and derivatives disks, and refuses to run at all unless the photo
@@ -65,6 +68,35 @@ class CleanPhotoTemp extends Command
 
                 if (($partial && $derivatives->disk()->lastModified($file) < $cutoff)
                     || (! $partial && ! in_array(basename($base, '.webp'), $names, true))) {
+                    $derivatives->deleteFile($file);
+                    $strays++;
+                }
+            }
+        }
+
+        // Authored thumbnails: `thumbnails/{artwork id}/{size}.webp`.
+        $pieces = array_flip(array_map(strval(...), ArtworkThumbnail::query()->pluck('artwork_id')->all()));
+        $thumbnailNames = DerivativeStore::thumbnailNames();
+
+        foreach ($derivatives->looseThumbnailFiles() as $file) {
+            $derivatives->deleteFile($file);
+            $strays++;
+        }
+
+        foreach ($derivatives->thumbnailFolders() as $folder) {
+            if (! isset($pieces[basename($folder)])) {
+                $derivatives->deleteFolder($folder);
+                $strays++;
+
+                continue;
+            }
+
+            foreach ($derivatives->filesIn($folder) as $file) {
+                $base = basename($file);
+                $partial = str_contains($base, '.partial-');
+
+                if (($partial && $derivatives->disk()->lastModified($file) < $cutoff)
+                    || (! $partial && ! in_array(basename($base, '.webp'), $thumbnailNames, true))) {
                     $derivatives->deleteFile($file);
                     $strays++;
                 }

@@ -7,18 +7,22 @@ import type {
     RefObject,
 } from 'react';
 import { ArtworkImage } from '@/components/site/artwork-image';
+import { maskStyle } from '@/lib/thumbnail/mask';
+import type { ThumbnailMask } from '@/lib/thumbnail/mask';
 import { cn } from '@/lib/utils';
 import type { ArtworkImageData, TilePhoto } from '@/types';
 
 /*
  * A gallery tile's photographs, cycled through inside the tile.
  *
- * The first picture (the tile's own: today the piece's cover, later an
- * authored thumbnail) is shown whole and gives the frame its shape. The
- * others are laid over it one at a time and cover that same frame, so they
- * may lose their edges there: the one place the site crops a photograph,
- * by the owner's decision, and only for these. The tile's size never
- * changes, so nothing in the grid moves.
+ * The first picture (the tile's own: her authored thumbnail, or the
+ * piece's cover) is shown at its own proportions and gives the frame its
+ * shape. The others are laid over it one at a time and cover that same
+ * frame, so they may lose their edges there (D-215). With a mask (the
+ * thumbnail's own, or one the list asks for) the frame is clipped to it,
+ * so every photograph of the tile is seen through the same shape; the
+ * dots sit beside the frame, not in it, and are never clipped. The tile's
+ * size never changes, so nothing in the grid moves.
  *
  * Three parts, because the dots are buttons and must not sit inside the
  * tile's link:
@@ -34,8 +38,15 @@ import type { ArtworkImageData, TilePhoto } from '@/types';
  * the frame is never empty.
  */
 
-/** The tile's first picture; `label` names the view when she gave one. */
-export type TileFirstPhoto = ArtworkImageData & { label?: string };
+/**
+ * The tile's first picture; `label` names the view when she gave one, and
+ * `mask` is the piece's own when the picture is her authored thumbnail.
+ */
+export type TileFirstPhoto = ArtworkImageData & {
+    label?: string;
+    mask?: ThumbnailMask | null;
+    authored?: boolean;
+};
 
 /** How far a pointer travels sideways before it is a drag, in CSS pixels. */
 const dragDistance = 10;
@@ -372,6 +383,8 @@ const fadeIn =
 
 type TilePhotoFrameProps = {
     cycle: TilePhotoCycle;
+    /** The shape the frame is clipped to, already decided (resolveMask). */
+    mask?: ThumbnailMask | null;
     loading?: 'lazy' | 'eager';
 };
 
@@ -382,7 +395,11 @@ type TilePhotoFrameProps = {
  * goes to the next or the previous one; `touch-action` leaves scrolling up
  * and down, and pinching, to the browser.
  */
-export function TilePhotoFrame({ cycle, loading }: TilePhotoFrameProps) {
+export function TilePhotoFrame({
+    cycle,
+    mask = null,
+    loading,
+}: TilePhotoFrameProps) {
     const { first, shown, under, slides } = cycle;
     const top = slides[shown];
     const below = under !== null && under > 0 ? slides[under] : null;
@@ -393,7 +410,7 @@ export function TilePhotoFrame({ cycle, loading }: TilePhotoFrameProps) {
             data-photo-frame=""
             data-photo-shown={shown + 1}
             className="relative mx-auto w-full touch-pan-y touch-pinch-zoom select-none"
-            style={{ maxWidth: first.width }}
+            style={{ maxWidth: first.width, ...maskStyle(mask) }}
             {...cycle.frameProps}
         >
             <ArtworkImage

@@ -1,4 +1,4 @@
-import { ArtworkImage } from '@/components/site/artwork-image';
+import { ArtworkThumbnail } from '@/components/site/artwork-thumbnail';
 import { CategoryCard } from '@/components/site/category-card';
 import { Panel } from '@/components/site/panel';
 import { QuoteBlock } from '@/components/site/quote-block';
@@ -115,11 +115,9 @@ export default function Home({
                                                     focusRing,
                                                 )}
                                             >
-                                                <ArtworkImage
-                                                    image={{
-                                                        ...piece.image,
-                                                        sizes: '(min-width: 1024px) 22vw, (min-width: 640px) 30vw, 90vw',
-                                                    }}
+                                                <ArtworkThumbnail
+                                                    thumbnail={piece.image}
+                                                    sizes="(min-width: 1024px) 22vw, (min-width: 640px) 30vw, 90vw"
                                                     loading={
                                                         index === 0
                                                             ? 'eager'
@@ -168,13 +166,13 @@ export default function Home({
                                         shape={(index % 3) as 0 | 1 | 2}
                                         illustration={
                                             collection.image ? (
-                                                <ArtworkImage
+                                                <ArtworkThumbnail
                                                     fit="contain"
-                                                    image={{
+                                                    thumbnail={{
                                                         ...collection.image,
                                                         alt: '',
-                                                        sizes: '(min-width: 640px) 16rem, 60vw',
                                                     }}
+                                                    sizes="(min-width: 640px) 16rem, 60vw"
                                                 />
                                             ) : undefined
                                         }

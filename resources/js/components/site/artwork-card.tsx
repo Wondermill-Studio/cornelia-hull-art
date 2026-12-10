@@ -1,4 +1,4 @@
-import { ArtworkImage } from '@/components/site/artwork-image';
+import { ArtworkThumbnail } from '@/components/site/artwork-thumbnail';
 import { CommerceFlags } from '@/components/site/commerce-flags';
 import { focusRing, SiteLink } from '@/components/site/site-link';
 import {
@@ -7,6 +7,8 @@ import {
     useTilePhotos,
 } from '@/components/site/tile-photos';
 import type { TileFirstPhoto } from '@/components/site/tile-photos';
+import { resolveMask } from '@/lib/thumbnail/mask';
+import type { MaskChoice } from '@/lib/thumbnail/mask';
 import { cn } from '@/lib/utils';
 import type { OriginalFlag, PrintFlag, TilePhoto } from '@/types';
 
@@ -15,10 +17,16 @@ const noPhotos: TilePhoto[] = [];
 
 type ArtworkCardProps = {
     /**
-     * The card's picture, shown whole; it gives the card its shape. With
-     * `photos` it is the first of them.
+     * The card's picture: the piece's authored thumbnail, or its cover
+     * photograph, whole. It gives the card its shape. With `photos` it is
+     * the first of them.
      */
     image: TileFirstPhoto;
+    /**
+     * A mask of this list's own for the picture, or `false` for none.
+     * Left out, the thumbnail's own mask is used, if it has one.
+     */
+    mask?: MaskChoice;
     /**
      * The piece's other photographs. Given any, the card shows a dot for
      * each photograph and a visitor can go through them inside the card
@@ -50,8 +58,9 @@ type ArtworkCardProps = {
 };
 
 /**
- * An artwork in a gallery: its picture, whole, its title and whatever else
- * is known about it. Anything left out is simply not shown.
+ * An artwork in a gallery: its picture (her thumbnail of it, or its cover
+ * photograph, whole), its title and whatever else is known about it.
+ * Anything left out is simply not shown.
  *
  * With `photos`, the card is a link and, beside it, a row of dots over the
  * foot of the picture: buttons cannot go inside a link. The link is still
@@ -59,6 +68,7 @@ type ArtworkCardProps = {
  */
 export function ArtworkCard({
     image,
+    mask,
     photos = noPhotos,
     title,
     medium,
@@ -74,6 +84,7 @@ export function ArtworkCard({
     const meta = [medium, year].filter(Boolean).join(' · ');
     const cycle = useTilePhotos(image, photos);
     const cycles = cycle.count > 1;
+    const shape = resolveMask(mask, image.mask);
 
     const card = (
         <figure
@@ -84,9 +95,13 @@ export function ArtworkCard({
             )}
         >
             {cycles ? (
-                <TilePhotoFrame cycle={cycle} loading={loading} />
+                <TilePhotoFrame cycle={cycle} mask={shape} loading={loading} />
             ) : (
-                <ArtworkImage image={image} loading={loading} />
+                <ArtworkThumbnail
+                    thumbnail={image}
+                    mask={shape ?? false}
+                    loading={loading}
+                />
             )}
             <figcaption className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-0.5">

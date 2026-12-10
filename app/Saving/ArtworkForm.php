@@ -14,7 +14,9 @@ use App\Enums\ListingStatus;
 use App\Enums\PhotoState;
 use App\Enums\ReservationState;
 use App\Enums\SalesMethod;
+use App\Jobs\GenerateThumbnail;
 use App\Models\Artwork;
+use App\Models\ArtworkThumbnail;
 use App\Models\OrderItem;
 use App\Models\Photograph;
 use App\Models\PrintOption;
@@ -23,6 +25,8 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Photos\PhotoPresenter;
 use App\Photos\PhotoPublisher;
+use App\Photos\Thumbnails\ThumbnailCrop;
+use App\Photos\Thumbnails\ThumbnailMask;
 use App\Rules\DistinctInColumn;
 use App\Rules\RichTextMaxLength;
 use App\Saving\Concerns\SavesListedPhotos;
@@ -32,7 +36,9 @@ use App\Support\Studio\ViewOnSite;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Fluent;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -56,6 +62,7 @@ use Illuminate\Validation\Rule;
  * | is_featured    | true or false                                                                           |
  * | photos         | its photographs in order, the first the cover: `{id, label, alt_text, replaces}`        |
  * | removed_photos | photographs she removed, by number                                                      |
+ * | thumbnail      | null, or her authored thumbnail: `{photo_id, crop: {x, y, width, height}, preset, mask, hides_source}` |
  * | prints         | print options in order: `{id (null for a new one), label, price, stock ("" unlimited)}` |
  *
  * Photographs are changed only by the photo actions (App\Actions\Photos), here
@@ -65,6 +72,15 @@ use Illuminate\Validation\Rule;
  * the site) become part of the piece (StagedPhotos::adopt). Nothing is removed
  * because it is missing from the list, only because `removed_photos` names it:
  * a photograph that arrived while a save was on its way is never lost.
+ *
+ * The thumbnail (docs/plans/thumbnail-authoring.md) is a definition only: one
+ * of the piece's photographs, the part of it to show as fractions of the
+ * photograph, the proportions she chose, an optional mask, and whether that
+ * photograph is left out of the piece's ordinary photographs. Null removes
+ * it. Saving it never touches a photograph; when the source or the crop
+ * changed, the queue makes the new files (App\Jobs\GenerateThumbnail) and the
+ * site keeps showing what it showed until they are ready. A definition whose
+ * photograph has been removed is kept, dormant, and wakes if it is restored.
  *
  * The editor asks one question of the two selling fields ("Shown only / Not
  * for sale" or "For sale") and sends both; they stay two stored facts, how a
@@ -115,6 +131,8 @@ final class ArtworkForm extends RecordForm
 
     private const SAME_PRINT_SIZE = 'Two prints have the same size. Give each a different one.';
 
+    private const THUMBNAIL_UNREADABLE = 'The thumbnail could not be read. Open “Edit thumbnail” and choose it again.';
+
     private const DECIMAL_COMMA = 'Use a point before the cents, such as 12.50.';
 
     /**
@@ -137,7 +155,7 @@ final class ArtworkForm extends RecordForm
     public function fields(): array
     {
         return [
-            'photos', 'removed_photos',
+            'photos', 'removed_photos', 'thumbnail',
             'title', 'category_id', 'subjects', 'summary',
             'year', 'medium', 'support', 'dimensions', 'description',
             'sales_method', 'availability', 'price', 'prints',
@@ -217,6 +235,18 @@ final class ArtworkForm extends RecordForm
             'photos.*.replaces' => ['nullable', 'integer', $photo],
             'removed_photos' => ['array', 'max:200'],
             'removed_photos.*' => ['integer', 'distinct', $photo],
+
+            'thumbnail' => ['nullable', 'array:photo_id,crop,preset,mask,hides_source'],
+            'thumbnail.photo_id' => ['required_with:thumbnail', 'integer', $photo],
+            'thumbnail.crop' => ['required_with:thumbnail', 'array:x,y,width,height', $this->cropLiesInside(...)],
+            'thumbnail.crop.x' => ['required_with:thumbnail', 'numeric', 'min:0', 'max:1'],
+            'thumbnail.crop.y' => ['required_with:thumbnail', 'numeric', 'min:0', 'max:1'],
+            'thumbnail.crop.width' => ['required_with:thumbnail', 'numeric', 'min:'.ThumbnailCrop::MIN, 'max:1'],
+            'thumbnail.crop.height' => ['required_with:thumbnail', 'numeric', 'min:'.ThumbnailCrop::MIN, 'max:1'],
+            'thumbnail.preset' => ['required_with:thumbnail', 'string', Rule::in(ArtworkThumbnail::PRESETS)],
+            'thumbnail.mask' => ['nullable', 'array:type'],
+            'thumbnail.mask.type' => ['required_with:thumbnail.mask', 'string', Rule::in(ThumbnailMask::TYPES)],
+            'thumbnail.hides_source' => ['required_with:thumbnail', 'boolean'],
 
             'prints' => ['array', 'max:'.self::PRINTS_MAX],
             'prints.*' => ['array'],
@@ -333,6 +363,14 @@ final class ArtworkForm extends RecordForm
             'removed_photos.max' => 'The removed photos could not be read. Reload the page.',
             'removed_photos.*.integer' => 'The removed photos could not be read. Reload the page.',
             'removed_photos.*.distinct' => 'The removed photos could not be read. Reload the page.',
+            'thumbnail.*' => self::THUMBNAIL_UNREADABLE,
+            'thumbnail.crop.*' => self::THUMBNAIL_UNREADABLE,
+            'thumbnail.crop.*.*' => self::THUMBNAIL_UNREADABLE,
+            'thumbnail.mask.*' => self::THUMBNAIL_UNREADABLE,
+            'thumbnail.mask.type.*' => self::THUMBNAIL_UNREADABLE,
+            'thumbnail.photo_id.*' => self::THUMBNAIL_UNREADABLE,
+            'thumbnail.preset.*' => self::THUMBNAIL_UNREADABLE,
+            'thumbnail.hides_source.*' => self::THUMBNAIL_UNREADABLE,
             'prints.array' => 'The prints could not be read. Reload the page.',
             'prints.max' => 'A piece can offer up to :max prints.',
             'prints.*.array' => 'The prints could not be read. Reload the page.',
@@ -409,6 +447,12 @@ final class ArtworkForm extends RecordForm
             ) || $related;
         }
 
+        // After the photographs: its source may be one this save adopts,
+        // restores or puts in another's place.
+        if (array_key_exists('thumbnail', $values)) {
+            $related = $this->applyThumbnail($record, $values['thumbnail']) || $related;
+        }
+
         // A saved change to a piece on the site is worth a line in the log;
         // a draft's autosaves are not.
         if ($record->isOnSite() && ($related || $record->isDirty())) {
@@ -429,6 +473,7 @@ final class ArtworkForm extends RecordForm
                     'replaces' => null,
                 ])->values()->all(),
             'removed_photos' => [],
+            'thumbnail' => self::thumbnailValues(ArtworkThumbnail::query()->where('artwork_id', $record->id)->first()),
             'title' => $record->title,
             'category_id' => $record->category_id,
             'subjects' => $record->subjects()->pluck('subjects.id')->map(intval(...))->sort()->values()->all(),
@@ -466,6 +511,8 @@ final class ArtworkForm extends RecordForm
             // Every photograph of the piece as the photo field shows it:
             // live and staged in order, and the removed ones.
             'photo_details' => ['photos' => $photos['photos'], 'removed' => $photos['removed']],
+            // How the authored thumbnail's files stand, for the thumbnail field.
+            'thumbnail_state' => self::thumbnailState($record),
             // What the shop is doing with the piece: a hold or a sale of
             // the original, and what was sold of each print size.
             // Its page on the site, or why there is none to open.
@@ -482,6 +529,126 @@ final class ArtworkForm extends RecordForm
     public function afterCommit(Model $record): void
     {
         app(PhotoPublisher::class)->syncOwner($record);
+    }
+
+    /**
+     * The stored thumbnail as the editor's `thumbnail` value.
+     *
+     * @return array{photo_id: int, crop: array{x: float, y: float, width: float, height: float}, preset: string, mask: array{type: string}|null, hides_source: bool}|null
+     */
+    private static function thumbnailValues(?ArtworkThumbnail $thumbnail): ?array
+    {
+        if ($thumbnail === null) {
+            return null;
+        }
+
+        return [
+            'photo_id' => $thumbnail->photograph_id,
+            'crop' => $thumbnail->crop()->toArray(),
+            'preset' => in_array($thumbnail->preset, ArtworkThumbnail::PRESETS, true) ? $thumbnail->preset : 'free',
+            'mask' => $thumbnail->knownMask(),
+            'hides_source' => $thumbnail->hides_source,
+        ];
+    }
+
+    /**
+     * Whether the thumbnail's files have been made: `state` is none,
+     * pending, regenerating, ready or failed; `message`, in her words, why
+     * they could not be; `try_again_url` and `status_url` the studio's own
+     * routes for it.
+     *
+     * @return array{state: string, message: string|null, try_again_url: string, status_url: string}
+     */
+    public static function thumbnailState(Artwork $record): array
+    {
+        $thumbnail = ArtworkThumbnail::query()->where('artwork_id', $record->id)->first();
+
+        return [
+            'state' => $thumbnail === null ? 'none' : $thumbnail->render_state->value,
+            'message' => match (true) {
+                $thumbnail === null || $thumbnail->render_error === null => null,
+                $thumbnail->hasRender() => (string) __('photos.thumbnail.kept.'.$thumbnail->render_error),
+                default => (string) __('photos.thumbnail.failed.'.$thumbnail->render_error),
+            },
+            'try_again_url' => route('studio.artwork.thumbnail.try-again', ['artwork' => $record->id]),
+            'status_url' => route('studio.artwork.thumbnail.show', ['artwork' => $record->id]),
+        ];
+    }
+
+    /**
+     * Brings the piece's thumbnail to what she sent: none (null removes
+     * it), or the definition. Under the save's lock. The source photograph
+     * is named, never read or written here; new files are asked of the
+     * queue only when the source or the crop changed.
+     */
+    private function applyThumbnail(Artwork $record, mixed $sent): bool
+    {
+        $thumbnail = ArtworkThumbnail::query()->where('artwork_id', $record->id)->lockForUpdate()->first();
+
+        if ($sent === null) {
+            if ($thumbnail === null) {
+                return false;
+            }
+
+            $token = $thumbnail->public_token;
+            $artworkId = $thumbnail->artwork_id;
+            $thumbnail->delete();
+            // Its files are regenerable and no longer anyone's: the public
+            // copies go at once, the private ones with them.
+            DB::afterCommit(fn () => rescue(fn () => app(PhotoPublisher::class)->forgetThumbnail($artworkId, $token)));
+
+            return true;
+        }
+
+        // Validated above; anything else is left as it is rather than guessed at.
+        if (! is_array($sent) || ! is_numeric($sent['photo_id'] ?? null) || ! is_array($sent['crop'] ?? null)) {
+            return false;
+        }
+
+        $thumbnail ??= (new ArtworkThumbnail)->forceFill(['artwork_id' => $record->id]);
+        $preset = $sent['preset'] ?? null;
+
+        $thumbnail->forceFill([
+            'photograph_id' => (int) $sent['photo_id'],
+            ...Arr::mapWithKeys(ThumbnailCrop::fromArray($sent['crop'])->toArray(), fn (float $value, string $key) => ['crop_'.$key => $value]),
+            'preset' => is_string($preset) && in_array($preset, ArtworkThumbnail::PRESETS, true) ? $preset : 'free',
+            'mask' => ThumbnailMask::normalize($sent['mask'] ?? null),
+            'hides_source' => (bool) ($sent['hides_source'] ?? false),
+        ]);
+
+        $changed = ! $thumbnail->exists || $thumbnail->isDirty();
+
+        if ($changed) {
+            $thumbnail->save();
+        }
+
+        // New files only when what they are cut from changed, and only
+        // while there is a photograph to cut them from.
+        $waiting = in_array($thumbnail->render_state->value, ['pending', 'regenerating'], true);
+        $source = Photograph::query()->of($record)->whereKey($thumbnail->photograph_id)->exists();
+
+        if ($source && ! $thumbnail->isCurrent() && ($changed || ! $waiting) && $thumbnail->render_error === null) {
+            GenerateThumbnail::queueFor($thumbnail);
+        }
+
+        return $changed;
+    }
+
+    /**
+     * The crop is a rectangle inside the photograph: its far edges do not
+     * pass 1 (a hair is allowed for rounding; it is fitted when stored).
+     */
+    private function cropLiesInside(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (! is_array($value)) {
+            return;
+        }
+
+        $number = fn (string $key): float => is_numeric($value[$key] ?? null) ? (float) $value[$key] : 0.0;
+
+        if ($number('x') + $number('width') > 1.001 || $number('y') + $number('height') > 1.001) {
+            $fail(self::THUMBNAIL_UNREADABLE);
+        }
     }
 
     /**

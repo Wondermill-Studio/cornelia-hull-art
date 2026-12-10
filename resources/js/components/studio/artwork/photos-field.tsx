@@ -74,8 +74,9 @@ function hasFiles(event: DragEvent): boolean {
  * The photos of a piece (plan section 6): add several at once by choosing or
  * dropping them, each sent on its own with its progress; label, describe,
  * reorder (drag, or Move up and Move down), replace and remove each one;
- * Removed photos with Restore. Nothing is ever cropped: every picture is
- * shown whole in a box of its own shape.
+ * Removed photos with Restore. No photograph is ever cropped here: every
+ * picture is shown whole in a box of its own shape. (A piece's thumbnail,
+ * thumbnail-field.tsx, shows a part of one, and changes no photograph.)
  */
 export function PhotosField({
     editor,

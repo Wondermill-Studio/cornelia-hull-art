@@ -89,6 +89,8 @@ final class PublicCatalog
     {
         return $query->with([
             'category',
+            // Her authored thumbnail, if any: PieceMedia decides whether it is shown.
+            'thumbnail',
             'printOptions' => function (HasMany $prints): void {
                 $prints->where('is_active', true);
             },

@@ -1,5 +1,7 @@
 import type { StudioPhoto } from '@/lib/photos/upload';
 import type { RecordState } from '@/lib/saving/transport';
+import type { Crop, Preset } from '@/lib/thumbnail/crop';
+import type { ThumbnailMask } from '@/lib/thumbnail/mask';
 
 /** One photograph in the order she arranged (App\Saving\ArtworkForm). */
 export type PhotoItem = {
@@ -8,6 +10,29 @@ export type PhotoItem = {
     alt_text: string;
     /** The photograph this one takes the place of (Replace), until saved. */
     replaces: number | null;
+};
+
+/**
+ * The piece's authored thumbnail (App\Saving\ArtworkForm): which of its
+ * photographs it is cut from, the part to show as fractions of that
+ * photograph, the proportions she chose, a mask if any, and whether that
+ * photograph is left out of the piece's ordinary photographs.
+ */
+export type ThumbnailValue = {
+    photo_id: number;
+    crop: Crop;
+    preset: Preset;
+    mask: ThumbnailMask | null;
+    hides_source: boolean;
+};
+
+/** Whether the thumbnail's files have been made (ArtworkForm::thumbnailState()). */
+export type ThumbnailState = {
+    state: 'none' | 'pending' | 'regenerating' | 'ready' | 'failed';
+    /** Why they could not be made, in her words. */
+    message: string | null;
+    try_again_url: string;
+    status_url: string;
 };
 
 /** One print offered: its size, price and, if limited, how many. */
@@ -31,6 +56,8 @@ export type PrintRow = {
 export type ArtworkValues = {
     photos: PhotoItem[];
     removed_photos: number[];
+    /** Null when she has not made one: lists show the cover. */
+    thumbnail: ThumbnailValue | null;
     title: string;
     category_id: number | null;
     subjects: number[];
@@ -59,6 +86,7 @@ export type ArtworkRecord = RecordState<ArtworkValues> & {
     slug?: string | null;
     published_at?: string | null;
     photo_details?: PhotoDetails;
+    thumbnail_state?: ThumbnailState;
     site?: PieceOnSite;
     shop?: PieceInTheShop;
 };

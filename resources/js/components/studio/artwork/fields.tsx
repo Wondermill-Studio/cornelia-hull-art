@@ -16,10 +16,11 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { Offering } from './offering';
 import { chooseOffering, offeringOf } from './offering';
-import { PhotosField, TEXTAREA_CLASS, TOUCH } from './photos-field';
+import { TEXTAREA_CLASS, TOUCH } from './photos-field';
 import { PrintsField } from './prints-field';
 import type { SectionId } from './sections';
 import { FIELD_IDS, MORE_DETAILS } from './sections';
+import { PhotosWithThumbnail } from './thumbnail-field';
 import type { ArtworkLimits, ArtworkOptions, ArtworkValues } from './types';
 import type { ArtworkEditor } from './use-artwork-editor';
 
@@ -52,7 +53,7 @@ export function ArtworkSectionFields({
     switch (section) {
         case 'photos':
             return (
-                <PhotosField
+                <PhotosWithThumbnail
                     editor={editor}
                     limits={limits}
                     suggestions={options.labelSuggestions}

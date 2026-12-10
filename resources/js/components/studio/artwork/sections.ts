@@ -23,7 +23,7 @@ export const ARTWORK_SECTIONS: readonly ArtworkSection[] = [
         title: 'Photos',
         description:
             'The first photo is the one shown first on the site. You can add more later.',
-        fields: ['photos', 'removed_photos'],
+        fields: ['photos', 'removed_photos', 'thumbnail'],
     },
     {
         id: 'about',
@@ -65,6 +65,7 @@ export const WIZARD_STEPS: readonly { id: WizardStep; title: string }[] = [
 export const FIELD_IDS: Record<ArtworkField, string> = {
     photos: 'artwork-photos',
     removed_photos: 'artwork-photos',
+    thumbnail: 'artwork-thumbnail',
     title: 'artwork-title',
     category_id: 'artwork-collection',
     subjects: 'artwork-subjects',

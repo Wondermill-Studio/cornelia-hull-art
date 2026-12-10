@@ -47,6 +47,23 @@ return [
         'other' => "New sizes of this photo couldn't be made. It keeps the sizes it had, which are still in use. Try again.",
     ],
 
+    // The authored thumbnail of a piece (the studio's thumbnail field).
+    'thumbnail' => [
+        'failed' => [
+            'unreadable' => "The thumbnail couldn't be made: the photo's file could not be read. The site shows the piece's first photo meanwhile. Try again, or choose another photo.",
+            'too_big' => "The thumbnail couldn't be made: it needs more memory than the site has. The site shows the piece's first photo meanwhile. Try again later.",
+            'missing' => "The thumbnail couldn't be made: the photo's file is missing. The site shows the piece's first photo meanwhile. Ask the person who looks after the site.",
+            'other' => "The thumbnail couldn't be made. The site shows the piece's first photo meanwhile. Try again.",
+        ],
+        'kept' => [
+            'unreadable' => "The new thumbnail couldn't be made: the photo's file could not be read. The site keeps showing the earlier one. Try again, or choose another photo.",
+            'too_big' => "The new thumbnail couldn't be made: it needs more memory than the site has. The site keeps showing the earlier one. Try again later.",
+            'missing' => "The new thumbnail couldn't be made: the photo's file is missing. The site keeps showing the earlier one. Ask the person who looks after the site.",
+            'other' => "The new thumbnail couldn't be made. The site keeps showing the earlier one. Try again.",
+        ],
+        'not_failed' => 'The thumbnail is not waiting to be tried again.',
+    ],
+
     'duplicate' => 'This piece already has this photo. Keep both?',
 
     'refusals' => [

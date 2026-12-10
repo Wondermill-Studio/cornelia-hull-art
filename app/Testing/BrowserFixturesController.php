@@ -12,6 +12,7 @@ use App\Enums\SeriesOrderMode;
 use App\Enums\SettingKey;
 use App\Enums\UserRole;
 use App\Models\Artwork;
+use App\Models\ArtworkThumbnail;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Photograph;
@@ -180,6 +181,7 @@ final class BrowserFixturesController
         $artwork = Artwork::query()->create([
             'title' => $request->string('title', 'Browser test piece')->toString(),
             'category_id' => Category::query()->orderBy('sort_order')->orderBy('id')->value('id'),
+            'is_featured' => $request->boolean('featured'),
         ]);
 
         if ($request->input('status') === ListingStatus::Published->value) {
@@ -205,6 +207,7 @@ final class BrowserFixturesController
         return new JsonResponse([
             ...collect((array) $row)->except('private_note')->all(),
             'photos' => $photos,
+            'thumbnail' => $this->thumbnailOf($id),
             'prints' => DB::table('print_options')->where('artwork_id', $id)->orderBy('sort_order')
                 ->get(['id', 'label', 'price_cents', 'stock', 'sort_order'])->all(),
         ], $status);
@@ -495,6 +498,36 @@ final class BrowserFixturesController
         abort_if($row === null, 404);
 
         return new JsonResponse([...(array) $row, 'photos' => $this->photosOf('page_id', $id)], $status);
+    }
+
+    /**
+     * The piece's authored thumbnail as stored, with how its files stand
+     * and the address its large size has, or would have, on the public site.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function thumbnailOf(int $artworkId): ?array
+    {
+        $thumbnail = ArtworkThumbnail::query()->where('artwork_id', $artworkId)->first();
+
+        if ($thumbnail === null) {
+            return null;
+        }
+
+        $publisher = app(PhotoPublisher::class);
+
+        return [
+            'photo_id' => $thumbnail->photograph_id,
+            'crop' => $thumbnail->crop()->toArray(),
+            'preset' => $thumbnail->preset,
+            'mask' => $thumbnail->knownMask(),
+            'hides_source' => $thumbnail->hides_source,
+            'render_state' => $thumbnail->render_state->value,
+            'current' => $thumbnail->isCurrent(),
+            'sizes' => $thumbnail->renderedSizes(),
+            'public_token' => $thumbnail->public_token,
+            'public_large' => $publisher->disk()->url($publisher->publicPath($thumbnail->public_token, 'large')),
+        ];
     }
 
     /**

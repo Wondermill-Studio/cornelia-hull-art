@@ -173,3 +173,37 @@ is most of the work. If pointer handling proves troublesome,
 4. `<ArtworkThumbnail>` and its consumers.
 5. The studio field and the editor.
 6. Browser and accessibility tests; the guide.
+
+## 10. As built
+
+Built as designed, with these differences and details.
+
+- **"Not made, not hidden" row.** `PieceMedia` shows the whole sequence
+  until the first render exists: a definition whose files have not been
+  made changes nothing for visitors.
+- **Earlier render kept only while it may be shown.** After the
+  definition changes, the earlier files stay in use until the new ones
+  are made, but only while the photograph they were cut from is still
+  public. A thumbnail's public rule asks that both the photograph it was
+  rendered from and the one it names now are public (D-076).
+- **A new address at every render.** The thumbnail's public token is
+  renewed whenever its files are made again, and the earlier public
+  folder removed, so no cache serves an old crop.
+- **Replacement moves the thumbnail in the browser.** When the source is
+  replaced, the editor form moves the definition to the new photograph
+  and refits the crop to the preset; the studio asks the artist to check
+  it. The server does not do this itself: a save that removes the source
+  and leaves the definition alone leaves the thumbnail dormant.
+- **The studio preview is drawn with CSS** from the photograph's private
+  studio size, placed behind a frame of the crop's shape. There is no
+  private address for thumbnail files; the status line says when the
+  files are made.
+- **Two studio routes**, `studio.artwork.thumbnail.show` (how the files
+  stand, asked while they are being made) and
+  `studio.artwork.thumbnail.try-again`.
+- **Corner resizing with a fixed shape** follows whichever way the
+  pointer went further, so a corner can be dragged along one axis alone.
+- **Preset names for the artist**: Square, Wide (4:3), Tall (3:4), Same
+  as photo, Free. The mask is called Oval.
+- **"Turn it over"** uses the viewer's photographs, so a source that is
+  left out of the piece's photos is left out there too.

@@ -9,6 +9,7 @@ import { discardRefusal } from '@/lib/saving/discard-refusal';
 import type { ActionResult } from '@/lib/saving/save-queue';
 import type { RecordState } from '@/lib/saving/transport';
 import { ACTION_NOT_CONFIRMED, submission } from '@/lib/submission';
+import { refit } from '@/lib/thumbnail/crop';
 import {
     archive,
     discard,
@@ -29,6 +30,7 @@ import type {
     ArtworkValues,
     PieceProps,
     PrintRow,
+    ThumbnailValue,
 } from './types';
 
 /**
@@ -263,6 +265,56 @@ export function useArtworkEditor(piece: PieceProps) {
             addFiles(files);
         }
     }, [addFiles, piece.id]);
+
+    // ---- Thumbnail -------------------------------------------------------
+
+    const setThumbnail = (thumbnail: ThumbnailValue | null) =>
+        saver.setValues((current) => ({ ...current, thumbnail }));
+
+    // The photograph the thumbnail is cut from was replaced: the thumbnail
+    // goes to the new photograph with it, the same part of the picture
+    // brought back to its proportions, and she is asked to look at it.
+    // Like the replacement itself, it reaches the site only at Save.
+    const [thumbnailMoved, setThumbnailMoved] = useState(false);
+    const sourceId = values.thumbnail?.photo_id ?? null;
+    const replacement =
+        sourceId === null
+            ? undefined
+            : values.photos.find((item) => item.replaces === sourceId);
+    const replacementId = replacement?.id ?? null;
+
+    useEffect(() => {
+        if (replacementId === null) {
+            return;
+        }
+
+        const size = known.get(replacementId);
+
+        saver.setValues((current) => {
+            const thumbnail = current.thumbnail;
+            const item = current.photos.find(
+                (photo) => photo.id === replacementId,
+            );
+
+            if (!thumbnail || !item || item.replaces !== thumbnail.photo_id) {
+                return current;
+            }
+
+            return {
+                ...current,
+                thumbnail: {
+                    ...thumbnail,
+                    photo_id: replacementId,
+                    crop:
+                        size && size.width > 0 && size.height > 0
+                            ? refit(thumbnail.crop, thumbnail.preset, size)
+                            : thumbnail.crop,
+                },
+            };
+        });
+        setThumbnailMoved(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [replacementId]);
 
     // ---- Prints ----------------------------------------------------------
 
@@ -567,6 +619,10 @@ export function useArtworkEditor(piece: PieceProps) {
         removed,
         waiting,
         setPrints,
+        userId,
+        setThumbnail,
+        thumbnailMoved,
+        thumbnailChecked: () => setThumbnailMoved(false),
         missing,
         message,
         setMessage,

@@ -5,6 +5,7 @@ namespace App\Site;
 use App\Enums\Availability;
 use App\Enums\SalesMethod;
 use App\Models\Artwork;
+use App\Models\ArtworkThumbnail;
 use App\Models\Page;
 use App\Models\Photograph;
 use App\Models\Series;
@@ -48,8 +49,11 @@ use Illuminate\Support\Str;
  * What can be put in a cart from the piece's page is decided here too
  * (purchase(), and each print's `canBuy`).
  *
- * Every image address comes from PhotoPublisher::url(); a photograph it
- * gives no address for is not shown. A page's main text, pictures and
+ * Every image address comes from PhotoPublisher::url(), or
+ * PhotoPublisher::thumbnailUrl() for an authored thumbnail; a picture it
+ * gives no address for is not shown. Every list asks thumbnail() for a
+ * piece's picture ("her authored thumbnail, or the cover"); the artwork
+ * page and the share image only ever show whole photographs. A page's main text, pictures and
  * all, comes from PageBodyRenderer::forSite(), which asks the same.
  */
 final class PublicPresenter
@@ -143,6 +147,73 @@ final class PublicPresenter
     }
 
     /**
+     * The picture that stands for a piece in a list: her authored
+     * thumbnail when it is active (PieceMedia::thumbnail()), a part of one
+     * photograph, with `authored` true and her mask if she chose one;
+     * otherwise the cover, whole, exactly as before there were thumbnails.
+     * The one entry point for every list: the gallery, the home page's
+     * sections, related pieces.
+     */
+    public function thumbnail(Artwork|Series $piece): ?ImageView
+    {
+        $media = PieceMedia::of($piece, $this->publisher);
+        $authored = $media->thumbnail();
+        $image = $authored !== null ? $this->authoredImage($authored, $piece) : null;
+
+        if ($image !== null) {
+            return $image;
+        }
+
+        $first = $media->tile()[0] ?? null;
+
+        return $first !== null ? $this->image($first, $piece) : null;
+    }
+
+    /**
+     * An authored thumbnail as an image: the sizes that were made, at the
+     * addresses PhotoPublisher gives, with the true pixel size of the
+     * largest. Described by the words of the photograph it was cut from.
+     */
+    private function authoredImage(ArtworkThumbnail $thumbnail, Artwork|Series $piece): ?ImageView
+    {
+        $candidates = [];
+
+        foreach ($thumbnail->renderedSizes() as $name => $size) {
+            $url = $this->publisher->thumbnailUrl($thumbnail, $name);
+
+            if ($url !== null) {
+                $candidates[] = ['url' => $url, 'width' => $size['width'], 'height' => $size['height']];
+            }
+        }
+
+        if ($candidates === []) {
+            return null;
+        }
+
+        usort($candidates, fn (array $a, array $b) => $a['width'] <=> $b['width']);
+        $byWidth = [];
+
+        foreach ($candidates as $candidate) {
+            $byWidth[$candidate['width']] ??= $candidate;
+        }
+
+        $largest = end($candidates);
+        $default = $candidates[intdiv(count($candidates), 2)];
+        $source = $piece->photographs->firstWhere('id', $thumbnail->renderedPhotographId());
+        $alt = trim((string) $source?->alt_text);
+
+        return new ImageView(
+            src: $default['url'],
+            srcSet: implode(', ', array_map(fn (array $c) => $c['url'].' '.$c['width'].'w', $byWidth)),
+            width: $largest['width'],
+            height: $largest['height'],
+            alt: $alt !== '' ? $alt : $piece->title,
+            authored: true,
+            mask: $thumbnail->knownMask(),
+        );
+    }
+
+    /**
      * @param  list<Photograph>  $photos
      * @return list<ImageView>
      */
@@ -191,17 +262,22 @@ final class PublicPresenter
     }
 
     /**
-     * A piece in a list. Its picture is the first of the tile's sequence
-     * (PieceMedia::tile()), whole. With `$photos`, the rest of the sequence
-     * goes with it, for cycling through inside the tile: only the gallery
-     * asks, so no other list carries addresses it does not use.
+     * A piece in a list. Its picture is her authored thumbnail when there
+     * is one, else the first of the tile's whole photographs
+     * (PieceMedia::tile()). With `$photos`, the tile's other photographs go
+     * with it, for cycling through inside the tile: only the gallery asks,
+     * so no other list carries addresses it does not use. A tile never
+     * carries the thumbnail's source as well as the thumbnail.
      *
      * @param  array<int, int>|null  $reserved  What is held or taken of the piece's print sizes (PrintStock::reservedFor()), when the caller has read it for many pieces at once.
      */
     public function card(Artwork $piece, ?array $reserved = null, bool $photos = false): ?PieceCard
     {
-        $tile = $this->views(PieceMedia::of($piece, $this->publisher)->tile(), $piece);
-        $first = array_shift($tile);
+        $media = PieceMedia::of($piece, $this->publisher);
+        $authored = $media->thumbnail();
+        $first = $authored !== null ? $this->authoredImage($authored, $piece) : null;
+        $tile = $this->views($media->tile(), $piece);
+        $first ??= array_shift($tile);
 
         if ($first === null || $piece->slug === null) {
             return null;

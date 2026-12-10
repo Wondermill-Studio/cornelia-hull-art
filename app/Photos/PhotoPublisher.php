@@ -2,6 +2,8 @@
 
 namespace App\Photos;
 
+use App\Models\Artwork;
+use App\Models\ArtworkThumbnail;
 use App\Models\Contracts\HasPhotographs;
 use App\Models\Page;
 use App\Models\Photograph;
@@ -47,6 +49,18 @@ use Throwable;
  * public copies in place, each in one step, at the same address: an address
  * changes only when the photograph leaves the site. A browser that cached
  * an old copy may show it until its cache lifetime ends.
+ *
+ * A piece's authored thumbnail (App\Models\ArtworkThumbnail) is published
+ * here too, by a stricter rule: its piece is on the site, its files were
+ * made, and both the photograph they were cut from and the photograph the
+ * definition names now are themselves public. So a thumbnail is never
+ * public when its source is not: of a draft, a hidden or trashed piece, a
+ * removed or staged photograph. Its copies sit in a folder of their own
+ * token, beside the photographs', and every sync of a photograph or a
+ * piece brings its thumbnail into line as well. A new render is published
+ * at a new address and the earlier folder deleted (renewThumbnail()).
+ * "Leave this photo out of the piece's photos" is not a matter for this
+ * class: the photograph stays published, only unlisted (App\Site\PieceMedia).
  *
  * Nothing here deletes before PhotoDisks has checked that the disks are
  * kept apart, and nothing follows a link: a link where a photograph's
@@ -150,7 +164,11 @@ final class PhotoPublisher
         $column = Photograph::ownerColumn($owner);
 
         foreach (Photograph::withTrashed()->where($column, $owner->getKey())->pluck('id') as $id) {
-            $this->syncId((int) $id);
+            $this->syncPhotograph((int) $id);
+        }
+
+        if ($owner instanceof Artwork) {
+            $this->syncThumbnail((int) $owner->getKey());
         }
     }
 
@@ -174,7 +192,30 @@ final class PhotoPublisher
      */
     public function syncId(int $id, bool $refresh = false): array
     {
-        return DB::transaction(function () use ($id, $refresh): array {
+        $artworkId = null;
+        $outcome = $this->syncPhotograph($id, $refresh, $artworkId);
+
+        // A thumbnail is public only while its source is: bring it into
+        // line with the photograph that just changed.
+        if ($artworkId !== null) {
+            $this->syncThumbnail($artworkId);
+        }
+
+        return $outcome;
+    }
+
+    /**
+     * One photograph alone, without its piece's thumbnail.
+     *
+     * @param-out int|null $artworkId
+     *
+     * @return array{published: bool, restored: bool, withdrawn: bool}
+     */
+    private function syncPhotograph(int $id, bool $refresh = false, ?int &$artworkId = null): array
+    {
+        $artworkId = null;
+
+        return DB::transaction(function () use ($id, $refresh, &$artworkId): array {
             $photo = Photograph::withTrashed()->with(['artwork', 'page', 'series'])->lockForUpdate()->find($id);
             $outcome = ['published' => false, 'restored' => false, 'withdrawn' => false];
 
@@ -182,6 +223,7 @@ final class PhotoPublisher
                 return $outcome;
             }
 
+            $artworkId = $photo->artwork_id;
             $should = $this->shouldBePublic($photo);
 
             if ($should) {
@@ -216,7 +258,7 @@ final class PhotoPublisher
         $restored = [];
 
         foreach (Photograph::withTrashed()->orderBy('id')->pluck('id') as $id) {
-            $outcome = $this->syncId((int) $id);
+            $outcome = $this->syncPhotograph((int) $id);
 
             if ($outcome['restored']) {
                 $restored[] = (int) $id;
@@ -224,6 +266,13 @@ final class PhotoPublisher
 
             if ($outcome['published']) {
                 $expected[(string) Photograph::withTrashed()->whereKey($id)->value('public_token')] = true;
+            }
+        }
+
+        // Authored thumbnails, after the photographs they are cut from.
+        foreach (ArtworkThumbnail::query()->orderBy('id')->pluck('artwork_id') as $artworkId) {
+            if ($this->syncThumbnail((int) $artworkId)) {
+                $expected[(string) ArtworkThumbnail::query()->where('artwork_id', $artworkId)->value('public_token')] = true;
             }
         }
 
@@ -268,22 +317,40 @@ final class PhotoPublisher
      */
     private function publish(Photograph $photo, bool $refresh = false): bool
     {
+        $files = [];
+
+        foreach (DerivativeStore::names() as $name) {
+            $files[$name] = $this->derivatives->path($photo, $name);
+        }
+
+        return $this->copyInto($photo->public_token, $files, $refresh, ['photograph' => $photo->id]);
+    }
+
+    /**
+     * Brings one folder of the public photo folder to exactly the named
+     * files, copied from the derivatives disk; anything else in it is
+     * removed.
+     *
+     * @param  array<string, string>  $files  Size name => path on the derivatives disk.
+     * @param  array<string, int>  $context  For the log.
+     */
+    private function copyInto(string $token, array $files, bool $refresh, array $context): bool
+    {
         $disk = $this->disk();
-        $names = DerivativeStore::names();
-        $folder = self::directory().'/'.$photo->public_token;
+        $names = array_keys($files);
+        $folder = self::directory().'/'.$token;
         $copied = false;
 
         if (! $this->plainFolder($folder)) {
             return false;
         }
 
-        foreach ($names as $name) {
-            $target = $this->publicPath($photo->public_token, $name);
-            $source = $this->derivatives->path($photo, $name);
+        foreach ($files as $name => $source) {
+            $target = $this->publicPath($token, $name);
 
             if (! $this->derivatives->disk()->exists($source)) {
-                Log::warning('A photograph that should be public is missing one of its sizes; photos:reconcile will ask for it again.', [
-                    'photograph' => $photo->id,
+                Log::warning('A picture that should be public is missing one of its sizes; photos:reconcile will ask for it again.', [
+                    ...$context,
                     'size' => $name,
                 ]);
 
@@ -306,7 +373,7 @@ final class PhotoPublisher
             }
 
             if (! $written) {
-                Log::warning('A public copy of a photograph could not be written.', ['photograph' => $photo->id, 'size' => $name]);
+                Log::warning('A public copy of a picture could not be written.', [...$context, 'size' => $name]);
                 $disk->delete($partial);
             }
 
@@ -333,7 +400,16 @@ final class PhotoPublisher
      */
     private function withdraw(Photograph $photo): bool
     {
-        $folder = self::directory().'/'.$photo->public_token;
+        return $this->withdrawFolder($photo);
+    }
+
+    /**
+     * The same for a photograph or a thumbnail: both keep their public
+     * copies in a folder named by their `public_token`.
+     */
+    private function withdrawFolder(Photograph|ArtworkThumbnail $owner): bool
+    {
+        $folder = self::directory().'/'.$owner->public_token;
         $path = $this->disk()->path($folder);
 
         if (! is_link($path) && ! is_dir($path)) {
@@ -341,15 +417,150 @@ final class PhotoPublisher
         }
 
         if (! $this->deleteFolder($folder)) {
-            Log::error('The public copies of a photograph could not be withdrawn.', ['photograph' => $photo->id]);
+            Log::error('The public copies of a picture could not be withdrawn.', [class_basename($owner) => $owner->id]);
 
             return false;
         }
 
-        $photo->public_token = Photograph::newToken();
-        $photo->saveQuietly();
+        $owner->public_token = Photograph::newToken();
+        $owner->saveQuietly();
 
         return true;
+    }
+
+    // Authored thumbnails ---------------------------------------------------
+
+    /**
+     * Whether a piece's authored thumbnail is public: the piece is on the
+     * site, the files were made, and the photograph they were cut from and
+     * the photograph the definition names now are both public themselves.
+     */
+    public function thumbnailShouldBePublic(ArtworkThumbnail $thumbnail): bool
+    {
+        if (! $thumbnail->hasRender()) {
+            return false;
+        }
+
+        $piece = $thumbnail->artwork;
+
+        if ($piece === null || ! $piece->isOnSite()) {
+            return false;
+        }
+
+        foreach (array_unique([(int) $thumbnail->renderedPhotographId(), $thumbnail->photograph_id]) as $id) {
+            $source = $piece->relationLoaded('photographs')
+                ? $piece->photographs->firstWhere('id', $id)
+                : Photograph::withTrashed()->find($id);
+
+            if (! $source instanceof Photograph || $source->artwork_id !== $piece->id) {
+                return false;
+            }
+
+            if (! $source->relationLoaded('artwork')) {
+                $source->setRelation('artwork', $piece);
+            }
+
+            if (! $this->shouldBePublic($source)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The public address of one size of a thumbnail, or null when the
+     * thumbnail is not public or has no such size.
+     */
+    public function thumbnailUrl(ArtworkThumbnail $thumbnail, string $size): ?string
+    {
+        if (! isset($thumbnail->renderedSizes()[$size]) || ! $this->thumbnailShouldBePublic($thumbnail)) {
+            return null;
+        }
+
+        return $this->disk()->url($this->publicPath($thumbnail->public_token, $size));
+    }
+
+    /**
+     * Brings a piece's thumbnail into line with the rule, under a lock on
+     * its row and from a fresh read. Returns whether it is public.
+     */
+    public function syncThumbnail(int $artworkId): bool
+    {
+        return $this->syncThumbnailRow($artworkId, renew: false);
+    }
+
+    /**
+     * After a new render: published, if it should be public, at a new
+     * address, and the folder of the earlier render deleted; so an address
+     * never serves two different crops.
+     */
+    public function renewThumbnail(int $artworkId): bool
+    {
+        return $this->syncThumbnailRow($artworkId, renew: true);
+    }
+
+    private function syncThumbnailRow(int $artworkId, bool $renew): bool
+    {
+        return DB::transaction(function () use ($artworkId, $renew): bool {
+            $thumbnail = ArtworkThumbnail::query()->with('artwork')->where('artwork_id', $artworkId)->lockForUpdate()->first();
+
+            if ($thumbnail === null) {
+                return false;
+            }
+
+            if (! $this->thumbnailShouldBePublic($thumbnail)) {
+                $this->withdrawFolder($thumbnail);
+
+                return false;
+            }
+
+            $earlier = $thumbnail->public_token;
+
+            if ($renew) {
+                $thumbnail->public_token = Photograph::newToken();
+                $thumbnail->saveQuietly();
+            }
+
+            $files = [];
+
+            foreach (array_keys($thumbnail->renderedSizes()) as $name) {
+                $files[$name] = $this->derivatives->thumbnailPath($thumbnail->artwork_id, $name);
+            }
+
+            $this->copyInto($thumbnail->public_token, $files, false, ['artwork' => $thumbnail->artwork_id]);
+
+            if ($renew) {
+                $path = $this->disk()->path(self::directory().'/'.$earlier);
+
+                if (is_link($path) || is_dir($path)) {
+                    $this->deleteFolder(self::directory().'/'.$earlier);
+                }
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * After a thumbnail was removed: deletes the public folder it had (by
+     * the rule of reconcile: only if nothing should be public there) and
+     * its files on the derivatives disk, unless the piece has a thumbnail
+     * again by now.
+     */
+    public function forgetThumbnail(int $artworkId, string $token): void
+    {
+        $path = $this->disk()->path(self::directory().'/'.$token);
+
+        if (is_link($path) || is_dir($path)) {
+            $this->removeUnexpectedFolder($token);
+        }
+
+        DB::transaction(function () use ($artworkId): void {
+            if (! ArtworkThumbnail::query()->where('artwork_id', $artworkId)->lockForUpdate()->exists()) {
+                $this->derivatives->deleteFolder(DerivativeStore::THUMBNAILS.'/'.$artworkId);
+            }
+        });
     }
 
     /**
@@ -362,6 +573,12 @@ final class PhotoPublisher
             $photo = Photograph::withTrashed()->with(['artwork', 'page', 'series'])->where('public_token', $token)->lockForUpdate()->first();
 
             if ($photo !== null && $this->shouldBePublic($photo)) {
+                return false;
+            }
+
+            $thumbnail = ArtworkThumbnail::query()->where('public_token', $token)->lockForUpdate()->first();
+
+            if ($thumbnail !== null && $this->thumbnailShouldBePublic($thumbnail)) {
                 return false;
             }
 

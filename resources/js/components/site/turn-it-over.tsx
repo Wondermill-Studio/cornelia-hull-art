@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArtworkImage } from '@/components/site/artwork-image';
+import { ArtworkThumbnail } from '@/components/site/artwork-thumbnail';
 import { FilterPills } from '@/components/site/filter-pills';
 import { cn } from '@/lib/utils';
 import type { ArtworkImageData } from '@/types';
@@ -19,7 +19,8 @@ type TurnItOverProps = {
 };
 
 /**
- * Two faces of one piece. With room for both (28rem of its container)
+ * Two faces of one piece, each a whole photograph: never her thumbnail's
+ * crop, and never masked (`mask={false}`). With room for both (28rem of its container)
  * they stand side by side, the reverse a little smaller; in a narrow space
  * one shows at a time, with a pair of pills to turn the piece over.
  */
@@ -41,7 +42,10 @@ export function TurnItOver({
                             'motion-safe:animate-in motion-safe:ease-standard motion-safe:animation-duration-base motion-safe:fade-in-0',
                         )}
                     >
-                        <ArtworkImage image={front.image} />
+                        <ArtworkThumbnail
+                            thumbnail={front.image}
+                            mask={false}
+                        />
                     </div>
                     <div
                         className={cn(
@@ -49,7 +53,10 @@ export function TurnItOver({
                             'motion-safe:animate-in motion-safe:ease-standard motion-safe:animation-duration-base motion-safe:fade-in-0 @md:w-[82%]',
                         )}
                     >
-                        <ArtworkImage image={reverse.image} />
+                        <ArtworkThumbnail
+                            thumbnail={reverse.image}
+                            mask={false}
+                        />
                     </div>
                 </div>
                 <FilterPills

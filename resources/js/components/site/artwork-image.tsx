@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 import type { ArtworkImageData } from '@/types';
 
@@ -22,12 +23,15 @@ type ArtworkImageProps = {
     loading?: 'lazy' | 'eager';
     /** `false` where the picture is part of something dragged (a tile's photographs). */
     draggable?: boolean;
+    /** Added to the picture's own style: a thumbnail's mask (ArtworkThumbnail). */
+    style?: CSSProperties;
     className?: string;
 };
 
 /**
  * An artwork image, shown whole. width and height reserve its space before
- * it loads, so the page does not jump.
+ * it loads, so the page does not jump. A list draws a piece's picture with
+ * ArtworkThumbnail, which uses this for a picture at its own proportions.
  */
 export function ArtworkImage({
     image,
@@ -35,6 +39,7 @@ export function ArtworkImage({
     maxHeight,
     loading = 'lazy',
     draggable,
+    style,
     className,
 }: ArtworkImageProps) {
     const bounded = fit === 'width' && maxHeight !== undefined;
@@ -53,9 +58,10 @@ export function ArtworkImage({
             style={
                 bounded
                     ? {
+                          ...style,
                           width: `min(100%, ${image.width}px, calc(${maxHeight} * ${image.width / image.height}))`,
                       }
-                    : undefined
+                    : style
             }
             className={cn(
                 'block',

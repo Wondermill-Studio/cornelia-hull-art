@@ -12,14 +12,19 @@ take `?theme={slug}` and are not served in production.
 
 ## Rules they follow
 
-- **Artwork is never cropped, with one exception.** Images keep their own
-  aspect ratio and carry `width` and `height`, so the page does not jump
-  while they load. Scenery (`hero.webp`, `shore.webp`) may be cropped or
-  dissolved at the flanks on ultrawide screens; artwork may not. The
-  exception, asked for by the owner: a gallery tile's _other_ photographs,
-  cycled through inside the tile, cover the frame of its first picture
-  (`ArtworkCard` with `photos`, below). The first picture of a tile, and
-  every picture on the artwork page, is whole.
+- **Artwork is never cropped by a component, with two exceptions the owner
+  asked for.** Images keep their own aspect ratio and carry `width` and
+  `height`, so the page does not jump while they load. Scenery
+  (`hero.webp`, `shore.webp`) may be cropped or dissolved at the flanks on
+  ultrawide screens; artwork may not. The exceptions, both in lists only:
+  a piece's **authored thumbnail**, the part of one photograph the artist
+  chose to stand for the piece (`ArtworkThumbnail`, below), which may also
+  be shown through a mask; and a gallery tile's _other_ photographs,
+  cycled through inside the tile, which cover the frame of its first
+  picture (`ArtworkCard` with `photos`, below). A piece without an
+  authored thumbnail is shown by its cover photograph, whole. Every
+  picture on the artwork page, in the viewer and in "Turn it over" is
+  whole, and no source photograph is ever changed.
 - **Details only when known.** Optional props that are left out render
   nothing: no empty labels, no "unknown".
 - **Alt text is required** on artwork images (`ArtworkImageData.alt`). Use
@@ -140,6 +145,44 @@ their fractions of a pixel, so places do not drift down a column. It used to be 
 columns, and the gallery drew one list per batch of pieces; each list was
 balanced on its own, which left a hole wherever one batch met the next.
 
+### A piece's thumbnail
+
+`<ArtworkThumbnail>` (`resources/js/components/site/artwork-thumbnail.tsx`)
+is the one way a list draws a piece's picture. The server has one way to
+supply it, `PublicPresenter::thumbnail()`: the artist's authored thumbnail
+when the piece has one that may be shown, else the cover photograph. The
+data is an `ArtworkImageData` with two optional fields, `authored` and
+`mask`, so a consumer does not need to know which it was given.
+
+| Prop        | What it does                                                                                                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `thumbnail` | The picture, as the server sent it.                                                                                                                                  |
+| `aspect`    | The frame's proportions (`1`, `'4 / 3'`) when the place has a shape of its own. Left out, the picture keeps its own proportions, as a list has always shown a cover. |
+| `fit`       | Without `aspect`: `width` (default) or `contain`, as `ArtworkImage`. With `aspect`: `cover` (default) or `contain`.                                                  |
+| `position`  | With `aspect`: which part stays in view (CSS `object-position`).                                                                                                     |
+| `mask`      | A mask of this place's own, or `false` for none. Left out, the piece's own.                                                                                          |
+| `sizes`     | The `sizes` attribute here, when it differs from the thumbnail's own.                                                                                                |
+
+Also `maxHeight`, `loading`, `draggable` and `className`. Used by
+`ArtworkCard` (through `TilePhotoFrame` when the card has `photos`), the
+home page's featured pieces and collections, and `TurnItOver` (which is
+given whole photographs and passes `mask={false}`).
+
+**Masks** are in `resources/js/lib/thumbnail/mask.ts`, shared by the site
+and the studio's editor. A mask is `{ type }`; the registry `shapes` maps
+each type to a CSS `clip-path`, today `ellipse` only. A new shape (a
+stone's outline as a `polygon()` or `path()`) is one entry there and its
+name in `App\Photos\Thumbnails\ThumbnailMask::TYPES`. `resolveMask(consumer,
+own)` holds the precedence:
+
+1. the consumer's mask, or its `false` for none;
+2. the piece's own mask;
+3. none.
+
+A mask is applied where the picture is shown, with CSS. The file is the
+unmasked crop, so one file serves every mask and a mask can change
+without making a file again.
+
 ### Photographs inside a tile
 
 `resources/js/components/site/tile-photos.tsx`, put together by
@@ -152,10 +195,13 @@ pieces and the home page pass none, and the server sends them none).
 | `TilePhotoFrame` | The pictures, inside the card's link. The first is in the flow, whole, exactly as a card without `photos` draws it, and holds the frame's shape; another photograph is laid over it with `object-fit: cover`. The tile's size never changes.         |
 | `TilePhotoDots`  | A dot for each photograph, beside the link (buttons cannot go inside a link) and laid over the foot of the frame: a group named "Photos of {title}", buttons named "Photo 2 of 4, Reverse", the chosen one `aria-current="true"` and ringed.         |
 
-- **The first picture** is the card's `image`: today the piece's first
-  public photograph; an authored thumbnail later
-  ([plans/thumbnail-authoring.md](plans/thumbnail-authoring.md)). Only
-  `TilePhotoFrame` draws it, so that change is made there.
+- **The first picture** is the card's `image`: the piece's authored
+  thumbnail, or its cover photograph, whole (see "A piece's thumbnail").
+  It holds the frame's shape. With an authored thumbnail the other
+  photographs are the piece's public photographs without the one the
+  thumbnail is cut from. The thumbnail's mask clips the frame, so every
+  photograph cycled through is seen through it; the dots are beside the
+  frame and the focus ring is on the link, so neither is clipped.
 - **By pointer:** a drag sideways across the frame (mouse, pen or finger)
   of more than 10 pixels, and more sideways than up or down, goes one step:
   to the left the next, to the right the previous, round at the ends. The

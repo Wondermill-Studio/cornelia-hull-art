@@ -28,6 +28,7 @@ use App\Site\Views\SeriesCard;
 use App\Site\Views\SeriesDetail;
 use App\Site\Views\ShareImage;
 use App\Site\Views\StyleChoice;
+use App\Site\Views\TilePhoto;
 use App\Support\RichText;
 use App\Support\SiteSettings;
 use Illuminate\Support\Str;
@@ -120,15 +121,36 @@ final class PublicPresenter
     }
 
     /**
-     * The piece's published photographs, in her order.
+     * The views of the piece's page: its public photographs, whole, in the
+     * order PieceMedia gives (her order).
      *
      * @return list<ImageView>
      */
     public function images(Artwork|Series $piece): array
     {
+        return $this->views(PieceMedia::of($piece, $this->publisher)->viewer(), $piece);
+    }
+
+    /**
+     * The one picture that stands for the piece where a single picture is
+     * shown whole (PieceMedia::cover()).
+     */
+    public function cover(Artwork|Series $piece): ?ImageView
+    {
+        $cover = PieceMedia::of($piece, $this->publisher)->cover();
+
+        return $cover !== null ? $this->image($cover, $piece) : null;
+    }
+
+    /**
+     * @param  list<Photograph>  $photos
+     * @return list<ImageView>
+     */
+    private function views(array $photos, Artwork|Series $piece): array
+    {
         $images = [];
 
-        foreach ($piece->photographs as $photo) {
+        foreach ($photos as $photo) {
             if (($image = $this->image($photo, $piece)) !== null) {
                 $images[] = $image;
             }
@@ -139,15 +161,15 @@ final class PublicPresenter
 
     /**
      * The picture a link to the site is previewed with (Open Graph): one
-     * published size of the piece's first public photograph, at the address
-     * PhotoPublisher serves it from, with that size's true width and
-     * height. Never cropped or made again for the purpose. The middle size
-     * (up to 1200 pixels) when it exists, since previews are small; else
-     * the largest there is.
+     * published size of the first of the piece's page's photographs
+     * (PieceMedia::viewer()), at the address PhotoPublisher serves it from,
+     * with that size's true width and height. Never cropped or made again for the purpose. The middle
+     * size (up to 1200 pixels) when it exists, since previews are small;
+     * else the largest there is.
      */
     public function shareImage(Artwork|Series $piece): ?ShareImage
     {
-        foreach ($piece->photographs as $photo) {
+        foreach (PieceMedia::of($piece, $this->publisher)->viewer() as $photo) {
             /** @var array<string, mixed> $sizes */
             $sizes = is_array($photo->sizes) ? $photo->sizes : [];
 
@@ -169,13 +191,19 @@ final class PublicPresenter
     }
 
     /**
+     * A piece in a list. Its picture is the first of the tile's sequence
+     * (PieceMedia::tile()), whole. With `$photos`, the rest of the sequence
+     * goes with it, for cycling through inside the tile: only the gallery
+     * asks, so no other list carries addresses it does not use.
+     *
      * @param  array<int, int>|null  $reserved  What is held or taken of the piece's print sizes (PrintStock::reservedFor()), when the caller has read it for many pieces at once.
      */
-    public function card(Artwork $piece, ?array $reserved = null): ?PieceCard
+    public function card(Artwork $piece, ?array $reserved = null, bool $photos = false): ?PieceCard
     {
-        $cover = $this->images($piece)[0] ?? null;
+        $tile = $this->views(PieceMedia::of($piece, $this->publisher)->tile(), $piece);
+        $first = array_shift($tile);
 
-        if ($cover === null || $piece->slug === null) {
+        if ($first === null || $piece->slug === null) {
             return null;
         }
 
@@ -183,12 +211,13 @@ final class PublicPresenter
             slug: $piece->slug,
             href: self::pieceHref($piece->slug),
             title: $piece->title,
-            image: $cover,
+            image: $first,
             medium: self::text($piece->medium),
             year: self::text($piece->year),
             original: $this->originalFlag($piece),
             print: $this->printFlag($piece, $reserved),
             summary: self::text($piece->summary),
+            photos: $photos && $tile !== [] ? array_map(TilePhoto::of(...), $tile) : null,
         );
     }
 
@@ -244,9 +273,10 @@ final class PublicPresenter
 
     /**
      * @param  iterable<Artwork>  $pieces
+     * @param  bool  $photos  Each card with its other photographs (card()).
      * @return list<PieceCard>
      */
-    public function cards(iterable $pieces): array
+    public function cards(iterable $pieces, bool $photos = false): array
     {
         $cards = [];
         $printIds = [];
@@ -261,7 +291,7 @@ final class PublicPresenter
         $reserved = PrintStock::reservedFor($printIds);
 
         foreach ($pieces as $piece) {
-            if (($card = $this->card($piece, $reserved)) !== null) {
+            if (($card = $this->card($piece, $reserved, $photos)) !== null) {
                 $cards[] = $card;
             }
         }
@@ -394,7 +424,7 @@ final class PublicPresenter
 
     public function seriesCard(Series $series): ?SeriesCard
     {
-        $cover = $this->images($series)[0] ?? null;
+        $cover = $this->cover($series);
 
         if ($cover === null || $series->slug === null) {
             return null;

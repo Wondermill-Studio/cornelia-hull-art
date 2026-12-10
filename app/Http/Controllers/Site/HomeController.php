@@ -83,7 +83,7 @@ final class HomeController extends Controller
             }
 
             $first = $catalog->firstOf($collection);
-            $image = $first !== null ? ($presenter->images($first)[0] ?? null) : null;
+            $image = $first !== null ? $presenter->cover($first) : null;
 
             $collections[] = array_filter([
                 'name' => $collection->name,

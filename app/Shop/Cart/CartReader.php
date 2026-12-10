@@ -268,7 +268,7 @@ final class CartReader
             quantity: $line->quantity,
             href: $piece?->slug !== null ? PublicPresenter::pieceHref($piece->slug) : $href,
             // Shown small beside the words that name it, so the words need not be said twice.
-            image: ($piece !== null ? ($this->presenter->images($piece)[0] ?? null) : $image)?->decorative(),
+            image: ($piece !== null ? $this->presenter->cover($piece) : $image)?->decorative(),
             detail: $detail,
             unitPrice: $cents !== null ? Money::cents($cents)->formatExact() : null,
             total: $cents !== null ? Money::cents($cents)->times($line->quantity)->formatExact() : null,

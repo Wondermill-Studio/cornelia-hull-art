@@ -369,6 +369,7 @@ These take their timing from the tokens. None was rewritten.
 | Dropdown menu, select, tooltip                        | The same, `fast`                                                                                            |
 | Zoom on the artwork page                              | Fades in and out, `base`                                                                                    |
 | Choosing another view of a piece; "Turn it over"      | The picture fades in, `base`                                                                                |
+| Another photograph inside a gallery tile              | The photograph fades in over the one before, `base`; the one before is removed when it is in                |
 | Gallery after a filter; pieces added by "More pieces" | The grid, or the new tiles, fade in, `slow`                                                                 |
 | Filter pills, links, buttons, category cards          | Transitions at the default (`fast`, `standard`)                                                             |
 | The print panel on the artwork page ("Buy a print")   | Radix Collapsible with `animate-collapsible-down` / `-up`: the panel unfolds in place, `base`, `ease-enter` |

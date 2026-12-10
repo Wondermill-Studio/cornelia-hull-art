@@ -48,7 +48,7 @@ final class GalleryController extends Controller
                 // Every filter cleared, when any is chosen.
                 'clearHref' => $filters->any() ? GalleryFilters::href(null, null, preview: $filters->preview) : null,
             ],
-            'pieces' => Inertia::merge(fn () => array_map(fn ($card) => $card->toArray(), $presenter->cards($pieces->getCollection())))->matchOn('slug'),
+            'pieces' => Inertia::merge(fn () => array_map(fn ($card) => $card->toArray(), $presenter->cards($pieces->getCollection(), photos: true)))->matchOn('slug'),
             'pagination' => [
                 'page' => $pieces->currentPage(),
                 'perPage' => $pieces->perPage(),

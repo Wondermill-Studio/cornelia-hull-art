@@ -8,8 +8,8 @@ type ArtworkImageProps = {
      * never wider than the image's own width (its `width`), so a small
      * piece is never enlarged; it is then centred.
      * `contain`: as large as fits inside a sized box, centred by the box.
-     * Either way the whole piece shows at its own aspect ratio; artwork is
-     * never cropped.
+     * Either way the whole piece shows at its own aspect ratio; this
+     * component never crops.
      */
     fit?: 'width' | 'contain';
     /**
@@ -20,6 +20,8 @@ type ArtworkImageProps = {
     maxHeight?: string;
     /** `lazy` by default; use `eager` for an image in the first screen. */
     loading?: 'lazy' | 'eager';
+    /** `false` where the picture is part of something dragged (a tile's photographs). */
+    draggable?: boolean;
     className?: string;
 };
 
@@ -32,6 +34,7 @@ export function ArtworkImage({
     fit = 'width',
     maxHeight,
     loading = 'lazy',
+    draggable,
     className,
 }: ArtworkImageProps) {
     const bounded = fit === 'width' && maxHeight !== undefined;
@@ -46,6 +49,7 @@ export function ArtworkImage({
             alt={image.alt}
             loading={loading}
             decoding="async"
+            draggable={draggable}
             style={
                 bounded
                     ? {

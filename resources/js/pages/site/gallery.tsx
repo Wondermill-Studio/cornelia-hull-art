@@ -343,6 +343,7 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
                                                 ...piece.image,
                                                 sizes: cardSizes,
                                             }}
+                                            photos={piece.photos}
                                             medium={piece.medium}
                                             year={piece.year}
                                             original={piece.original}

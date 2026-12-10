@@ -12,10 +12,14 @@ take `?theme={slug}` and are not served in production.
 
 ## Rules they follow
 
-- **Artwork is never cropped.** Images keep their own aspect ratio and carry
-  `width` and `height`, so the page does not jump while they load. Scenery
-  (`hero.webp`, `shore.webp`) may be cropped or dissolved at the flanks on
-  ultrawide screens; artwork may not.
+- **Artwork is never cropped, with one exception.** Images keep their own
+  aspect ratio and carry `width` and `height`, so the page does not jump
+  while they load. Scenery (`hero.webp`, `shore.webp`) may be cropped or
+  dissolved at the flanks on ultrawide screens; artwork may not. The
+  exception, asked for by the owner: a gallery tile's _other_ photographs,
+  cycled through inside the tile, cover the frame of its first picture
+  (`ArtworkCard` with `photos`, below). The first picture of a tile, and
+  every picture on the artwork page, is whole.
 - **Details only when known.** Optional props that are left out render
   nothing: no empty labels, no "unknown".
 - **Alt text is required** on artwork images (`ArtworkImageData.alt`). Use
@@ -49,6 +53,8 @@ In `resources/js/types/public.ts`, as the server sends them
   no flag.
 - `PrintFlag`: `{ price, from? }`. That prints can be bought now: the lowest
   price among the sizes on offer, and `from` when they differ in price.
+- `TilePhoto`: `{ src, srcSet, width, height, alt, label? }`. One of a
+  tile's other photographs (`App\Site\Views\TilePhoto`).
 
 ## Page shell
 
@@ -109,7 +115,7 @@ The styleguide renders `SiteLayout` directly:
 | Component       | Purpose                                                                                                                                                                                                                                                                                                                                                                                        | Main props                                                                                                                                                                                                                  |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ArtworkImage`  | One artwork image, whole, lazy-loaded, with its size reserved.                                                                                                                                                                                                                                                                                                                                 | `image: ArtworkImageData`, `fit?: 'width' \| 'contain'`, `loading?`                                                                                                                                                         |
-| `ArtworkCard`   | An artwork in a gallery: image, title, then whatever is known (medium and year, what can be bought). A link when `href` is given.                                                                                                                                                                                                                                                              | `image`, `title`, `medium?`, `year?`, `original?: OriginalFlag`, `print?: PrintFlag`, `price?` (pre-formatted; for a made-to-order series, not a piece), `href?`, `surface?: 'tile' \| 'plain'`                             |
+| `ArtworkCard`   | An artwork in a gallery: image, title, then whatever is known (medium and year, what can be bought). A link when `href` is given. With `photos`, a visitor can go through the piece's photographs inside the card (see "Photographs inside a tile").                                                                                                                                           | `image`, `photos?: TilePhoto[]`, `title`, `medium?`, `year?`, `original?: OriginalFlag`, `print?: PrintFlag`, `price?` (pre-formatted; for a made-to-order series, not a piece), `href?`, `surface?: 'tile' \| 'plain'`     |
 | `CommerceFlags` | What can be bought of a piece, as two quiet, independent notes in plain text: "Original: $85", "Original: on hold" or "Sold" ("Original available" while the shop is off), and "Print: $15" or "Print: from $15". Either is left out when there is nothing to say. Used by `ArtworkCard` and the artwork page.                                                                                 | `original?: OriginalFlag`, `print?: PrintFlag`, `size?: 'card' \| 'page'`                                                                                                                                                   |
 | `PrintPurchase` | Buying a print, behind a "Buy a print" button that opens a panel in place (Radix Collapsible: `aria-expanded`, `aria-controls`): the sizes as one choice (radio buttons; a size that cannot be bought is shown and cannot be chosen), how many, the chosen size's price, and "Add print to cart" (`AddToCart`). Stays open after a print is added. Renders nothing when no size can be bought. | `href` (where the form posts), `piece` (slug), `title`, `prints: PrintOffer[]`, `quantityMax`                                                                                                                               |
 | `AddToCart`     | "Add to cart" for an original, or with `print` "Add print to cart" with a "How many" field. A form post that names the piece and the size, never a price.                                                                                                                                                                                                                                      | `href`, `piece`, `what` (for the button's full name), `print?`, `quantityMax?`                                                                                                                                              |
@@ -133,6 +139,57 @@ items stand in plain rows of the same columns. Heights are added up with
 their fractions of a pixel, so places do not drift down a column. It used to be CSS
 columns, and the gallery drew one list per batch of pieces; each list was
 balanced on its own, which left a hole wherever one batch met the next.
+
+### Photographs inside a tile
+
+`resources/js/components/site/tile-photos.tsx`, put together by
+`ArtworkCard` when it is given `photos` (only the gallery does; related
+pieces and the home page pass none, and the server sends them none).
+
+| Part             | What it is                                                                                                                                                                                                                                           |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useTilePhotos`  | One tile's state: which photograph is chosen and which is on show, what has been fetched, and the drag. `useTilePhotos(first, photos)`; each tile has its own, and it lasts while the tile is on the page (more pieces loading does not disturb it). |
+| `TilePhotoFrame` | The pictures, inside the card's link. The first is in the flow, whole, exactly as a card without `photos` draws it, and holds the frame's shape; another photograph is laid over it with `object-fit: cover`. The tile's size never changes.         |
+| `TilePhotoDots`  | A dot for each photograph, beside the link (buttons cannot go inside a link) and laid over the foot of the frame: a group named "Photos of {title}", buttons named "Photo 2 of 4, Reverse", the chosen one `aria-current="true"` and ringed.         |
+
+- **The first picture** is the card's `image`: today the piece's first
+  public photograph; an authored thumbnail later
+  ([plans/thumbnail-authoring.md](plans/thumbnail-authoring.md)). Only
+  `TilePhotoFrame` draws it, so that change is made there.
+- **By pointer:** a drag sideways across the frame (mouse, pen or finger)
+  of more than 10 pixels, and more sideways than up or down, goes one step:
+  to the left the next, to the right the previous, round at the ends. The
+  click that ends a drag does not follow the link; any other click or tap
+  does. `touch-action: pan-y pinch-zoom` leaves scrolling and zooming to
+  the browser. The wheel and a trackpad's sideways scroll are not used.
+- **By keyboard:** the row is one stop after the card's link. Left and
+  Right go round, Home and End to the first and last, and focus follows.
+- **The dots** are `.photo-dots` and `.photo-dot` in `app.css`: 6 pixels to
+  see, inside a button of 24 by 24; the chosen one has a 1 pixel ring 2
+  pixels off. They are black in every theme because the owner asked for
+  black: `--photo-dot`, set on `.photo-dots`, is the one place that colour
+  is written, and `--photo-dot-halo` beside it is the thin light edge that
+  keeps dot and ring visible on a dark photograph. Neither is a theme
+  token. Five dots at most: with more photographs the row shows the five
+  around the chosen one (the buttons keep their true numbers).
+- **Loading.** Nothing but the first picture is in the page or fetched
+  until a visitor shows interest in the tile: a mouse resting on it for
+  150 ms, focus reaching its dots, or a drag starting. Then the next and
+  the previous are fetched. A photograph that is chosen replaces the one
+  on show only when it has been decoded. Each is asked for with a `sizes`
+  worked out from the frame as measured and the photograph's proportions,
+  so a wide photograph that has to cover a square frame gets a file large
+  enough for it.
+- **Motion:** the new photograph fades in over the one before (`base`);
+  nothing under reduced motion ([motion.md](motion.md)).
+
+On the server, `App\Site\PieceMedia` is the one place that answers which
+photographs of a piece go where: `viewer()` (the artwork page, the share
+image), `cover()` and `tile()` (a tile's sequence, first picture first).
+`PublicPresenter::card()` sends the first as `image` and, when the list
+asks (`cards($pieces, photos: true)`, the gallery), the rest as `photos`,
+each an `App\Site\Views\TilePhoto`: `src`, `srcSet`, `width`, `height`,
+`alt`, `label?`.
 
 The gallery's three filters (collection, subject, and what can be bought)
 are `FilterMenu`s beside its title, in a group named "Filter the gallery";

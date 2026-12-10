@@ -239,7 +239,7 @@ export function ArtworkCardDemo() {
     const [full, , minimal, , , , , , linked] = sampleArtworks;
 
     return (
-        <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-5">
             <div className="flex flex-col gap-3">
                 <ArtworkCard {...full} />
                 <Caption>Every detail: meta, the original and prints.</Caption>
@@ -251,6 +251,23 @@ export function ArtworkCardDemo() {
             <div className="flex flex-col gap-3">
                 <ArtworkCard {...linked} href="#artwork-card" />
                 <Caption>With href: the whole card is one link.</Caption>
+            </div>
+            <div className="flex flex-col gap-3">
+                <ArtworkCard
+                    {...linked}
+                    href="#artwork-card"
+                    photos={[
+                        placeholderImages.stoneRound,
+                        placeholderImages.stoneWide,
+                    ].map((photo) => ({
+                        ...photo,
+                        srcSet: `${photo.src} ${photo.width}w`,
+                    }))}
+                />
+                <Caption>
+                    With photos: a dot for each, by click, drag or arrow keys;
+                    the others cover the first one&apos;s frame.
+                </Caption>
             </div>
             <div className="flex flex-col gap-3">
                 <ArtworkCard {...sampleArtworks[3]} surface="plain" />

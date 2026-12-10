@@ -633,6 +633,85 @@
     }
 
     /*
+     * Photo indicators on a gallery tile (TilePhotoDots, tile-photos.tsx):
+     * a row of dots over the foot of the picture, one for each photograph.
+     * The owner asked for black dots, so their colour is not a theme token:
+     * --photo-dot is the one place it is written, the same in every theme,
+     * and --photo-dot-halo is the thin light edge that keeps a dot and its
+     * ring visible on a dark or busy photograph.
+     *
+     * The button is 24 pixels square (the least a target may be, WCAG
+     * 2.5.8); what is seen of it is a 6 pixel dot. The chosen one has a
+     * 1 pixel ring 2 pixels away from it, 12 pixels across in all.
+     */
+    .photo-dots {
+        --photo-dot: oklch(0 0 0);
+        --photo-dot-halo: oklch(1 0 0 / 0.85);
+
+        position: absolute;
+        inset-inline: 0;
+        bottom: 2px;
+        display: flex;
+        justify-content: center;
+        pointer-events: none;
+    }
+
+    .photo-dot {
+        position: relative;
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 9999px;
+        cursor: pointer;
+        pointer-events: auto;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .photo-dot::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 9999px;
+        background-color: var(--photo-dot);
+        box-shadow: 0 0 0 1px var(--photo-dot-halo);
+    }
+
+    .photo-dot[aria-current='true']::after {
+        content: '';
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        border: 1px solid var(--photo-dot);
+        border-radius: 9999px;
+        box-shadow:
+            0 0 0 1px var(--photo-dot-halo),
+            inset 0 0 0 1px var(--photo-dot-halo);
+    }
+
+    /* Keyboard focus: the theme's ring round the whole button, on a light
+       disc so that it shows on any photograph. */
+    .photo-dot:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: -2px;
+        background-color: var(--photo-dot-halo);
+    }
+
+    @media (forced-colors: active) {
+        .photo-dot::before {
+            background-color: ButtonText;
+            forced-color-adjust: none;
+        }
+
+        .photo-dot[aria-current='true']::after {
+            border-color: ButtonText;
+            forced-color-adjust: none;
+        }
+    }
+
+    /*
      * Artist signature mark (SiteHeader): uses the transparent brushstroke
      * signature as an alpha mask filled with the active theme's --foreground
      * ink token. Placing filter: var(--scenery-logo-shadow) on the wrapper

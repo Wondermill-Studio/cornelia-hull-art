@@ -110,7 +110,7 @@ final class OrderController extends Controller
                         'declined' => $item->declined_at !== null ? true : null,
                         // Only of a piece that is on the site today.
                         'href' => $piece?->slug !== null ? PublicPresenter::pieceHref($piece->slug) : null,
-                        'image' => $piece !== null ? ($presenter->images($piece)[0] ?? null)?->decorative()->toArray() : null,
+                        'image' => $piece !== null ? $presenter->cover($piece)?->decorative()->toArray() : null,
                     ], fn (mixed $value): bool => $value !== null);
                 })->all()),
                 'totals' => array_filter([

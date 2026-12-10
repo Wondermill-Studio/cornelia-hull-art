@@ -143,7 +143,7 @@ export const styleguideSections: StyleguideSection[] = [
         id: 'artwork-card',
         title: 'Artwork card',
         description:
-            'ArtworkCard: the whole image, never cropped; details only when known.',
+            'ArtworkCard: the whole image; details only when known. Given more photographs, they can be gone through inside the card, covering the first one’s frame.',
         component: ArtworkCardDemo,
     },
     {

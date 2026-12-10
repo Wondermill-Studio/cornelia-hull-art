@@ -15,6 +15,19 @@ export type PublicImage = ArtworkImageData & {
     fullSrc?: string;
 };
 
+/**
+ * One of a tile's other photographs, for cycling through inside the tile
+ * (App\Site\Views\TilePhoto). `width` and `height` are its true size.
+ */
+export type TilePhoto = {
+    src: string;
+    srcSet: string;
+    width: number;
+    height: number;
+    alt: string;
+    label?: string;
+};
+
 export type PublicLink = { label: string; href: string };
 
 /** The site's name and links, shared by every public page. */
@@ -74,6 +87,11 @@ export type PieceCard = {
     original?: OriginalFlag;
     print?: PrintFlag;
     summary?: string;
+    /**
+     * The piece's other photographs, in order, when it has any and the
+     * list cycles through them (the gallery). `image` is the first.
+     */
+    photos?: TilePhoto[];
 };
 
 export type PrintOffer = {

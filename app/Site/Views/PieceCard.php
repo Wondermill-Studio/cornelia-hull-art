@@ -4,7 +4,12 @@ namespace App\Site\Views;
 
 /**
  * A piece in a list (the gallery, the home page, related pieces): its
- * cover image, its title and what else is known.
+ * picture, its title and what else is known.
+ *
+ * `image` is the tile's first picture, shown whole; it gives the tile its
+ * shape. `photos` are the piece's other photographs, in order, for cycling
+ * through inside the tile: sent to the gallery only, and left out when
+ * there are none (PublicPresenter::card(), App\Site\PieceMedia).
  */
 final class PieceCard extends View
 {
@@ -20,5 +25,7 @@ final class PieceCard extends View
         /** Prints that can be bought now; none otherwise. */
         public readonly ?PrintFlag $print = null,
         public readonly ?string $summary = null,
+        /** @var list<TilePhoto>|null */
+        public readonly ?array $photos = null,
     ) {}
 }

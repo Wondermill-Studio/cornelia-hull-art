@@ -148,9 +148,9 @@ The styleguide renders `SiteLayout` directly:
 
 What a page that exhibits things in a grid is built from, in
 `resources/js/components/exhibition/` (import from
-`@/components/exhibition`). The gallery is built from all of it; made to
-order uses the tile today. They were taken out of the gallery as it stood,
-so the gallery draws exactly what it drew before.
+`@/components/exhibition`). The gallery and made to order are both built
+from it. They were taken out of the gallery as it stood, so the gallery
+draws exactly what it drew before.
 
 They are presentation only. A page gives them pictures, words and content
 of its own; none of them takes a piece, a series, a price or a state of
@@ -159,11 +159,12 @@ always the page's own content, placed in a slot.
 
 | Part                  | What it is                                                                                                                                                                                                                                                                                           | What a page gives it                                                                                                                                                                                                                                              |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ExhibitionPage`      | The composition: the theme's scenery behind the top of the page (`PageScenery`, `SceneryStage`), and over it one frosted `Panel` that is the page's moving part (`PageMotion`) and its `<section>`, named by the title. Inside: the title (`h1`) with the controls beside it, then the children.       | `title`, `titleId`, `controls?` (a node, beside the title; under it on a phone), `children` (in turn under the title: a status line, the grid, what follows it)                                                                                                   |
+| `ExhibitionPage`      | The composition: the theme's scenery behind the top of the page (`PageScenery`, `SceneryStage`), and over it one frosted `Panel` that is the page's moving part (`PageMotion`) and its `<section>`, named by the title. Its children stand one under another. Never shorter than the scenery and its fade, so a short page does not end part of the way down the fade. | `titleId` (the heading's `id`), `children` (in turn: the header, a status line or other words, the grid, what follows it) |
+| `ExhibitionHeader`    | The head of the panel: the title (`h1`, the largest type) with the controls at the end of its line (under it on a phone). | `title`, `id`, `controls?` (a node) |
 | `exhibitionLayout`    | What such a page says to the layout around it: the header over the scenery, where the scenery rests, and the `rise` transition in parts ([motion.md](motion.md)).                                                                                                                                    | `Page.layout = publicPage(exhibitionLayout)`                                                                                                                                                                                                                      |
 | `ExhibitionControls`  | The controls region: a named group, a row that wraps, at the end of the title's line from `sm`. It has no controls of its own.                                                                                                                                                                       | `label` (the group's name), `children` (the gallery's three `FilterMenu`s), other `div` props such as `data-test`                                                                                                                                                 |
 | `ExhibitionStatus`    | The quiet line under the title that says what is shown, a live `status`. Also the empty state: with nothing to show the page says so here and draws no grid.                                                                                                                                         | `children` (the words), `action?` (a link beside them: the gallery's "Clear filters")                                                                                                                                                                             |
-| `ExhibitionGrid`      | The tiles: `MasonryGrid` (below: its columns, its places, and tiles added later fading in), with the grid alone fading in when the same exhibition is shown again with other things in it.                                                                                                           | `children` (each becomes a list item), `refreshed?`, `ref?` (the element around the list), list props such as `aria-label`                                                                                                                                        |
+| `ExhibitionGrid`      | The tiles: `MasonryGrid` (below: its columns, its places, and tiles added later fading in), with the grid alone fading in when the same exhibition is shown again with other things in it. | `children` (each becomes a list item), `columns?: 1 \| 2 \| 3` (the most columns; fewer than 3 when there are fewer things than that), `refreshed?`, `ref?` (the element around the list), list props such as `aria-label` |
 | `exhibitionTileSizes` | The `sizes` of a tile's picture in an `ExhibitionGrid` inside an `ExhibitionPage`: the width it is really drawn at, from the page's and panel's padding, the grid's columns and the tile's padding. Change it with any of those.                                                                     | `image={{ ...image, sizes: exhibitionTileSizes }}`                                                                                                                                                                                                                |
 | `ExhibitionTile`      | One thing exhibited: its picture, whole, at its own proportions, on a tile; its title; a quiet line beside the title; and a region under the title for whatever the page says of it. The whole tile is one link. With `photos`, the photographs are gone through inside it (below).                | `image`, `title`, `href?`, `detail?` (a node beside the title), `children?` (the region under the title: no controls, it is inside the link), `photos?: TilePhoto[]`, `mask?`, `draggableImage?`, `surface?: 'tile' \| 'plain'`, `loading?`, `className?`           |
 | `tile-photos.tsx`    | `useTilePhotos`, `TilePhotoFrame` and `TilePhotoDots`: the photographs inside a tile (see "Photographs inside a tile"). `ExhibitionTile` puts them together.                                                                                                                                  | Nothing directly: a page gives `photos` to the tile.                                                                                                                                                                                                              |
@@ -184,8 +185,9 @@ and everything about buying. The two pages are not given one data model:
   and prints) as the tile's children. Authored thumbnails and their masks
   come with the picture from the server.
 - Made to order (`pages/site/made-to-order.tsx`) keeps its series, their
-  prices and photographs, and puts a series' price in the tile's region
-  itself. It has no controls.
+  prices and photographs, its sentence under the title, and what a tile
+  says of a series: her summary, if any, and `SeriesPrice`. It has no
+  controls. See "The made-to-order list" below.
 
 **Another exhibition** would be composed the same way, with its own page
 and server data:
@@ -193,7 +195,8 @@ and server data:
 ```tsx
 export default function Somewhere({ things }: Props) {
     return (
-        <ExhibitionPage title="Somewhere" titleId="somewhere-title">
+        <ExhibitionPage titleId="somewhere-title">
+            <ExhibitionHeader title="Somewhere" id="somewhere-title" />
             <ExhibitionStatus>{things.length} things</ExhibitionStatus>
             <ExhibitionGrid aria-label="Things">
                 {things.map((thing) => (
@@ -217,9 +220,53 @@ Somewhere.layout = publicPage(exhibitionLayout);
 
 Auctions are an anticipated third consumer: a lot's bid, state and
 countdown would be that page's own content in the tile's `children` (and
-`detail`), and its filters its own controls in `ExhibitionControls`.
+`detail`), and its filters its own controls in `ExhibitionControls`,
+given to `ExhibitionHeader`.
 Nothing for auctions is built, and nothing here was shaped for them beyond
 keeping those two regions the page's.
+
+### The made-to-order list
+
+`pages/site/made-to-order.tsx`: the gallery's companion. The same scenery,
+panel, entrance (`exhibitionLayout`), title type, grid and tiles; a
+series' photographs are gone through inside its tile exactly as a piece's
+are (dots, drag, keys, the sweep, the other photographs covering the
+first one's frame, nothing picked up by the browser's drag).
+
+- **Words.** One sentence under the title says what made to order means
+  ("Pieces Cornelia makes by hand, one at a time, when you ask for one."),
+  so no tile carries a "made to order" label. There is no count and no
+  status line.
+- **A tile** is an `ExhibitionTile`: the series' first photograph, whole,
+  its title, then her summary if she wrote one, then `SeriesPrice`
+  (`components/site/series-price.tsx`): "From $85" or "$85" in the manner
+  of `CommerceFlags`, the amount alone standing out; nothing while the
+  shop is off. A series has no stock and no "sold", so no state is
+  flagged; whether it is bought directly or agreed first, and how long
+  one takes, are said on its own page.
+- **Photographs.** The server sends a series card's `photos` when the list
+  asks (`PublicPresenter::seriesCard($series, photos: true)`), as
+  `TilePhoto`s through `PieceMedia::tile()`: every public photograph of
+  the series after the first, in her order, whichever style it shows. The
+  list chooses no style, so this is the series' page with none chosen.
+  Which photograph shows which style is still decided only on that page
+  (`seriesImages()`). A series has no authored thumbnail and no mask.
+- **Fewer series than columns.** With one series (from `lg`) or two (from
+  `xl`) the tiles stand beside the title and the sentence, not under
+  them, and the grid has as many columns as there are series
+  (`columns`): one tile is half the panel, two share two thirds of it.
+  Narrower, and from three series on, the grid is under the words as the
+  gallery's is. The `sizes` of the pictures in the two small cases are the
+  page's own (`fewSizes`).
+- **No filters.** With a handful of series there is nothing to filter.
+  When there is, they are an `ExhibitionControls` given to the header's
+  `controls`, as the gallery's are, with no change to the layout (from
+  three series on, the title's line is free for them).
+- **Empty.** The address is "not found" while no series is on the site
+  (`MadeToOrderController`). If every series on the site turns out to
+  have no picture that can be drawn, the panel holds the title and an
+  `ExhibitionStatus`: "Nothing is made to order just now." and "Go to the
+  gallery".
 
 ## Artwork
 
@@ -230,7 +277,7 @@ keeping those two regions the page's.
 | `CommerceFlags`  | What can be bought of a piece, as two quiet, independent notes in plain text: "Original: $85", "Original: on hold" or "Sold" ("Original available" while the shop is off), and "Print: $15" or "Print: from $15". Either is left out when there is nothing to say. Used by `ArtworkCard` and the artwork page.                                                                                 | `original?: OriginalFlag`, `print?: PrintFlag`, `size?: 'card' \| 'page'`                                                                                                                                                                                                                                                         |
 | `PrintPurchase`  | Buying a print, behind a "Buy a print" button that opens a panel in place (Radix Collapsible: `aria-expanded`, `aria-controls`): the sizes as one choice (radio buttons; a size that cannot be bought is shown and cannot be chosen), how many, the chosen size's price, and "Add print to cart" (`AddToCart`). Stays open after a print is added. Renders nothing when no size can be bought. | `href` (where the form posts), `piece` (slug), `title`, `prints: PrintOffer[]`, `quantityMax`                                                                                                                                                                                                                                     |
 | `AddToCart`      | "Add to cart" for an original, or with `print` "Add print to cart" with a "How many" field. A form post that names the piece and the size, never a price.                                                                                                                                                                                                                                      | `href`, `piece`, `what` (for the button's full name), `print?`, `quantityMax?`                                                                                                                                                                                                                                                    |
-| `MasonryGrid`    | Masonry of whole items: 1 column below 20rem of container width, 2 up to 48rem, then 3. Each item goes to the shortest column.                                                                                                                                                                                                                                                                 | `children` (each becomes an `<li>`), list props such as `aria-label`                                                                                                                                                                                                                                                              |
+| `MasonryGrid`    | Masonry of whole items: 1 column below 20rem of container width, 2 up to 48rem, then 3. Each item goes to the shortest column.                                                                                                                                                                                                                                                                 | `children` (each becomes an `<li>`), `columns?: 1 \| 2 \| 3` (the most columns, 3 by default), list props such as `aria-label`                                                                                                                                                                                                                                                              |
 | `FilterPills`    | One choice from a row of pills with counts ("Stones · 106"). Radio group with arrow keys, or links when every option has an `href`.                                                                                                                                                                                                                                                            | `options: { value, label, count?, href? }[]`, `label` (accessible name), `value?` + `onValueChange?` (controlled) or `defaultValue?`                                                                                                                                                                                              |
 | `FilterMenu`     | One filter of a list as a compact icon button that opens a menu of links (Radix dropdown: arrow keys, Home, End, typing, Enter, Escape). The button is named "Collection: Stones", says the same in a tooltip, and when a filter is on it is filled and shows the choice beside the icon. In `resources/js/components/filter-menu.tsx`, shared with the studio.                                | `label`, `icon` (a lucide icon), `options: { value, label, count?, href }[]`, `value`, `allValue?` (`'all'`), `link?` (the link component; `SiteLink` on the site), `size?: 'site' \| 'studio'`, `align?: 'start' \| 'end'`                                                                                                       |
 | `CategoryCard`   | A way into the gallery: an illustration on a pebble, the category name and its count. Always a link.                                                                                                                                                                                                                                                                                           | `name`, `href`, `count?` or `countLabel?`, `illustration?` (e.g. `<ArtworkImage fit="contain" image={{ …, alt: '' }} />`), `shape?: 0–2`                                                                                                                                                                                          |

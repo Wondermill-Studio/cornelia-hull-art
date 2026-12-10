@@ -176,6 +176,11 @@ export type SeriesCard = {
     summary?: string;
     /** Only while the shop is on: "$85", or "From $85". */
     price?: string;
+    /**
+     * The series' other photographs, in her order, when it has any and
+     * the list cycles through them (made to order). `image` is the first.
+     */
+    photos?: TilePhoto[];
 };
 
 /** One style of a series that is offered (App\Site\Views\StyleChoice). */

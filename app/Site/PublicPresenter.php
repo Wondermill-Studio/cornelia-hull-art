@@ -498,11 +498,21 @@ final class PublicPresenter
         return $id === false ? null : $series->styles->firstWhere('id', $id);
     }
 
-    public function seriesCard(Series $series): ?SeriesCard
+    /**
+     * A series in the list of them. Its picture is the first of its
+     * public photographs, as on its own page with no style chosen. With
+     * `$photos`, the others go with it, in the same order (hers), for
+     * cycling through inside the tile (PieceMedia::tile(); a series has no
+     * authored thumbnail): every photograph its page shows, whichever
+     * style it shows, since the list chooses no style. Which photograph
+     * shows which style stays the page's own (seriesImages()).
+     */
+    public function seriesCard(Series $series, bool $photos = false): ?SeriesCard
     {
-        $cover = $this->cover($series);
+        $tile = $this->views(PieceMedia::of($series, $this->publisher)->tile(), $series);
+        $first = array_shift($tile);
 
-        if ($cover === null || $series->slug === null) {
+        if ($first === null || $series->slug === null) {
             return null;
         }
 
@@ -510,9 +520,10 @@ final class PublicPresenter
             slug: $series->slug,
             href: self::seriesHref($series->slug),
             title: $series->title,
-            image: $cover,
+            image: $first,
             summary: self::text($series->summary),
             price: $this->seriesPrice($series, null),
+            photos: $photos && $tile !== [] ? array_map(TilePhoto::of(...), $tile) : null,
         );
     }
 

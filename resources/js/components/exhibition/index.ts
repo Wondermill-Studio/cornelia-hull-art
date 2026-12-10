@@ -4,6 +4,7 @@
 export { ExhibitionGrid, exhibitionTileSizes } from './exhibition-grid';
 export {
     ExhibitionControls,
+    ExhibitionHeader,
     exhibitionLayout,
     ExhibitionPage,
     ExhibitionStatus,

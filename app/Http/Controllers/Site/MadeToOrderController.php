@@ -48,7 +48,7 @@ final class MadeToOrderController extends Controller
         $cards = [];
 
         foreach ($all as $series) {
-            if (($card = $presenter->seriesCard($series)) !== null) {
+            if (($card = $presenter->seriesCard($series, photos: true)) !== null) {
                 $cards[] = $card->toArray();
             }
         }

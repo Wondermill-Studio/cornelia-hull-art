@@ -3,6 +3,7 @@
 namespace Tests\Feature\Shop;
 
 use App\Enums\OrderItemKind;
+use App\Enums\PhotoState;
 use App\Enums\SeriesOrderMode;
 use App\Enums\SettingKey;
 use App\Models\Order;
@@ -120,6 +121,43 @@ class MadeToOrderTest extends TestCase
 
         $this->get('/made-to-order/'.$second->slug)->assertOk();
         $this->assertNull($draft->slug);
+    }
+
+    public function test_the_list_sends_a_series_other_photographs_for_its_tile_in_her_order(): void
+    {
+        [$series] = $this->animals();
+        $one = $this->publicSeries(['title' => 'One Photograph', 'sort_order' => 99]);
+
+        $list = $this->get('/made-to-order')->assertOk()->viewData('page')['props']['series'];
+        $cards = array_column($list, null, 'title');
+        $card = $cards['Felted Animals'];
+
+        // The first photograph is the tile's picture, whole; the others
+        // follow in her order, whichever style they show: the list chooses
+        // no style, as the series' page with none chosen.
+        $this->assertSame('All together', $card['image']['label']);
+        $this->assertSame(['Pig', 'Pig and sheep'], array_column($card['photos'], 'label'));
+        $this->assertSame(
+            array_slice(array_column($this->seriesPage($series)['series']['views'], 'src'), 1),
+            array_column($card['photos'], 'src'),
+            'the same photographs, in the same order, as its page with no style chosen',
+        );
+
+        foreach ($card['photos'] as $photo) {
+            $this->assertSame(['src', 'srcSet', 'width', 'height', 'alt', 'label'], array_keys($photo), 'a tile photograph and nothing else');
+            $this->assertStringContainsString('/storage/photos/', $photo['src']);
+        }
+
+        // One photograph: a tile with nothing to go through.
+        $this->assertArrayNotHasKey('photos', $cards[$one->title]);
+
+        // A photograph that may not be shown is in neither.
+        $this->seriesPhoto($series, 'Not ready', ['state' => PhotoState::Staged]);
+        $again = array_column($this->get('/made-to-order')->assertOk()->viewData('page')['props']['series'], null, 'title')['Felted Animals'];
+        $this->assertSame(['Pig', 'Pig and sheep'], array_column($again['photos'], 'label'));
+
+        // No record's number reaches the page.
+        $this->assertStringNotContainsString('"id"', (string) json_encode($list));
     }
 
     public function test_an_address_that_is_not_a_public_series_is_not_found(): void

@@ -19,37 +19,31 @@ export const exhibitionLayout: PublicPageConfig = {
 };
 
 type ExhibitionPageProps = {
-    /** The page's name: its `h1`. */
-    title: ReactNode;
-    /** The `id` of that heading, which names the section. */
+    /** The `id` of the page's heading (ExhibitionHeader): it names the section. */
     titleId: string;
     /**
-     * Beside the title (under it on a phone): the list's own controls,
-     * such as its filters in an ExhibitionControls. Nothing when left out.
+     * In turn, down the panel: the heading (ExhibitionHeader), a line of
+     * words, the grid, what follows it.
      */
-    controls?: ReactNode;
-    /** Under the title, in turn: a line of words, the grid, what follows it. */
     children: ReactNode;
 };
 
 /**
  * A page that exhibits things in a grid: the theme's scenery behind the
- * top of it and, over that, one frosted panel that holds the title, the
- * list's controls if it has any, and whatever the page puts under them
- * (ExhibitionStatus, ExhibitionGrid). The panel is the one part that
- * moves with the page's transition; the scenery stays.
+ * top of it and, over that, one frosted panel that holds whatever the
+ * page puts in it, one thing under another (ExhibitionHeader,
+ * ExhibitionStatus, ExhibitionGrid). The panel is the one part that moves
+ * with the page's transition; the scenery stays.
  *
  * It knows nothing of what is exhibited: the page gives it words and
  * content, and keeps its own data, addresses and loading.
  */
-export function ExhibitionPage({
-    title,
-    titleId,
-    controls,
-    children,
-}: ExhibitionPageProps) {
+export function ExhibitionPage({ titleId, children }: ExhibitionPageProps) {
     return (
-        <div className="relative isolate overflow-x-clip">
+        // Never shorter than the scenery and the fade under it (11rem,
+        // SceneryStage), so that a short exhibition does not end, and the
+        // footer begin, part of the way down the fade.
+        <div className="relative isolate min-h-[calc(clamp(34rem,54vw,56rem)+11rem)] overflow-x-clip">
             <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[clamp(34rem,54vw,56rem)]"
@@ -69,17 +63,42 @@ export function ExhibitionPage({
                         aria-labelledby={titleId}
                         className="flex flex-col gap-6 lg:gap-8"
                     >
-                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-                            <h1 id={titleId} className="text-h1 lg:text-display">
-                                {title}
-                            </h1>
-                            {controls}
-                        </div>
-
                         {children}
                     </PageMotion>
                 </Panel>
             </div>
+        </div>
+    );
+}
+
+type ExhibitionHeaderProps = {
+    /** The page's name: its `h1`. */
+    title: ReactNode;
+    /** The heading's `id`: the `titleId` given to ExhibitionPage. */
+    id: string;
+    /**
+     * Beside the title (under it on a phone): the list's own controls,
+     * such as its filters in an ExhibitionControls. Nothing when left out.
+     */
+    controls?: ReactNode;
+};
+
+/**
+ * The head of an exhibition: its title, large, and the list's controls at
+ * the end of the same line if it has any. The first thing in an
+ * ExhibitionPage.
+ */
+export function ExhibitionHeader({
+    title,
+    id,
+    controls,
+}: ExhibitionHeaderProps) {
+    return (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+            <h1 id={id} className="text-h1 lg:text-display">
+                {title}
+            </h1>
+            {controls}
         </div>
     );
 }
@@ -91,7 +110,7 @@ type ExhibitionControlsProps = ComponentProps<'div'> & {
 
 /**
  * The controls of an exhibition's list, as one named group for
- * ExhibitionPage's `controls`: a row that wraps, at the end of the title's
+ * ExhibitionHeader's `controls`: a row that wraps, at the end of the title's
  * line from `sm` up. What the controls are is the page's own (the
  * gallery's are FilterMenus).
  */

@@ -5,6 +5,7 @@ import type { MouseEvent } from 'react';
 import {
     ExhibitionControls,
     ExhibitionGrid,
+    ExhibitionHeader,
     exhibitionLayout,
     ExhibitionPage,
     ExhibitionStatus,
@@ -217,47 +218,49 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
         filters.purchases.length > 1;
 
     return (
-        <ExhibitionPage
-            title="Gallery"
-            titleId="gallery-title"
-            controls={
-                filtered && (
-                    <ExhibitionControls
-                        label="Filter the gallery"
-                        data-test="gallery-filters"
-                    >
-                        {filters.collections.length > 1 && (
-                            <FilterMenu
-                                label="Collection"
-                                icon={Layers}
-                                options={filters.collections}
-                                value={filters.collection ?? 'all'}
-                                link={SiteLink}
-                            />
-                        )}
-                        {filters.subjects.length > 1 && (
-                            <FilterMenu
-                                label="Subject"
-                                icon={Tag}
-                                options={filters.subjects}
-                                value={filters.subject ?? 'all'}
-                                link={SiteLink}
-                            />
-                        )}
-                        {filters.purchases.length > 1 && (
-                            <FilterMenu
-                                label="Purchasing"
-                                icon={DollarSign}
-                                options={filters.purchases}
-                                value={filters.purchase ?? 'all'}
-                                link={SiteLink}
-                                align="end"
-                            />
-                        )}
-                    </ExhibitionControls>
-                )
-            }
-        >
+        <ExhibitionPage titleId="gallery-title">
+            <ExhibitionHeader
+                title="Gallery"
+                id="gallery-title"
+                controls={
+                    filtered && (
+                        <ExhibitionControls
+                            label="Filter the gallery"
+                            data-test="gallery-filters"
+                        >
+                            {filters.collections.length > 1 && (
+                                <FilterMenu
+                                    label="Collection"
+                                    icon={Layers}
+                                    options={filters.collections}
+                                    value={filters.collection ?? 'all'}
+                                    link={SiteLink}
+                                />
+                            )}
+                            {filters.subjects.length > 1 && (
+                                <FilterMenu
+                                    label="Subject"
+                                    icon={Tag}
+                                    options={filters.subjects}
+                                    value={filters.subject ?? 'all'}
+                                    link={SiteLink}
+                                />
+                            )}
+                            {filters.purchases.length > 1 && (
+                                <FilterMenu
+                                    label="Purchasing"
+                                    icon={DollarSign}
+                                    options={filters.purchases}
+                                    value={filters.purchase ?? 'all'}
+                                    link={SiteLink}
+                                    align="end"
+                                />
+                            )}
+                        </ExhibitionControls>
+                    )
+                }
+            />
+
             <ExhibitionStatus
                 action={
                     filters.clearHref && (

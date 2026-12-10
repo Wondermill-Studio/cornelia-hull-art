@@ -6,7 +6,7 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 9 December 2026
+**Last updated:** 10 December 2026
 
 ## Summary
 
@@ -26,16 +26,16 @@ branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                                                                                                            |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Foundation         | Done and merged                                                                                                                  |
-| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                            |
-| 3. Studio and catalog | In progress; see below                                                                                                           |
-| 4. Public site        | In progress; see below                                                                                                           |
-| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`   |
-| Design refinement     | Five painterly themes and Extended + Mist scenery built on `design-refinement-themes` (`D-208`, `D-209`); ready for owner review |
-| 6. Launch             | Not started                                                                                                                      |
-| After launch          | Not started                                                                                                                      |
+| Phase                 | State                                                                                                                                                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation         | Done and merged                                                                                                                                                                                                              |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                                                                                                                        |
+| 3. Studio and catalog | In progress; see below                                                                                                                                                                                                       |
+| 4. Public site        | In progress; see below                                                                                                                                                                                                       |
+| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                               |
+| Design refinement     | Five painterly themes, navigation and signature approved by eye; four work packages of the next pass built on `design-refinement-themes` (`D-214` to `D-224`); waiting for the owner's visual review, then full verification |
+| 6. Launch             | Not started                                                                                                                                                                                                                  |
+| After launch          | Not started                                                                                                                                                                                                                  |
 
 ## What stands in the way (7 December)
 
@@ -59,6 +59,67 @@ start of Phase 5.** What stands in the way is verification and decisions:
 
 The owner's visual and interaction feedback is held for the design
 refinement milestone after Phase 5 and blocks nothing (`D-158`).
+
+## Design refinement — the next implementation pass (`D-214` to `D-224`)
+
+On `design-refinement-themes`, after the signature logo (`a79b562`). The
+owner's brief of 9 December asked for four work packages. All four are
+built and committed; **none is merged, pushed or deployed, and `make ci`
+and a whole `make e2e` have not been run since** (the owner asked for the
+full verification after his visual review).
+
+| Commit    | Package                                                                           |
+| --------- | --------------------------------------------------------------------------------- |
+| `627a230` | 1. Public: cart link, subtitle, gallery filter menus, commerce flags, print panel |
+| `00dd95d` | 2. Studio: collections, one selling question, View on site, list filters          |
+| `0c93e37` | 3. Photographs cycled inside a gallery tile                                       |
+| `c8501ca` | 4. Authored thumbnails ([design and as built](plans/thumbnail-authoring.md))      |
+
+Two migrations were added and run on the development database, both only
+adding: `categories.deleted_at` and the table `artwork_thumbnails`. No
+stored piece was changed. No thumbnail has been authored on a real piece.
+
+- **Verified by the steward (10 December):** Pint, Larastan, `vp check`
+  and `tsc` over the whole tree. One run of the PHP groups Shop, Site,
+  Studio, Photos, Saving, Catalog, Console, Settings, Testing and Unit:
+  1,646 passed. One browser run of the theme picker, shop-studio,
+  public-home, public-artwork, public-shop-off, shop-buy, site-navigation,
+  tile photographs and list filters with the projects they depend on: 669
+  passed, 425 skipped by design, 1 failed (below). The development site
+  answers on ports 8000 and 5173 and has no pending migration.
+  Screenshots made by each package's builder were looked at: gallery,
+  artwork page and print panel (morning-mist and blue-hour, 1440 and 390
+  pixels); the studio's selling section, list filters and collections;
+  cycled tiles on real photographs; the thumbnail editor, field and a
+  masked tile on the browser-testing instance.
+- **Verified by each package's builder, not repeated:** the targeted PHP
+  and browser tests of each package, the automated accessibility check on
+  the changed pages in all five themes, and for package 3 that loading the
+  gallery requests no photograph but each tile's first.
+- **Fails:** `public-theme-picker.spec.ts:17` when it runs after the
+  studio's page tests in one run. Those publish a dozen pages, the footer's
+  links wrap, and the test expects the theme dots to the right of the
+  links. On a fresh instance and on the development site the dots are
+  where it expects. The test's assumption is the fault, not the footer;
+  it is not yet corrected.
+- **Not verified:** `make ci`; a whole `make e2e`; `make e2e-gate`;
+  Firefox and WebKit; real Safari, real Firefox, phones, a screen reader;
+  birch-shore, rose-dawn and meadow-stone by eye for the new parts;
+  `guide-screenshots.spec.ts` (selectors updated, not run); the row of
+  dots for a piece with more than five photographs; the thumbnail job's
+  second run when a definition changes during a render.
+- **Out of date:** the guide's pictures of the selling screen, the
+  Artwork list and the Trash; `guide/usability-exercise.md` where it names
+  the two old selling questions and the Trash link; the places that still
+  say the three collections are fixed (`development.md`,
+  `catalog-assessment.md`, the brief's data model, two doc comments).
+- **For the owner to decide:** the steward's choices listed in `D-217`,
+  `D-221` and `D-224`, chiefly: all 142 imported pieces now read "Shown
+  only / Not for sale" (stored as before); a sold piece changed to shown
+  only no longer says "Sold"; a left-out source photograph labelled
+  Reverse takes its piece out of "Turn it over"; an oval mask clips a
+  tile's other photographs too; whether the studio's filter buttons need
+  visible labels for Cornelia.
 
 ## Design refinement — five painterly themes (`D-208`, `D-209`)
 

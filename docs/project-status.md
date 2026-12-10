@@ -6,7 +6,7 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 11 December 2026
+**Last updated:** 10 December 2026
 
 ## Summary
 
@@ -150,14 +150,52 @@ tool.**
   its public repository and followed for this work, within the approved
   design; it is not installed anywhere.
 
-### Deferred: a whole-site design audit
+### The whole-site design audit: delivered, nothing implemented
 
-Recorded at the owner's request on 11 December 2026, not begun. When the
-refinement work is complete, audit the public site and the studio with the
-`frontend-design` skill, and give the owner a prioritised list of final
-improvements, clean-ups and revisions to review. The aim is to polish an
-established site while keeping its function, its artistic identity and its
-architecture; nothing is to be changed before he has seen the list.
+Asked for by the owner on 10 December 2026 and delivered the same day:
+[design-audit.md](design-audit.md) (`D-235`). It rates each area, lists
+what should be kept as it is, and proposes 69 recommendations (`AU-01` to
+`AU-69`) in six groups with a sequence of batches. It includes the
+owner's adaptive footer scenery requirement (`D-233`, `AU-41`) and his
+direction for made to order with nothing public (`D-234`, `AU-43`),
+both evaluated and neither built.
+
+- **Nothing in the audit has been implemented.** No source file changed.
+  The next step is the owner's review; he chooses what is adopted.
+- **How it was made:** eight auditors read the source and looked at the
+  running site in a headless Chromium with their own scripts; the steward
+  read all eight reports and re-checked the most consequential findings
+  against screenshots or source. The public site was seen read-only on
+  the development site; the Studio and the flows that write on the
+  browser-testing instance, whose compiled scripts predate `a094f40`.
+- **Not run:** any test, the linter, the formatter, the type-checker, a
+  build, CI, or an accessibility scanner. Contrast figures are spot
+  calculations. The ratings are judgements, not measurements.
+- **Not seen:** a real phone or tablet, Safari, Firefox, a screen
+  reader's speech, the development Studio (it needs the owner's second
+  factor), the real payment page. The audit's section 9 has the full list.
+- **Findings worth knowing before the review**, all unfixed: a quantity or
+  note typed in the cart but not saved is left out of the order
+  (`AU-01`); failures other than not-found have no presentation, wider
+  than `D-163` (`AU-02`); the gallery's loader and the Studio's save queue
+  can each retry without pause on a failure (`AU-03`); the answer to an
+  action on an order or request can appear off-screen (`AU-04`); the
+  header navigation wraps at 768 pixels (`AU-12`).
+- **Still true:** commits `a094f40` to `959d413` have never been through
+  the project's checks. The audit recommends running them before any
+  batch is built (`AU-16`); that needs the owner's word.
+- **Evidence:** the eight reports, their scripts and screenshots are in
+  the owner's checkout only, under `storage/app/design-audit/2026-12/`
+  (git-ignored, about 890 MB). They show artwork and must not be
+  committed.
+- **Left on the browser-testing instance:** fixtures named "Audit …"
+  (pieces, a series, orders, requests, messages, people). Throw-away; the
+  next `make e2e` removes them. Its shop settings were put back as found.
+  The development database was only read.
+- **A correction to the record:** the four decisions `D-229` to `D-232`
+  and this document gave the owner's brief as 11 December; the commits
+  that carried it out are dated 10 December. The dates now say 10
+  December.
 
 ## Design refinement — packages 5 to 7 (`D-225` to `D-228`)
 

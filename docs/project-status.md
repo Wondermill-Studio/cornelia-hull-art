@@ -6,7 +6,7 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 10 December 2026
+**Last updated:** 11 December 2026
 
 ## Summary
 
@@ -33,7 +33,7 @@ branch of their own (`D-124`).
 | 3. Studio and catalog | In progress; see below                                                                                                                                                                                                       |
 | 4. Public site        | In progress; see below                                                                                                                                                                                                       |
 | 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                               |
-| Design refinement     | Five painterly themes, navigation and signature approved by eye; seven work packages of the next pass built on `design-refinement-themes` (`D-214` to `D-228`); packages 5 to 7 have had **no automated check of any kind**; waiting for the owner's visual review and his word to verify |
+| Design refinement     | Five painterly themes, navigation and signature approved by eye; the work packages of the next pass built on `design-refinement-themes` (`D-214` to `D-232`); everything from package 5 on has had **no automated check of any kind**; waiting for the owner's visual review and his word to verify |
 | 6. Launch             | Not started                                                                                                                                                                                                                  |
 | After launch          | Not started                                                                                                                                                                                                                  |
 
@@ -120,6 +120,44 @@ stored piece was changed. No thumbnail has been authored on a real piece.
   Reverse takes its piece out of "Turn it over"; an oval mask clips a
   tile's other photographs too; whether the studio's filter buttons need
   visible labels for Cornelia.
+
+## Design refinement — featured picker, exhibition components, made to order (`D-229` to `D-232`)
+
+On `design-refinement-themes`, after `c5b5f43`. The owner's brief of 11
+December. The ban on every test, lint, format, static-analysis and
+type-check command still holds: **nothing below has been checked by a
+tool.**
+
+| Commit    | What                                                                        |
+| --------- | --------------------------------------------------------------------------- |
+| `6a8905e` | The featured picker at the section's lower left (`D-229`)                   |
+| `aaa570b` | Shared exhibition components; the gallery unchanged (`D-231`)               |
+| `c265e5c` | Made to order laid out as the gallery's companion (`D-232`)                 |
+
+- **Development data changed, as asked:** a sample short description on
+  each of the three featured pieces (`D-230`). Provisional; not hers.
+- **Seen in a headless Chromium by the builders:** the featured panel on
+  the real Home at 1440, 1024, 3440, 768, 390 and 360 pixels; the gallery,
+  a filtered gallery and an artwork page before and after the extraction,
+  sixteen screenshots identical; made to order with its one real series at
+  1440, 3440, 1024, 768 and 390, and with none, two and six series
+  emulated in the page's data. The steward looked at five screenshots.
+- **Not seen:** birch-shore, rose-dawn and meadow-stone for the new
+  parts; the shop off; Firefox and Safari; a real phone.
+- **Test definitions changed and not run:** `site-home`, `public-home`,
+  `shop-made-to-order` specs; `MadeToOrderTest`.
+- **The design skill:** Anthropic's `frontend-design` skill was read from
+  its public repository and followed for this work, within the approved
+  design; it is not installed anywhere.
+
+### Deferred: a whole-site design audit
+
+Recorded at the owner's request on 11 December 2026, not begun. When the
+refinement work is complete, audit the public site and the studio with the
+`frontend-design` skill, and give the owner a prioritised list of final
+improvements, clean-ups and revisions to review. The aim is to polish an
+established site while keeping its function, its artistic identity and its
+architecture; nothing is to be changed before he has seen the list.
 
 ## Design refinement — packages 5 to 7 (`D-225` to `D-228`)
 

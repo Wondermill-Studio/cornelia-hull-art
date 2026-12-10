@@ -33,9 +33,20 @@ class HandleInertiaRequests extends Middleware
      */
     public function version(Request $request): ?string
     {
-        $surface = ApplySiteTheme::themeOf($request)->slug ?? 'studio';
+        $theme = ApplySiteTheme::themeOf($request);
 
-        return parent::version($request).'|'.$surface;
+        if ($theme === null) {
+            return parent::version($request).'|studio';
+        }
+
+        // Dev `?theme=` previews still rebuild the root view cleanly; normal
+        // public visits share one `site` version so live theme switches keep
+        // Inertia page transitions without a 409 reload (D-212).
+        if (is_string($request->query('theme')) && ! app()->isProduction()) {
+            return parent::version($request).'|'.$theme->slug;
+        }
+
+        return parent::version($request).'|site';
     }
 
     /**

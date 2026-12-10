@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site/site-footer';
 import { SiteHeader } from '@/components/site/site-header';
-import { focusRing } from '@/components/site/site-link';
-import { cycleSiteTheme, selectSiteTheme } from '@/lib/site-theme';
+import { focusRing, useIsCurrentPath } from '@/components/site/site-link';
+import {
+    cycleSiteTheme,
+    selectSiteTheme,
+    useActiveSiteTheme,
+} from '@/lib/site-theme';
 import { cn } from '@/lib/utils';
 import { useOwnPage } from '@/motion';
 import type { SiteNavLink } from '@/types';
@@ -47,6 +51,9 @@ export default function SiteLayout({
     children,
 }: SiteLayoutProps) {
     const { theme, siteThemes } = useOwnPage().props;
+    const activeTheme = useActiveSiteTheme(theme);
+    const isCurrentPath = useIsCurrentPath();
+    const isHome = isCurrentPath(homeHref ?? '/');
 
     return (
         <div className="flex min-h-svh flex-col">
@@ -68,7 +75,7 @@ export default function SiteLayout({
                     variant={header}
                     onBrandClickAtHome={
                         siteThemes.length > 1
-                            ? () => cycleSiteTheme(siteThemes, theme.slug)
+                            ? () => cycleSiteTheme(siteThemes, activeTheme.slug)
                             : undefined
                     }
                 />
@@ -85,8 +92,12 @@ export default function SiteLayout({
                     (header === 'solid' ? 'quiet' : 'shoreline')
                 }
                 themes={siteThemes}
-                activeTheme={theme.slug}
-                onSelectTheme={(slug) => selectSiteTheme(slug, theme.slug)}
+                activeTheme={activeTheme.slug}
+                onSelectTheme={(slug) =>
+                    selectSiteTheme(slug, activeTheme.slug, {
+                        pauseLogo: isHome,
+                    })
+                }
             />
         </div>
     );

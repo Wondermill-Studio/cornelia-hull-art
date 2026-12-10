@@ -7,6 +7,7 @@ import { SectionHeading } from '@/components/site/section-heading';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { TurnItOver } from '@/components/site/turn-it-over';
 import { publicPage } from '@/layouts/public-layout';
+import { useActiveSiteHeadline } from '@/lib/site-theme';
 import { cn } from '@/lib/utils';
 import { PageMotion } from '@/motion';
 import type { PieceCard, PublicImage, PublicPageProps } from '@/types';
@@ -54,11 +55,14 @@ export default function Home({
     turnItOver,
     about,
 }: HomeProps) {
+    const headline = useActiveSiteHeadline(hero.headline);
+
     return (
         <>
             <SceneryHero
+                bleedBottom
                 eyebrow={hero.eyebrow}
-                title={hero.headline}
+                title={headline}
                 subline={
                     hero.text ? (
                         <span className="whitespace-pre-line">{hero.text}</span>
@@ -67,7 +71,7 @@ export default function Home({
                 action={{ label: 'Enter the gallery', href: hero.galleryHref }}
             />
 
-            <PageMotion order={1}>
+            <PageMotion order={1} className="relative z-10">
                 {featured && (
                     <div className="relative z-10 -mt-14 px-4 sm:px-10 lg:px-24">
                         <Panel asChild className="mx-auto max-w-[84rem]">

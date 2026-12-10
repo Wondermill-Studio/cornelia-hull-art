@@ -215,15 +215,14 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
                   .join(' · ');
 
     return (
-        <div className="relative isolate">
+        <div className="relative isolate overflow-x-clip">
             <div
                 aria-hidden="true"
-                className="absolute inset-x-0 top-0 -z-10 h-[clamp(26rem,48vw,48rem)] overflow-hidden"
+                className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[clamp(34rem,54vw,56rem)]"
             >
                 <PageScenery className="relative size-full">
-                    <SceneryStage variant="gallery" priority />
+                    <SceneryStage variant="hero" extendedFade priority />
                 </PageScenery>
-                <div className="pointer-events-none absolute inset-x-0 -bottom-px h-24 bg-linear-to-b from-transparent to-background" />
             </div>
 
             <div className="px-3 pt-24 pb-12 sm:px-10 sm:pt-32 lg:px-18 lg:pt-40">

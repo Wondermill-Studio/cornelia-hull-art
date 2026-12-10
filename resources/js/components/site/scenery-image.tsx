@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { useActiveSiteTheme } from '@/lib/site-theme';
 import { themeAsset } from '@/lib/theme';
 import { useOwnPage } from '@/motion';
 import type { ThemeAsset } from '@/types';
@@ -26,10 +27,11 @@ type SceneryImageProps = Omit<
  */
 export function SceneryImage({ file, ...props }: SceneryImageProps) {
     const { theme } = useOwnPage().props;
+    const activeTheme = useActiveSiteTheme(theme);
 
     return (
         <img
-            src={themeAsset(theme, file)}
+            src={themeAsset(activeTheme, file)}
             alt=""
             {...canvas[file]}
             loading="lazy"

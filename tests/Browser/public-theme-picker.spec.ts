@@ -2,16 +2,11 @@ import { expect, test } from '@playwright/test';
 import { settle, themes, watchForProblems } from './support';
 
 /**
- * Public-facing theme picker in the footer and home-logo theme cycling (D-210).
- *
- * Visitors can pick any theme from the coloured dots at the right end of the
- * footer; their choice is remembered in the `site_theme` cookie across pages.
- * Clicking the Cornelia Hull wordmark goes to the home page from other pages,
- * and cycles through themes when already on the home page, at most once per
- * second.
+ * Public-facing zero-reload theme picker in the footer, home-logo cycling
+ * (D-210, D-211, D-212), and the refined desktop navigation indicators.
  */
 
-test.describe('public theme picker and home-logo cycling', () => {
+test.describe('public theme picker, home-logo cycling, and refined nav', () => {
     test.beforeEach(({ page: _page }, testInfo) => {
         test.skip(
             testInfo.project.name !== 'public-desktop',
@@ -19,7 +14,7 @@ test.describe('public theme picker and home-logo cycling', () => {
         );
     });
 
-    test('footer dot picker sits to the right of the footer links, switches themes and persists across pages', async ({
+    test('footer dot picker switches themes in place without reloading or losing scroll and persists across pages', async ({
         page,
     }) => {
         const problems = watchForProblems(page);
@@ -35,6 +30,7 @@ test.describe('public theme picker and home-logo cycling', () => {
         const footer = page.getByRole('contentinfo');
         const nav = footer.getByRole('navigation', { name: 'Footer' });
         const picker = footer.getByRole('group', { name: 'Site theme' });
+        await footer.scrollIntoViewIfNeeded();
         await expect(picker).toBeVisible();
 
         const buttons = picker.getByRole('button');
@@ -50,14 +46,22 @@ test.describe('public theme picker and home-logo cycling', () => {
         expect(pickerBox).not.toBeNull();
         expect(pickerBox!.x).toBeGreaterThan(navBox!.x + navBox!.width - 1);
 
-        // Pick Blue Hour & Deep Pines from the footer pill.
-        await Promise.all([
-            page.waitForEvent('load'),
-            picker
-                .getByRole('button', { name: 'Blue Hour & Deep Pines' })
-                .click(),
-        ]);
-        await settle(page);
+        // Mark this document instance and capture scroll + max scroll before switching.
+        const beforeSwitch = await page.evaluate(() => {
+            (window as unknown as { __sameDoc: boolean }).__sameDoc = true;
+
+            return {
+                scrollY: window.scrollY,
+                maxScroll:
+                    document.documentElement.scrollHeight - window.innerHeight,
+            };
+        });
+        expect(beforeSwitch.scrollY).toBeGreaterThan(200);
+
+        // Pick Blue Hour & Deep Pines from the footer pill: switches smoothly in place.
+        await picker
+            .getByRole('button', { name: 'Blue Hour & Deep Pines' })
+            .click();
 
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
@@ -70,8 +74,29 @@ test.describe('public theme picker and home-logo cycling', () => {
         await expect(
             picker.getByRole('button', { name: 'Blue Hour & Deep Pines' }),
         ).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('main h1')).toHaveText(
+            'Where the evening light lingers',
+        );
 
-        // Choice persists across navigation and reloads without ?theme=.
+        // Zero page reload and scroll stays anchored at the footer (accounting
+        // only for small document-height deltas between theme font metrics).
+        const afterSwitch = await page.evaluate(() => ({
+            sameDoc: (window as unknown as { __sameDoc?: boolean }).__sameDoc,
+            scrollY: window.scrollY,
+            maxScroll:
+                document.documentElement.scrollHeight - window.innerHeight,
+        }));
+        expect(afterSwitch.sameDoc).toBe(true);
+        expect(
+            Math.abs(
+                afterSwitch.scrollY -
+                    Math.min(beforeSwitch.scrollY, afterSwitch.maxScroll),
+            ),
+        ).toBeLessThanOrEqual(4);
+        await expect(picker).toBeInViewport();
+
+        // Navigating to Gallery keeps the SPA session (no 409 reload) and theme.
+        await page.evaluate(() => window.scrollTo(0, 0));
         await page
             .getByRole('banner')
             .getByRole('link', { name: 'Gallery' })
@@ -82,7 +107,13 @@ test.describe('public theme picker and home-logo cycling', () => {
             'data-theme',
             'blue-hour',
         );
+        expect(
+            await page.evaluate(
+                () => (window as unknown as { __sameDoc?: boolean }).__sameDoc,
+            ),
+        ).toBe(true);
 
+        // A full browser reload renders Blue Hour directly from the server cookie.
         await page.reload();
         await settle(page);
         await expect(page.locator('html')).toHaveAttribute(
@@ -90,7 +121,7 @@ test.describe('public theme picker and home-logo cycling', () => {
             'blue-hour',
         );
 
-        // Visit a content page (/contact) and switch theme from its quiet shoreline footer.
+        // Visit a content page (/contact) and switch theme in place from its quiet shoreline footer.
         await page.goto('/contact');
         await settle(page);
         await expect(page.locator('html')).toHaveAttribute(
@@ -99,28 +130,49 @@ test.describe('public theme picker and home-logo cycling', () => {
         );
         await expect(footer).toHaveAttribute('data-scenery', 'quiet');
 
-        await Promise.all([
-            page.waitForEvent('load'),
-            picker
-                .getByRole('button', { name: 'Rose Dawn Over the Peaks' })
-                .click(),
-        ]);
-        await settle(page);
+        await footer.scrollIntoViewIfNeeded();
+        const contactBefore = await page.evaluate(() => {
+            (window as unknown as { __sameDoc: boolean }).__sameDoc = true;
+
+            return {
+                scrollY: window.scrollY,
+                maxScroll:
+                    document.documentElement.scrollHeight - window.innerHeight,
+            };
+        });
+
+        await picker
+            .getByRole('button', { name: 'Rose Dawn Over the Peaks' })
+            .click();
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
             'rose-dawn',
         );
         await expect(page).toHaveURL(/\/contact$/);
+        const contactAfter = await page.evaluate(() => ({
+            sameDoc: (window as unknown as { __sameDoc?: boolean }).__sameDoc,
+            scrollY: window.scrollY,
+            maxScroll:
+                document.documentElement.scrollHeight - window.innerHeight,
+        }));
+        expect(contactAfter.sameDoc).toBe(true);
+        expect(
+            Math.abs(
+                contactAfter.scrollY -
+                    Math.min(contactBefore.scrollY, contactAfter.maxScroll),
+            ),
+        ).toBeLessThanOrEqual(4);
+        await expect(picker).toBeInViewport();
 
         expect(problems).toEqual([]);
     });
 
-    test('clicking the Cornelia Hull logo goes home first, then cycles themes at most once per second', async ({
+    test('clicking the Cornelia Hull logo goes home first, disables cleanly with an arrow cursor after each switch, then re-enables with a pointer cursor', async ({
         page,
     }) => {
         const problems = watchForProblems(page);
 
-        // Start on Gallery: first click on the logo navigates to Home without cycling.
+        // Start on Gallery: the logo is always an enabled link with a pointer cursor.
         await page.goto('/gallery');
         await settle(page);
         await expect(page.locator('html')).toHaveAttribute(
@@ -128,12 +180,20 @@ test.describe('public theme picker and home-logo cycling', () => {
             'morning-mist',
         );
 
-        const brand = () =>
+        const brandLink = () =>
             page
                 .getByRole('banner')
                 .getByRole('link', { name: 'Cornelia Hull' });
+        const brandButton = () =>
+            page
+                .getByRole('banner')
+                .getByRole('button', { name: 'Cornelia Hull' });
 
-        await brand().click();
+        await expect(brandLink()).toBeVisible();
+        await expect(brandLink()).toHaveCSS('cursor', 'pointer');
+
+        // First click from another page navigates to Home without cycling.
+        await brandLink().click();
         await expect(page).toHaveURL(/\/$/);
         await settle(page);
         await expect(page.locator('html')).toHaveAttribute(
@@ -141,51 +201,58 @@ test.describe('public theme picker and home-logo cycling', () => {
             'morning-mist',
         );
 
-        // Now on Home: rapid double-click cycles once (to birch-shore), never skipping.
-        await Promise.all([
-            page.waitForEvent('load'),
-            (async () => {
-                await brand().click();
-                await brand()
-                    .click({ force: true })
-                    .catch(() => {});
-            })(),
-        ]);
-        await settle(page);
-        await expect(page.locator('html')).toHaveAttribute(
-            'data-theme',
-            'birch-shore',
-        );
+        // On Home: the logo becomes an enabled button with a pointer cursor ready to switch themes.
+        await expect(brandButton()).toBeEnabled();
+        await expect(brandButton()).toHaveCSS('cursor', 'pointer');
 
-        // Cooldown timestamp is persisted across the full page reload.
-        const recorded = await page.evaluate(() =>
-            Number(window.sessionStorage.getItem('site_theme_cycle_at') ?? '0'),
-        );
-        expect(recorded).toBeGreaterThan(0);
-
-        // Clicking again within 1 second of the recorded cycle time is throttled.
-        // Anchor the stored timestamp to 200ms ago so slow test loads never mask the check.
         await page.evaluate(() => {
-            window.sessionStorage.setItem(
-                'site_theme_cycle_at',
-                String(Date.now() - 200),
-            );
+            (window as unknown as { __sameDoc: boolean }).__sameDoc = true;
         });
-        await brand().click();
-        await page.waitForTimeout(250);
+
+        // Click to cycle to birch-shore in place: immediately disabled with arrow cursor, no reload.
+        await brandButton().click();
+        await expect(brandButton()).toBeDisabled();
+        await expect(brandButton()).toHaveCSS('cursor', 'default');
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
             'birch-shore',
         );
+        await expect(page.locator('main h1')).toHaveText(
+            'Quiet water, painted on stone',
+        );
+        expect(
+            await page.evaluate(
+                () => (window as unknown as { __sameDoc?: boolean }).__sameDoc,
+            ),
+        ).toBe(true);
 
-        // Once the 1-second cooldown elapses, the next click advances to rose-dawn.
-        await page.waitForTimeout(850);
-        await Promise.all([page.waitForEvent('load'), brand().click()]);
-        await settle(page);
+        // Even while the Home logo cooldown is active, navigating to another page
+        // makes the logo an immediately clickable Home link with a pointer cursor.
+        await page
+            .getByRole('banner')
+            .getByRole('link', { name: 'Gallery' })
+            .click();
+        await expect(page).toHaveURL(/\/gallery$/);
+        await expect(brandLink()).toBeVisible();
+        await expect(brandLink()).toHaveCSS('cursor', 'pointer');
+
+        await brandLink().click();
+        await expect(page).toHaveURL(/\/$/);
+
+        // Once the cooldown elapses on Home, the button reactivates with a pointer cursor.
+        await expect(brandButton()).toBeEnabled({ timeout: 3000 });
+        await expect(brandButton()).toHaveCSS('cursor', 'pointer');
+
+        // Next click advances in place to rose-dawn, and again disables briefly.
+        await brandButton().click();
+        await expect(brandButton()).toBeDisabled();
+        await expect(brandButton()).toHaveCSS('cursor', 'default');
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
             'rose-dawn',
         );
+        await expect(brandButton()).toBeEnabled({ timeout: 3000 });
+        await expect(brandButton()).toHaveCSS('cursor', 'pointer');
 
         // Wrap around from the last theme (blue-hour) back to morning-mist.
         await page.context().addCookies([
@@ -201,14 +268,197 @@ test.describe('public theme picker and home-logo cycling', () => {
             'data-theme',
             'blue-hour',
         );
+        await expect(brandButton()).toBeEnabled();
 
-        await page.waitForTimeout(1050);
-        await Promise.all([page.waitForEvent('load'), brand().click()]);
-        await settle(page);
+        await brandButton().click();
+        await expect(brandButton()).toBeDisabled();
+        await expect(brandButton()).toHaveCSS('cursor', 'default');
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
             'morning-mist',
         );
+        await expect(brandButton()).toBeEnabled({ timeout: 3000 });
+        await expect(brandButton()).toHaveCSS('cursor', 'pointer');
+
+        expect(problems).toEqual([]);
+    });
+
+    test('navigating between gallery and home never draws two hero scenery layers at once', async ({
+        page,
+    }) => {
+        const problems = watchForProblems(page);
+
+        await page.goto('/gallery');
+        await settle(page);
+
+        const watchOverlap = () =>
+            page.evaluate(() => {
+                const state = { maxVisible: 0, running: true };
+                (
+                    window as unknown as { __sceneryCheck: typeof state }
+                ).__sceneryCheck = state;
+
+                const sample = () => {
+                    const visible = Array.from(
+                        document.querySelectorAll<HTMLElement>(
+                            'main .scenery-stage',
+                        ),
+                    ).filter((stage) => {
+                        for (
+                            let el: HTMLElement | null = stage;
+                            el;
+                            el = el.parentElement
+                        ) {
+                            const style = getComputedStyle(el);
+
+                            if (
+                                style.display === 'none' ||
+                                style.visibility === 'hidden' ||
+                                Number(style.opacity) === 0
+                            ) {
+                                return false;
+                            }
+                        }
+
+                        return true;
+                    }).length;
+
+                    if (visible > state.maxVisible) {
+                        state.maxVisible = visible;
+                    }
+                };
+
+                const observer = new MutationObserver(sample);
+                observer.observe(document.body, {
+                    subtree: true,
+                    childList: true,
+                    attributes: true,
+                });
+
+                const tick = () => {
+                    sample();
+
+                    if (state.running) {
+                        requestAnimationFrame(tick);
+                    } else {
+                        observer.disconnect();
+                    }
+                };
+
+                sample();
+                requestAnimationFrame(tick);
+            });
+
+        const finishWatch = () =>
+            page.evaluate(() => {
+                const state = (
+                    window as unknown as {
+                        __sceneryCheck: {
+                            maxVisible: number;
+                            running: boolean;
+                        };
+                    }
+                ).__sceneryCheck;
+                state.running = false;
+
+                return state.maxVisible;
+            });
+
+        // Gallery (top) -> Home via header logo
+        await watchOverlap();
+        await page
+            .getByRole('banner')
+            .getByRole('link', { name: 'Cornelia Hull' })
+            .click();
+        await expect(page).toHaveURL(/\/$/);
+        await page.waitForTimeout(800);
+        expect(await finishWatch()).toBe(1);
+
+        // Home -> Gallery via Enter the gallery
+        await watchOverlap();
+        await page.getByRole('link', { name: 'Enter the gallery' }).click();
+        await expect(page).toHaveURL(/\/gallery$/);
+        await page.waitForTimeout(800);
+        expect(await finishWatch()).toBe(1);
+
+        // Gallery (scrolled down) -> Home via browser Back
+        await page.evaluate(() => window.scrollTo(0, 600));
+        await page.waitForTimeout(150);
+        await watchOverlap();
+        await page.goBack();
+        await expect(page).toHaveURL(/\/$/);
+        await page.waitForTimeout(800);
+        expect(await finishWatch()).toBe(1);
+
+        expect(problems).toEqual([]);
+    });
+
+    test('desktop nav moves its active glow with a bloom on navigation and slides the hover/focus underline', async ({
+        page,
+    }) => {
+        const problems = watchForProblems(page);
+
+        await page.goto('/');
+        await settle(page);
+
+        const nav = page
+            .getByRole('banner')
+            .getByRole('navigation', { name: 'Main' });
+        const aura = nav.locator('[data-nav-active-aura]');
+        const rail = nav.locator('[data-nav-hover-rail]');
+        const homeLink = nav.getByRole('link', { name: 'Home' });
+        const galleryLink = nav.getByRole('link', { name: 'Gallery' });
+        const contactLink = nav.getByRole('link', { name: 'Contact' });
+
+        // Active glow starts calmly on Home with no arrival bloom on first load.
+        await expect(aura).toHaveAttribute('data-nav-bloom', '0');
+        await expect(rail).toHaveAttribute('data-visible', 'false');
+
+        const homeBox = await homeLink.boundingBox();
+        const galleryBox = await galleryLink.boundingBox();
+        const contactBox = await contactLink.boundingBox();
+        const auraHomeBox = await aura.boundingBox();
+        expect(homeBox).not.toBeNull();
+        expect(galleryBox).not.toBeNull();
+        expect(contactBox).not.toBeNull();
+        expect(auraHomeBox).not.toBeNull();
+        expect(auraHomeBox!.x).toBeLessThan(homeBox!.x);
+        expect(auraHomeBox!.x + auraHomeBox!.width).toBeGreaterThan(
+            homeBox!.x + homeBox!.width,
+        );
+
+        // Hover Gallery -> charcoal underline appears directly beneath Gallery; move to Contact -> glides right.
+        await galleryLink.hover();
+        await expect(rail).toHaveAttribute('data-visible', 'true');
+        await expect
+            .poll(async () => Math.round((await rail.boundingBox())?.x ?? -1))
+            .toBeCloseTo(Math.round(galleryBox!.x - 3), -1);
+
+        await contactLink.hover();
+        await expect
+            .poll(async () => Math.round((await rail.boundingBox())?.x ?? -1))
+            .toBeCloseTo(Math.round(contactBox!.x - 3), -1);
+
+        // Keyboard focus moves the charcoal underline rail with NO focus outline box.
+        await galleryLink.focus();
+        await expect(rail).toHaveAttribute('data-visible', 'true');
+        await expect(galleryLink).toHaveCSS('outline-style', 'none');
+        await expect
+            .poll(async () => Math.round((await rail.boundingBox())?.x ?? -1))
+            .toBeCloseTo(Math.round(galleryBox!.x - 3), -1);
+
+        // Clicking Gallery moves the active glow to Gallery and triggers the arrival bloom.
+        await galleryLink.click();
+        await expect(page).toHaveURL(/\/gallery$/);
+        await expect(galleryLink).toHaveAttribute('aria-current', 'page');
+        await expect(aura).toHaveAttribute('data-nav-bloom', '1');
+        await expect
+            .poll(async () => {
+                const box = await aura.boundingBox();
+
+                return box ? box.x + box.width / 2 : -1;
+            })
+            .toBeCloseTo(galleryBox!.x + galleryBox!.width / 2, -1);
 
         expect(problems).toEqual([]);
     });

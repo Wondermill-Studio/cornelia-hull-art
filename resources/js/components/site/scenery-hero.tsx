@@ -25,6 +25,11 @@ type SceneryHeroProps = {
      * (fetchpriority="high"). Turn off when the hero is not at the top.
      */
     priority?: boolean;
+    /**
+     * Allow the hero's bottom fade to bleed 10rem below the section (e.g.
+     * softly behind the Featured panel on the home page).
+     */
+    bleedBottom?: boolean;
     className?: string;
 };
 
@@ -43,6 +48,7 @@ export function SceneryHero({
     children,
     level = 1,
     priority = true,
+    bleedBottom = false,
     className,
 }: SceneryHeroProps) {
     const titleId = useId();
@@ -51,7 +57,11 @@ export function SceneryHero({
     return (
         <section
             aria-labelledby={titleId}
-            className={cn('relative isolate overflow-hidden', className)}
+            className={cn(
+                'relative isolate',
+                bleedBottom ? 'overflow-x-clip' : 'overflow-hidden',
+                className,
+            )}
         >
             {/*
              * On a page with a transition the scenery and the words are
@@ -59,7 +69,11 @@ export function SceneryHero({
              * go (docs/motion.md). Elsewhere both are plain blocks.
              */}
             <PageScenery className="pointer-events-none absolute inset-0 -z-10">
-                <SceneryStage variant="hero" priority={priority} />
+                <SceneryStage
+                    variant="hero"
+                    extendedFade={bleedBottom}
+                    priority={priority}
+                />
             </PageScenery>
             {/*
              * The 3.21:1 panoramic painting fills edge-to-edge up to QHD wide

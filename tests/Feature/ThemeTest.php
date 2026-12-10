@@ -272,4 +272,50 @@ class ThemeTest extends TestCase
             ->assertOk()
             ->assertSee('data-theme="rose-dawn" data-scheme="light"', false);
     }
+
+    public function test_theme_manifest_serves_assets_and_respects_custom_home_headline(): void
+    {
+        $response = $this->getJson(route('themes.manifest', ['slug' => 'blue-hour']));
+
+        $response
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex')
+            ->assertJsonPath('slug', 'blue-hour')
+            ->assertJsonPath('scheme', 'dark')
+            ->assertJsonPath('headline', 'Where the evening light lingers')
+            ->assertJsonPath('assetBase', asset('themes/blue-hour'))
+            ->assertJsonStructure([
+                'slug',
+                'name',
+                'scheme',
+                'background',
+                'assetBase',
+                'headline',
+                'stylesheetUrl',
+                'fonts' => [['alias', 'family', 'css']],
+            ]);
+
+        app(SiteSettings::class)->set('home_headline', 'A custom studio welcome');
+
+        $this->getJson(route('themes.manifest', ['slug' => 'blue-hour']))
+            ->assertOk()
+            ->assertJsonPath('headline', 'A custom studio welcome');
+
+        $this->getJson(route('themes.manifest', ['slug' => 'no-such-theme']))
+            ->assertNotFound();
+    }
+
+    public function test_cookie_theme_switches_share_the_public_inertia_version(): void
+    {
+        $morning = $this->withUnencryptedCookie(Themes::COOKIE, 'morning-mist')
+            ->get(route('home'))
+            ->viewData('page')['version'];
+        $blue = $this->withUnencryptedCookie(Themes::COOKIE, 'blue-hour')
+            ->get(route('gallery'))
+            ->viewData('page')['version'];
+        $studio = $this->get(route('login'))->viewData('page')['version'];
+
+        $this->assertSame($morning, $blue);
+        $this->assertNotSame($morning, $studio);
+    }
 }

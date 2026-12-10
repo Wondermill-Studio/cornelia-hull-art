@@ -1,11 +1,11 @@
 import { Menu } from 'lucide-react';
 import { useRef } from 'react';
-import type { MouseEvent } from 'react';
 import {
     focusRing,
     SiteLink,
     useIsCurrentPath,
 } from '@/components/site/site-link';
+import { SiteNav } from '@/components/site/site-nav';
 import {
     Sheet,
     SheetClose,
@@ -13,6 +13,7 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
+import { useHomeLogoCooldown } from '@/lib/site-theme';
 import { cn } from '@/lib/utils';
 import type { SiteNavLink } from '@/types';
 
@@ -30,7 +31,7 @@ type SiteHeaderProps = {
     /**
      * Called when the visitor clicks the wordmark while already on `homeHref`
      * (e.g. to cycle through site themes). From any other page, clicking the
-     * wordmark navigates to `homeHref` as usual.
+     * wordmark always navigates to `homeHref`.
      */
     onBrandClickAtHome?: () => void;
     className?: string;
@@ -52,27 +53,16 @@ export function SiteHeader({
     const isCurrent = (link: SiteNavLink) =>
         link.current ?? isCurrentPath(link.href);
     const onHome = isCurrentPath(homeHref);
+    const themeCooldown = useHomeLogoCooldown();
+    const isHomeThemeSwitcher = onHome && Boolean(onBrandClickAtHome);
+    const brandDisabled = isHomeThemeSwitcher && themeCooldown;
     // Set when the menu closes because a link in it was followed. Focus then
     // stays with the link's destination instead of jumping back to the menu
     // button, which would scroll an in-page target (#about) out of view.
     const followedLink = useRef(false);
 
-    const handleBrandClick = (event: MouseEvent<Element>) => {
-        if (
-            !onHome ||
-            !onBrandClickAtHome ||
-            event.metaKey ||
-            event.ctrlKey ||
-            event.shiftKey ||
-            event.altKey ||
-            event.button !== 0
-        ) {
-            return;
-        }
-
-        event.preventDefault();
-        onBrandClickAtHome();
-    };
+    const brandClass =
+        'font-heading text-2xl leading-none text-foreground sm:text-[1.625rem]';
 
     return (
         <header
@@ -85,45 +75,32 @@ export function SiteHeader({
             )}
         >
             <div className="mx-auto flex w-full max-w-[104rem] items-center justify-between gap-6">
-                <SiteLink
-                    href={homeHref}
-                    onClick={handleBrandClick}
-                    title={
-                        onHome && onBrandClickAtHome
-                            ? 'Switch theme'
-                            : undefined
-                    }
-                    className={cn(
-                        'font-heading text-2xl leading-none text-foreground sm:text-[1.625rem]',
-                        focusRing,
-                    )}
-                >
-                    {siteName}
-                </SiteLink>
+                {isHomeThemeSwitcher ? (
+                    <button
+                        type="button"
+                        data-brand-switcher=""
+                        disabled={brandDisabled}
+                        onClick={onBrandClickAtHome}
+                        title={brandDisabled ? undefined : 'Switch theme'}
+                        className={cn(
+                            'text-left',
+                            brandClass,
+                            brandDisabled ? 'cursor-default' : 'cursor-pointer',
+                            focusRing,
+                        )}
+                    >
+                        {siteName}
+                    </button>
+                ) : (
+                    <SiteLink
+                        href={homeHref}
+                        className={cn('cursor-pointer', brandClass, focusRing)}
+                    >
+                        {siteName}
+                    </SiteLink>
+                )}
 
-                <nav aria-label="Main" className="hidden md:block">
-                    <ul className="flex gap-7">
-                        {links.map((link) => (
-                            <li key={link.href + link.label}>
-                                <SiteLink
-                                    href={link.href}
-                                    aria-current={
-                                        isCurrent(link) ? 'page' : undefined
-                                    }
-                                    className={cn(
-                                        'block border-b border-transparent py-1.5 text-base text-foreground underline-offset-4',
-                                        isCurrent(link)
-                                            ? 'border-foreground font-bold'
-                                            : 'hover:underline',
-                                        focusRing,
-                                    )}
-                                >
-                                    {link.label}
-                                </SiteLink>
-                            </li>
-                        ))}
-                    </ul>
-                </nav>
+                <SiteNav links={links} isCurrent={isCurrent} />
 
                 <Sheet>
                     <SheetTrigger asChild>

@@ -105,6 +105,7 @@ export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
                 notice={<ReviewBar themes={themes} current={theme.slug} />}
             >
                 <SceneryHero
+                    bleedBottom
                     eyebrow="Placeholder tagline · objects · paintings"
                     title="A sample headline, painted on stone"
                     action={{ label: 'Enter the gallery', href: galleryHref }}

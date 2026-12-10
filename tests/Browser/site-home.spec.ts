@@ -117,6 +117,15 @@ for (const theme of themes) {
                         style.outlineStyle !== 'none' &&
                         parseFloat(style.outlineWidth) >= 2;
                     const ring = style.boxShadow !== 'none';
+                    // Desktop SiteNav links use the gliding charcoal underline
+                    // rail as their focus indicator instead of a focus box.
+                    const navRail = Boolean(
+                        element
+                            .closest('nav[aria-label="Main"]')
+                            ?.querySelector(
+                                '[data-nav-hover-rail][data-visible="true"]',
+                            ),
+                    );
                     const path = [];
                     for (
                         let e: Element | null = element;
@@ -134,7 +143,7 @@ for (const theme of themes) {
                     return {
                         key: path.join('/'),
                         name: `${element.tagName} "${(element.textContent || element.getAttribute('aria-label') || '').trim().slice(0, 40)}"`,
-                        visible: outline || ring,
+                        visible: outline || ring || navRail,
                     };
                 });
 

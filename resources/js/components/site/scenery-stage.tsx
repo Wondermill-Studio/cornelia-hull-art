@@ -6,14 +6,22 @@ export type SceneryStageVariant = 'hero' | 'gallery' | 'shoreline' | 'quiet';
 
 type SceneryStageProps = {
     /**
-     * `hero`: Home page hero panorama with bottom fade into the page.
-     * `gallery`: Gallery page backdrop framing the rising frosted glass panel.
+     * `hero`: Home page hero panorama with gradual bottom fade into the page.
+     * `gallery`: Gallery page backdrop (shares hero geometry so Home <-> Gallery
+     * transitions stay pixel-continuous).
      * `shoreline`: Full shoreline footer for Home and Gallery.
      * `quiet`: Lower-profile colophon shoreline for content pages.
      */
     variant: SceneryStageVariant;
     /** Load eagerly with high fetch priority (for above-the-fold scenery). */
     priority?: boolean;
+    /**
+     * For hero/gallery scenery: extend a soft mirrored water-reflection tail
+     * 10rem below the hero box so the bottom fade starts at the same vertical
+     * position but stretches gradually down behind the Featured / Gallery panel
+     * without zooming or altering the hero painting itself.
+     */
+    extendedFade?: boolean;
     className?: string;
 };
 
@@ -33,16 +41,21 @@ const variantClasses: Record<SceneryStageVariant, string> = {
 export function SceneryStage({
     variant,
     priority = false,
+    extendedFade = false,
     className,
 }: SceneryStageProps) {
     const isHero = variant === 'hero' || variant === 'gallery';
+    const extended = isHero && extendedFade;
     const file: ThemeAsset = isHero ? 'hero.webp' : 'shore.webp';
 
     return (
         <div
             aria-hidden="true"
             className={cn(
-                'scenery-stage pointer-events-none absolute inset-0 -z-10 overflow-hidden',
+                'scenery-stage pointer-events-none absolute -z-10 overflow-hidden',
+                extended
+                    ? 'scenery-stage--extended inset-x-0 top-0 h-[calc(100%+11rem)]'
+                    : 'inset-0',
                 variantClasses[variant],
                 className,
             )}
@@ -63,21 +76,49 @@ export function SceneryStage({
             />
             <div className="scenery-stage__grain absolute inset-0" />
             <div className="absolute inset-0 flex items-stretch justify-center">
-                <SceneryImage
-                    file={file}
-                    loading={priority ? 'eager' : 'lazy'}
-                    fetchPriority={priority ? 'high' : 'auto'}
-                    className="scenery-stage__img"
-                />
+                {isHero ? (
+                    <div className="scenery-stage__frame">
+                        <div
+                            className={cn(
+                                'relative w-full',
+                                extended ? 'h-[calc(100%-11rem)]' : 'h-full',
+                            )}
+                        >
+                            <SceneryImage
+                                file={file}
+                                loading={priority ? 'eager' : 'lazy'}
+                                fetchPriority={priority ? 'high' : 'auto'}
+                                className="scenery-stage__img"
+                            />
+                        </div>
+                        {extended && (
+                            <div className="relative -mt-px h-[calc(11rem+1px)] w-full overflow-hidden">
+                                {/*
+                                 * Exact same height and horizontal scale as the
+                                 * primary hero above, flipped vertically so the
+                                 * calm water at the painting's base continues
+                                 * pixel-for-pixel into the extended alpha mask
+                                 * (10rem fade + 1rem transparent safety margin).
+                                 */}
+                                <div className="absolute inset-x-0 top-0 h-[calc(100cqh-11rem)] w-full -scale-y-100">
+                                    <SceneryImage
+                                        file={file}
+                                        loading={priority ? 'eager' : 'lazy'}
+                                        className="scenery-stage__img"
+                                    />
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <SceneryImage
+                        file={file}
+                        loading={priority ? 'eager' : 'lazy'}
+                        fetchPriority={priority ? 'high' : 'auto'}
+                        className="scenery-stage__img"
+                    />
+                )}
             </div>
-
-            {variant === 'hero' && (
-                <div className="absolute inset-x-0 -bottom-0.5 h-60 bg-linear-to-b from-transparent via-background/58 via-48% to-background to-84%" />
-            )}
-
-            {variant === 'gallery' && (
-                <div className="absolute inset-x-0 -bottom-0.5 h-2/3 bg-linear-to-b from-transparent via-background/68 via-55% to-background to-92%" />
-            )}
 
             {variant === 'shoreline' && (
                 <>

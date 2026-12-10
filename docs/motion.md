@@ -285,15 +285,14 @@ them and finds the marks after five page changes).
 - **Focus:** if focus was in the page that left, it moves to `<main>`, so
   the keyboard and a screen reader go on from the top of the new page.
   Focus in the header or footer stays put.
-- **Scenery.** Home and gallery both open with the theme's `hero.svg`.
-  Between two pages with scenery, the arriving scenery starts exactly
-  where the leaving one rests and both settle to the new resting place
-  while the old one fades from in front of it; on a wide screen the two
-  are the same pixels, so the scenery appears to stay and only draw a
-  little nearer behind the gallery (scale 1.035, raised 18px, as on the
-  boards). On a phone the two pages draw the scenery at different sizes,
-  so there it is a soft cross-fade. Arriving after a page without scenery
-  it fades in; leaving for one it fades out with the page.
+- **Scenery.** Home and gallery both open with the theme's `hero.webp`
+  inside `SceneryStage` at matching framing and height (`clamp(34rem, 54vw, 56rem)`).
+  Between two pages with scenery, the leaving scenery hides at once so only
+  one copy of the scene is ever drawn, while the arriving scenery starts at
+  the leaving one's resting place and settles smoothly to its own (drawing
+  slightly nearer behind the gallery: scale 1.035, raised 18px, as on the
+  boards). Arriving after a page without scenery it fades in; leaving for
+  one it fades out with the page.
 
 Page transitions exist on the public site only. The studio's layouts do
 not load Motion, and its saving and unsaved-changes safeguards are

@@ -212,11 +212,12 @@ type SceneOptions = VariantOptions & {
  * Variants for a page's scenery (`PageScenery`), so that it seems to stay
  * while pages change over it.
  *
- * Between two pages with scenery, the arriving scenery starts where the
- * leaving one rests, fully there, and both settle to the new resting place
- * while the leaving one fades from in front of it. Arriving after a page
- * without scenery it fades in; leaving for one, it fades out with the
- * page.
+ * Between two pages with scenery, the leaving scenery yields at once so only
+ * one copy of the scene is ever drawn (avoiding a double-image flash when the
+ * visitor was scrolled or sizes differ), while the arriving scenery starts at
+ * the leaving one's resting place and settles smoothly to its own. Arriving
+ * after a page without scenery it fades in; leaving for one, it fades out with
+ * the page.
  */
 export function buildSceneryVariants(
     rest: SceneRest,
@@ -249,16 +250,7 @@ export function buildSceneryVariants(
             transition: from ? settle : { ...settle, delay: wait },
         },
         exit: to
-            ? {
-                  ...pose(to, 0),
-                  transition: {
-                      ...settle,
-                      opacity: {
-                          duration: tokens.duration.slower,
-                          ease: [...tokens.ease.standard],
-                      },
-                  },
-              }
+            ? { ...pose(rest, 0), transition: instant }
             : { ...pose(rest, 0), transition: timing(exit, tokens, 0, 0) },
     };
 }

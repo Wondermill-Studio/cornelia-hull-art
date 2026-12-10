@@ -135,10 +135,115 @@ new cookie test.
   persistence across `/contact`, and logo navigation (`/gallery` → `/`)
   followed by home-logo cycling (`morning-mist` → `birch-shore` →
   `rose-dawn`).
-- **Not verified:** a second single-pass `make ci` run after the 1-line
-  `ShopOffTest` update, `shop-a11y.spec.ts` re-run after adding the footer
-  pill (covered by `public-a11y.spec.ts` across all 5 themes), real Safari,
-  real Firefox, physical phones, and screen-reader speech.
+- **Not verified:** real Safari, real Firefox, physical phones, and
+  screen-reader speech.
+
+### Hero fade, Gallery → Home scenery transition, and logo cooldown UX (`D-211`)
+
+Committed on branch `design-refinement-themes` (following commit `e9803e4`):
+
+- **Gradual Home hero bottom fade & Gallery seam fix:** `SceneryHero`
+  (`bleedBottom`) and `SceneryStage` (`extendedFade`) keep every `hero.webp`
+  untouched and uncropped at its exact height while extending a `10rem`
+  pixel-aligned mirrored reflection tail plus a `1rem` transparent safety pad
+  below the hero (`container-type: size` / `100cqh - 11rem`) and dissolving the
+  entire stage to true `transparent` via a multi-stop alpha `mask-image`
+  (`--scenery-fade-h: 25rem`, starting at the same vertical position and
+  extending softly behind `Featured`). Ending at `alpha = 0` `1rem` before the
+  box edge eliminates the 1px GPU subpixel hairline that appeared at the bottom
+  of Gallery's `scale(1.035)` backdrop.
+- **Gallery → Home scenery transition fix:** Aligned Gallery's backdrop height
+  and framing (`clamp(34rem, 54vw, 56rem)`, `SceneryStage variant="hero"
+  extendedFade`) with Home, removed the outer un-faded gradient div, and hid
+  leaving `PageScenery` immediately whenever both pages share scenery
+  (`buildSceneryVariants` instant exit + synchronous `hidden` in `PageScenery`)
+  so two hero backdrops never appear simultaneously.
+- **Disabled home-logo cooldown with pre-paint cursor feedback:** Off the home
+  page, the Cornelia Hull wordmark is always an enabled `SiteLink`
+  (`cursor-pointer`). On the home page, it renders as a
+  `<button data-brand-switcher>` backed by `useHomeLogoCooldown()`
+  (`useSyncExternalStore` + one-shot `sessionStorage` marker) and a tiny
+  pre-paint inline `<style>`/`<script>` in `app.blade.php` that sets
+  `html[data-theme-cooldown]` before first paint, keeping the cursor a steady
+  arrow (`cursor-default`) across SSR reloads without flashing `pointer` before
+  hydration, then re-enabling with `cursor-pointer` once the cooldown expires.
+
+- **Verified (automated):** `make ci` passes in a single run (`2,060` PHP tests,
+  `47,215` assertions; production `vp build` + WOFF2 fonts, Pint, Larastan,
+  `vp check`, `tsc`). Playwright (`make e2e` on `public-theme-picker.spec.ts`,
+  `public-motion.spec.ts`, `public-home.spec.ts`, `site-home.spec.ts`, and
+  `public-a11y.spec.ts`, plus `public-empty` setup project): `211` passed, `91`
+  skipped by project filter, `0` failed — including `domcontentloaded`
+  pre-paint checks on `html[data-theme-cooldown]`, `disabled` +
+  `cursor: default` → enabled + `cursor: pointer`, always-enabled
+  `cursor: pointer` link on `/gallery`, and frame-by-frame overlap checks
+  confirming Gallery ↔ Home never draws two visible `.scenery-stage` layers.
+- **Verified visually (headless Chromium on `http://corneliahull.localhost:8000`):**
+  Directly inspected screenshots of `/gallery` scrolled to the backdrop bottom
+  edge beside row 2 (`morning-mist` at `1440×900` and `1920×1080`, `blue-hour`
+  at `1440×900`) confirming zero horizontal hairline, plus Home alpha-masked
+  fade behind `Featured` (`morning-mist` at `1440×900` and `3440×1100`
+  ultrawide, and earlier `birch-shore`, `blue-hour`, and `390×844` mobile),
+  live single-scenery Gallery → Home handoff, and `data-theme-cooldown` /
+  `disabled` lifecycle across reload.
+- **Not verified:** visual screenshots of `rose-dawn` and `meadow-stone` after
+  the extended fade edit (they share the identical token-driven `SceneryStage`
+  component and passed `public-home.spec.ts`, `site-home.spec.ts`, and
+  `public-a11y.spec.ts`), `make e2e-gate` / studio specs unrelated to these
+  edits, real Safari, real Firefox, physical mobile devices, and screen-reader
+  speech.
+
+### Zero-reload smooth theme switching & refined desktop nav (`D-212`)
+
+Committed on branch `design-refinement-themes` (alongside `D-211`, following
+commit `e9803e4`):
+
+- **Zero-reload, scroll-preserving theme switching:** Added
+  `GET /themes/{slug}/manifest` (`ThemeManifestController`), returning the
+  target theme's stylesheet URL, per-alias WOFF2 font CSS, scenery base,
+  background colour, and resolved Home headline. `selectSiteTheme` in
+  `resources/js/lib/site-theme.ts` preloads CSS, fonts, and visible WebP
+  scenery before committing `site_theme` and swapping `<html>` + React state
+  (`useActiveSiteTheme`, `useActiveSiteHeadline`) inside a `320ms`
+  `document.startViewTransition` cross-fade (skipped under
+  `prefers-reduced-motion`, with automatic reload fallback on network failure).
+  `HandleInertiaRequests::version()` shares `|site` across public visitor
+  themes so subsequent Inertia navigations keep smooth transitions while
+  Studio ↔ Site and `?theme=` dev previews still force full loads. Removing the
+  reload also removes the need for any `<head>` cooldown script and keeps the
+  Home logo `disabled` (`cursor-default`) cleanly with zero cursor flicker.
+- **Refined desktop navigation (`SiteNav`):** Replaced the static active
+  underline in `SiteHeader` with a feathered radial glow behind the active page
+  that fades from the old link, glides to the newly selected link, and blooms
+  briefly on arrival (`@keyframes site-nav-bloom`), paired with a slightly
+  thicker, fuzzy charcoal-textured SVG underline rail driven by a
+  velocity-preserving spring (`requestAnimationFrame`) that glides fluidly to
+  whichever nav item is hovered or keyboard-focused (and serves as the keyboard
+  focus indicator on desktop nav links with no rectangular focus box). Pure
+  theme tokens; respects `prefers-reduced-motion`.
+
+- **Verified (automated):** Full `make ci` passes in a single run (`2,062` PHP
+  tests, `47,241` assertions; production `vp build` + WOFF2 fonts, Pint `691`
+  files, `vp check` `272` files with `0` warnings, Larastan `496` files, and
+  `tsc --noEmit`). Playwright (`make e2e` on `public-theme-picker.spec.ts`,
+  `site-home.spec.ts`, and `public-a11y.spec.ts`, plus `public-empty` and
+  `public-samples` setup): `154` passed, `67` skipped by project filter, `0`
+  failed (zero axe-core WCAG findings across all five themes, charcoal nav
+  underline verified as the desktop Tab focus indicator with `outline-style:
+  none`, zero-reload footer switching and scroll anchoring verified, and
+  single-scenery Gallery ↔ Home handoff verified). Earlier Playwright runs on
+  the same branch also passed `fonts.spec.ts`, `public-motion.spec.ts`,
+  `public-home.spec.ts`, and `site-navigation.spec.ts`.
+- **Verified visually (headless Chromium on `http://corneliahull.localhost:8000`):**
+  Inspected live `1440×900` screenshots of the feathered active nav glow,
+  charcoal-textured hover/focus underline (including keyboard `Tab` focus on
+  `Commissions` with no focus box), `morning-mist` overlay and solid `/contact`
+  headers, `blue-hour` dark Home, and `rose-dawn` `/gallery`; verified
+  zero-reload footer theme switching preserves scroll position at the footer
+  (`0–1px` delta) and Home logo cooldown stays `disabled` (`cursor-default`)
+  without flashing pointer.
+- **Not verified:** real Safari, real Firefox, physical mobile devices, and
+  screen-reader speech.
 
 ## Phase 5 progress
 

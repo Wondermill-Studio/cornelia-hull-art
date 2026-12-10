@@ -14,9 +14,15 @@ use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\MadeToOrderController;
 use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\SeriesRequestController;
+use App\Http\Controllers\Site\ThemeManifestController;
 use App\Http\Controllers\StyleguideController;
 use App\Shop\ShopAddresses;
 use Illuminate\Support\Facades\Route;
+
+// Public theme asset manifest for zero-reload theme switching (D-212).
+Route::get('themes/{slug}/manifest', ThemeManifestController::class)
+    ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+    ->name('themes.manifest');
 
 // Public, themed pages. Their page components live in resources/js/pages/site/.
 // What they may show is decided in App\Site (Phase 4 plan, section 3).

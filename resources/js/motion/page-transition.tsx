@@ -555,7 +555,9 @@ export function PageScenery({
 
     return (
         <MotionDiv
-            className={className}
+            className={
+                to ? (className ? `${className} hidden` : 'hidden') : className
+            }
             variants={variants}
             initial={earlier ? false : undefined}
         >

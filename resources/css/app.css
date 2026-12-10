@@ -224,6 +224,7 @@
         var(--background) 100%
     );
     --scenery-text-shadow: none;
+    --scenery-logo-shadow: none;
     --panel-radius: calc(var(--radius) * 2);
     --tile-radius: var(--radius);
     --heading-font: var(--font-sans);
@@ -628,6 +629,45 @@
                 rgb(0 0 0 / 0.36) 95%,
                 transparent 100%
             );
+        }
+    }
+
+    /*
+     * Artist signature mark (SiteHeader): uses the transparent brushstroke
+     * signature as an alpha mask filled with the active theme's --foreground
+     * ink token. Placing filter: var(--scenery-logo-shadow) on the wrapper
+     * keeps the theme's atmospheric halo hugging the brushstroke contour
+     * without being clipped by the mask itself.
+     */
+    .site-brand-signature-wrap {
+        display: inline-flex;
+        align-items: center;
+        line-height: 0;
+        transform: translateY(1px);
+    }
+
+    .site-brand-signature-wrap--scenery {
+        filter: var(--scenery-logo-shadow);
+    }
+
+    .site-brand-signature {
+        display: block;
+        aspect-ratio: 1024 / 465;
+        background-color: var(--foreground);
+        -webkit-mask-image: url('../images/cornelia-signature.webp');
+        mask-image: url('../images/cornelia-signature.webp');
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: left center;
+        mask-position: left center;
+    }
+
+    @media (forced-colors: active) {
+        .site-brand-signature {
+            background-color: CanvasText;
+            forced-color-adjust: none;
         }
     }
 

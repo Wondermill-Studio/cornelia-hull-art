@@ -42,33 +42,34 @@ theme in the browser tests, add its slug to `themes` in
 Each theme sets these. `:root` in `resources/css/app.css` has neutral
 fallbacks, and `@theme inline` there turns them into utilities.
 
-| Token                                        | Utility                                                  | For                                                                  |
-| -------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
-| `--background`, `--foreground`               | `bg-background`, ...                                     | Page and body text                                                   |
-| `--card`, `--popover` (+ `-foreground`)      | `bg-card`, ...                                           | Solid panels; menus and dialogs                                      |
-| `--primary` (+ `-foreground`)                | `bg-primary`, ...                                        | Main buttons, the current filter                                     |
-| `--secondary` (+ `-foreground`)              | `bg-secondary`, ...                                      | Quiet buttons, other filters                                         |
-| `--muted`, `--muted-foreground`              | `bg-muted`, ...                                          | Quiet surfaces; secondary text                                       |
-| `--accent` (+ `-foreground`)                 | `bg-accent`, ...                                         | Hover on ghost and outline buttons                                   |
-| `--destructive`                              | `bg-destructive`                                         | Fill behind white text                                               |
-| `--destructive-foreground`                   | `text-destructive-foreground`                            | Error text on the page                                               |
-| `--border`, `--input`, `--ring`              | `border-border`, ...                                     | Dividers; field edges (3:1); focus                                   |
-| `--radius`                                   | `rounded-lg`/`md`/`sm`                                   | Buttons, fields, badges                                              |
-| `--link`                                     | `text-link`                                              | Text links                                                           |
-| `--eyebrow`                                  | `text-eyebrow`                                           | Small caps labels above headings                                     |
-| `--glass`, `--glass-border`, `--glass-blur`  | `bg-glass`, `border-glass-border`, `backdrop-blur-glass` | Frosted panels over scenery                                          |
-| `--tile`                                     | `bg-tile`                                                | Artwork tiles on a frosted panel                                     |
-| `--header`, `--header-fade`, `--header-blur` | `bg-header`, `bg-header-fade`, `backdrop-blur-header`    | Overlay header fill, top scrim gradient, and optional blur           |
-| `--scenery`, `--scenery-deep`                | `from-scenery`, `via-scenery-deep`                       | Scenery base tones used in gradient fallbacks and previews           |
-| `--ripple`                                   | `via-ripple`, `bg-ripple`                                | Highlight water glint tone                                           |
-| `--hero-cta`, `--hero-cta-hover`             | `bg-hero-cta`, `hover:bg-hero-cta-hover`                 | Translucent hero call-to-action fill and hover state                 |
-| `--footer-veil`                              | `via-footer-veil`                                        | Mid-stop translucent veil behind footer links over shoreline scenery |
-| `--hero-wash`, `--footer-wash`               | `bg-hero-wash`, `bg-footer-wash`                         | Horizon-matched atmospheric gradients behind ultrawide mist flanks   |
-| `--scenery-text-shadow`                      | `text-shadow-scenery`                                    | Soft halo behind text over hero and shoreline scenery                |
-| `--panel-radius`, `--tile-radius`            | `rounded-panel`, `rounded-tile`                          | Panels; tiles                                                        |
-| `--heading-font`, `--body-font`              | `font-heading`, `font-body`                              | Font stacks                                                          |
-| `--heading-weight`                           | via `text-display`, `text-h1`–`h4`                       | Heading weight                                                       |
-| `--display-size`                             | `text-display`                                           | Hero headline size                                                   |
+| Token                                        | Utility                                                  | For                                                                             |
+| -------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `--background`, `--foreground`               | `bg-background`, ...                                     | Page and body text                                                              |
+| `--card`, `--popover` (+ `-foreground`)      | `bg-card`, ...                                           | Solid panels; menus and dialogs                                                 |
+| `--primary` (+ `-foreground`)                | `bg-primary`, ...                                        | Main buttons, the current filter                                                |
+| `--secondary` (+ `-foreground`)              | `bg-secondary`, ...                                      | Quiet buttons, other filters                                                    |
+| `--muted`, `--muted-foreground`              | `bg-muted`, ...                                          | Quiet surfaces; secondary text                                                  |
+| `--accent` (+ `-foreground`)                 | `bg-accent`, ...                                         | Hover on ghost and outline buttons                                              |
+| `--destructive`                              | `bg-destructive`                                         | Fill behind white text                                                          |
+| `--destructive-foreground`                   | `text-destructive-foreground`                            | Error text on the page                                                          |
+| `--border`, `--input`, `--ring`              | `border-border`, ...                                     | Dividers; field edges (3:1); focus                                              |
+| `--radius`                                   | `rounded-lg`/`md`/`sm`                                   | Buttons, fields, badges                                                         |
+| `--link`                                     | `text-link`                                              | Text links                                                                      |
+| `--eyebrow`                                  | `text-eyebrow`                                           | Small caps labels above headings                                                |
+| `--glass`, `--glass-border`, `--glass-blur`  | `bg-glass`, `border-glass-border`, `backdrop-blur-glass` | Frosted panels over scenery                                                     |
+| `--tile`                                     | `bg-tile`                                                | Artwork tiles on a frosted panel                                                |
+| `--header`, `--header-fade`, `--header-blur` | `bg-header`, `bg-header-fade`, `backdrop-blur-header`    | Overlay header fill, top scrim gradient, and optional blur                      |
+| `--scenery`, `--scenery-deep`                | `from-scenery`, `via-scenery-deep`                       | Scenery base tones used in gradient fallbacks and previews                      |
+| `--ripple`                                   | `via-ripple`, `bg-ripple`                                | Highlight water glint tone                                                      |
+| `--hero-cta`, `--hero-cta-hover`             | `bg-hero-cta`, `hover:bg-hero-cta-hover`                 | Translucent hero call-to-action fill and hover state                            |
+| `--footer-veil`                              | `via-footer-veil`                                        | Mid-stop translucent veil behind footer links over shoreline scenery            |
+| `--hero-wash`, `--footer-wash`               | `bg-hero-wash`, `bg-footer-wash`                         | Horizon-matched atmospheric gradients behind ultrawide mist flanks              |
+| `--scenery-text-shadow`                      | `text-shadow-scenery`                                    | Soft halo behind text over hero and shoreline scenery                           |
+| `--scenery-logo-shadow`                      | `.site-brand-signature-wrap--scenery`                    | Contour-hugging `drop-shadow` halo behind the signature logo on overlay headers |
+| `--panel-radius`, `--tile-radius`            | `rounded-panel`, `rounded-tile`                          | Panels; tiles                                                                   |
+| `--heading-font`, `--body-font`              | `font-heading`, `font-body`                              | Font stacks                                                                     |
+| `--heading-weight`                           | via `text-display`, `text-h1`–`h4`                       | Heading weight                                                                  |
+| `--display-size`                             | `text-display`                                           | Hero headline size                                                              |
 
 Shared, not per theme: `text-h1`–`text-h4`, `text-lead`, `text-body`,
 `text-small`, `text-caption`, `tracking-eyebrow`, `tracking-caps`.

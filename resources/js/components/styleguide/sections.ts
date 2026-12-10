@@ -103,7 +103,7 @@ export const styleguideSections: StyleguideSection[] = [
         id: 'site-header',
         title: 'Site header',
         description:
-            'SiteHeader: wordmark and main navigation; a menu sheet on small screens.',
+            'SiteHeader: artist signature mark and main navigation; a menu sheet on small screens.',
         component: SiteHeaderDemo,
     },
     {

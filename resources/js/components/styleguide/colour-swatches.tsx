@@ -250,6 +250,10 @@ const otherTokens: { token: string; usage: string }[] = [
     { token: 'tile-radius', usage: 'Artwork tiles (rounded-tile)' },
     { token: 'glass-blur', usage: 'Frosted panel blur (backdrop-blur-glass)' },
     { token: 'header-blur', usage: 'Header blur (backdrop-blur-header)' },
+    {
+        token: 'scenery-logo-shadow',
+        usage: 'Contour-hugging signature halo over overlay header scenery',
+    },
     { token: 'heading-font', usage: 'Headings (font-heading)' },
     { token: 'body-font', usage: 'Everything else (font-body)' },
     { token: 'heading-weight', usage: 'Weight of text-display and text-h1–h4' },

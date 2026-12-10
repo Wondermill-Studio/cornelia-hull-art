@@ -245,6 +245,42 @@ commit `e9803e4`):
 - **Not verified:** real Safari, real Firefox, physical mobile devices, and
   screen-reader speech.
 
+### Artist signature header logo (`D-213`)
+
+Added on branch `design-refinement-themes` (following commit `a357722`):
+
+- Replaced the text wordmark in `SiteHeader` with Cornelia Hull's actual
+  brushstroke signature (`resources/images/cornelia-signature.webp`, `1024 × 465`
+  lossless WebP alpha mask, `24.6 kB`, bundled and content-hashed by Vite)
+  using CSS `mask-image` filled with `var(--foreground)` and `sr-only`
+  `siteName` text for screen readers and accessible link/button names.
+- Added `--scenery-logo-shadow` to all five theme stylesheets (`morning-mist`,
+  `birch-shore`, `rose-dawn`, `meadow-stone`, `blue-hour`), `:root` fallback
+  and `.site-brand-signature*` component classes in `resources/css/app.css`
+  (with `forced-colors: active` support), styleguide token readout in
+  `colour-swatches.tsx`, and documentation in [theming.md](theming.md). Overlay
+  headers apply the contour-hugging `drop-shadow(...)` halo matching each
+  theme's `--scenery-text-shadow`; solid content-page headers render cleanly
+  with no glow.
+
+- **Verified (automated):** `make fix && make types && make build` (Pint `691`
+  files, `vp check` `272` files with 0 warnings, Larastan `496` files,
+  `tsc --noEmit`, Vite build bundling `cornelia-signature-*.webp` at
+  `24.63 kB`), PHP tests (`ThemeTest`, `ReservedPathsTest`: `26` passed, `253`
+  assertions), and Playwright (`public-theme-picker.spec.ts`, `site-home.spec.ts`,
+  `site-navigation.spec.ts`, `public-home.spec.ts`, `public-a11y.spec.ts`: `189`
+  passed, `71` skipped by project filter, `0` failed — including theme ink
+  recolouring, overlay `drop-shadow` vs solid `filter: none`, Tab focus
+  indicators, 360px overflow, and zero axe-core WCAG 2.1 A/AA findings across
+  all five themes).
+- **Verified visually (headless Chromium on `http://corneliahull.localhost:8000`):**
+  Inspected live screenshots of Home (`morning-mist`, `birch-shore`, `blue-hour`
+  dark at `1440×900`), Contact solid header (`blue-hour` at `1440×900`), and
+  Home mobile (`rose-dawn` at `390×844`) with zero console or page errors.
+- **Not verified:** full `make ci` (intentionally skipped at owner's request
+  before handing off remaining edits), real Safari, real Firefox, physical
+  mobile devices, and screen-reader speech.
+
 ## Phase 5 progress
 
 On branch `phase-5-shop`, made from the Phase 4 branch

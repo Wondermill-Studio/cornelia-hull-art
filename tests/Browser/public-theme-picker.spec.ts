@@ -462,4 +462,78 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
 
         expect(problems).toEqual([]);
     });
+
+    test('artist signature logo tracks each theme ink colour and applies contour glow only on overlay headers', async ({
+        page,
+    }) => {
+        const problems = watchForProblems(page);
+
+        await page.goto('/');
+        await settle(page);
+
+        const inspectBrand = () =>
+            page.evaluate(() => {
+                const glyph = document.querySelector<HTMLElement>(
+                    'header [data-brand-signature]',
+                );
+                const wrap = glyph?.parentElement as HTMLElement | null;
+                const scope =
+                    document.querySelector<HTMLElement>('#app [data-theme]') ??
+                    document.documentElement;
+                if (!glyph || !wrap) {
+                    return null;
+                }
+                const rect = glyph.getBoundingClientRect();
+                const glyphStyle = getComputedStyle(glyph);
+                const wrapStyle = getComputedStyle(wrap);
+                const scopeStyle = getComputedStyle(scope);
+
+                return {
+                    width: rect.width,
+                    height: rect.height,
+                    ratio: rect.width / rect.height,
+                    ink: glyphStyle.backgroundColor,
+                    foreground: scopeStyle.color,
+                    maskImage:
+                        glyphStyle.maskImage || glyphStyle.webkitMaskImage,
+                    filter: wrapStyle.filter,
+                };
+            });
+
+        const morning = await inspectBrand();
+        expect(morning).not.toBeNull();
+        expect(morning!.height).toBeGreaterThanOrEqual(48);
+        expect(morning!.ratio).toBeCloseTo(1024 / 465, 1);
+        expect(morning!.ink).toBe(morning!.foreground);
+        expect(morning!.maskImage).toContain('cornelia-signature');
+        expect(morning!.filter).toContain('drop-shadow(');
+
+        // Switch in place to dark Blue Hour via the footer picker: ink flips to warm ivory and glow updates.
+        const footer = page.getByRole('contentinfo');
+        await footer.scrollIntoViewIfNeeded();
+        await footer
+            .getByRole('button', { name: 'Blue Hour & Deep Pines' })
+            .click();
+        await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            'blue-hour',
+        );
+
+        const blueHour = await inspectBrand();
+        expect(blueHour).not.toBeNull();
+        expect(blueHour!.ink).toBe(blueHour!.foreground);
+        expect(blueHour!.ink).not.toBe(morning!.ink);
+        expect(blueHour!.filter).toContain('drop-shadow(');
+        expect(blueHour!.filter).not.toBe(morning!.filter);
+
+        // On a solid content-page header (/contact), signature keeps theme ink with no scenery glow.
+        await page.goto('/contact');
+        await settle(page);
+        const contact = await inspectBrand();
+        expect(contact).not.toBeNull();
+        expect(contact!.ink).toBe(contact!.foreground);
+        expect(contact!.filter).toBe('none');
+
+        expect(problems).toEqual([]);
+    });
 });

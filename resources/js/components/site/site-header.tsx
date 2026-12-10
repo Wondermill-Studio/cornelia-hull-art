@@ -61,16 +61,33 @@ export function SiteHeader({
     // button, which would scroll an in-page target (#about) out of view.
     const followedLink = useRef(false);
 
-    const brandClass =
-        'font-heading text-2xl leading-none text-foreground sm:text-[1.625rem]';
+    const brandClass = 'inline-flex shrink-0 items-center text-foreground';
+    const brandMark = (
+        <>
+            <span
+                aria-hidden="true"
+                className={cn(
+                    'site-brand-signature-wrap',
+                    variant === 'overlay' &&
+                        'site-brand-signature-wrap--scenery',
+                )}
+            >
+                <span
+                    data-brand-signature=""
+                    className="site-brand-signature h-[2.375rem] sm:h-12 lg:h-[3.25rem]"
+                />
+            </span>
+            <span className="sr-only">{siteName}</span>
+        </>
+    );
 
     return (
         <header
             className={cn(
-                'z-20 px-5 py-4 sm:px-10 lg:px-20 lg:py-7',
+                'z-20 px-5 sm:px-10 lg:px-20',
                 variant === 'overlay'
-                    ? 'absolute inset-x-0 top-0 bg-header bg-header-fade backdrop-blur-header text-shadow-scenery'
-                    : 'relative border-b border-border bg-background',
+                    ? 'absolute inset-x-0 top-0 bg-header bg-header-fade py-3 backdrop-blur-header text-shadow-scenery sm:py-4 lg:py-5'
+                    : 'relative border-b border-border bg-background py-3 sm:py-3.5 lg:py-4',
                 className,
             )}
         >
@@ -83,20 +100,19 @@ export function SiteHeader({
                         onClick={onBrandClickAtHome}
                         title={brandDisabled ? undefined : 'Switch theme'}
                         className={cn(
-                            'text-left',
                             brandClass,
                             brandDisabled ? 'cursor-default' : 'cursor-pointer',
                             focusRing,
                         )}
                     >
-                        {siteName}
+                        {brandMark}
                     </button>
                 ) : (
                     <SiteLink
                         href={homeHref}
                         className={cn('cursor-pointer', brandClass, focusRing)}
                     >
-                        {siteName}
+                        {brandMark}
                     </SiteLink>
                 )}
 

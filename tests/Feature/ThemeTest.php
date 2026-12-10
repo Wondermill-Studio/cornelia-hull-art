@@ -131,13 +131,21 @@ class ThemeTest extends TestCase
         $this->assertCount(5, $themes);
 
         foreach ($themes as $theme) {
+            $stylesheet = (string) file_get_contents(base_path($theme->stylesheet()));
             $this->assertFileExists(base_path($theme->stylesheet()));
-            $this->assertStringContainsString("[data-theme='{$theme->slug}']", (string) file_get_contents(base_path($theme->stylesheet())));
+            $this->assertStringContainsString("[data-theme='{$theme->slug}']", $stylesheet);
+            $this->assertStringContainsString('--scenery-logo-shadow:', $stylesheet);
 
             foreach (['hero.webp', 'shore.webp'] as $file) {
                 $this->assertFileExists(public_path("themes/{$theme->slug}/{$file}"));
             }
         }
+
+        $signature = resource_path('images/cornelia-signature.webp');
+        $this->assertFileExists($signature);
+        $size = getimagesize($signature);
+        $this->assertIsArray($size);
+        $this->assertSame([1024, 465, IMAGETYPE_WEBP], [$size[0], $size[1], $size[2]]);
     }
 
     public function test_font_definitions_split_italics_that_differ_from_upright_weights()

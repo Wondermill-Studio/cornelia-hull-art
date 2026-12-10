@@ -65,6 +65,8 @@
     );
     --scenery-text-shadow:
         0 1px 16px rgb(236 238 235 / 0.92), 0 0 6px rgb(236 238 235 / 0.85);
+    --scenery-logo-shadow: drop-shadow(0 1px 8px rgb(236 238 235 / 0.94))
+        drop-shadow(0 0 3px rgb(236 238 235 / 0.88));
     --panel-radius: 1.375rem;
     --tile-radius: 0.75rem;
 

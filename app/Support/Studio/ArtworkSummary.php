@@ -4,6 +4,7 @@ namespace App\Support\Studio;
 
 use App\Enums\Availability;
 use App\Enums\PhotoState;
+use App\Enums\SalesMethod;
 use App\Models\Artwork;
 use App\Models\Photograph;
 use App\Saving\ArtworkForm;
@@ -35,23 +36,39 @@ final class ArtworkSummary
     /**
      * A row of the Artwork list: the summary, with its cover's small size
      * (the studio's private address), its collection and whether it is for
-     * sale. Details are given only when known. Expects `category` and
-     * `photographs` loaded.
+     * sale. Details are given only when known: a piece that is shown only
+     * says nothing of selling, and a price she keeps on record for it is not
+     * listed as if it were asked. Expects `category` and `photographs`
+     * loaded.
      *
      * @return array<string, mixed>
      */
     public static function forList(Artwork $artwork): array
     {
+        $forSale = self::isForSale($artwork);
+
         return [
             ...self::from($artwork),
             'collection' => $artwork->category?->singular,
-            'availability' => $artwork->availability === Availability::NotForSale ? null : $artwork->availability->label(),
-            'price' => $artwork->price_cents !== null ? '$'.ArtworkForm::dollars($artwork->price_cents) : null,
+            'availability' => $forSale ? $artwork->availability->label() : null,
+            'price' => $forSale && $artwork->price_cents !== null ? '$'.ArtworkForm::dollars($artwork->price_cents) : null,
             'cover' => $artwork->trashed() ? null : self::cover($artwork),
             'trashed' => $artwork->trashed(),
             'trashedAgo' => $artwork->deleted_at?->diffForHumans(),
             'trashedAt' => $artwork->deleted_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * The editor's one question, answered from the two stored facts: a piece
+     * is "For sale" when it is offered at a set price and is not marked not
+     * for sale (so Available, On hold or Sold); anything else is "Shown only
+     * / Not for sale". resources/js/components/studio/artwork/offering.ts
+     * holds the same rule for the form.
+     */
+    public static function isForSale(Artwork $artwork): bool
+    {
+        return $artwork->sales_method === SalesMethod::FixedPrice && $artwork->availability !== Availability::NotForSale;
     }
 
     /**

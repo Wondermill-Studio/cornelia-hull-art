@@ -88,7 +88,7 @@ class Artwork extends Model implements PhotoOwner
         // pieces: the stored value of an existing one is never reread from
         // this (the column's own default, fixed_price, is what pieces made
         // before there was a choice were given, D-178).
-        'sales_method' => 'fixed_price',
+        'sales_method' => 'display_only',
         'is_featured' => false,
         'lock_version' => 0,
     ];

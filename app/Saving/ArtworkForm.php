@@ -28,8 +28,10 @@ use App\Rules\RichTextMaxLength;
 use App\Saving\Concerns\SavesListedPhotos;
 use App\Shop\Orders\PieceInTheShop;
 use App\Support\ActivityRecorder;
+use App\Support\Studio\ViewOnSite;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Fluent;
 use Illuminate\Support\Str;
@@ -46,7 +48,7 @@ use Illuminate\Validation\Rule;
  * | -------------- | --------------------------------------------------------------------------------------- |
  * | title, summary, year, medium, support, dimensions, private_note | text; empty is none                    |
  * | description    | rich text (HTML), cleaned by the model's cast                                           |
- * | category_id    | the collection's number, or null                                                        |
+ * | category_id    | the collection's number, or null (a removed collection only if the piece is in it)      |
  * | subjects       | the numbers of its subjects                                                             |
  * | sales_method   | fixed_price (for sale at a set price) or display_only (shown only, D-178)              |
  * | availability   | not_for_sale, available or sold (on_hold only if the shop set it)                       |
@@ -63,6 +65,11 @@ use Illuminate\Validation\Rule;
  * the site) become part of the piece (StagedPhotos::adopt). Nothing is removed
  * because it is missing from the list, only because `removed_photos` names it:
  * a photograph that arrived while a save was on its way is never lost.
+ *
+ * The editor asks one question of the two selling fields ("Shown only / Not
+ * for sale" or "For sale") and sends both; they stay two stored facts, how a
+ * piece is offered and whether it can be had, and nothing here rewrites one
+ * from the other: a save that sends back what is stored changes neither.
  *
  * A piece on the site is saved at publish level, all or nothing, and only
  * when she presses Save changes; a draft or a hidden piece saves itself, each
@@ -159,7 +166,16 @@ final class ArtworkForm extends RecordForm
 
         return [
             'title' => [$publish ? 'required' : 'nullable', 'string', 'max:'.self::TITLE_MAX],
-            'category_id' => [$publish ? 'required' : 'nullable', 'integer', Rule::exists('categories', 'id')],
+            'category_id' => [
+                $publish ? 'required' : 'nullable',
+                'integer',
+                // One of the collections in Site settings; or the removed
+                // one the piece is already in, which it keeps until she
+                // chooses another (ManageCollections).
+                Rule::exists('categories', 'id')->where(fn (QueryBuilder $query) => $query->where(
+                    fn (QueryBuilder $query) => $query->whereNull('deleted_at')->orWhere('id', $record->category_id),
+                )),
+            ],
             'subjects' => ['array', 'max:50'],
             'subjects.*' => ['integer', 'distinct', Rule::exists('subjects', 'id')->whereNull('deleted_at')],
             'summary' => ['nullable', 'string', 'max:'.self::SUMMARY_MAX],
@@ -175,7 +191,7 @@ final class ArtworkForm extends RecordForm
                 'max:'.self::DESCRIPTION_MARKUP_MAX,
                 new RichTextMaxLength(self::DESCRIPTION_MAX, 'Keep the description to :max characters or fewer.'),
             ],
-            'sales_method' => ['required', 'string', Rule::in(array_map(fn (SalesMethod $method) => $method->value, SalesMethod::cases()))],
+            'sales_method' => ['required', 'string', Rule::in(array_map(fn (SalesMethod $method) => $method->value, SalesMethod::cases())), $this->buyerAllows($record)],
             'availability' => ['required', 'string', Rule::in($availability), $this->shopAllows($record)],
             'price' => [
                 'nullable',
@@ -241,6 +257,25 @@ final class ArtworkForm extends RecordForm
             $fail($hold->state === ReservationState::Taken
                 ? 'This piece was sold through the shop, so it stays Sold.'
                 : 'A buyer is paying for this piece right now, so it is on hold. You can change this once their payment has gone through or their time has run out.');
+        };
+    }
+
+    /**
+     * While a buyer is paying for the original it stays for sale: how it is
+     * offered cannot be changed under their checkout. Once it is paid for,
+     * or the checkout has closed, the choice is hers again (what was sold
+     * through the shop stays Sold either way, shopAllows()).
+     */
+    private function buyerAllows(Artwork $record): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+            if ($value === $record->sales_method->value) {
+                return;
+            }
+
+            if (Reservation::query()->where('artwork_id', $record->id)->where('state', ReservationState::Held)->exists()) {
+                $fail('A buyer is paying for this piece right now, so it stays for sale. You can change this once their payment has gone through or their time has run out.');
+            }
         };
     }
 
@@ -433,6 +468,8 @@ final class ArtworkForm extends RecordForm
             'photo_details' => ['photos' => $photos['photos'], 'removed' => $photos['removed']],
             // What the shop is doing with the piece: a hold or a sale of
             // the original, and what was sold of each print size.
+            // Its page on the site, or why there is none to open.
+            'site' => ViewOnSite::of($record),
             'shop' => PieceInTheShop::of($record, ($viewer = Auth::user()) instanceof User ? $viewer : null),
         ];
     }

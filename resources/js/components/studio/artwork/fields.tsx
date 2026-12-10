@@ -14,6 +14,8 @@ import {
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import type { Offering } from './offering';
+import { chooseOffering, offeringOf } from './offering';
 import { PhotosField, TEXTAREA_CLASS, TOUCH } from './photos-field';
 import { PrintsField } from './prints-field';
 import type { SectionId } from './sections';
@@ -163,14 +165,18 @@ function Choice({
     id,
     type,
     name,
+    value,
     checked,
+    disabled = false,
     onChange,
     children,
 }: {
     id?: string;
     type: 'radio' | 'checkbox';
     name: string;
+    value?: string;
     checked: boolean;
+    disabled?: boolean;
     onChange: () => void;
     children: ReactNode;
 }) {
@@ -179,13 +185,16 @@ function Choice({
             className={cn(
                 'flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-input px-4 py-2 text-base has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
                 checked && 'border-primary bg-accent',
+                disabled && 'cursor-not-allowed text-muted-foreground',
             )}
         >
             <input
                 id={id}
                 type={type}
                 name={name}
+                value={value}
                 checked={checked}
+                disabled={disabled}
                 onChange={onChange}
                 className="size-5 shrink-0 accent-primary"
             />
@@ -304,6 +313,18 @@ function AboutFields({
                 hint="Which part of the gallery it belongs in."
                 error={saver.errors.category_id}
             >
+                {options.removedCategory &&
+                    values.category_id === options.removedCategory.id && (
+                        <p
+                            data-slot="removed-collection"
+                            className="text-base sm:col-span-2"
+                        >
+                            This piece is in “{options.removedCategory.name}”, a
+                            collection you removed in Site settings. It stays
+                            there until you choose another one here, and is back
+                            in it if you bring that collection back.
+                        </p>
+                    )}
                 {options.categories.map((category, index) => (
                     <Choice
                         key={category.id}
@@ -550,51 +571,163 @@ function SellingFields({
     limits: ArtworkLimits;
 }) {
     const { values, saver } = editor;
+    const offering = offeringOf(values);
+    const forSale = offering === 'for_sale';
+    // While a buyer is paying, the shop holds the piece: it stays for sale.
+    const held = saver.record.values.availability === 'on_hold';
+    const available = values.availability === 'available';
+    const [announcement, setAnnouncement] = useState('');
+
+    const choose = (choice: Offering) => {
+        if (choice === offering) {
+            return;
+        }
+
+        const next = chooseOffering(values, choice);
+
+        saver.setValues((current) => ({ ...current, ...next }));
+        setAnnouncement(
+            choice === 'for_sale'
+                ? 'For sale. Whether it is still available, and its price, are shown below.'
+                : 'Shown only. The price and availability are put away.',
+        );
+    };
+
+    const priceField = (
+        <div data-field="price" className="max-w-xs">
+            <Field
+                id={FIELD_IDS.price}
+                label="Price"
+                hint={
+                    forSale
+                        ? 'In dollars, without the $ sign. Needed when the piece is Available.'
+                        : 'In dollars, without the $ sign. Not shown on your site while the piece is not for sale.'
+                }
+                error={saver.errors.price}
+                optional={!(forSale && available)}
+                required={forSale && available}
+            >
+                <Input
+                    name="price"
+                    value={values.price}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    className="h-11"
+                    onChange={(event) =>
+                        set(editor, 'price', event.target.value)
+                    }
+                />
+            </Field>
+        </div>
+    );
 
     return (
         <div className="grid gap-8">
             <ChoiceGroup
                 field="sales_method"
-                legend="How is it offered?"
-                hint="“Shown only” puts the piece on your site without a price and without a way to buy it, whatever you choose below."
+                legend="Is the original for sale?"
+                hint={
+                    held
+                        ? 'A buyer is paying for this piece right now, so it stays for sale until their payment has gone through or their time has run out.'
+                        : 'This is about the piece itself. Prints of it are separate, further down.'
+                }
                 error={saver.errors.sales_method}
             >
-                {options.salesMethods.map((choice, index) => (
-                    <Choice
-                        key={choice.value}
-                        id={index === 0 ? FIELD_IDS.sales_method : undefined}
-                        type="radio"
-                        name="sales_method"
-                        checked={values.sales_method === choice.value}
-                        onChange={() =>
-                            set(editor, 'sales_method', choice.value)
-                        }
-                    >
-                        {choice.label}
-                    </Choice>
-                ))}
+                <Choice
+                    id={FIELD_IDS.sales_method}
+                    type="radio"
+                    name="offering"
+                    value="shown"
+                    checked={!forSale}
+                    disabled={held && forSale}
+                    onChange={() => choose('shown')}
+                >
+                    Shown only / Not for sale
+                </Choice>
+                <Choice
+                    type="radio"
+                    name="offering"
+                    value="for_sale"
+                    checked={forSale}
+                    onChange={() => choose('for_sale')}
+                >
+                    For sale
+                </Choice>
             </ChoiceGroup>
 
-            <ChoiceGroup
-                field="availability"
-                legend="For sale?"
-                error={saver.errors.availability}
-            >
-                {options.availability.map((choice, index) => (
-                    <Choice
-                        key={choice.value}
-                        id={index === 0 ? FIELD_IDS.availability : undefined}
-                        type="radio"
-                        name="availability"
-                        checked={values.availability === choice.value}
-                        onChange={() =>
-                            set(editor, 'availability', choice.value)
-                        }
+            <p role="status" className="sr-only">
+                {announcement}
+            </p>
+
+            {forSale ? (
+                <div
+                    data-slot="for-sale-details"
+                    className="grid gap-8 border-l-4 border-border pl-4 sm:pl-6"
+                >
+                    {/*
+                     * How it is sold. Today there is one way, a set price
+                     * (sales_method "fixed_price"), so nothing is asked.
+                     * When there is a second (an auction, D-178), its
+                     * choice goes here, first under "For sale": a
+                     * ChoiceGroup over `options.salesMethods` without
+                     * "display_only", setting `sales_method`, with that
+                     * way's own settings shown beneath it in place of the
+                     * price.
+                     */}
+
+                    <ChoiceGroup
+                        field="availability"
+                        legend="Is it still available?"
+                        error={saver.errors.availability}
                     >
-                        {choice.label}
-                    </Choice>
-                ))}
-            </ChoiceGroup>
+                        {options.availability
+                            .filter((choice) => choice.value !== 'not_for_sale')
+                            .map((choice, index) => (
+                                <Choice
+                                    key={choice.value}
+                                    id={
+                                        index === 0
+                                            ? FIELD_IDS.availability
+                                            : undefined
+                                    }
+                                    type="radio"
+                                    name="availability"
+                                    value={choice.value}
+                                    checked={
+                                        values.availability === choice.value
+                                    }
+                                    onChange={() =>
+                                        set(
+                                            editor,
+                                            'availability',
+                                            choice.value,
+                                        )
+                                    }
+                                >
+                                    {choice.label}
+                                </Choice>
+                            ))}
+                    </ChoiceGroup>
+
+                    {priceField}
+                </div>
+            ) : (
+                <>
+                    {values.availability === 'sold' && (
+                        <p
+                            data-slot="sold-note"
+                            className="max-w-2xl text-base text-muted-foreground"
+                        >
+                            Your records say this piece was sold. That is kept,
+                            and is not shown on your site while the piece is
+                            shown only.
+                        </p>
+                    )}
+                    {/* A price she typed earlier that cannot be saved still
+                        needs somewhere to be put right. */}
+                    {saver.errors.price && priceField}
+                </>
+            )}
 
             {editor.record.shop?.original && (
                 <p
@@ -617,38 +750,6 @@ function SellingFields({
                     )}
                 </p>
             )}
-
-            <div data-field="price" className="max-w-xs">
-                <Field
-                    id={FIELD_IDS.price}
-                    label="Price"
-                    hint={
-                        values.sales_method === 'fixed_price'
-                            ? 'In dollars, without the $ sign. Needed when the piece is Available.'
-                            : 'In dollars, without the $ sign. Not shown on your site while the piece is shown only.'
-                    }
-                    error={saver.errors.price}
-                    optional={
-                        values.availability !== 'available' ||
-                        values.sales_method !== 'fixed_price'
-                    }
-                    required={
-                        values.availability === 'available' &&
-                        values.sales_method === 'fixed_price'
-                    }
-                >
-                    <Input
-                        name="price"
-                        value={values.price}
-                        inputMode="decimal"
-                        autoComplete="off"
-                        className="h-11"
-                        onChange={(event) =>
-                            set(editor, 'price', event.target.value)
-                        }
-                    />
-                </Field>
-            </div>
 
             <PrintsField editor={editor} limits={limits} />
         </div>

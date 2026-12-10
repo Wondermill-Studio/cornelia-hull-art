@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ActionBar, Field, PageHeader, SaveState } from '@/components/studio';
 import { DecisionDialog } from '@/components/studio/decision-dialog';
+import { CollectionsSection } from '@/components/studio/site-settings/collections-section';
 import { ShopSection } from '@/components/studio/site-settings/shop-section';
 import type {
     ShopChecks,
@@ -17,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { NOT_CONFIRMED, submission } from '@/lib/submission';
 import { update } from '@/routes/studio/site-settings';
-import type { SubjectRow, ThemeChoice } from '@/types';
+import type { CollectionRow, SubjectRow, ThemeChoice } from '@/types';
 
 type Settings = {
     theme: string;
@@ -42,7 +43,10 @@ type Props = {
         homeText: number;
         contactEmail: number;
         subjectName: number;
+        collectionName: number;
     };
+    collections: CollectionRow[];
+    removedCollections: CollectionRow[];
     subjects: SubjectRow[];
     removedSubjects: SubjectRow[];
 };
@@ -67,7 +71,7 @@ function clockTime(date: Date): string {
 /**
  * Site settings: the look of the site, the words on the home page, the
  * contact email and the shop, kept together with one Save, then the
- * gallery's subjects, which change at once.
+ * gallery's collections and subjects, which change at once.
  *
  * Settings are a small plain form, not a record in the save queue
  * (useRecordSaver): nothing here autosaves, there is no draft and no
@@ -82,6 +86,8 @@ export default function SiteSettings({
     themes,
     canPreview,
     limits,
+    collections,
+    removedCollections,
     subjects,
     removedSubjects,
 }: Props) {
@@ -343,6 +349,14 @@ export default function SiteSettings({
                     </Button>
                 </ActionBar>
             </form>
+
+            <div className="mt-12">
+                <CollectionsSection
+                    collections={collections}
+                    removed={removedCollections}
+                    nameLimit={limits.collectionName}
+                />
+            </div>
 
             <div className="mt-12">
                 <SubjectsSection

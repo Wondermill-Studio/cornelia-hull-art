@@ -9,6 +9,7 @@ use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\TrustedDeviceController;
 use App\Http\Controllers\Studio\ActivityController;
 use App\Http\Controllers\Studio\ArtworkController;
+use App\Http\Controllers\Studio\CollectionController;
 use App\Http\Controllers\Studio\HomeController;
 use App\Http\Controllers\Studio\InquiryController;
 use App\Http\Controllers\Studio\InvitationController as StudioInvitationController;
@@ -242,7 +243,8 @@ Route::prefix('studio')
         });
 
         // Site settings: the theme, the home page words and the contact email
-        // (one Save), and the gallery's subjects (each change at once).
+        // (one Save), and the gallery's collections and subjects (each change
+        // at once).
         Route::prefix('site-settings')
             ->middleware($needs(StudioPermission::ManageSiteSettings))
             ->group(function () {
@@ -256,6 +258,15 @@ Route::prefix('studio')
                     Route::post('move', [SubjectController::class, 'move'])->name('studio.site-settings.subjects.move');
                     Route::delete('/', [SubjectController::class, 'destroy'])->name('studio.site-settings.subjects.destroy');
                     Route::post('restore', [SubjectController::class, 'restore'])->withTrashed()->name('studio.site-settings.subjects.restore');
+                });
+
+                Route::post('collections', [CollectionController::class, 'store'])->name('studio.site-settings.collections.store');
+
+                Route::prefix('collections/{collection}')->whereNumber('collection')->group(function () {
+                    Route::put('/', [CollectionController::class, 'update'])->name('studio.site-settings.collections.update');
+                    Route::post('move', [CollectionController::class, 'move'])->name('studio.site-settings.collections.move');
+                    Route::delete('/', [CollectionController::class, 'destroy'])->name('studio.site-settings.collections.destroy');
+                    Route::post('restore', [CollectionController::class, 'restore'])->withTrashed()->name('studio.site-settings.collections.restore');
                 });
             });
 

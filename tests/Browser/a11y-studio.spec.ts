@@ -85,6 +85,47 @@ test.describe('signed in', () => {
         await check(page);
     });
 
+    test('the editor of a piece that is for sale', async ({
+        page,
+        request,
+    }, testInfo) => {
+        const piece = await createPiece(request, {
+            title: `For sale, checked ${testInfo.project.name} ${testInfo.repeatEachIndex}`,
+        });
+
+        await page.goto(editUrl(piece.id));
+        await page
+            .getByRole('radio', { name: 'For sale', exact: true })
+            .check();
+        await expect(
+            page.getByRole('group', { name: 'Is it still available?' }),
+        ).toBeVisible();
+        await check(page);
+    });
+
+    test('the Artwork list with filters on and a menu open', async ({
+        page,
+    }) => {
+        await page.goto('/studio/artwork?state=draft&purchase=for-sale');
+        await page.getByRole('button', { name: /^Collection:/ }).click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await check(page);
+    });
+
+    test('Site settings, asking before a collection is removed', async ({
+        page,
+    }) => {
+        await page.goto('/studio/site-settings');
+        await page
+            .getByRole('button', { name: 'Remove Stones', exact: true })
+            .click();
+        await expect(page.getByRole('alertdialog')).toContainText(
+            'Remove “Stones”?',
+        );
+        await check(page);
+        await page.keyboard.press('Escape');
+    });
+
     test('the editor of a page', async ({ page }) => {
         await page.goto('/studio/pages');
         await page

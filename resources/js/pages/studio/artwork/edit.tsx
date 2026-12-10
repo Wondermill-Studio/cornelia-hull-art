@@ -13,6 +13,7 @@ import type {
     ArtworkOptions,
     PieceProps,
 } from '@/components/studio/artwork/types';
+import { ViewOnSite } from '@/components/studio/artwork/view-on-site';
 import { useArtworkEditor } from '@/components/studio/artwork/use-artwork-editor';
 import type { Missing } from '@/components/studio/artwork/use-artwork-editor';
 import {
@@ -45,7 +46,7 @@ type Props = {
  * keeps her changes here, photographs included, until she presses Save
  * changes; Discard changes leaves the site exactly as it was. Putting it on
  * the site, taking it off, hiding it and moving it to the trash are buttons
- * of their own.
+ * of their own. "View on site" opens its public page in another tab.
  */
 export default function EditArtwork({ piece, options, limits }: Props) {
     const editor = useArtworkEditor(piece);
@@ -109,14 +110,22 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                           : 'This piece is a draft, not on the site. Your changes save themselves as you work.'
                 }
                 action={
-                    <StatusLabel
-                        status={status}
-                        label={
-                            typeof record.status_label === 'string'
-                                ? record.status_label
-                                : status
-                        }
-                    />
+                    <div className="flex flex-wrap items-start justify-end gap-x-4 gap-y-3">
+                        <div className="flex min-h-11 items-center">
+                            <StatusLabel
+                                status={status}
+                                label={
+                                    typeof record.status_label === 'string'
+                                        ? record.status_label
+                                        : status
+                                }
+                            />
+                        </div>
+                        <ViewOnSite
+                            site={record.site}
+                            unsaved={onSite && saver.dirty}
+                        />
+                    </div>
                 }
             />
 

@@ -53,18 +53,19 @@ test.describe('how a piece is offered', () => {
             await page.goto(editUrl(piece.id));
             await settle(page);
             const offered = page.getByRole('group', {
-                name: 'How is it offered?',
+                name: 'Is the original for sale?',
             });
             await expect(
-                offered.getByRole('radio', { name: 'For sale at a set price' }),
+                offered.getByRole('radio', { name: 'For sale', exact: true }),
             ).toBeChecked();
+            await expect(
+                page.locator('[data-field="price"] input'),
+            ).toHaveValue('120');
             await offered
                 .locator('label')
                 .filter({ hasText: 'Shown only' })
                 .click();
-            await expect(page.locator('[data-field="price"]')).toContainText(
-                'Not shown on your site while the piece is shown only.',
-            );
+            await expect(page.locator('[data-field="price"]')).toHaveCount(0);
             await expectNoSidewaysScroll(page);
             await page.getByRole('button', { name: 'Save changes' }).click();
             await expect(saveState(page)).toHaveAttribute(

@@ -1,5 +1,6 @@
 import { CircleCheck, CircleDashed } from 'lucide-react';
 import { RichTextContent } from '@/components/rich-text/rich-text-content';
+import { offeringSummary } from './offering';
 import { Picture } from './photos-field';
 import type { ArtworkOptions } from './types';
 import type { ArtworkEditor, Missing } from './use-artwork-editor';
@@ -86,9 +87,6 @@ export function PieceReview({
     const subjects = options.subjects.filter((subject) =>
         stored.subjects.includes(subject.id),
     );
-    const availability = options.availability.find(
-        (choice) => choice.value === stored.availability,
-    );
     const facts = [
         stored.medium,
         stored.support,
@@ -154,11 +152,15 @@ export function PieceReview({
             <dl className="grid gap-3 text-base sm:grid-cols-[10rem_minmax(0,1fr)]">
                 <dt className="font-semibold">Collection</dt>
                 <dd>
-                    {category?.name ?? (
-                        <span className="text-muted-foreground italic">
-                            Not chosen yet
-                        </span>
-                    )}
+                    {category?.name ??
+                        (options.removedCategory &&
+                        stored.category_id === options.removedCategory.id ? (
+                            `${options.removedCategory.name} (a collection you removed in Site settings)`
+                        ) : (
+                            <span className="text-muted-foreground italic">
+                                Not chosen yet
+                            </span>
+                        ))}
                 </dd>
                 {subjects.length > 0 && (
                     <>
@@ -169,14 +171,7 @@ export function PieceReview({
                     </>
                 )}
                 <dt className="font-semibold">For sale?</dt>
-                <dd>
-                    {stored.sales_method === 'display_only'
-                        ? 'Shown only: no price and no way to buy it on your site'
-                        : (availability?.label ?? stored.availability)}
-                    {stored.sales_method !== 'display_only' &&
-                        stored.price.trim() !== '' &&
-                        `, $${stored.price}`}
-                </dd>
+                <dd>{offeringSummary(stored)}</dd>
                 {stored.prints.length > 0 && (
                     <>
                         <dt className="font-semibold">Prints</dt>

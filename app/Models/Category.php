@@ -9,11 +9,15 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
- * One of the three collections (Stones, Painted objects, Paintings and
- * drawings). Seeded and fixed.
+ * A collection of the gallery (Stones, Painted objects, Paintings and
+ * drawings, ...). Three are seeded; they are managed in Site settings
+ * afterwards. Removing one keeps it (D-064): its pieces still point at it,
+ * and everything that reads collections passes over it until it is brought
+ * back.
  *
  * @property int $id
  * @property string $name
@@ -23,12 +27,13 @@ use Illuminate\Support\Carbon;
  * @property int $sort_order
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  */
 #[Fillable(['name', 'singular', 'description', 'sort_order'])]
 class Category extends Model
 {
     /** @use HasFactory<CategoryFactory> */
-    use HasFactory, HasStableSlug;
+    use HasFactory, HasStableSlug, SoftDeletes;
 
     /**
      * @return array<string, mixed>

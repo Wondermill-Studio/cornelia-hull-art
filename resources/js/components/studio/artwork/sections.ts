@@ -51,7 +51,7 @@ export const ARTWORK_SECTIONS: readonly ArtworkSection[] = [
         id: 'selling',
         title: 'Selling',
         description:
-            'How it is offered, whether it is for sale, its price, and any prints of it.',
+            'Whether the original is for sale, its price, and any prints of it.',
         fields: ['sales_method', 'availability', 'price', 'prints'],
     },
 ];

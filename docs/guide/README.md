@@ -129,10 +129,10 @@ picture.
 - **Details**: **Year**, **Size**, **Made with**, **Painted on**, and a
   longer **Description** if you want to tell its story. Leave empty
   whatever you do not know; empty things are simply not shown.
-- **Selling**: under **How is it offered?** choose **For sale at a set
-  price** or **Shown only**, and under **For sale?** choose **Not for
-  sale**, **Available** or **Sold**. A piece that is for sale at a set
-  price and **Available** needs a **Price**.
+- **Selling**: under **Is the original for sale?** a new piece is
+  **Shown only / Not for sale**. Choose **For sale** and the studio asks
+  whether it is **Available** or **Sold**, and for its **Price**. A piece
+  that is for sale and **Available** needs a **Price**.
   [Chapter 13](selling.md#putting-a-piece-up-for-sale) says what each
   choice does once the shop is on.
 
@@ -246,8 +246,9 @@ bottom of the page. The studio checks with you first:
 
 ![Move this piece to the trash?](images/move-to-trash.png)
 
-To get it back, open **Artwork**, press **Trash**, and press **Restore**
-beside the piece. It comes back just as it was.
+To get it back, open **Artwork**, press the first of the small round
+buttons above the list (**Status**), choose **Trash**, and press
+**Restore** beside the piece. It comes back just as it was.
 
 ![The trash, with Restore](images/trash.png)
 

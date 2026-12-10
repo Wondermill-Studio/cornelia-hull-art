@@ -75,6 +75,16 @@ export type SubjectRow = {
     pieces: number;
 };
 
+/** One collection of the gallery on the Site settings screen. */
+export type CollectionRow = {
+    id: number;
+    name: string;
+    /** What one piece of it is called: "Stone". */
+    singular: string;
+    /** How many pieces (not in the trash) are in it. */
+    pieces: number;
+};
+
 /** One line of the activity log, ready to show. */
 export type ActivityRow = {
     id: number;

@@ -59,7 +59,16 @@ export type ArtworkRecord = RecordState<ArtworkValues> & {
     slug?: string | null;
     published_at?: string | null;
     photo_details?: PhotoDetails;
+    site?: PieceOnSite;
     shop?: PieceInTheShop;
+};
+
+/** "View on site" (App\Support\Studio\ViewOnSite). */
+export type PieceOnSite = {
+    /** Its public address, when visitors can see it. */
+    url: string | null;
+    /** Otherwise, why there is nothing to open: "Hidden from your site." */
+    reason: string | null;
 };
 
 /** How many copies of one print size the shop has sold and holds. */
@@ -91,6 +100,8 @@ export type PieceProps = ArtworkRecord & { id: number };
 
 export type ArtworkOptions = {
     categories: { id: number; name: string; singular: string }[];
+    /** The piece's collection, when it was removed in Site settings. */
+    removedCategory: { id: number; name: string } | null;
     subjects: { id: number; name: string }[];
     availability: { value: string; label: string }[];
     salesMethods: { value: string; label: string }[];

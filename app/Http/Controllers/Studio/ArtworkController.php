@@ -16,8 +16,8 @@ use App\Saving\ArtworkForm;
 use App\Saving\RecordSaver;
 use App\Saving\ValidationLevel;
 use App\Support\ActivityRecorder;
+use App\Support\Studio\ArtworkListFilters;
 use App\Support\Studio\ArtworkSummary;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,8 +44,8 @@ class ArtworkController extends Controller
     /** About five screens for the whole catalog of some 150 pieces. */
     public const PER_PAGE = 30;
 
-    /** The filters of the list, in the order they are offered. */
-    public const STATES = ['all', 'draft', 'published', 'archived', 'trash'];
+    /** The statuses of the list, in the order they are offered. */
+    public const STATES = ArtworkListFilters::STATES;
 
     /** The wizard's steps; the edit form shows the same sections on one screen. */
     public const STEPS = ['photos', 'about', 'details', 'selling', 'review'];
@@ -54,22 +54,14 @@ class ArtworkController extends Controller
 
     public function index(Request $request): Response
     {
-        $state = in_array($request->query('state'), self::STATES, true) ? (string) $request->query('state') : 'all';
-        $search = Str::limit(trim((string) $request->string('search')), 100, '');
+        $filters = ArtworkListFilters::fromRequest($request);
 
-        $query = $state === 'trash'
-            ? Artwork::onlyTrashed()->latest('deleted_at')->latest('id')
-            : Artwork::query()
-                ->when($state !== 'all', fn (Builder $query) => $query->where('status', $state))
-                ->inDefaultOrder();
-
-        if ($search !== '') {
-            $query->where('title', 'like', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%');
-        }
+        $query = $filters->pieces();
+        $filters->state === 'trash'
+            ? $query->latest('deleted_at')->latest('id')
+            : $query->inDefaultOrder();
 
         $pieces = $query->with(['category', 'photographs'])->paginate(self::PER_PAGE)->withQueryString();
-
-        $counts = Artwork::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return Inertia::render('studio/artwork/index', [
             'pieces' => $pieces->getCollection()->map(fn (Artwork $artwork) => ArtworkSummary::forList($artwork))->values()->all(),
@@ -82,14 +74,18 @@ class ArtworkController extends Controller
                 'previousUrl' => $pieces->previousPageUrl(),
                 'nextUrl' => $pieces->nextPageUrl(),
             ],
-            'filters' => ['state' => $state, 'search' => $search],
-            'counts' => [
-                'all' => (int) $counts->sum(),
-                'draft' => (int) ($counts[ListingStatus::Draft->value] ?? 0),
-                'published' => (int) ($counts[ListingStatus::Published->value] ?? 0),
-                'archived' => (int) ($counts[ListingStatus::Archived->value] ?? 0),
-                'trash' => Artwork::onlyTrashed()->count(),
+            'filters' => $filters->toArray(),
+            // Each count is of what that choice would show with the other
+            // filters and the search as they are.
+            'counts' => $filters->stateCounts(),
+            'choices' => [
+                'collections' => $filters->collectionChoices(),
+                'subjects' => $filters->subjectChoices(),
+                'purchase' => $filters->purchaseChoices(),
             ],
+            // Whether there is any piece at all, the trash included: an
+            // empty studio is told apart from a list filtered to nothing.
+            'hasPieces' => Artwork::withTrashed()->exists(),
         ]);
     }
 
@@ -273,6 +269,20 @@ class ArtworkController extends Controller
     }
 
     /**
+     * @return array{id: int, name: string}|null
+     */
+    private function removedCategory(?Artwork $artwork): ?array
+    {
+        if ($artwork?->category_id === null) {
+            return null;
+        }
+
+        $removed = Category::onlyTrashed()->find($artwork->category_id);
+
+        return $removed !== null ? ['id' => $removed->id, 'name' => $removed->name] : null;
+    }
+
+    /**
      * What the editor and the wizard need besides the piece: the choices
      * and the limits, one source for each.
      *
@@ -288,9 +298,13 @@ class ArtworkController extends Controller
 
         return [
             'options' => [
-                'categories' => Category::query()->orderBy('sort_order')->orderBy('id')->get()
+                'categories' => Category::query()->inOrder()->get()
                     ->map(fn (Category $category) => ['id' => $category->id, 'name' => $category->name, 'singular' => $category->singular])
                     ->values()->all(),
+                // The collection the piece is in, when it has been removed
+                // in Site settings: not a choice any more, but still the
+                // piece's until she chooses another.
+                'removedCategory' => $this->removedCategory($artwork),
                 'subjects' => Subject::query()->orderBy('sort_order')->orderBy('id')->get()
                     ->map(fn (Subject $subject) => ['id' => $subject->id, 'name' => $subject->name])
                     ->values()->all(),

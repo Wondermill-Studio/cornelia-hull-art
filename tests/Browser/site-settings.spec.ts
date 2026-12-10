@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { createPiece, editUrl } from './artwork-support';
 import { account, signedInAs } from './auth';
 import { test } from './settings-lock';
 import { uniqueTitle } from './saving';
@@ -7,9 +8,9 @@ import { settle, watchForProblems } from './support';
 
 /**
  * Site settings (work package 10): the look of the site, the home page words,
- * the contact email and the subjects.
+ * the contact email, the collections and the subjects.
  *
- * Settings and subjects are global, so every test that changes them takes a
+ * Settings, collections and subjects are global, so every test that changes them takes a
  * lock (settings-lock.ts) and puts the settings back afterwards; they run on
  * the desktop project only, so the three viewports never change them at once.
  * Tests that only look (the leave question, the fit of the screen) change
@@ -293,6 +294,280 @@ test.describe('the look, the words and the email', () => {
         await expect(page.getByText('private-address@example.com')).toHaveCount(
             0,
         );
+    });
+});
+
+function collectionRow(page: Page, name: string): Locator {
+    return page
+        .getByRole('list', { name: 'Collections', exact: true })
+        .getByRole('listitem')
+        .filter({ has: page.getByText(name, { exact: true }) });
+}
+
+/** The collections showing now, in order. */
+async function collectionNames(page: Page): Promise<string[]> {
+    return page
+        .getByRole('list', { name: 'Collections', exact: true })
+        .getByRole('listitem')
+        .evaluateAll((items) =>
+            items.map((item) => item.querySelector('p')?.textContent ?? ''),
+        );
+}
+
+function collectionsSection(page: Page): Locator {
+    return page.getByRole('region', { name: 'Collections', exact: true });
+}
+
+async function addCollection(
+    page: Page,
+    name: string,
+    singular = '',
+): Promise<void> {
+    const section = collectionsSection(page);
+
+    await section.getByRole('textbox', { name: /^Name/ }).fill(name);
+    await section
+        .getByRole('textbox', { name: /^What one piece is called/ })
+        .fill(singular);
+    await section.getByRole('button', { name: 'Add collection' }).click();
+}
+
+/** Removes a collection through its question. */
+async function removeCollection(page: Page, name: string): Promise<void> {
+    await page.getByRole('button', { name: `Remove ${name}` }).click();
+    await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Remove collection' })
+        .click();
+    // The question closes once it is done; behind it the list is hidden.
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(collectionRow(page, name)).toHaveCount(0);
+}
+
+test.describe('collections', () => {
+    test.use({ storageState: signedInAs('administrator') });
+    test.describe.configure({ timeout: 120_000 });
+
+    test.beforeEach(({ page: _page }, testInfo) =>
+        desktopOnly(testInfo.project.name),
+    );
+
+    test('a collection is added, renamed and moved, and duplicates are refused', async ({
+        page,
+    }, testInfo) => {
+        const problems = watchForProblems(page);
+        const first = uniqueTitle(testInfo, 'Murals');
+        const second = uniqueTitle(testInfo, 'Cards');
+        const renamed = uniqueTitle(testInfo, 'Wall paintings');
+
+        await page.goto(SETTINGS);
+        await settle(page);
+
+        // The starting collections, each saying how many pieces are in it
+        // and what one of them is called.
+        const before = await collectionNames(page);
+        expect(before.slice(0, 3)).toEqual([
+            'Stones',
+            'Painted objects',
+            'Paintings and drawings',
+        ]);
+        await expect(collectionRow(page, 'Stones')).toContainText(
+            'one is called “Stone”',
+        );
+
+        await addCollection(page, first, 'Mural');
+        await expect(
+            page.getByText(`“${first}” is added to your collections.`),
+        ).toBeVisible();
+        await expect(collectionRow(page, first)).toContainText(
+            'No pieces yet · one is called “Mural”',
+        );
+        await expect(
+            collectionsSection(page).getByRole('textbox', { name: /^Name/ }),
+        ).toHaveValue('');
+        // Left empty, the word for one piece is the name.
+        await addCollection(page, second);
+        await expect(collectionRow(page, second)).toContainText(
+            `one is called “${second}”`,
+        );
+        expect((await collectionNames(page)).slice(-2)).toEqual([
+            first,
+            second,
+        ]);
+
+        // Collections save at once: the page is not "unsaved".
+        await expect(save(page)).toBeDisabled();
+
+        // The same name again, whatever its case, is refused in words.
+        await addCollection(page, `  ${first.toUpperCase()} `);
+        await expect(
+            page.getByText(`You already have a collection called “${first}”.`),
+        ).toBeVisible();
+        expect(
+            (await collectionNames(page)).filter((name) => name === first),
+        ).toHaveLength(1);
+
+        // Moved by keyboard: the focus stays on the button that moved it.
+        const up = page.getByRole('button', { name: `Move up: ${second}` });
+        await up.focus();
+        await page.keyboard.press('Enter');
+        await expect
+            .poll(async () => (await collectionNames(page)).slice(-2))
+            .toEqual([second, first]);
+        await expect(up).toBeFocused();
+        await page
+            .getByRole('button', { name: `Move down: ${second}` })
+            .click();
+        await expect
+            .poll(async () => (await collectionNames(page)).slice(-2))
+            .toEqual([first, second]);
+
+        // Renamed, with what one piece is called; Escape leaves it alone.
+        await page.getByRole('button', { name: `Rename ${first}` }).click();
+        const name = page.getByLabel(`New name for ${first}`);
+        await expect(name).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(collectionRow(page, first)).toBeVisible();
+
+        await page.getByRole('button', { name: `Rename ${first}` }).click();
+        await page.getByLabel(`New name for ${first}`).fill(second);
+        await page
+            .getByRole('button', { name: 'Save', exact: true })
+            .last()
+            .click();
+        await expect(
+            page.getByText(`You already have a collection called “${second}”.`),
+        ).toBeVisible();
+        await page.getByLabel(`New name for ${first}`).fill(renamed);
+        await collectionRow(page, first)
+            .getByRole('textbox', { name: /^What one piece is called/ })
+            .fill('Wall painting');
+        await page.keyboard.press('Enter');
+        await expect(collectionRow(page, renamed)).toContainText(
+            'one is called “Wall painting”',
+        );
+        await expect(collectionRow(page, first)).toHaveCount(0);
+
+        // Tidy up: remove both (they stay under Removed collections).
+        for (const added of [renamed, second]) {
+            await removeCollection(page, added);
+        }
+
+        await expect.poll(() => collectionNames(page)).toEqual(before);
+        expect(problems).toEqual([]);
+    });
+
+    test('removing a collection says what becomes of its pieces, keeps them, and can be undone', async ({
+        page,
+        request,
+    }, testInfo) => {
+        const problems = watchForProblems(page);
+        const name = uniqueTitle(testInfo, 'Painted furniture');
+        const piece = await createPiece(request, {
+            title: uniqueTitle(testInfo, 'Blue chair'),
+        });
+
+        await page.goto(SETTINGS);
+        await settle(page);
+        await addCollection(page, name, 'Chair');
+        await expect(collectionRow(page, name)).toBeVisible();
+        const places = await collectionNames(page);
+
+        // The piece goes into the new collection (a draft saves itself).
+        await page.goto(editUrl(piece.id));
+        await page
+            .getByRole('group', { name: 'Collection' })
+            .getByRole('radio', { name, exact: true })
+            .check();
+        await expect(page.locator('[data-slot="save-state"]')).toHaveAttribute(
+            'data-status',
+            'saved',
+            { timeout: 20_000 },
+        );
+
+        await page.goto(SETTINGS);
+        await settle(page);
+        await expect(collectionRow(page, name)).toContainText('1 piece');
+
+        // Remove asks first, in words, with the safe choice focused.
+        await page.getByRole('button', { name: `Remove ${name}` }).click();
+        const dialog = page.getByRole('alertdialog');
+        await expect(dialog).toContainText(`Remove “${name}”?`);
+        await expect(dialog).toContainText(
+            '1 piece is in it. It stays in your gallery and in your studio, without a collection, until you bring this collection back or give the piece another one. Nothing is deleted.',
+        );
+        await expect(
+            dialog.getByRole('button', { name: 'Keep it' }),
+        ).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(collectionRow(page, name)).toBeVisible();
+
+        await removeCollection(page, name);
+        const message = page.locator('[data-slot="undo-message"]');
+        await expect(message).toContainText(
+            `“${name}” was removed from your collections. Its pieces are kept, and are back in it if you undo this.`,
+        );
+        await message
+            .getByRole('button', { name: 'Close this message' })
+            .click();
+        const removed = page.getByRole('list', {
+            name: 'Removed collections',
+            exact: true,
+        });
+        await expect(removed).toContainText(name);
+        await expect(removed).toContainText('1 piece');
+
+        // The piece still opens and saves; it says where it stands, and
+        // the removed collection is not a choice.
+        await page.goto(editUrl(piece.id));
+        const collection = page.getByRole('group', { name: 'Collection' });
+        await expect(
+            collection.locator('[data-slot="removed-collection"]'),
+        ).toContainText(`This piece is in “${name}”`);
+        await expect(
+            collection.getByRole('radio', { name, exact: true }),
+        ).toHaveCount(0);
+        await page
+            .getByRole('textbox', { name: /^A sentence about it/ })
+            .fill('Still here.');
+        await expect(page.locator('[data-slot="save-state"]')).toHaveAttribute(
+            'data-status',
+            'saved',
+            { timeout: 20_000 },
+        );
+        await expect(
+            collection.locator('[data-slot="removed-collection"]'),
+        ).toBeVisible();
+
+        // Adding the same name offers the removed one back, pieces and all.
+        await page.goto(SETTINGS);
+        await settle(page);
+        await addCollection(page, name.toLowerCase());
+        await expect(
+            page.getByText(
+                `“${name}” was removed earlier. You can bring it back instead.`,
+            ),
+        ).toBeVisible();
+        await page.getByRole('button', { name: 'Bring it back' }).click();
+        await expect(collectionRow(page, name)).toContainText('1 piece');
+        expect(await collectionNames(page)).toEqual(places);
+
+        await page.goto(editUrl(piece.id));
+        await expect(
+            page
+                .getByRole('group', { name: 'Collection' })
+                .getByRole('radio', { name, exact: true }),
+        ).toBeChecked();
+
+        // Tidy up: undo from the message works too; then leave it removed.
+        await page.goto(SETTINGS);
+        await settle(page);
+        await removeCollection(page, name);
+        await message.getByRole('button', { name: 'Undo' }).click();
+        await expect(collectionRow(page, name)).toBeVisible();
+        await removeCollection(page, name);
+
+        expect(problems).toEqual([]);
     });
 });
 

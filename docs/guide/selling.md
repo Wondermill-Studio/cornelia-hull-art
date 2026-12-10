@@ -119,27 +119,28 @@ Open the piece (**Artwork**, then the piece) and go to **Selling**.
 
 ![The Selling part of a piece: For sale at a set price, Available, a price of 95 and one print size](images/shop-piece-selling.png)
 
-There are two questions and a price.
+There is one question first: **Is the original for sale?**
 
-**How is it offered?**
-
-- **For sale at a set price**: with the shop on, the piece shows its price
-  and can be bought.
-- **Shown only**: the piece is on your site to be looked at. It has no
-  price and no way to buy it, whatever you choose under **For sale?**
-
-**For sale?**
-
-- **Available**: it can be bought. An available piece that is for sale at
-  a set price needs a **Price**.
-- **Not for sale**: it is shown, and cannot be bought.
-- **Sold**: it is shown as sold, and cannot be bought.
-
-**Price** is in dollars, without the $ sign.
+- **Shown only / Not for sale**: the piece is on your site to be looked
+  at. It has no price and no way to buy it. A new piece starts like this,
+  and nothing more is asked.
+- **For sale**: with the shop on, the piece shows its price and can be
+  bought. Choosing it brings out two more things:
+    - **Is it still available?** **Available** means it can be bought;
+      **Sold** means it is shown as sold, and cannot be bought.
+    - **Price**, in dollars, without the $ sign. An available piece needs
+      one.
 
 So a visitor can buy a piece when all of these are true: the shop is on,
-the piece is on the site, it is **For sale at a set price**, it is
-**Available**, and it has a price.
+the piece is on the site, it is **For sale**, it is **Available**, and it
+has a price.
+
+If you change a piece back to **Shown only / Not for sale**, the price you
+typed is kept for later and simply not shown. A piece you marked **Sold**
+stays sold in your records.
+
+Prints are separate: you can offer prints of a piece whether or not the
+original is for sale.
 
 Two things to remember:
 
@@ -228,8 +229,9 @@ then one of two things happens by itself, usually within the hour:
   **Orders**;
 - they did not: the piece becomes **Available** again.
 
-**While it is on hold you cannot change "For sale?"** If you try, the
-studio answers: "A buyer is paying for this piece right now, so it is on
+**While it is on hold you cannot change whether it is for sale or
+available.** **Shown only / Not for sale** is switched off, and if you try
+to change **Is it still available?** the studio answers: "A buyer is paying for this piece right now, so it is on
 hold. You can change this once their payment has gone through or their time
 has run out." This is on purpose. If the piece could be changed in that
 moment, the buyer might pay for something you had just marked as sold to

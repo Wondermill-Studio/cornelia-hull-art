@@ -56,8 +56,9 @@ class ArtworkScreensTest extends TestCase
             ->where('pieces.0.cover.url', route('studio.artwork.photos.size', [$piece, $photo, 'thumbnail']))
             ->where('pieces.0.cover.width', fn ($width) => $width > 0)
             ->where('pieces.0.trashed', false)
-            ->where('filters', ['state' => 'all', 'search' => 'fox'])
-            ->where('counts.all', 2));
+            ->where('filters', ['state' => 'all', 'collection' => null, 'subject' => null, 'purchase' => 'all', 'search' => 'fox'])
+            // Counted within the search, as the list is.
+            ->where('counts.all', 1));
 
         $this->assertStringNotContainsString('Secret', (string) $response->getContent());
 

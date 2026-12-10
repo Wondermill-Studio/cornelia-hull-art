@@ -82,7 +82,9 @@ final class ArchiveDemo
      */
     public function run(ArchiveReader $reader, ?int $limit, int $photosPerPiece, bool $dryRun): ArchiveDemoReport
     {
-        $collections = Category::query()->get()->keyBy('slug');
+        // Removed collections too: the map names the seeded ones by their
+        // address, and a piece filed under a removed one comes back with it.
+        $collections = Category::withTrashed()->get()->keyBy('slug');
         $subjects = Subject::query()->get()->keyBy('slug');
 
         if ($collections->count() < 3 || $subjects->isEmpty()) {

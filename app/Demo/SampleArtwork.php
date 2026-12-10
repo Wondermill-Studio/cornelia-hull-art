@@ -5,6 +5,7 @@ namespace App\Demo;
 use App\Enums\Availability;
 use App\Enums\ListingStatus;
 use App\Enums\PhotoState;
+use App\Enums\SalesMethod;
 use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\Photograph;
@@ -63,7 +64,7 @@ final class SampleArtwork
      */
     public function load(int $count = self::DEFINED): array
     {
-        $collections = Category::query()->pluck('id', 'slug');
+        $collections = Category::withTrashed()->pluck('id', 'slug');
         $subjects = Subject::query()->pluck('id', 'slug');
 
         if ($collections->count() < 3 || $subjects->isEmpty()) {
@@ -97,7 +98,7 @@ final class SampleArtwork
             throw new RuntimeException('An extra piece cannot carry the mark of the samples.');
         }
 
-        $piece = $this->create($reference, $sample, Category::query()->pluck('id', 'slug'), Subject::query()->pluck('id', 'slug'));
+        $piece = $this->create($reference, $sample, Category::withTrashed()->pluck('id', 'slug'), Subject::query()->pluck('id', 'slug'));
         $piece->publish();
 
         return $piece->refresh();
@@ -180,6 +181,9 @@ final class SampleArtwork
                 'summary' => $sample['summary'] ?? null,
                 'description' => $sample['description'] ?? null,
                 'availability' => $sample['availability'] ?? Availability::NotForSale,
+                // The samples with a price are offered at it; said outright,
+                // since a new piece otherwise starts as shown only.
+                'sales_method' => SalesMethod::FixedPrice,
                 'price_cents' => $sample['price'] ?? null,
                 'year' => $sample['year'] ?? null,
                 'medium' => $sample['medium'] ?? null,

@@ -1,4 +1,4 @@
-import { Menu } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useRef } from 'react';
 import {
     focusRing,
@@ -60,6 +60,13 @@ export function SiteHeader({
     // stays with the link's destination instead of jumping back to the menu
     // button, which would scroll an in-page target (#about) out of view.
     const followedLink = useRef(false);
+    // How the menu was opened. Radix gives focus to the first control in an
+    // opening dialog that is not a link: here, the close button. Opened by
+    // a press or a tap, focus goes to the menu itself instead (still inside
+    // the dialog, which keeps it there), so no control looks chosen;
+    // opened from the keyboard it goes to the close button as before.
+    const openedByPointer = useRef(false);
+    const menuRef = useRef<HTMLDivElement>(null);
 
     // `select-none` here and on the links: a quick double press or a drag
     // across the navigation does not leave words highlighted. They stay
@@ -126,6 +133,11 @@ export function SiteHeader({
                     <SheetTrigger asChild>
                         <button
                             type="button"
+                            onClick={(event) => {
+                                // A click made by Enter or Space counts
+                                // no presses of a pointer.
+                                openedByPointer.current = event.detail > 0;
+                            }}
                             className={cn(
                                 '-mr-2.5 grid size-11 cursor-pointer place-items-center text-foreground md:hidden',
                                 focusRing,
@@ -136,15 +148,26 @@ export function SiteHeader({
                         </button>
                     </SheetTrigger>
                     <SheetContent
+                        ref={menuRef}
                         side="right"
+                        showCloseButton={false}
                         aria-describedby={undefined}
+                        onOpenAutoFocus={(event) => {
+                            if (openedByPointer.current) {
+                                openedByPointer.current = false;
+                                event.preventDefault();
+                                menuRef.current?.focus({
+                                    preventScroll: true,
+                                });
+                            }
+                        }}
                         onCloseAutoFocus={(event) => {
                             if (followedLink.current) {
                                 followedLink.current = false;
                                 event.preventDefault();
                             }
                         }}
-                        className="bg-background px-6 pt-16 pb-8 font-body text-foreground"
+                        className="bg-background px-6 pt-16 pb-8 font-body text-foreground outline-none"
                     >
                         <SheetTitle className="sr-only">Menu</SheetTitle>
                         <nav aria-label="Main">
@@ -177,6 +200,21 @@ export function SiteHeader({
                                 ))}
                             </ul>
                         </nav>
+                        {/*
+                          The menu's own close button, in place of the
+                          sheet's: round, and ringed only for keyboard
+                          focus (`focus-visible`), where the sheet's draws
+                          a square ring on any focus, a press included.
+                        */}
+                        <SheetClose asChild>
+                            <button
+                                type="button"
+                                className="absolute top-1 right-1 grid size-10 cursor-pointer place-items-center rounded-full text-foreground opacity-70 -outline-offset-2 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring"
+                            >
+                                <X aria-hidden="true" className="size-4" />
+                                <span className="sr-only">Close</span>
+                            </button>
+                        </SheetClose>
                     </SheetContent>
                 </Sheet>
             </div>

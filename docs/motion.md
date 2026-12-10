@@ -317,9 +317,9 @@ back), and held as it last was from the moment it is left.
 `useOwnPage()` gives that page, with the same type as `usePage()`. In the
 layout around the pages (header, footer) and outside a page transition it
 is the current page, so a shared part can use it wherever it is placed.
-The linter refuses `usePage` imported under `resources/js/pages/site` and
-`resources/js/components/site` (`no-restricted-imports`, in
-`vite.config.ts`) and names this hook. A real exception says why on the
+The linter refuses `usePage` imported under `resources/js/pages/site`,
+`resources/js/components/site` and `resources/js/components/exhibition`
+(`no-restricted-imports`, in `vite.config.ts`) and names this hook. A real exception says why on the
 line above: `// oxlint-disable-next-line no-restricted-imports -- reason`.
 The only one is the sample page that makes the mistake on purpose.
 `PageTransition` itself, the themed layout and the styleguide's own
@@ -387,8 +387,8 @@ element has no transition (reduced motion) it does not wait at all.
 ## A reveal that follows a drag
 
 A gallery tile's photographs change by a sweep, not a fade
-(`resources/js/components/site/tile-photos.tsx`; what a visitor can do is
-in [components.md](components.md), "Photographs inside a tile"). The
+(`resources/js/components/exhibition/tile-photos.tsx`; what a visitor can
+do is in [components.md](components.md), "Photographs inside a tile"). The
 photograph coming in is laid over the one on show and seen through a
 mask, `.photo-reveal` in `app.css`: a linear gradient whose soft edge
 crosses the frame, from the right for the next photograph and from the

@@ -239,6 +239,7 @@ export default defineConfig({
                 files: [
                     'resources/js/pages/site/**',
                     'resources/js/components/site/**',
+                    'resources/js/components/exhibition/**',
                 ],
                 rules: {
                     'no-restricted-imports': [

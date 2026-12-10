@@ -1,4 +1,4 @@
-import { ArtworkCard } from '@/components/site/artwork-card';
+import { ExhibitionTile } from '@/components/exhibition';
 import { publicPage } from '@/layouts/public-layout';
 import { PageMotion } from '@/motion';
 import type { MotionHalf } from '@/motion';
@@ -42,16 +42,21 @@ export default function MadeToOrder({ series }: MadeToOrderProps) {
                             data-test="series-card"
                             className="flex flex-col gap-2"
                         >
-                            <ArtworkCard
+                            <ExhibitionTile
                                 href={one.href}
                                 title={one.title}
                                 image={{
                                     ...one.image,
                                     sizes: '(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 92vw',
                                 }}
-                                price={one.price}
                                 loading={index < 3 ? 'eager' : 'lazy'}
-                            />
+                            >
+                                {one.price && (
+                                    <span className="text-small font-semibold">
+                                        {one.price}
+                                    </span>
+                                )}
+                            </ExhibitionTile>
                             {one.summary && (
                                 <p className="px-1 text-small text-muted-foreground">
                                     {one.summary}

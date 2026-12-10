@@ -1,0 +1,13 @@
+// What an exhibition page is built from: the gallery and made to order
+// today. docs/components.md, "Exhibition", says what each is, what a page
+// gives it and what stays the page's own.
+export { ExhibitionGrid, exhibitionTileSizes } from './exhibition-grid';
+export {
+    ExhibitionControls,
+    exhibitionLayout,
+    ExhibitionPage,
+    ExhibitionStatus,
+} from './exhibition-page';
+export { ExhibitionTile } from './exhibition-tile';
+export { TilePhotoDots, TilePhotoFrame, useTilePhotos } from './tile-photos';
+export type { TileFirstPhoto, TilePhotoCycle } from './tile-photos';

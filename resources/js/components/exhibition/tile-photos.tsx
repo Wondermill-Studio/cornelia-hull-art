@@ -19,11 +19,11 @@ import type { CubicBezier, MotionTokens } from '@/motion';
 import type { ArtworkImageData, TilePhoto } from '@/types';
 
 /*
- * A gallery tile's photographs, cycled through inside the tile.
+ * An exhibition tile's photographs, cycled through inside the tile.
  *
- * The first picture (the tile's own: her authored thumbnail, or the
- * piece's cover) is shown at its own proportions and gives the frame its
- * shape. The others are laid over it one at a time and cover that same
+ * The first picture (the tile's own: in the gallery her authored
+ * thumbnail, or the piece's cover) is shown at its own proportions and
+ * gives the frame its shape. The others are laid over it one at a time and cover that same
  * frame, so they may lose their edges there (D-215). With a mask (the
  * thumbnail's own, or one the list asks for) the frame is clipped to it,
  * so every photograph of the tile is seen through the same shape; the
@@ -35,7 +35,7 @@ import type { ArtworkImageData, TilePhoto } from '@/types';
  *   useTilePhotos   the tile's own state, loading and gestures
  *   TilePhotoFrame  the pictures; goes inside the link
  *   TilePhotoDots   the indicators; goes beside the link, over the frame
- * ArtworkCard puts them together.
+ * ExhibitionTile puts them together (exhibition-tile.tsx).
  *
  * Nothing but the first picture is fetched until a visitor shows interest
  * in the tile: the pointer resting on it, focus reaching its dots, or a
@@ -56,7 +56,8 @@ import type { ArtworkImageData, TilePhoto } from '@/types';
 
 /**
  * The tile's first picture; `label` names the view when she gave one, and
- * `mask` is the piece's own when the picture is her authored thumbnail.
+ * `mask` is the picture's own when it has one (in the gallery, the mask of
+ * her authored thumbnail).
  */
 export type TileFirstPhoto = ArtworkImageData & {
     label?: string;
@@ -929,7 +930,7 @@ export function TilePhotoFrame({
 
 type TilePhotoDotsProps = {
     cycle: TilePhotoCycle;
-    /** The piece's name, for the group's own: "Photos of Heron". */
+    /** What the tile shows, for the group's name: "Photos of Heron". */
     title: string;
     className?: string;
 };

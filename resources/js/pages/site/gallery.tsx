@@ -2,21 +2,20 @@ import { router } from '@inertiajs/react';
 import { DollarSign, Layers, Tag } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
+import {
+    ExhibitionControls,
+    ExhibitionGrid,
+    exhibitionLayout,
+    ExhibitionPage,
+    ExhibitionStatus,
+    exhibitionTileSizes,
+} from '@/components/exhibition';
 import { FilterMenu } from '@/components/filter-menu';
 import { ArtworkCard } from '@/components/site/artwork-card';
-import { MasonryGrid } from '@/components/site/masonry-grid';
-import { Panel } from '@/components/site/panel';
-import { SceneryStage } from '@/components/site/scenery-stage';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { publicPage } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
-import {
-    PageMotion,
-    PageScenery,
-    useArrivedEarlier,
-    useIsLeavingPage,
-    useOwnPage,
-} from '@/motion';
+import { useArrivedEarlier, useIsLeavingPage, useOwnPage } from '@/motion';
 import type { GalleryFilterOption, PieceCard, PublicPageProps } from '@/types';
 
 type GalleryProps = PublicPageProps & {
@@ -47,26 +46,6 @@ type GalleryProps = PublicPageProps & {
     };
 };
 
-/**
- * The width a picture in the grid is drawn at, by the width of the window:
- * what is left of it after the page's and the panel's padding and the
- * panel's border, shared between the grid's columns less their gaps
- * (MasonryGrid: one column until the grid is 20rem wide, two until 48rem,
- * then three), less the tile's own padding. The browser picks the file to
- * fetch from this before anything is laid out, so it has to be the real
- * width: said too wide, a phone fetches a file several times larger than
- * it can show; too narrow, a large screen stretches a small one. Change
- * it with any of those paddings; public-gallery.spec.ts checks that it
- * agrees with the page.
- */
-const cardSizes = [
-    '(min-width: 1024px) calc((100vw - 298px) / 3 - 32px)',
-    '(min-width: 914px) calc((100vw - 202px) / 3 - 32px)',
-    '(min-width: 640px) calc((100vw - 160px) / 2 - 32px)',
-    '(min-width: 378px) calc((100vw - 72px) / 2 - 24px)',
-    'calc(100vw - 82px)',
-].join(', ');
-
 function count(total: number): string {
     return `${total} ${total === 1 ? 'piece' : 'pieces'}`;
 }
@@ -96,6 +75,11 @@ function pageHref(url: string, page: number): string {
  * as she nears the end of the page; "More pieces" underneath is a plain
  * link with the real address of the next page. They join the one grid,
  * which never moves a piece already on the screen (MasonryGrid).
+ *
+ * The page's composition, the grid and the tile are the exhibition's
+ * (components/exhibition), shared with made to order. What is the
+ * gallery's own is here: its filters, its batches and their addresses,
+ * where focus goes, its words, and what is said of a piece (ArtworkCard).
  *
  * The address stays the one she came to while more pieces load, so each
  * batch is also written into the browser's history entry (`keep` below):
@@ -233,175 +217,131 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
         filters.purchases.length > 1;
 
     return (
-        <div className="relative isolate overflow-x-clip">
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[clamp(34rem,54vw,56rem)]"
-            >
-                <PageScenery className="relative size-full">
-                    <SceneryStage variant="hero" extendedFade priority />
-                </PageScenery>
-            </div>
-
-            <div className="px-3 pt-24 pb-12 sm:px-10 sm:pt-32 lg:px-18 lg:pt-40">
-                <Panel
-                    asChild
-                    className="mx-auto max-w-[88rem] p-4 sm:p-8 lg:p-12"
-                >
-                    <PageMotion
-                        as="section"
-                        aria-labelledby="gallery-title"
-                        className="flex flex-col gap-6 lg:gap-8"
+        <ExhibitionPage
+            title="Gallery"
+            titleId="gallery-title"
+            controls={
+                filtered && (
+                    <ExhibitionControls
+                        label="Filter the gallery"
+                        data-test="gallery-filters"
                     >
-                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-                            <h1
-                                id="gallery-title"
-                                className="text-h1 lg:text-display"
-                            >
-                                Gallery
-                            </h1>
-                            {filtered && (
-                                <div
-                                    role="group"
-                                    aria-label="Filter the gallery"
-                                    data-test="gallery-filters"
-                                    className="flex flex-wrap items-center gap-2 sm:justify-end"
-                                >
-                                    {filters.collections.length > 1 && (
-                                        <FilterMenu
-                                            label="Collection"
-                                            icon={Layers}
-                                            options={filters.collections}
-                                            value={filters.collection ?? 'all'}
-                                            link={SiteLink}
-                                        />
-                                    )}
-                                    {filters.subjects.length > 1 && (
-                                        <FilterMenu
-                                            label="Subject"
-                                            icon={Tag}
-                                            options={filters.subjects}
-                                            value={filters.subject ?? 'all'}
-                                            link={SiteLink}
-                                        />
-                                    )}
-                                    {filters.purchases.length > 1 && (
-                                        <FilterMenu
-                                            label="Purchasing"
-                                            icon={DollarSign}
-                                            options={filters.purchases}
-                                            value={filters.purchase ?? 'all'}
-                                            link={SiteLink}
-                                            align="end"
-                                        />
-                                    )}
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                            <p
-                                role="status"
-                                className="text-small text-muted-foreground"
-                            >
-                                {status}
-                            </p>
-                            {filters.clearHref && (
-                                <MoreLink
-                                    href={filters.clearHref}
-                                    plain
-                                    className="text-small"
-                                >
-                                    Clear filters
-                                </MoreLink>
-                            )}
-                        </div>
-
-                        {earlierHref && (
-                            <MoreLink href={earlierHref} plain>
-                                ← Earlier pieces
-                            </MoreLink>
+                        {filters.collections.length > 1 && (
+                            <FilterMenu
+                                label="Collection"
+                                icon={Layers}
+                                options={filters.collections}
+                                value={filters.collection ?? 'all'}
+                                link={SiteLink}
+                            />
                         )}
-
-                        {shown > 0 && (
-                            <div
-                                ref={list}
-                                className={cn(
-                                    refreshed &&
-                                        'animate-in ease-standard animation-duration-slow fade-in-0',
-                                )}
-                            >
-                                <MasonryGrid
-                                    aria-label={`Pieces ${firstShown} to ${firstShown + shown - 1} of ${pagination.total}`}
-                                >
-                                    {pieces.map((piece, position) => (
-                                        <ArtworkCard
-                                            key={piece.slug}
-                                            href={piece.href}
-                                            title={piece.title}
-                                            image={{
-                                                ...piece.image,
-                                                sizes: cardSizes,
-                                            }}
-                                            photos={piece.photos}
-                                            draggableImage={false}
-                                            medium={piece.medium}
-                                            year={piece.year}
-                                            original={piece.original}
-                                            print={piece.print}
-                                            loading={
-                                                position < 3 ? 'eager' : 'lazy'
-                                            }
-                                        />
-                                    ))}
-                                </MasonryGrid>
-                            </div>
+                        {filters.subjects.length > 1 && (
+                            <FilterMenu
+                                label="Subject"
+                                icon={Tag}
+                                options={filters.subjects}
+                                value={filters.subject ?? 'all'}
+                                link={SiteLink}
+                            />
                         )}
-
-                        {nextHref && (
-                            <div className="flex justify-center pt-2">
-                                <SiteLink
-                                    native
-                                    ref={more}
-                                    href={nextHref}
-                                    aria-busy={loading || undefined}
-                                    onClick={(event: MouseEvent) => {
-                                        if (
-                                            event.metaKey ||
-                                            event.ctrlKey ||
-                                            event.shiftKey ||
-                                            event.button !== 0
-                                        ) {
-                                            return;
-                                        }
-
-                                        event.preventDefault();
-                                        loadMore(true);
-                                    }}
-                                    className={cn(
-                                        'inline-flex min-h-11 items-center rounded-full bg-secondary px-6 py-2.5 text-small font-semibold text-secondary-foreground underline-offset-4 hover:underline',
-                                        focusRing,
-                                    )}
-                                >
-                                    {loading
-                                        ? 'Loading more pieces…'
-                                        : 'More pieces'}
-                                </SiteLink>
-                            </div>
+                        {filters.purchases.length > 1 && (
+                            <FilterMenu
+                                label="Purchasing"
+                                icon={DollarSign}
+                                options={filters.purchases}
+                                value={filters.purchase ?? 'all'}
+                                link={SiteLink}
+                                align="end"
+                            />
                         )}
-                    </PageMotion>
-                </Panel>
-            </div>
-        </div>
+                    </ExhibitionControls>
+                )
+            }
+        >
+            <ExhibitionStatus
+                action={
+                    filters.clearHref && (
+                        <MoreLink
+                            href={filters.clearHref}
+                            plain
+                            className="text-small"
+                        >
+                            Clear filters
+                        </MoreLink>
+                    )
+                }
+            >
+                {status}
+            </ExhibitionStatus>
+
+            {earlierHref && (
+                <MoreLink href={earlierHref} plain>
+                    ← Earlier pieces
+                </MoreLink>
+            )}
+
+            {shown > 0 && (
+                <ExhibitionGrid
+                    ref={list}
+                    refreshed={refreshed}
+                    aria-label={`Pieces ${firstShown} to ${firstShown + shown - 1} of ${pagination.total}`}
+                >
+                    {pieces.map((piece, position) => (
+                        <ArtworkCard
+                            key={piece.slug}
+                            href={piece.href}
+                            title={piece.title}
+                            image={{
+                                ...piece.image,
+                                sizes: exhibitionTileSizes,
+                            }}
+                            photos={piece.photos}
+                            draggableImage={false}
+                            medium={piece.medium}
+                            year={piece.year}
+                            original={piece.original}
+                            print={piece.print}
+                            loading={position < 3 ? 'eager' : 'lazy'}
+                        />
+                    ))}
+                </ExhibitionGrid>
+            )}
+
+            {nextHref && (
+                <div className="flex justify-center pt-2">
+                    <SiteLink
+                        native
+                        ref={more}
+                        href={nextHref}
+                        aria-busy={loading || undefined}
+                        onClick={(event: MouseEvent) => {
+                            if (
+                                event.metaKey ||
+                                event.ctrlKey ||
+                                event.shiftKey ||
+                                event.button !== 0
+                            ) {
+                                return;
+                            }
+
+                            event.preventDefault();
+                            loadMore(true);
+                        }}
+                        className={cn(
+                            'inline-flex min-h-11 items-center rounded-full bg-secondary px-6 py-2.5 text-small font-semibold text-secondary-foreground underline-offset-4 hover:underline',
+                            focusRing,
+                        )}
+                    >
+                        {loading ? 'Loading more pieces…' : 'More pieces'}
+                    </SiteLink>
+                </div>
+            )}
+        </ExhibitionPage>
     );
 }
 
 /*
- * The scenery stays while the gallery rises over it, a little larger and
- * higher than on the home page, as on the approved boards.
+ * The scenery stays while the gallery rises over it, as every exhibition
+ * page has it.
  */
-Gallery.layout = publicPage({
-    header: 'overlay',
-    scenery: { scale: 1.035, y: -18 },
-    transition: { preset: 'rise', scope: 'parts' },
-});
+Gallery.layout = publicPage(exhibitionLayout);

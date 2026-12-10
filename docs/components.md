@@ -144,12 +144,89 @@ The styleguide renders `SiteLayout` directly:
 | `MoreLink`       | Text link in the link colour with a trailing arrow ("View the painting →").                                                                                     | `href`, `plain?` (no arrow), anchor props                                                                                                                                                                                                                                                                                                       |
 | `SiteLink`       | Inertia link for site paths, plain anchor otherwise. No styling.                                                                                                | `href`, `native?` (always a full page load), anchor props                                                                                                                                                                                                                                                                                       |
 
+## Exhibition
+
+What a page that exhibits things in a grid is built from, in
+`resources/js/components/exhibition/` (import from
+`@/components/exhibition`). The gallery is built from all of it; made to
+order uses the tile today. They were taken out of the gallery as it stood,
+so the gallery draws exactly what it drew before.
+
+They are presentation only. A page gives them pictures, words and content
+of its own; none of them takes a piece, a series, a price or a state of
+sale, and none fetches or decides anything. What is said about buying is
+always the page's own content, placed in a slot.
+
+| Part                  | What it is                                                                                                                                                                                                                                                                                           | What a page gives it                                                                                                                                                                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ExhibitionPage`      | The composition: the theme's scenery behind the top of the page (`PageScenery`, `SceneryStage`), and over it one frosted `Panel` that is the page's moving part (`PageMotion`) and its `<section>`, named by the title. Inside: the title (`h1`) with the controls beside it, then the children.       | `title`, `titleId`, `controls?` (a node, beside the title; under it on a phone), `children` (in turn under the title: a status line, the grid, what follows it)                                                                                                   |
+| `exhibitionLayout`    | What such a page says to the layout around it: the header over the scenery, where the scenery rests, and the `rise` transition in parts ([motion.md](motion.md)).                                                                                                                                    | `Page.layout = publicPage(exhibitionLayout)`                                                                                                                                                                                                                      |
+| `ExhibitionControls`  | The controls region: a named group, a row that wraps, at the end of the title's line from `sm`. It has no controls of its own.                                                                                                                                                                       | `label` (the group's name), `children` (the gallery's three `FilterMenu`s), other `div` props such as `data-test`                                                                                                                                                 |
+| `ExhibitionStatus`    | The quiet line under the title that says what is shown, a live `status`. Also the empty state: with nothing to show the page says so here and draws no grid.                                                                                                                                         | `children` (the words), `action?` (a link beside them: the gallery's "Clear filters")                                                                                                                                                                             |
+| `ExhibitionGrid`      | The tiles: `MasonryGrid` (below: its columns, its places, and tiles added later fading in), with the grid alone fading in when the same exhibition is shown again with other things in it.                                                                                                           | `children` (each becomes a list item), `refreshed?`, `ref?` (the element around the list), list props such as `aria-label`                                                                                                                                        |
+| `exhibitionTileSizes` | The `sizes` of a tile's picture in an `ExhibitionGrid` inside an `ExhibitionPage`: the width it is really drawn at, from the page's and panel's padding, the grid's columns and the tile's padding. Change it with any of those.                                                                     | `image={{ ...image, sizes: exhibitionTileSizes }}`                                                                                                                                                                                                                |
+| `ExhibitionTile`      | One thing exhibited: its picture, whole, at its own proportions, on a tile; its title; a quiet line beside the title; and a region under the title for whatever the page says of it. The whole tile is one link. With `photos`, the photographs are gone through inside it (below).                | `image`, `title`, `href?`, `detail?` (a node beside the title), `children?` (the region under the title: no controls, it is inside the link), `photos?: TilePhoto[]`, `mask?`, `draggableImage?`, `surface?: 'tile' \| 'plain'`, `loading?`, `className?`           |
+| `tile-photos.tsx`    | `useTilePhotos`, `TilePhotoFrame` and `TilePhotoDots`: the photographs inside a tile (see "Photographs inside a tile"). `ExhibitionTile` puts them together.                                                                                                                                  | Nothing directly: a page gives `photos` to the tile.                                                                                                                                                                                                              |
+
+The picture itself is drawn by `ArtworkThumbnail` and `ArtworkImage`
+(below), which stay where they were: the home page and "Turn it over" use
+them too. A tile's picture may carry a `mask`; a page may also give one,
+or `false` for none.
+
+**What stays with the page.** Its data and types as the server sends
+them, its addresses, loading and history, where focus goes, its words,
+and everything about buying. The two pages are not given one data model:
+
+- The gallery (`pages/site/gallery.tsx`) keeps its filters by collection,
+  subject and what can be bought, its batches and "More pieces", the
+  status line's words, and `ArtworkCard`, which says of a `PieceCard` what
+  a tile should: medium and year as `detail`, `CommerceFlags` (original
+  and prints) as the tile's children. Authored thumbnails and their masks
+  come with the picture from the server.
+- Made to order (`pages/site/made-to-order.tsx`) keeps its series, their
+  prices and photographs, and puts a series' price in the tile's region
+  itself. It has no controls.
+
+**Another exhibition** would be composed the same way, with its own page
+and server data:
+
+```tsx
+export default function Somewhere({ things }: Props) {
+    return (
+        <ExhibitionPage title="Somewhere" titleId="somewhere-title">
+            <ExhibitionStatus>{things.length} things</ExhibitionStatus>
+            <ExhibitionGrid aria-label="Things">
+                {things.map((thing) => (
+                    <ExhibitionTile
+                        key={thing.slug}
+                        href={thing.href}
+                        title={thing.title}
+                        image={{ ...thing.image, sizes: exhibitionTileSizes }}
+                        photos={thing.photos}
+                    >
+                        {/* what this page says of a thing */}
+                    </ExhibitionTile>
+                ))}
+            </ExhibitionGrid>
+        </ExhibitionPage>
+    );
+}
+
+Somewhere.layout = publicPage(exhibitionLayout);
+```
+
+Auctions are an anticipated third consumer: a lot's bid, state and
+countdown would be that page's own content in the tile's `children` (and
+`detail`), and its filters its own controls in `ExhibitionControls`.
+Nothing for auctions is built, and nothing here was shaped for them beyond
+keeping those two regions the page's.
+
 ## Artwork
 
 | Component        | Purpose                                                                                                                                                                                                                                                                                                                                                                                        | Main props                                                                                                                                                                                                                                                                                                                        |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ArtworkImage`   | One artwork image, whole, lazy-loaded, with its size reserved.                                                                                                                                                                                                                                                                                                                                 | `image: ArtworkImageData`, `fit?: 'width' \| 'contain'`, `loading?`                                                                                                                                                                                                                                                               |
-| `ArtworkCard`    | An artwork in a gallery: image, title, then whatever is known (medium and year, what can be bought). A link when `href` is given. With `photos`, a visitor can go through the piece's photographs inside the card (see "Photographs inside a tile").                                                                                                                                           | `image`, `photos?: TilePhoto[]`, `draggableImage?: boolean` (`false` in the gallery: the browser's own drag does not pick the picture up), `title`, `medium?`, `year?`, `original?: OriginalFlag`, `print?: PrintFlag`, `price?` (pre-formatted; for a made-to-order series, not a piece), `href?`, `surface?: 'tile' \| 'plain'` |
+| `ArtworkCard`    | An artwork in a list: an `ExhibitionTile` (see "Exhibition") given what is known of a piece: its picture, title, medium and year beside the title, and what can be bought (`CommerceFlags`) under it. A link when `href` is given. With `photos`, a visitor can go through the piece's photographs inside the card (see "Photographs inside a tile"). Used by the gallery, related pieces on the artwork page and the styleguide. | `image`, `photos?: TilePhoto[]`, `draggableImage?: boolean` (`false` in the gallery: the browser's own drag does not pick the picture up), `title`, `medium?`, `year?`, `original?: OriginalFlag`, `print?: PrintFlag`, `href?`, `surface?: 'tile' \| 'plain'`, `mask?`, `loading?` |
 | `CommerceFlags`  | What can be bought of a piece, as two quiet, independent notes in plain text: "Original: $85", "Original: on hold" or "Sold" ("Original available" while the shop is off), and "Print: $15" or "Print: from $15". Either is left out when there is nothing to say. Used by `ArtworkCard` and the artwork page.                                                                                 | `original?: OriginalFlag`, `print?: PrintFlag`, `size?: 'card' \| 'page'`                                                                                                                                                                                                                                                         |
 | `PrintPurchase`  | Buying a print, behind a "Buy a print" button that opens a panel in place (Radix Collapsible: `aria-expanded`, `aria-controls`): the sizes as one choice (radio buttons; a size that cannot be bought is shown and cannot be chosen), how many, the chosen size's price, and "Add print to cart" (`AddToCart`). Stays open after a print is added. Renders nothing when no size can be bought. | `href` (where the form posts), `piece` (slug), `title`, `prints: PrintOffer[]`, `quantityMax`                                                                                                                                                                                                                                     |
 | `AddToCart`      | "Add to cart" for an original, or with `print` "Add print to cart" with a "How many" field. A form post that names the piece and the size, never a price.                                                                                                                                                                                                                                      | `href`, `piece`, `what` (for the button's full name), `print?`, `quantityMax?`                                                                                                                                                                                                                                                    |
@@ -194,7 +271,7 @@ data is an `ArtworkImageData` with two optional fields, `authored` and
 | `sizes`     | The `sizes` attribute here, when it differs from the thumbnail's own.                                                                                                |
 
 Also `maxHeight`, `loading`, `draggable` and `className`. Used by
-`ArtworkCard` (through `TilePhotoFrame` when the card has `photos`), the
+`ExhibitionTile` (through `TilePhotoFrame` when the tile has `photos`), the
 home page's collections, the picker of its featured pieces (the picture
 shown large there is the cover photograph, whole, never the thumbnail),
 and `TurnItOver` (which is given whole photographs and passes
@@ -222,12 +299,35 @@ used by the home page and by the sample at `/styleguide/home`. It shows
 one featured piece at a time; a visitor chooses which. Nothing rotates by
 itself.
 
-- **Composition**, as the section always had it: the words on the left
-  (above the picture on a phone), the picture on the right. The words are,
-  from the top: "Featured" (the section's name), the picker, the chosen
-  piece's title (the `h2`), its sentence, what can be bought of it
-  (`CommerceFlags`, as in the gallery) and "View the piece". The picture
-  is a link to the piece too.
+- **Composition:** the words on the left and the picture on the right
+  (the picture above the words on a phone), and the picker in the
+  section's lower left corner. The words are, from the top: "Featured" (the section's name),
+  the chosen piece's title (the `h2`), its description, what can be bought
+  of it (`CommerceFlags`, as in the gallery) and "View the piece". The
+  picture is a link to the piece too.
+  - From `lg` the section is a grid of twelve columns and two rows: the
+    words in five columns of the first row, beginning level with the top
+    of the stage; the picker in the same five columns of the second row,
+    its underline ending level with the foot of the stage; the stage in
+    the other seven columns, across both rows. The room between the words
+    and the picker is whatever the description leaves, never less than the
+    grid's gap, so they cannot meet. If the longest description makes the
+    column taller than the stage (a narrow window), the stage is centred
+    beside it.
+  - Narrower than `lg` there is one column: "Featured", the picture, the
+    piece's words, then the picker at the lower left of the panel. The
+    room a shorter description leaves is between the words and the
+    picker, as it is from `lg`, and the picture's stage never moves.
+  - The words' column is five twelfths (it was four) so that a description
+    is set at some 27 to 63 characters a line between 1024 pixels and the
+    widest; the description is never wider than `max-w-prose`.
+  - With one piece there is no picker, and the words are centred beside
+    the picture as they were.
+- **Order in the page** is the order seen from `lg`: the section's name,
+  the shown piece's words and link, the picker, the picture. Tab therefore
+  goes "View the piece", the picker, the picture. Narrower, the picture is
+  drawn above the words (CSS `order`) but still comes after the picker for
+  the keyboard and a screen reader.
 - **Which pieces** is the server's decision, `PublicCatalog::featured()`:
   the public pieces marked "Featured on homepage" in the studio, in the
   default order (`D-083`), at most `PublicCatalog::FEATURED_LIMIT` (6).
@@ -239,11 +339,13 @@ itself.
   thumbnail if any.
 - **The picker** is there with two pieces or more; with one there is no
   control at all. A group named "Featured pieces" of buttons 44 pixels
-  square, each a small `ArtworkThumbnail` of the piece (whole, with its
-  mask) and named "Title, 2 of 4". The chosen one has
+  square (56 from `xl`, with a picture of 48 pixels in place of 36), each
+  a small `ArtworkThumbnail` of the piece (whole, with its mask) and named
+  "Title, 2 of 4". The chosen one has
   `aria-current="true"`, full strength and a line under it in
-  `foreground`; the others are dimmed. Six fit one row from 360 pixels;
-  narrower, the row wraps. It is deliberately not the gallery's dots,
+  `foreground`; the others are dimmed. Six fit one row from 360 pixels,
+  and in the words' column at every width from `lg`; narrower than 360,
+  the row wraps. Its place is the same whichever piece is shown. It is deliberately not the gallery's dots,
   which mean "photographs of this piece".
 - **By keyboard** the picker is one stop: Left and Right go round, Home
   and End to the ends, and focus follows. After a change a polite live
@@ -272,9 +374,10 @@ itself.
 
 ### Photographs inside a tile
 
-`resources/js/components/site/tile-photos.tsx`, put together by
-`ArtworkCard` when it is given `photos` (only the gallery does; related
-pieces and the home page pass none, and the server sends them none).
+`resources/js/components/exhibition/tile-photos.tsx`, put together by
+`ExhibitionTile` when it is given `photos` (through `ArtworkCard`, only
+the gallery does; related pieces and the home page pass none, and the
+server sends them none).
 
 | Part             | What it is                                                                                                                                                                                                                                                               |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

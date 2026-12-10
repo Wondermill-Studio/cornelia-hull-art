@@ -53,8 +53,8 @@ class ShopOffTest extends TestCase
         $piece = $this->sellable(12050);
         $this->printOf($piece, 4500, stock: 5);
 
-        // The keys each page had before there was a shop, written out.
-        $shared = ['errors', 'name', 'auth', 'theme', 'mailToListedOnly'];
+        // The non-shop keys each public page carries, written out.
+        $shared = ['errors', 'name', 'auth', 'theme', 'siteThemes', 'mailToListedOnly'];
         $this->assertSame([...$shared, 'piece', 'breadcrumbs', 'related', 'askHref', 'site', 'meta'], array_keys($this->props('/artwork/'.$piece->slug)));
 
         $detail = $this->props('/artwork/'.$piece->slug)['piece'];

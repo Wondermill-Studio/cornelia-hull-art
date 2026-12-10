@@ -9,6 +9,7 @@ use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Http\Middleware\StartSession;
 use App\Http\Responses\PasswordResetFailure;
 use App\Site\ThemedNotFound;
+use App\Support\Themes;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -39,8 +40,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // `submission` holds only an id the page chose, for the page to read
-        // (ConfirmSubmissions).
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', ConfirmSubmissions::COOKIE]);
+        // (ConfirmSubmissions); `site_theme` holds only a visitor's chosen
+        // public theme slug (Themes::COOKIE).
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', ConfirmSubmissions::COOKIE, Themes::COOKIE]);
 
         $middleware->alias([
             'themed' => ApplySiteTheme::class,

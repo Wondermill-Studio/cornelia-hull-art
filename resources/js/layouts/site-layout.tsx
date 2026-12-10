@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site/site-footer';
 import { SiteHeader } from '@/components/site/site-header';
 import { focusRing } from '@/components/site/site-link';
+import { cycleSiteTheme, selectSiteTheme } from '@/lib/site-theme';
 import { cn } from '@/lib/utils';
+import { useOwnPage } from '@/motion';
 import type { SiteNavLink } from '@/types';
 
 type SiteLayoutProps = {
@@ -44,6 +46,8 @@ export default function SiteLayout({
     notice,
     children,
 }: SiteLayoutProps) {
+    const { theme, siteThemes } = useOwnPage().props;
+
     return (
         <div className="flex min-h-svh flex-col">
             <a
@@ -62,6 +66,11 @@ export default function SiteLayout({
                     homeHref={homeHref}
                     links={nav}
                     variant={header}
+                    onBrandClickAtHome={
+                        siteThemes.length > 1
+                            ? () => cycleSiteTheme(siteThemes, theme.slug)
+                            : undefined
+                    }
                 />
                 <main id="main" tabIndex={-1} className="flex-1 outline-none">
                     {children}
@@ -75,6 +84,9 @@ export default function SiteLayout({
                     footerScenery ??
                     (header === 'solid' ? 'quiet' : 'shoreline')
                 }
+                themes={siteThemes}
+                activeTheme={theme.slug}
+                onSelectTheme={(slug) => selectSiteTheme(slug, theme.slug)}
             />
         </div>
     );

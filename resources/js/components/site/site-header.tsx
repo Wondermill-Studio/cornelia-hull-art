@@ -1,5 +1,6 @@
 import { Menu } from 'lucide-react';
 import { useRef } from 'react';
+import type { MouseEvent } from 'react';
 import {
     focusRing,
     SiteLink,
@@ -26,6 +27,12 @@ type SiteHeaderProps = {
      * ordinary bar on the page background, for pages without a hero.
      */
     variant?: 'overlay' | 'solid';
+    /**
+     * Called when the visitor clicks the wordmark while already on `homeHref`
+     * (e.g. to cycle through site themes). From any other page, clicking the
+     * wordmark navigates to `homeHref` as usual.
+     */
+    onBrandClickAtHome?: () => void;
     className?: string;
 };
 
@@ -38,15 +45,34 @@ export function SiteHeader({
     homeHref = '/',
     links,
     variant = 'overlay',
+    onBrandClickAtHome,
     className,
 }: SiteHeaderProps) {
     const isCurrentPath = useIsCurrentPath();
     const isCurrent = (link: SiteNavLink) =>
         link.current ?? isCurrentPath(link.href);
+    const onHome = isCurrentPath(homeHref);
     // Set when the menu closes because a link in it was followed. Focus then
     // stays with the link's destination instead of jumping back to the menu
     // button, which would scroll an in-page target (#about) out of view.
     const followedLink = useRef(false);
+
+    const handleBrandClick = (event: MouseEvent<Element>) => {
+        if (
+            !onHome ||
+            !onBrandClickAtHome ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.button !== 0
+        ) {
+            return;
+        }
+
+        event.preventDefault();
+        onBrandClickAtHome();
+    };
 
     return (
         <header
@@ -61,6 +87,12 @@ export function SiteHeader({
             <div className="mx-auto flex w-full max-w-[104rem] items-center justify-between gap-6">
                 <SiteLink
                     href={homeHref}
+                    onClick={handleBrandClick}
+                    title={
+                        onHome && onBrandClickAtHome
+                            ? 'Switch theme'
+                            : undefined
+                    }
                     className={cn(
                         'font-heading text-2xl leading-none text-foreground sm:text-[1.625rem]',
                         focusRing,

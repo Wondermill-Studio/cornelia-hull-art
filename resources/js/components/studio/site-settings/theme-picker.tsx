@@ -51,10 +51,11 @@ export function ThemePicker({
             className="grid gap-4"
         >
             <legend className="text-lg font-semibold">
-                Choose the look of your site
+                Choose the default look of your site
             </legend>
             <p id={hintId} className="text-base text-muted-foreground">
-                Nothing changes on your site until you press Save.
+                The look new visitors see first. Visitors can still switch looks
+                on your site. Nothing changes until you press Save.
             </p>
 
             {error && (
@@ -133,7 +134,7 @@ export function ThemePicker({
                                     </span>
                                     {saved === theme.slug && (
                                         <span className="text-base font-semibold">
-                                            On your site now
+                                            Default on your site now
                                         </span>
                                     )}
                                 </div>
@@ -171,7 +172,8 @@ export function ThemePicker({
                 </p>
             ) : (
                 <p className="text-base text-muted-foreground">
-                    After you press Save, visit your site to see the new look.
+                    After you press Save, new visitors will see this look by
+                    default.
                 </p>
             )}
         </fieldset>

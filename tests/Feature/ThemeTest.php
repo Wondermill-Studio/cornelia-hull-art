@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Support\SiteSettings;
 use App\Support\Theme;
 use App\Support\Themes;
 use Illuminate\Database\Migrations\Migration;
@@ -222,5 +223,53 @@ class ThemeTest extends TestCase
             json_encode('rose-dawn', JSON_THROW_ON_ERROR),
             DB::table('settings')->where('key', 'theme')->value('value'),
         );
+    }
+
+    public function test_visitor_cookie_selects_theme_while_site_settings_stays_default_for_new_visitors(): void
+    {
+        app(SiteSettings::class)->set('theme', 'meadow-stone');
+
+        // A new visitor with no cookie sees the Site settings default.
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('data-theme="meadow-stone" data-scheme="light"', false)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('theme.slug', 'meadow-stone')
+                ->has('siteThemes', 5)
+                ->where('siteThemes.0.slug', 'morning-mist')
+                ->has('siteThemes.0.swatch')
+            );
+
+        // A visitor with a valid site_theme cookie sees their chosen theme, even in production.
+        $this->app->detectEnvironment(fn () => 'production');
+        $this->withUnencryptedCookie(Themes::COOKIE, 'blue-hour')
+            ->get('/')
+            ->assertOk()
+            ->assertSee('data-theme="blue-hour" data-scheme="dark"', false)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('theme.slug', 'blue-hour')
+                ->where('hero.headline', 'Where the evening light lingers')
+            );
+
+        // An invalid or retired cookie falls back safely to the Site settings default.
+        $this->withUnencryptedCookie(Themes::COOKIE, '../etc')
+            ->get('/')
+            ->assertOk()
+            ->assertSee('data-theme="meadow-stone"', false);
+
+        // Studio pages ignore the visitor cookie and share no public picker options.
+        $this->withUnencryptedCookie(Themes::COOKIE, 'blue-hour')
+            ->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('data-theme=', false)
+            ->assertInertia(fn (Assert $page) => $page->where('siteThemes', []));
+    }
+
+    public function test_preview_query_overrides_visitor_cookie_outside_production(): void
+    {
+        $this->withUnencryptedCookie(Themes::COOKIE, 'blue-hour')
+            ->get(route('home', ['theme' => 'rose-dawn']))
+            ->assertOk()
+            ->assertSee('data-theme="rose-dawn" data-scheme="light"', false);
     }
 }

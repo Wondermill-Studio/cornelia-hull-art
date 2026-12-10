@@ -32,7 +32,7 @@ function saveState(page: Page): Locator {
 
 function look(page: Page, name: string | RegExp): Locator {
     return page
-        .getByRole('group', { name: 'Choose the look of your site' })
+        .getByRole('group', { name: 'Choose the default look of your site' })
         .getByRole('radio', { name });
 }
 
@@ -43,7 +43,7 @@ function headlineField(page: Page): Locator {
 /** Chooses a look by clicking its card, as she would. */
 async function choose(page: Page, name: string): Promise<void> {
     await page
-        .getByRole('group', { name: 'Choose the look of your site' })
+        .getByRole('group', { name: 'Choose the default look of your site' })
         .locator('label')
         .filter({ hasText: name })
         .click();
@@ -101,13 +101,15 @@ test.describe('the look, the words and the email', () => {
 
         // Five large choices, each with its name and a picture, on Morning Mist & Spruce.
         const group = page.getByRole('group', {
-            name: 'Choose the look of your site',
+            name: 'Choose the default look of your site',
         });
         await expect(group.getByRole('radio')).toHaveCount(5);
         await expect(group.getByRole('img')).toHaveCount(0); // pictures are decoration
         await expect(group.locator('img')).toHaveCount(5);
         await expect(look(page, /Morning Mist & Spruce/)).toBeChecked();
-        await expect(group.getByText('On your site now')).toHaveCount(1);
+        await expect(group.getByText('Default on your site now')).toHaveCount(
+            1,
+        );
         await expect(save(page)).toBeDisabled();
         await expect(saveState(page)).toContainText('Saved');
 
@@ -160,8 +162,10 @@ test.describe('the look, the words and the email', () => {
         await page.goto(SETTINGS);
         await expect(look(page, /Blue Hour & Deep Pines/)).toBeChecked();
         await expect(
-            page.getByRole('group', { name: 'Choose the look of your site' }),
-        ).toContainText('On your site now');
+            page.getByRole('group', {
+                name: 'Choose the default look of your site',
+            }),
+        ).toContainText('Default on your site now');
         await expect(page.locator('html')).not.toHaveAttribute(
             'data-theme',
             /.+/,

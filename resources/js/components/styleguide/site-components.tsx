@@ -20,6 +20,8 @@ import {
     sampleSiteName,
     sampleTotal,
 } from '@/components/styleguide/sample-content';
+import { selectSiteTheme } from '@/lib/site-theme';
+import { useOwnPage } from '@/motion';
 import type { SiteNavLink } from '@/types';
 
 /*
@@ -315,6 +317,8 @@ export function QuoteBlockDemo() {
 }
 
 export function SiteFooterDemo() {
+    const { theme, siteThemes } = useOwnPage().props;
+
     return (
         <div className="flex flex-col gap-10">
             <div className="flex flex-col gap-3">
@@ -322,6 +326,11 @@ export function SiteFooterDemo() {
                     <SiteFooter
                         siteName={sampleSiteName}
                         links={demoNav.slice(1)}
+                        themes={siteThemes}
+                        activeTheme={theme.slug}
+                        onSelectTheme={(slug) =>
+                            selectSiteTheme(slug, theme.slug)
+                        }
                     />
                 </div>
                 <Caption>scenery=&quot;shoreline&quot; (default).</Caption>
@@ -332,6 +341,11 @@ export function SiteFooterDemo() {
                         siteName={sampleSiteName}
                         links={demoNav.slice(1)}
                         scenery="quiet"
+                        themes={siteThemes}
+                        activeTheme={theme.slug}
+                        onSelectTheme={(slug) =>
+                            selectSiteTheme(slug, theme.slug)
+                        }
                     />
                 </div>
                 <Caption>

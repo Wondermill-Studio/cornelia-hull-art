@@ -19,8 +19,11 @@ return [
     | `headline` is the words on the home page that go with the theme, used
     | until Studio -> Site settings holds a headline of her own.
     |
-    | `default_theme` is the one place that names the theme the site shows
-    | until one is chosen in Site settings (App\Support\Themes::active()).
+    | `default_theme` is the fallback default theme until one is chosen in
+    | Site settings (App\Support\Themes::active()). Visitors can also pick
+    | another theme on the public site; their choice is remembered in a cookie
+    | (App\Support\Themes::COOKIE) while new visitors see the saved default.
+    | `swatch` is the dot colour shown in the public footer theme picker.
     |
     */
 
@@ -31,6 +34,7 @@ return [
             'name' => 'Morning Mist & Spruce',
             'scheme' => 'light',
             'background' => '#e6eae7',
+            'swatch' => '#4c746a',
             'description' => 'Silver-sage morning mist, feathery conifers, and still water. Lora and Mulish.',
             'headline' => 'Stillness, painted on stone',
             'fonts' => [
@@ -42,6 +46,7 @@ return [
             'name' => 'Birch Shore & Quiet Water',
             'scheme' => 'light',
             'background' => '#eceeeb',
+            'swatch' => '#6e8da3',
             'description' => 'White paper birches and pale gold leaves over slate water. Cormorant Garamond and Source Sans.',
             'headline' => 'Quiet water, painted on stone',
             'fonts' => [
@@ -53,6 +58,7 @@ return [
             'name' => 'Rose Dawn Over the Peaks',
             'scheme' => 'light',
             'background' => '#f0ebe8',
+            'swatch' => '#b8707a',
             'description' => 'Dusty-rose dawn light over granite peaks and warm alabaster. Newsreader and Work Sans.',
             'headline' => 'First light over quiet water',
             'fonts' => [
@@ -64,6 +70,7 @@ return [
             'name' => 'Meadow & River Stone',
             'scheme' => 'light',
             'background' => '#f0ece4',
+            'swatch' => '#a6853c',
             'description' => 'Warm raw linen, sunlit ochre meadows, and mossy river boulders. Spectral and Plus Jakarta Sans.',
             'headline' => 'Small wild worlds, painted on stone',
             'fonts' => [
@@ -75,6 +82,7 @@ return [
             'name' => 'Blue Hour & Deep Pines',
             'scheme' => 'dark',
             'background' => '#151d26',
+            'swatch' => '#263a52',
             'description' => 'Smoky slate-indigo twilight with warm ivory ink and antique gold. EB Garamond and Source Sans.',
             'headline' => 'Where the evening light lingers',
             'fonts' => [

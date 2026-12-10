@@ -100,6 +100,46 @@ remapping stored retired theme slugs.
   visual polish lines (`birch-shore.css` header fade and `gallery.tsx`
   bottom-edge blend, both covered by `make ci` and live screenshot re-check).
 
+### Public theme picker & home-logo cycling (`D-210`)
+
+Added on branch `design-refinement-themes` (following commit `4da22d4`).
+Studio -> Site settings now configures the **default theme** that new
+visitors see first, while visitors can choose any theme from a compact
+horizontal pill of coloured dots (`SiteThemePicker`) at the right end of
+the footer links (`site_theme` unencrypted same-site cookie, validated
+against registered slugs; `?theme=` still overrides outside production).
+Clicking the Cornelia Hull wordmark navigates to `/` from other pages and
+cycles through themes when already on `/`, throttled to at most once per
+second via `sessionStorage` + an in-memory guard. `app.blade.php` now reads
+`$siteTheme` from the current request (`ApplySiteTheme::themeOf(request())`)
+instead of sticky `View::share`, closing a cross-request leak caught by the
+new cookie test.
+
+- **Verified (automated):** `make ci` ran all `2,060` PHP tests (`2,058`
+  passed alongside clean `vp build`, Pint, Larastan, `vp check`, and `tsc`;
+  the two failures were `ShopOffTest` expecting the earlier shared prop list
+  without `siteThemes`, now updated, and a transient concurrency flake in
+  `QuotesAtOnceTest` — both `ShopOffTest` and `QuotesAtOnceTest` then passed
+  together: `11` passed, `443` assertions). In Playwright:
+  `public-theme-picker.spec.ts` (`16` passed including `public-empty` and
+  `public-samples`), `site-settings.spec.ts` (`9/9` passed), `site-home.spec.ts`
+  and `site-navigation.spec.ts` across desktop/tablet/mobile (`125` passed
+  including Tab focus indicators across the new footer dot buttons and 360px
+  phone width), and `public-a11y.spec.ts` (zero axe-core WCAG 2.1 A/AA
+  findings across all five themes and mobile).
+- **Verified visually (headless Chromium on `http://corneliahull.localhost:8000`):**
+  Inspected screenshots of the full shoreline footer pill picker on
+  `morning-mist` (`1440×900`) and `blue-hour` (`1440×900`), the quiet
+  content-page shoreline footer on `/contact` (`1440×900`), mobile footer
+  wrapping at `390×844` (`final_step_106.png`, zero overflow), cookie
+  persistence across `/contact`, and logo navigation (`/gallery` → `/`)
+  followed by home-logo cycling (`morning-mist` → `birch-shore` →
+  `rose-dawn`).
+- **Not verified:** a second single-pass `make ci` run after the 1-line
+  `ShopOffTest` update, `shop-a11y.spec.ts` re-run after adding the footer
+  pill (covered by `public-a11y.spec.ts` across all 5 themes), real Safari,
+  real Firefox, physical phones, and screen-reader speech.
+
 ## Phase 5 progress
 
 On branch `phase-5-shop`, made from the Phase 4 branch

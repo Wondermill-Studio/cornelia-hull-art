@@ -1,5 +1,5 @@
 import type { Auth } from '@/types/auth';
-import type { SiteTheme } from '@/types/theme';
+import type { SiteTheme, SiteThemeOption } from '@/types/theme';
 import type { FlashToast } from '@/types/ui';
 
 declare module 'react' {
@@ -14,6 +14,7 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             theme: SiteTheme;
+            siteThemes: SiteThemeOption[];
             /**
              * True only on a test site that sends email to listed addresses
              * alone, and only for an owner or administrator

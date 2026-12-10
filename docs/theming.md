@@ -9,9 +9,10 @@ the neutral shadcn palette and the visitor's light/dark setting.
 
 1. **Registry**: an entry in `config/site.php` under `themes`, keyed by the
    slug: `name`, `scheme` (`light` or `dark`), `background` (the page colour,
-   painted before CSS loads), `description`, `headline` (default home page
-   headline when none is set in Site settings), and `fonts`: Bunny font
-   families with the weights per style, e.g.
+   painted before CSS loads), `swatch` (the dot colour in the public footer
+   theme picker), `description`, `headline` (default home page headline when
+   none is set in Site settings), and `fonts`: Bunny font families with the
+   weights per style, e.g.
    `'Lora' => ['normal' => [400], 'italic' => [400]]`.
 2. **Stylesheet**: `resources/css/themes/{slug}.css`, one
    `[data-theme='{slug}'] { ... }` block that sets `color-scheme` and every
@@ -102,10 +103,13 @@ made from them and the page transitions are described in
   (`App\Http\Middleware\ApplySiteTheme`). The root view then puts
   `data-theme` and `data-scheme` on `<html>` and loads only that theme's
   stylesheet and fonts, so the first paint is right. `App\Support\Themes`
-  picks the theme stored in Studio -> Site settings, falling back to
-  `config('site.default_theme')` (and then the first registered theme);
-  outside production, `?theme={slug}` previews another registered theme.
-  Every Inertia page gets the theme as the shared `theme` prop.
+  picks the theme in order: outside production, `?theme={slug}` previews any
+  registered theme; otherwise, a valid `site_theme` cookie holds the
+  visitor's chosen theme; otherwise, new visitors see the default theme
+  stored in Studio -> Site settings (falling back to
+  `config('site.default_theme')` and then the first registered theme). Every
+  Inertia page gets the active `theme` prop, and themed routes also share
+  `siteThemes` for the public picker and home-logo cycling.
 - **Client.** Pages in `resources/js/pages/site/` get `ThemedLayout`, which
   wraps them in `ThemeScope` (the same two attributes on a `div`).
   `ThemeScope` can also show a theme inside another page, as long as that

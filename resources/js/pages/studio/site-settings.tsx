@@ -191,7 +191,7 @@ export default function SiteSettings({
 
             <PageHeader
                 title="Site settings"
-                description="The look of your site, the words on its home page, where messages go, and your shop."
+                description="The default look of your site, the words on its home page, where messages go, and your shop."
             />
 
             <form
@@ -234,8 +234,8 @@ export default function SiteSettings({
                         hint={
                             <>
                                 Up to {limits.homeHeadline} characters. Leave it
-                                empty to use the headline that goes with your
-                                look: “{chosen?.headline}”.
+                                empty to use the headline that goes with each
+                                look (for your default: “{chosen?.headline}”).
                             </>
                         }
                         error={errors.home_headline}

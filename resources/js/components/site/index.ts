@@ -16,4 +16,5 @@ export { SectionHeading } from './section-heading';
 export { SiteFooter } from './site-footer';
 export { SiteHeader } from './site-header';
 export { focusRing, MoreLink, SiteLink, useIsCurrentPath } from './site-link';
+export { SiteThemePicker } from './site-theme-picker';
 export { TurnItOver } from './turn-it-over';

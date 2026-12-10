@@ -56,6 +56,7 @@ class HandleInertiaRequests extends Middleware
             // even when someone signed in to the studio is looking at it.
             'auth' => fn (): array => ApplySiteTheme::themeOf($request) !== null ? self::nobody() : $this->auth($request),
             'theme' => fn (): array => (ApplySiteTheme::themeOf($request) ?? app(Themes::class)->forRequest($request))->toInertia(),
+            'siteThemes' => fn (): array => ApplySiteTheme::themeOf($request) !== null ? app(Themes::class)->pickerOptions() : [],
             // Never on a public page, for the same reason as `auth`.
             'mailToListedOnly' => fn (): bool => ApplySiteTheme::themeOf($request) === null && $this->tellsOfMailList($request),
         ];

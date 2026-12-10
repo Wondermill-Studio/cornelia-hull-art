@@ -18,9 +18,11 @@ use App\Shop\MadeToOrder\SeriesOffer;
 use App\Shop\PrintStock;
 use App\Site\Views\ImageView;
 use App\Site\Views\LinkView;
+use App\Site\Views\OriginalFlag;
 use App\Site\Views\PageView;
 use App\Site\Views\PieceCard;
 use App\Site\Views\PieceDetail;
+use App\Site\Views\PrintFlag;
 use App\Site\Views\PrintView;
 use App\Site\Views\SeriesCard;
 use App\Site\Views\SeriesDetail;
@@ -166,7 +168,10 @@ final class PublicPresenter
         return null;
     }
 
-    public function card(Artwork $piece): ?PieceCard
+    /**
+     * @param  array<int, int>|null  $reserved  What is held or taken of the piece's print sizes (PrintStock::reservedFor()), when the caller has read it for many pieces at once.
+     */
+    public function card(Artwork $piece, ?array $reserved = null): ?PieceCard
     {
         $cover = $this->images($piece)[0] ?? null;
 
@@ -181,10 +186,60 @@ final class PublicPresenter
             image: $cover,
             medium: self::text($piece->medium),
             year: self::text($piece->year),
-            status: self::status($piece->availability),
-            price: $this->price($piece),
+            original: $this->originalFlag($piece),
+            print: $this->printFlag($piece, $reserved),
             summary: self::text($piece->summary),
         );
+    }
+
+    /**
+     * What a list says about buying the original, by the piece's own rules
+     * (Artwork::isOriginalOnOffer(), isOriginalSold()): nothing of a piece
+     * that is shown only or not for sale.
+     */
+    public function originalFlag(Artwork $piece): ?OriginalFlag
+    {
+        if ($piece->isOriginalSold()) {
+            return new OriginalFlag('sold');
+        }
+
+        if (! $piece->isOriginalOnOffer()) {
+            return null;
+        }
+
+        return new OriginalFlag(
+            state: $piece->availability === Availability::OnHold ? 'on-hold' : 'available',
+            price: $this->price($piece),
+        );
+    }
+
+    /**
+     * That prints can be bought, with the lowest price among the sizes on
+     * offer (PrintOption::isOnOffer()); only while the shop is on, since
+     * nothing can be bought otherwise. Expects `printOptions` loaded.
+     *
+     * @param  array<int, int>|null  $reserved
+     */
+    public function printFlag(Artwork $piece, ?array $reserved = null): ?PrintFlag
+    {
+        if (! self::showsPrices() || $piece->printOptions->isEmpty()) {
+            return null;
+        }
+
+        $reserved ??= PrintStock::reservedFor(array_values($piece->printOptions->pluck('id')->map(intval(...))->all()));
+        $prices = [];
+
+        foreach ($piece->printOptions as $print) {
+            if ($print->isOnOffer($reserved)) {
+                $prices[] = $print->price_cents;
+            }
+        }
+
+        if ($prices === []) {
+            return null;
+        }
+
+        return new PrintFlag((string) self::money(min($prices)), min($prices) !== max($prices) ? true : null);
     }
 
     /**
@@ -194,9 +249,19 @@ final class PublicPresenter
     public function cards(iterable $pieces): array
     {
         $cards = [];
+        $printIds = [];
 
         foreach ($pieces as $piece) {
-            if (($card = $this->card($piece)) !== null) {
+            foreach ($piece->printOptions as $print) {
+                $printIds[] = $print->id;
+            }
+        }
+
+        // One read for every print size of every piece in the list.
+        $reserved = PrintStock::reservedFor($printIds);
+
+        foreach ($pieces as $piece) {
+            if (($card = $this->card($piece, $reserved)) !== null) {
                 $cards[] = $card;
             }
         }
@@ -221,7 +286,7 @@ final class PublicPresenter
             }
 
             $soldOut = PrintStock::isSoldOut($print, $reserved);
-            $canBuy = $shop && ! $soldOut && $print->price_cents > 0;
+            $canBuy = $shop && $print->isOnOffer($reserved);
             $canBuyPrints = $canBuyPrints || $canBuy;
             $prints[] = new PrintView(
                 label: trim($print->label),
@@ -237,8 +302,6 @@ final class PublicPresenter
             slug: (string) $piece->slug,
             title: $piece->title,
             views: $this->images($piece),
-            availability: $piece->availability->label(),
-            status: self::status($piece->availability),
             summary: self::text($piece->summary),
             description: self::richText($piece->description),
             collection: $collection !== null ? new LinkView($collection->name, GalleryFilters::href($collection->slug, null)) : null,
@@ -249,7 +312,8 @@ final class PublicPresenter
             medium: self::text($piece->medium),
             support: self::text($piece->support),
             dimensions: self::text($piece->dimensions),
-            price: $this->price($piece),
+            original: $this->originalFlag($piece),
+            printFlag: $this->printFlag($piece, $reserved),
             prints: $prints,
             canBuy: $canBuyOriginal ? true : null,
             cart: $canBuyOriginal || $canBuyPrints ? [
@@ -509,16 +573,6 @@ final class PublicPresenter
         }
 
         return self::money($piece->price_cents);
-    }
-
-    private static function status(Availability $availability): ?string
-    {
-        return match ($availability) {
-            Availability::Available => 'available',
-            Availability::OnHold => 'on-hold',
-            Availability::Sold => 'sold',
-            Availability::NotForSale => null,
-        };
     }
 
     private static function text(?string $value): ?string

@@ -172,7 +172,7 @@ class PublicSiteTest extends TestCase
             ->where('filters.collections.2.value', 'paintings-and-drawings')
             ->has('filters.collections', 3)
             // Subjects are counted within the chosen collection.
-            ->where('filters.subjects.0', ['value' => 'all', 'label' => 'All subjects', 'count' => 2, 'href' => '/gallery?collection=stones'])
+            ->where('filters.subjects.0', ['value' => 'all', 'label' => 'All', 'count' => 2, 'href' => '/gallery?collection=stones'])
             ->where('meta.title', 'Stones · Wildlife · Gallery · Cornelia Hull')
         );
     }
@@ -221,7 +221,7 @@ class PublicSiteTest extends TestCase
                 ['value' => 'stones', 'label' => 'Stones', 'count' => 1, 'href' => '/gallery?collection=stones'],
             ])
             ->where('filters.subjects', [
-                ['value' => 'all', 'label' => 'All subjects', 'count' => 1, 'href' => '/gallery'],
+                ['value' => 'all', 'label' => 'All', 'count' => 1, 'href' => '/gallery'],
                 ['value' => 'wildlife', 'label' => 'Wildlife', 'count' => 1, 'href' => '/gallery?subject=wildlife'],
             ])
         );
@@ -258,7 +258,7 @@ class PublicSiteTest extends TestCase
             ->where('pagination.total', 0)
             ->where('filters.chosen', ['Stones', 'Landscapes'])
             ->where('filters.subjects', [
-                ['value' => 'all', 'label' => 'All subjects', 'count' => 1, 'href' => '/gallery?collection=stones'],
+                ['value' => 'all', 'label' => 'All', 'count' => 1, 'href' => '/gallery?collection=stones'],
                 ['value' => 'landscapes', 'label' => 'Landscapes', 'count' => 0, 'href' => '/gallery?collection=stones&subject=landscapes'],
                 ['value' => 'wildlife', 'label' => 'Wildlife', 'count' => 1, 'href' => '/gallery?collection=stones&subject=wildlife'],
             ])
@@ -347,9 +347,8 @@ class PublicSiteTest extends TestCase
             ->missing('piece.year')
             ->missing('piece.support')
             ->missing('piece.dimensions')
-            ->missing('piece.price')
-            ->where('piece.availability', 'Sold')
-            ->where('piece.status', 'sold')
+            ->where('piece.original', ['state' => 'sold'])
+            ->missing('piece.printFlag')
             ->has('piece.views', 2)
             ->where('piece.collection', ['label' => 'Stones', 'href' => '/gallery?collection=stones'])
             ->where('piece.subjects', [['label' => 'Wildlife', 'href' => '/gallery?subject=wildlife']])

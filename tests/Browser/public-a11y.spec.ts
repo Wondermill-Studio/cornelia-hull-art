@@ -73,9 +73,15 @@ for (const theme of themes) {
                     '&collection=stones&subject=wildlife',
             );
             await ready(page);
-            await expect(
-                page.getByRole('navigation', { name: 'Collections' }),
-            ).toBeVisible();
+            const collection = page
+                .getByRole('group', { name: 'Filter the gallery' })
+                .getByRole('button', { name: 'Collection: Stones' });
+            await expect(collection).toBeVisible();
+            await check(page, theme);
+
+            // And with a filter's menu open.
+            await collection.click();
+            await expect(page.getByRole('menu')).toBeVisible();
             await check(page, theme);
         });
 

@@ -1,9 +1,11 @@
 import { Fragment } from 'react';
 import { RichTextContent } from '@/components/rich-text/rich-text-content';
 import { AddToCart } from '@/components/site/add-to-cart';
-import { ArtworkCard, StatusBadge } from '@/components/site/artwork-card';
+import { ArtworkCard } from '@/components/site/artwork-card';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
+import { CommerceFlags } from '@/components/site/commerce-flags';
 import { Eyebrow } from '@/components/site/eyebrow';
+import { PrintPurchase } from '@/components/site/print-purchase';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
 import { publicPage } from '@/layouts/public-layout';
@@ -39,10 +41,16 @@ const linkStyle = cn('text-link underline-offset-4 hover:underline', focusRing);
  * One piece: the picture with its views and zoom, then whatever is known
  * about it. A detail she has not recorded is not shown at all.
  *
- * Prices, and "Add to cart", are there only while the shop is on, and only
+ * What can be bought is said as in the gallery (CommerceFlags): "Original:
+ * $85", "Original: on hold" or "Sold", and "Print: from $15". A piece that
+ * is shown only says nothing about its original.
+ *
+ * Prices, and the buttons, are there only while the shop is on, and only
  * for what the server says can be bought now (`piece.canBuy`, each print's
- * `canBuy`): a piece on hold or sold says so and has no button; a piece
- * that is shown only has neither price nor button.
+ * `canBuy`). The original keeps the main "Add to cart"; prints are behind
+ * "Buy a print", which opens their panel in place (PrintPurchase), whether
+ * or not the original can be bought. When no print can be bought (the shop
+ * is off, or every size is sold out) the sizes are only listed.
  */
 export default function Artwork({
     piece,
@@ -56,6 +64,8 @@ export default function Artwork({
         | undefined;
     const refusal = refused?.cart ?? refused?.quantity;
     const cart = piece.cart;
+    const prints = piece.prints ?? [];
+    const printsToBuy = cart !== undefined && prints.some((p) => p.canBuy);
     const details: [string, string][] = (
         [
             ['Year', piece.year],
@@ -121,26 +131,27 @@ export default function Artwork({
                         )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
-                        {piece.status ? (
-                            <StatusBadge status={piece.status} />
-                        ) : (
-                            <span className="text-small text-muted-foreground">
-                                {piece.availability}
-                            </span>
-                        )}
-                        {piece.price && (
-                            <span className="text-body font-semibold">
-                                {piece.price}
-                            </span>
-                        )}
-                    </div>
+                    <CommerceFlags
+                        size="page"
+                        original={piece.original}
+                        print={piece.printFlag}
+                    />
 
                     {cart && piece.canBuy && (
                         <AddToCart
                             href={cart.href}
                             piece={piece.slug}
                             what={piece.title}
+                        />
+                    )}
+
+                    {cart && printsToBuy && (
+                        <PrintPurchase
+                            href={cart.href}
+                            piece={piece.slug}
+                            title={piece.title}
+                            prints={prints}
+                            quantityMax={cart.quantityMax}
                         />
                     )}
 
@@ -231,7 +242,7 @@ export default function Artwork({
                         </dl>
                     )}
 
-                    {piece.prints && piece.prints.length > 0 && (
+                    {prints.length > 0 && !printsToBuy && (
                         <section
                             aria-labelledby="prints-title"
                             className="flex flex-col gap-3 border-t border-border pt-5"
@@ -240,32 +251,18 @@ export default function Artwork({
                                 Prints
                             </h2>
                             <ul className="flex flex-col gap-1.5 text-body">
-                                {piece.prints.map((print) => (
+                                {prints.map((print) => (
                                     <li
                                         key={print.label}
-                                        className={cn(
-                                            'flex flex-col gap-2',
-                                            cart && print.canBuy && 'pb-3',
-                                        )}
+                                        className="flex flex-wrap justify-between gap-x-4"
                                     >
-                                        <div className="flex flex-wrap justify-between gap-x-4">
-                                            <span>{print.label}</span>
-                                            {(print.soldOut || print.price) && (
-                                                <span className="text-muted-foreground">
-                                                    {print.soldOut
-                                                        ? 'Sold out'
-                                                        : print.price}
-                                                </span>
-                                            )}
-                                        </div>
-                                        {cart && print.canBuy && (
-                                            <AddToCart
-                                                href={cart.href}
-                                                piece={piece.slug}
-                                                print={print.label}
-                                                quantityMax={cart.quantityMax}
-                                                what={`the ${print.label} print of ${piece.title}`}
-                                            />
+                                        <span>{print.label}</span>
+                                        {(print.soldOut || print.price) && (
+                                            <span className="text-muted-foreground">
+                                                {print.soldOut
+                                                    ? 'Sold out'
+                                                    : print.price}
+                                            </span>
                                         )}
                                     </li>
                                 ))}

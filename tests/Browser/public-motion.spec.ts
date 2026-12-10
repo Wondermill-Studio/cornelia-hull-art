@@ -238,10 +238,11 @@ test('a filter and more pieces are the same page: no page transition plays', asy
             'yes';
     });
 
-    await page
-        .getByRole('navigation', { name: 'Collections' })
-        .getByRole('link', { name: /^Stones/ })
-        .click();
+    const collection = page
+        .getByRole('group', { name: 'Filter the gallery' })
+        .getByRole('button', { name: /^Collection/ });
+    await collection.click();
+    await page.getByRole('menuitemradio', { name: /^Stones/ }).click();
     await expect(page).toHaveURL(/\/gallery\?collection=stones$/);
     await expect(page.getByRole('status')).toContainText('Stones');
 
@@ -253,10 +254,8 @@ test('a filter and more pieces are the same page: no page transition plays', asy
     ]);
     expect(filtered.opacity).toBe(1);
 
-    await page
-        .getByRole('navigation', { name: 'Collections' })
-        .getByRole('link', { name: /^All/ })
-        .click();
+    await collection.click();
+    await page.getByRole('menuitemradio', { name: /^All/ }).click();
     await expect(page).toHaveURL(/\/gallery$/);
 
     // More pieces, by the link.

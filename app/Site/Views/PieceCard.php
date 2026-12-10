@@ -15,10 +15,10 @@ final class PieceCard extends View
         public readonly ImageView $image,
         public readonly ?string $medium = null,
         public readonly ?string $year = null,
-        /** available, on-hold or sold; a piece not for sale has none. */
-        public readonly ?string $status = null,
-        /** Formatted, and only when the shop is on and the piece is offered at a set price. */
-        public readonly ?string $price = null,
+        /** The original: for sale, on hold or sold. None of a piece that is shown only or not for sale. */
+        public readonly ?OriginalFlag $original = null,
+        /** Prints that can be bought now; none otherwise. */
+        public readonly ?PrintFlag $print = null,
         public readonly ?string $summary = null,
     ) {}
 }

@@ -373,7 +373,7 @@ class OrderPageTest extends TestCase
 
         $page = $this->page($order);
 
-        $this->assertSame('Cart', collect($page['site']['nav'])->last()['label']);
+        $this->assertNotContains('/cart', collect($page['site']['nav'])->pluck('href')->all(), 'an empty cart has no link in the navigation');
         $this->assertTrue(app(Cart::class)->isEmpty());
     }
 }

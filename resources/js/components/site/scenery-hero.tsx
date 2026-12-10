@@ -81,14 +81,19 @@ export function SceneryHero({
              * into atmospheric mist past its natural extended width.
              */}
             <PageMotion className="mx-auto flex min-h-[clamp(34rem,54vw,56rem)] max-w-7xl flex-col items-center gap-3.5 px-5 pt-32 pb-28 text-center text-shadow-scenery sm:px-10 lg:pt-33 lg:pb-40">
+                {/*
+                 * The headline and the line above it are a title over a
+                 * picture, pressed and dragged over by accident: they are
+                 * not selectable (`select-none`). Ordinary text is.
+                 */}
                 {eyebrow && (
-                    <Eyebrow className="text-small tracking-eyebrow text-foreground sm:text-[0.9375rem] sm:tracking-[0.26em]">
+                    <Eyebrow className="text-small tracking-eyebrow text-foreground select-none sm:text-[0.9375rem] sm:tracking-[0.26em]">
                         {eyebrow}
                     </Eyebrow>
                 )}
                 <Heading
                     id={titleId}
-                    className="text-display text-balance text-foreground"
+                    className="text-display text-balance text-foreground select-none"
                 >
                     {title}
                 </Heading>

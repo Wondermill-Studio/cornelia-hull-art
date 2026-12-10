@@ -1,32 +1,8 @@
 import { ArtworkImage } from '@/components/site/artwork-image';
+import { CommerceFlags } from '@/components/site/commerce-flags';
 import { focusRing, SiteLink } from '@/components/site/site-link';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import type { ArtworkImageData, ArtworkStatus } from '@/types';
-
-const statuses: Record<
-    ArtworkStatus,
-    { label: string; variant: 'default' | 'outline'; className?: string }
-> = {
-    available: { label: 'Available', variant: 'default' },
-    'on-hold': { label: 'On hold', variant: 'outline' },
-    sold: {
-        label: 'Sold',
-        variant: 'outline',
-        className: 'border-transparent bg-muted text-muted-foreground',
-    },
-};
-
-/** "Available", "On hold" or "Sold" as a small badge. */
-export function StatusBadge({ status }: { status: ArtworkStatus }) {
-    const { label, variant, className } = statuses[status];
-
-    return (
-        <Badge variant={variant} className={cn('text-caption', className)}>
-            {label}
-        </Badge>
-    );
-}
+import type { ArtworkImageData, OriginalFlag, PrintFlag } from '@/types';
 
 type ArtworkCardProps = {
     image: ArtworkImageData;
@@ -34,8 +10,14 @@ type ArtworkCardProps = {
     /** e.g. "Painted stone" or "Framed painting · 2 faces". */
     medium?: string;
     year?: string | number;
-    status?: ArtworkStatus;
-    /** Already formatted, e.g. "$120". */
+    /** The original: for sale (with its price), on hold or sold. */
+    original?: OriginalFlag;
+    /** Prints that can be bought now, with their lowest price. */
+    print?: PrintFlag;
+    /**
+     * A price that is not an original's or a print's, already formatted:
+     * a made-to-order series' "From $85".
+     */
     price?: string;
     /** Makes the whole card a link. */
     href?: string;
@@ -57,7 +39,8 @@ export function ArtworkCard({
     title,
     medium,
     year,
-    status,
+    original,
+    print,
     price,
     href,
     surface = 'tile',
@@ -91,15 +74,9 @@ export function ArtworkCard({
                         </span>
                     )}
                 </div>
-                {(status || price) && (
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        {status && <StatusBadge status={status} />}
-                        {price && (
-                            <span className="text-small font-semibold">
-                                {price}
-                            </span>
-                        )}
-                    </div>
+                <CommerceFlags original={original} print={print} />
+                {price && (
+                    <span className="text-small font-semibold">{price}</span>
                 )}
             </figcaption>
         </figure>

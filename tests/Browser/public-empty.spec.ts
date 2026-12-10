@@ -80,7 +80,7 @@ for (const [size, use] of [
                 'There is nothing in the gallery yet.',
             );
             await expect(
-                page.getByRole('navigation', { name: 'Collections' }),
+                page.getByRole('group', { name: 'Filter the gallery' }),
             ).toHaveCount(0);
             await expect(
                 page.getByRole('link', { name: 'More pieces' }),

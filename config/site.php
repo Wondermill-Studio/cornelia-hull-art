@@ -108,7 +108,7 @@ return [
 
     'defaults' => [
         'site_name' => 'Cornelia Hull',
-        'tagline' => 'Painted stones · objects · paintings',
+        'tagline' => 'Tiny treasures • Gathered wonders • Wild enchantment',
         'about_quote' => null,
         'about_blurb' => null,
         'contact_email' => null,

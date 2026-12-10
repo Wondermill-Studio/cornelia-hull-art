@@ -290,7 +290,8 @@ final class BrowserFixturesController
         $piece = app(SampleArtwork::class)->extra('e2e-shop:'.Str::uuid(), [
             'title' => $request->string('title', 'Shop test piece')->toString(),
             'collection' => 'stones',
-            'availability' => Availability::Available,
+            // "sold" or "not_for_sale" for a piece whose original cannot be bought.
+            'availability' => Availability::tryFrom($request->string('availability')->toString()) ?? Availability::Available,
             'price' => max(1, $request->integer('price', 12000)),
             'prints' => $prints,
             'photos' => [[null, 900, 1200]],

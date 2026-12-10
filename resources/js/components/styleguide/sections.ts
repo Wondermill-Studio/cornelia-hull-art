@@ -15,6 +15,7 @@ import { MotionReference } from '@/components/styleguide/motion-reference';
 import {
     ArtworkCardDemo,
     CategoryCardsDemo,
+    FilterMenuDemo,
     FilterPillsDemo,
     GalleryDemo,
     PanelDemo,
@@ -130,6 +131,13 @@ export const styleguideSections: StyleguideSection[] = [
         title: 'Filter pills',
         description: 'FilterPills: one choice, as a radio group or as links.',
         component: FilterPillsDemo,
+    },
+    {
+        id: 'filter-menu',
+        title: 'Filter menu',
+        description:
+            'FilterMenu: one filter as an icon button that opens a menu of links.',
+        component: FilterMenuDemo,
     },
     {
         id: 'artwork-card',

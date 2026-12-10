@@ -51,9 +51,11 @@ export async function makePiece(
     title: string,
     price: number,
     prints: { label: string; price: number; stock?: number }[] = [],
+    /** `sold` or `not_for_sale` for a piece whose original cannot be bought. */
+    availability: 'available' | 'sold' | 'not_for_sale' = 'available',
 ): Promise<ShopPiece> {
     const response = await request.post('/e2e/fixtures/shop/pieces', {
-        data: { title, price, prints },
+        data: { title, price, prints, availability },
         timeout: 60_000,
     });
 
@@ -218,6 +220,46 @@ export async function addOriginal(page: Page, piece: ShopPiece): Promise<void> {
     await expect(
         page.locator('[data-test="cart-answer"] [role="status"]'),
     ).toContainText(`“${piece.title}” is in your cart.`);
+}
+
+/** "Buy a print" on a piece's page, and the panel it opens. */
+export const buyAPrint = (page: Page) =>
+    page.getByRole('button', { name: 'Buy a print' });
+export const printPanel = (page: Page) =>
+    page.locator('[data-test="print-panel"]');
+
+/** "Add print to cart" for a size of a piece, by its whole name. */
+export function addPrintButton(page: Page, title: string, label: string) {
+    return page.getByRole('button', {
+        name: `Add print (the ${label} print of ${title}) to cart`,
+    });
+}
+
+/** Opens the print panel of the piece's page, unless it is open already. */
+export async function openPrints(page: Page): Promise<void> {
+    if ((await buyAPrint(page).getAttribute('aria-expanded')) !== 'true') {
+        await buyAPrint(page).click();
+    }
+
+    await expect(buyAPrint(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(printPanel(page)).toBeVisible();
+}
+
+/**
+ * On the piece's page: opens the print panel, chooses the size, says how
+ * many and presses "Add print to cart". The answer is the caller's to
+ * check: it may be a refusal.
+ */
+export async function addPrint(
+    page: Page,
+    title: string,
+    label: string,
+    quantity: number | string = 1,
+): Promise<void> {
+    await openPrints(page);
+    await printPanel(page).getByRole('radio', { name: label }).check();
+    await printPanel(page).getByLabel('How many').fill(String(quantity));
+    await addPrintButton(page, title, label).click();
 }
 
 /** Presses "Check out" in the cart and arrives at the test payment page. */

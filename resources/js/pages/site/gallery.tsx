@@ -1,8 +1,9 @@
 import { router } from '@inertiajs/react';
+import { DollarSign, Layers, Tag } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
+import { FilterMenu } from '@/components/filter-menu';
 import { ArtworkCard } from '@/components/site/artwork-card';
-import { FilterPills } from '@/components/site/filter-pills';
 import { MasonryGrid } from '@/components/site/masonry-grid';
 import { Panel } from '@/components/site/panel';
 import { SceneryStage } from '@/components/site/scenery-stage';
@@ -22,10 +23,19 @@ type GalleryProps = PublicPageProps & {
     filters: {
         collection?: string | null;
         subject?: string | null;
+        /** `for-sale` or `prints`; nothing when everything is shown. */
+        purchase?: string | null;
         collections: GalleryFilterOption[];
         subjects: GalleryFilterOption[];
-        /** The names of the chosen collection and subject. */
+        /**
+         * What can be bought: all, for sale, has prints. Empty while the
+         * shop is off or nothing on the site can be bought.
+         */
+        purchases: GalleryFilterOption[];
+        /** The words for every filter that is on, in the order they are offered. */
         chosen: string[];
+        /** The gallery with every filter cleared, when any is on. */
+        clearHref?: string | null;
     };
     pieces: PieceCard[];
     pagination: {
@@ -78,8 +88,11 @@ function pageHref(url: string, page: number): string {
 }
 
 /**
- * The gallery: filter pills for collection and subject (links with real
- * addresses), and a masonry grid of every public piece. More pieces load
+ * The gallery: three compact filters beside the title (collection,
+ * subject, and what can be bought), each an icon that opens a menu of
+ * links with real addresses (FilterMenu), and a masonry grid of every
+ * public piece. A filter that is on is filled and shows its choice; the
+ * line under the title says what is chosen and offers to clear it. More pieces load
  * as she nears the end of the page; "More pieces" underneath is a plain
  * link with the real address of the next page. They join the one grid,
  * which never moves a piece already on the screen (MasonryGrid).
@@ -214,6 +227,11 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
                   .filter(Boolean)
                   .join(' · ');
 
+    const filtered =
+        filters.collections.length > 1 ||
+        filters.subjects.length > 1 ||
+        filters.purchases.length > 1;
+
     return (
         <div className="relative isolate overflow-x-clip">
             <div
@@ -235,36 +253,69 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
                         aria-labelledby="gallery-title"
                         className="flex flex-col gap-6 lg:gap-8"
                     >
-                        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
                             <h1
                                 id="gallery-title"
                                 className="text-h1 lg:text-display"
                             >
                                 Gallery
                             </h1>
-                            {filters.collections.length > 1 && (
-                                <FilterPills
-                                    label="Collections"
-                                    options={filters.collections}
-                                    value={filters.collection ?? 'all'}
-                                    className="lg:justify-end"
-                                />
+                            {filtered && (
+                                <div
+                                    role="group"
+                                    aria-label="Filter the gallery"
+                                    data-test="gallery-filters"
+                                    className="flex flex-wrap items-center gap-2 sm:justify-end"
+                                >
+                                    {filters.collections.length > 1 && (
+                                        <FilterMenu
+                                            label="Collection"
+                                            icon={Layers}
+                                            options={filters.collections}
+                                            value={filters.collection ?? 'all'}
+                                            link={SiteLink}
+                                        />
+                                    )}
+                                    {filters.subjects.length > 1 && (
+                                        <FilterMenu
+                                            label="Subject"
+                                            icon={Tag}
+                                            options={filters.subjects}
+                                            value={filters.subject ?? 'all'}
+                                            link={SiteLink}
+                                        />
+                                    )}
+                                    {filters.purchases.length > 1 && (
+                                        <FilterMenu
+                                            label="Purchasing"
+                                            icon={DollarSign}
+                                            options={filters.purchases}
+                                            value={filters.purchase ?? 'all'}
+                                            link={SiteLink}
+                                            align="end"
+                                        />
+                                    )}
+                                </div>
                             )}
                         </div>
-                        {filters.subjects.length > 1 && (
-                            <FilterPills
-                                label="Subjects"
-                                options={filters.subjects}
-                                value={filters.subject ?? 'all'}
-                            />
-                        )}
 
-                        <p
-                            role="status"
-                            className="text-small text-muted-foreground"
-                        >
-                            {status}
-                        </p>
+                        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                            <p
+                                role="status"
+                                className="text-small text-muted-foreground"
+                            >
+                                {status}
+                            </p>
+                            {filters.clearHref && (
+                                <MoreLink
+                                    href={filters.clearHref}
+                                    plain
+                                    className="text-small"
+                                >
+                                    Clear filters
+                                </MoreLink>
+                            )}
+                        </div>
 
                         {earlierHref && (
                             <MoreLink href={earlierHref} plain>
@@ -294,8 +345,8 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
                                             }}
                                             medium={piece.medium}
                                             year={piece.year}
-                                            status={piece.status}
-                                            price={piece.price}
+                                            original={piece.original}
+                                            print={piece.print}
                                             loading={
                                                 position < 3 ? 'eager' : 'lazy'
                                             }

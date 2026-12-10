@@ -33,7 +33,8 @@ use Inertia\Response;
  * series is on the site (whether or not the shop is on: with it off the
  * series are shown without prices or buttons), then "Commissions" while
  * commission requests are taken, then About and Contact
- * when they are on the site, then the cart while the shop is on; the footer adds her other
+ * when they are on the site, then the cart while the shop is on and
+ * something is in it; the footer adds her other
  * published pages (the shipping, returns and privacy pages among them,
  * being pages of hers). There is no sign-in link on the public site.
  */
@@ -140,8 +141,11 @@ final class PublicPage
     }
 
     /**
-     * The link to the cart, only while the shop is on: "Cart", or
-     * "Cart (2)" with how many things are in it. Read from the visitor's
+     * The link to the cart, only while the shop is on and something is in
+     * the cart: "Cart (2)", with how many things. An empty cart has no
+     * link (the page itself, /cart, is still there by its address); the
+     * link comes and goes with the page's props, so it appears as soon as
+     * something is added and leaves with the last line. Read from the visitor's
      * session, which the request has open anyway: it costs no query
      * unless she has an order waiting for its payment. It says nothing
      * about who she is.
@@ -157,7 +161,11 @@ final class PublicPage
         $this->cart->settle();
         $count = $this->cart->count();
 
-        return [new LinkView($count > 0 ? "Cart ({$count})" : 'Cart', route('cart', absolute: false))];
+        if ($count < 1) {
+            return [];
+        }
+
+        return [new LinkView("Cart ({$count})", route('cart', absolute: false))];
     }
 
     /**

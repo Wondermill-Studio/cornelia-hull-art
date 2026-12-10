@@ -58,12 +58,14 @@ class ShopOffTest extends TestCase
         $this->assertSame([...$shared, 'piece', 'breadcrumbs', 'related', 'askHref', 'site', 'meta'], array_keys($this->props('/artwork/'.$piece->slug)));
 
         $detail = $this->props('/artwork/'.$piece->slug)['piece'];
-        $this->assertSame([], array_values(array_diff(array_keys($detail), ['slug', 'title', 'views', 'availability', 'status', 'summary', 'description', 'collection', 'subjects', 'year', 'medium', 'support', 'dimensions', 'prints'])));
+        $this->assertSame([], array_values(array_diff(array_keys($detail), ['slug', 'title', 'views', 'original', 'summary', 'description', 'collection', 'subjects', 'year', 'medium', 'support', 'dimensions', 'prints'])));
         $this->assertSame([['label' => 'A4']], $detail['prints']);
-        $this->assertSame('available', $detail['status']);
+        // That the original is for sale is said; its price is not, and nothing of prints to buy.
+        $this->assertSame(['state' => 'available'], $detail['original']);
 
         $card = $this->props('/gallery')['pieces'][0];
-        $this->assertSame([], array_values(array_diff(array_keys($card), ['slug', 'href', 'title', 'image', 'medium', 'year', 'status', 'summary'])));
+        $this->assertSame(['state' => 'available'], $card['original']);
+        $this->assertSame([], array_values(array_diff(array_keys($card), ['slug', 'href', 'title', 'image', 'medium', 'year', 'original', 'summary'])));
 
         // The header and footer: no cart.
         $this->assertSame(['Home', 'Gallery', 'About', 'Contact'], array_column($this->props('/')['site']['nav'], 'label'));
@@ -106,7 +108,7 @@ class ShopOffTest extends TestCase
         $this->assertNull(session('shop.cart'), 'nothing was kept');
     }
 
-    public function test_turning_the_shop_on_adds_prices_the_cart_link_and_add_to_cart_and_nothing_else(): void
+    public function test_turning_the_shop_on_adds_prices_and_add_to_cart_and_nothing_else(): void
     {
         $piece = $this->sellable(12050);
         $this->printOf($piece, 4500, stock: 5);
@@ -117,7 +119,8 @@ class ShopOffTest extends TestCase
         app(SiteSettings::class)->set(SettingKey::ShopEnabled, true);
         $after = $this->props('/artwork/'.$piece->slug);
 
-        $this->assertSame('$120.50', $after['piece']['price']);
+        $this->assertSame(['state' => 'available', 'price' => '$120.50'], $after['piece']['original']);
+        $this->assertSame(['price' => '$45'], $after['piece']['printFlag'], 'the size that is sold out is not counted');
         $this->assertTrue($after['piece']['canBuy']);
         $this->assertSame(['href' => '/cart/items', 'quantityMax' => 20], $after['piece']['cart']);
         $this->assertSame([
@@ -125,13 +128,15 @@ class ShopOffTest extends TestCase
             ['label' => 'A5', 'price' => '$30', 'soldOut' => true],
         ], $after['piece']['prints']);
         $this->assertNull($after['added']);
-        $this->assertSame(['Home', 'Gallery', 'About', 'Contact', 'Cart'], array_column($after['site']['nav'], 'label'));
-        $this->assertSame('$120.50', $this->props('/gallery')['pieces'][0]['price']);
+        // The cart's link is there only once something is in the cart.
+        $this->assertSame(['Home', 'Gallery', 'About', 'Contact'], array_column($after['site']['nav'], 'label'));
+        $card = $this->props('/gallery')['pieces'][0];
+        $this->assertSame(['state' => 'available', 'price' => '$120.50'], $card['original']);
+        $this->assertSame(['price' => '$45'], $card['print']);
 
         // Everything else is as it was.
-        unset($after['piece']['price'], $after['piece']['canBuy'], $after['piece']['cart'], $after['added']);
+        unset($after['piece']['original']['price'], $after['piece']['printFlag'], $after['piece']['canBuy'], $after['piece']['cart'], $after['added']);
         $after['piece']['prints'] = $before['piece']['prints'];
-        $after['site']['nav'] = $before['site']['nav'];
         $this->assertEquals($before, [...$after, 'piece' => [...$after['piece'], 'prints' => [['label' => 'A4'], ['label' => 'A5', 'soldOut' => true]]]]);
         $this->assertNotNull($soldOut);
 
@@ -149,17 +154,19 @@ class ShopOffTest extends TestCase
             'on hold' => [['availability' => 'on_hold'], '$987.65', null, 'on-hold'],
             'sold' => [['availability' => 'sold'], null, null, 'sold'],
             'not for sale' => [['availability' => 'not_for_sale'], null, null, null],
-            'shown only, though marked available and priced' => [['availability' => 'available', 'sales_method' => 'display_only'], null, null, 'available'],
-            'available with no price recorded' => [['availability' => 'available', 'price_cents' => null], null, null, 'available'],
+            'shown only, though marked available and priced' => [['availability' => 'available', 'sales_method' => 'display_only'], null, null, null],
+            'shown only, though marked sold' => [['availability' => 'sold', 'sales_method' => 'display_only'], null, null, null],
+            'available with no price recorded' => [['availability' => 'available', 'price_cents' => null], null, null, null],
         ];
 
         foreach ($states as $what => [$attributes, $price, $canBuy, $status]) {
             $piece = $this->sellable(98765, 'Stone '.$what, $attributes);
             $detail = $this->props('/artwork/'.$piece->slug)['piece'];
 
-            $this->assertSame($price, $detail['price'] ?? null, "price: {$what}");
+            $this->assertSame($price, $detail['original']['price'] ?? null, "price: {$what}");
             $this->assertSame($canBuy, $detail['canBuy'] ?? null, "button: {$what}");
-            $this->assertSame($status, $detail['status'] ?? null, "status: {$what}");
+            $this->assertSame($status, $detail['original']['state'] ?? null, "what is said of the original: {$what}");
+            $this->assertSame($detail['original'] ?? null, collect($this->props('/gallery')['pieces'])->firstWhere('slug', $piece->slug)['original'] ?? null, "the gallery says the same: {$what}");
             $this->assertSame($canBuy === true, array_key_exists('cart', $detail), "somewhere to add it to, only if it can be: {$what}");
 
             if ($price === null) {

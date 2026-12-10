@@ -61,7 +61,11 @@ export function SiteHeader({
     // button, which would scroll an in-page target (#about) out of view.
     const followedLink = useRef(false);
 
-    const brandClass = 'inline-flex shrink-0 items-center text-foreground';
+    // `select-none` here and on the links: a quick double press or a drag
+    // across the navigation does not leave words highlighted. They stay
+    // links and buttons, focusable and named as before.
+    const brandClass =
+        'inline-flex shrink-0 items-center text-foreground select-none';
     const brandMark = (
         <>
             <span
@@ -159,7 +163,7 @@ export function SiteHeader({
                                                         : undefined
                                                 }
                                                 className={cn(
-                                                    'block py-3 font-heading text-h3 underline-offset-8',
+                                                    'block py-3 font-heading text-h3 underline-offset-8 select-none',
                                                     isCurrent(link)
                                                         ? 'underline decoration-1'
                                                         : 'hover:underline',

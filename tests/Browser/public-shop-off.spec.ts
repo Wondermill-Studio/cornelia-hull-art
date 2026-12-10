@@ -20,8 +20,13 @@ test('with the shop off there is no price, no cart and no way to buy', async ({
     await settle(page);
     await whole(page);
 
-    await expect(page.locator('main article')).toContainText('Available');
+    await expect(
+        page.locator('main article [data-flag="original"]'),
+    ).toHaveText('Original available');
     await expect(page.locator('main article')).not.toContainText('$');
+    await expect(page.getByRole('button', { name: 'Buy a print' })).toHaveCount(
+        0,
+    );
     await expect(page.getByRole('button', { name: /to cart/ })).toHaveCount(0);
     await expect(page.locator('[data-test="cart-answer"]')).toHaveCount(0);
     await expect(page.getByLabel('How many')).toHaveCount(0);
@@ -32,6 +37,16 @@ test('with the shop off there is no price, no cart and no way to buy', async ({
     await whole(page);
     await expect(page.locator('main')).not.toContainText('$');
     await expect(page.locator('a[href="/cart"]')).toHaveCount(0);
+    // No purchasing filter, and no print is flagged, while nothing can be bought.
+    await expect(
+        page
+            .getByRole('group', { name: 'Filter the gallery' })
+            .getByRole('button', { name: /^Purchasing/ }),
+    ).toHaveCount(0);
+    await expect(page.locator('main [data-flag="print"]')).toHaveCount(0);
+    await expect(
+        page.locator('main [data-flag="original"]').first(),
+    ).toHaveText(/^(Original available|Original: on hold|Sold)$/);
 
     expect(problems).toEqual([]);
 });

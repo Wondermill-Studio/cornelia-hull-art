@@ -47,7 +47,7 @@ class CartPageTest extends TestCase
         $this->assertSame([], $page['lines']);
         $this->assertNull($page['totals']);
         $this->assertNull($page['checkout']);
-        $this->assertSame('Cart', collect($page['site']['nav'])->last()['label']);
+        $this->assertNotContains('/cart', collect($page['site']['nav'])->pluck('href')->all(), 'an empty cart has no link in the navigation');
     }
 
     public function test_an_original_goes_in_once_with_the_servers_price_and_holds_nothing(): void

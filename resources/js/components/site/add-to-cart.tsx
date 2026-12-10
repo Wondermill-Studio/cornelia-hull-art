@@ -29,7 +29,8 @@ export function pressName(): string {
 }
 
 /**
- * "Add to cart": an ordinary form post. It names the piece by its address
+ * "Add to cart" for the original, "Add print to cart" for a print: an
+ * ordinary form post. It names the piece by its address
  * and a print by its size, never a price and never a record's number; the
  * server looks everything up again. The page stays where it is: the answer
  * (what is now in the cart, or why not) arrives with the page's props.
@@ -103,13 +104,19 @@ export function AddToCart({
             <Button
                 type="submit"
                 size="lg"
-                variant={print === undefined ? 'default' : 'outline'}
                 disabled={sending}
                 className="text-small tracking-caps uppercase"
             >
-                <span>
-                    Add <span className="sr-only">{what} </span>to cart
-                </span>
+                {print === undefined ? (
+                    <span>
+                        Add <span className="sr-only">{what} </span>to cart
+                    </span>
+                ) : (
+                    <span>
+                        Add print <span className="sr-only">({what}) </span>to
+                        cart
+                    </span>
+                )}
             </Button>
         </form>
     );

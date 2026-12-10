@@ -17,10 +17,6 @@ final class PieceDetail extends View
         public readonly string $slug,
         public readonly string $title,
         public readonly array $views,
-        /** In words: Available, On hold, Sold or Not for sale. */
-        public readonly string $availability,
-        /** available, on-hold or sold, for the badge; none when not for sale. */
-        public readonly ?string $status = null,
         public readonly ?string $summary = null,
         /** Rich text, cleaned when stored (App\Casts\CleanRichText) and again when shown. */
         public readonly ?string $description = null,
@@ -30,8 +26,10 @@ final class PieceDetail extends View
         public readonly ?string $medium = null,
         public readonly ?string $support = null,
         public readonly ?string $dimensions = null,
-        /** Formatted, and only when the shop is on and the piece is offered at a set price. */
-        public readonly ?string $price = null,
+        /** The original as the lists flag it: for sale (with its price while the shop is on), on hold or sold; none of a piece that is shown only or not for sale. */
+        public readonly ?OriginalFlag $original = null,
+        /** That prints can be bought now, with their lowest price; none otherwise. */
+        public readonly ?PrintFlag $printFlag = null,
         public readonly array $prints = [],
         /** True when the original can be put in a cart now; left out otherwise. */
         public readonly ?bool $canBuy = null,

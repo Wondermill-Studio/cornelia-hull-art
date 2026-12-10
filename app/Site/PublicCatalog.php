@@ -2,6 +2,7 @@
 
 namespace App\Site;
 
+use App\Catalog\PurchaseFilter;
 use App\Enums\PhotoState;
 use App\Enums\SizesState;
 use App\Models\Artwork;
@@ -77,8 +78,9 @@ final class PublicCatalog
 
     /**
      * Eager-loads what a card or the artwork page needs: the collection,
-     * and the public photographs in her order, each told its piece so that
-     * PhotoPublisher does not read it again.
+     * the prints she offers (for the card's print flag), and the public
+     * photographs in her order, each told its piece so that PhotoPublisher
+     * does not read it again.
      *
      * @param  Builder<Artwork>  $query
      * @return Builder<Artwork>
@@ -87,7 +89,13 @@ final class PublicCatalog
     {
         return $query->with([
             'category',
-            'photographs' => fn (HasMany $photos) => self::publicPhotos($photos->getQuery()),
+            'printOptions' => function (HasMany $prints): void {
+                $prints->where('is_active', true);
+            },
+            'photographs' => function (HasMany $photos): void {
+                /** @var HasMany<Photograph, Artwork> $photos */
+                self::publicPhotos($photos->getQuery());
+            },
         ]);
     }
 
@@ -108,10 +116,10 @@ final class PublicCatalog
      *
      * @return LengthAwarePaginator<int, Artwork>
      */
-    public function gallery(?Category $collection, ?Subject $subject, int $page): LengthAwarePaginator
+    public function gallery(?Category $collection, ?Subject $subject, int $page, PurchaseFilter $purchase = PurchaseFilter::All): LengthAwarePaginator
     {
         /** @var LengthAwarePaginator<int, Artwork> $paginator */
-        $paginator = $this->withCardData($this->filtered($collection, $subject))
+        $paginator = $this->withCardData($this->filtered($collection, $subject, $purchase))
             ->inDefaultOrder()
             ->paginate(self::PER_PAGE, ['artworks.*'], 'page', $page);
 
@@ -123,9 +131,9 @@ final class PublicCatalog
     /**
      * @return Builder<Artwork>
      */
-    public function filtered(?Category $collection, ?Subject $subject): Builder
+    public function filtered(?Category $collection, ?Subject $subject, PurchaseFilter $purchase = PurchaseFilter::All): Builder
     {
-        return $this->pieces()
+        return $purchase->apply($this->pieces())
             ->when($collection, fn (Builder $query, Category $collection) => $query->where('artworks.category_id', $collection->id))
             ->when($subject, fn (Builder $query, Subject $subject) => $query->whereHas('subjects', fn (Builder $subjects) => $subjects->whereKey($subject->id)));
     }
@@ -162,10 +170,10 @@ final class PublicCatalog
      *
      * @return list<array{collection: Category, count: int}>
      */
-    public function collectionCounts(?Subject $subject = null): array
+    public function collectionCounts(?Subject $subject = null, PurchaseFilter $purchase = PurchaseFilter::All): array
     {
         /** @var array<int, int> $counts */
-        $counts = $this->filtered(null, $subject)
+        $counts = $this->filtered(null, $subject, $purchase)
             ->toBase()
             ->reorder()
             ->selectRaw('artworks.category_id as category, count(*) as pieces')
@@ -185,11 +193,11 @@ final class PublicCatalog
      *
      * @return list<array{subject: Subject, count: int}>
      */
-    public function subjectCounts(?Category $collection = null): array
+    public function subjectCounts(?Category $collection = null, PurchaseFilter $purchase = PurchaseFilter::All): array
     {
         /** @var array<int, int> $counts */
         $counts = DB::table('artwork_subject')
-            ->whereIn('artwork_id', $this->filtered($collection, null)->select('artworks.id'))
+            ->whereIn('artwork_id', $this->filtered($collection, null, $purchase)->select('artworks.id'))
             ->selectRaw('subject_id, count(*) as pieces')
             ->groupBy('subject_id')
             ->pluck('pieces', 'subject_id')
@@ -201,9 +209,9 @@ final class PublicCatalog
             ->all());
     }
 
-    public function count(?Category $collection = null, ?Subject $subject = null): int
+    public function count(?Category $collection = null, ?Subject $subject = null, PurchaseFilter $purchase = PurchaseFilter::All): int
     {
-        return $this->filtered($collection, $subject)->count();
+        return $this->filtered($collection, $subject, $purchase)->count();
     }
 
     /**
@@ -213,10 +221,7 @@ final class PublicCatalog
     public function piece(string $slug): ?Artwork
     {
         $piece = $this->withCardData($this->pieces())
-            ->with([
-                'subjects',
-                'printOptions' => fn (HasMany $prints) => $prints->where('is_active', true),
-            ])
+            ->with(['subjects'])
             ->where('artworks.slug', $slug)
             ->first();
 

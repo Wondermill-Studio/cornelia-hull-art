@@ -160,3 +160,74 @@ test.describe('without scripts', () => {
         }
     });
 });
+
+test('the title, the line above it and the navigation cannot be selected by accident; other text can', async ({
+    page,
+}, testInfo) => {
+    await page.goto('/');
+    await settle(page);
+
+    const selectable = (selector: string) =>
+        page
+            .locator(selector)
+            .first()
+            .evaluate((element) => getComputedStyle(element).userSelect);
+
+    // The line above the title, in her words; drawn in capitals by its style.
+    const eyebrow = page.getByText(
+        'Tiny treasures • Gathered wonders • Wild enchantment',
+        { exact: true },
+    );
+    await expect(eyebrow).toBeVisible();
+    expect(
+        await eyebrow.evaluate((element) => getComputedStyle(element)),
+    ).toMatchObject({ textTransform: 'uppercase', userSelect: 'none' });
+    expect(await selectable('h1')).toBe('none');
+
+    // Dragging across the title selects nothing.
+    const box = (await page.locator('h1').boundingBox())!;
+    await page.mouse.move(box.x + 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, {
+        steps: 5,
+    });
+    await page.mouse.up();
+    expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
+
+    // The navigation: not selectable, and still links a keyboard reaches.
+    expect(
+        await selectable('header a[href="/"], header [data-brand-switcher]'),
+    ).toBe('none');
+
+    if (testInfo.project.name.endsWith('mobile')) {
+        await page.getByRole('button', { name: 'Open menu' }).click();
+        const link = page
+            .getByRole('dialog')
+            .getByRole('link', { name: 'Gallery' });
+        await expect(link).toBeVisible();
+        expect(
+            await link.evaluate(
+                (element) => getComputedStyle(element).userSelect,
+            ),
+        ).toBe('none');
+        await link.focus();
+        await expect(link).toBeFocused();
+    } else {
+        const link = page
+            .getByRole('banner')
+            .getByRole('navigation', { name: 'Main' })
+            .getByRole('link', { name: 'Gallery' });
+        expect(
+            await link.evaluate(
+                (element) => getComputedStyle(element).userSelect,
+            ),
+        ).toBe('none');
+        await link.focus();
+        await expect(link).toBeFocused();
+        await expect(link).toHaveAttribute('href', '/gallery');
+    }
+
+    // Ordinary text is left alone: here, a heading further down the page.
+    expect(await selectable('main h2')).not.toBe('none');
+    expect(await selectable('footer')).not.toBe('none');
+});

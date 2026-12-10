@@ -124,7 +124,7 @@ class CheckoutPageTest extends TestCase
         $page = $this->cartPage();
         $this->assertSame([], $page['lines'], 'the cart is cleared once the order is paid');
         $this->assertNull($page['waiting']);
-        $this->assertSame('Cart', collect($page['site']['nav'])->last()['label']);
+        $this->assertNotContains('/cart', collect($page['site']['nav'])->pluck('href')->all(), 'an empty cart has no link in the navigation');
 
         // The next cart is a new form.
         $this->addOriginal($this->sellable(title: 'Another Stone'));
@@ -153,7 +153,7 @@ class CheckoutPageTest extends TestCase
         $page = $this->cartPage();
         $this->assertSame([], $page['lines'], 'what that order holds is no longer in her cart');
         $this->assertNull($page['waiting'], 'she is not told she has not finished paying');
-        $this->assertSame('Cart', collect($page['site']['nav'])->last()['label']);
+        $this->assertNotContains('/cart', collect($page['site']['nav'])->pluck('href')->all(), 'an empty cart has no link in the navigation');
         $this->assertSame([CartWords::BEING_LOOKED_INTO], $page['notices']);
         $this->assertSame([], $this->cartPage()['notices'], 'said once');
 

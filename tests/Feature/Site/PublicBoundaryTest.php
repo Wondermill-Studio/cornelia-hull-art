@@ -414,7 +414,8 @@ class PublicBoundaryTest extends TestCase
                 ->component('site/artwork')
                 ->has('piece.views', 1)
                 ->where('piece.views.0.label', 'Front')
-                ->missing('piece.price')
+                ->where('piece.original', ['state' => 'available'])
+                ->missing('piece.printFlag')
                 ->missing('piece.prints.0.price')
                 ->where('auth.user', null)
             );
@@ -486,10 +487,14 @@ class PublicBoundaryTest extends TestCase
         app(SiteSettings::class)->set(SettingKey::ShopEnabled, true);
 
         $this->get('/artwork/'.$this->piece->slug)->assertInertia(fn ($page) => $page
-            ->where('piece.price', '$12,345.67')
+            ->where('piece.original', ['state' => 'available', 'price' => '$12,345.67'])
+            ->where('piece.printFlag', ['price' => '$76,543.21'])
             ->where('piece.prints.0.price', '$76,543.21')
         );
-        $this->get('/gallery')->assertInertia(fn ($page) => $page->where('pieces.0.price', '$12,345.67'));
+        $this->get('/gallery')->assertInertia(fn ($page) => $page
+            ->where('pieces.0.original', ['state' => 'available', 'price' => '$12,345.67'])
+            ->where('pieces.0.print', ['price' => '$76,543.21'])
+        );
     }
 
     /**

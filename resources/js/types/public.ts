@@ -43,6 +43,26 @@ export type PublicPageProps = {
     meta: PageMeta;
 };
 
+/**
+ * What is said about buying the original (App\Site\Views\OriginalFlag):
+ * for sale, held by a buyer for the moment, or sold. The price is sent
+ * only while the shop is on and the piece is still on offer. A piece that
+ * is shown only, or not for sale, has no flag.
+ */
+export type OriginalFlag = {
+    state: ArtworkStatus;
+    price?: string;
+};
+
+/**
+ * That prints can be bought now (App\Site\Views\PrintFlag): the lowest
+ * price among the sizes on offer, and `from` when they differ in price.
+ */
+export type PrintFlag = {
+    price: string;
+    from?: boolean;
+};
+
 /** A piece in a list (App\Site\Views\PieceCard). */
 export type PieceCard = {
     slug: string;
@@ -51,8 +71,8 @@ export type PieceCard = {
     image: PublicImage;
     medium?: string;
     year?: string;
-    status?: ArtworkStatus;
-    price?: string;
+    original?: OriginalFlag;
+    print?: PrintFlag;
     summary?: string;
 };
 
@@ -69,9 +89,6 @@ export type PieceDetail = {
     slug: string;
     title: string;
     views: PublicImage[];
-    /** In words: "Available", "On hold", "Sold" or "Not for sale". */
-    availability: string;
-    status?: ArtworkStatus;
     summary?: string;
     /** Rich text, sanitized on the server when stored and again when sent. */
     description?: string;
@@ -81,7 +98,10 @@ export type PieceDetail = {
     medium?: string;
     support?: string;
     dimensions?: string;
-    price?: string;
+    /** The original, as the lists flag it. */
+    original?: OriginalFlag;
+    /** That prints can be bought now, and their lowest price. */
+    printFlag?: PrintFlag;
     prints?: PrintOffer[];
     /** The original can be put in a cart now. */
     canBuy?: boolean;
@@ -171,7 +191,7 @@ export type PublicPageContent = {
     body?: RichTextBlock[];
 };
 
-/** One gallery filter pill: a real address with its count. */
+/** One choice of a gallery filter: a real address with its count. */
 export type GalleryFilterOption = {
     value: string;
     label: string;

@@ -1,4 +1,6 @@
+import { DollarSign, Layers } from 'lucide-react';
 import { useState } from 'react';
+import { FilterMenu } from '@/components/filter-menu';
 import { ArtworkCard } from '@/components/site/artwork-card';
 import { ArtworkImage } from '@/components/site/artwork-image';
 import { CategoryCard } from '@/components/site/category-card';
@@ -11,7 +13,7 @@ import { SceneryImage } from '@/components/site/scenery-image';
 import { SectionHeading } from '@/components/site/section-heading';
 import { SiteFooter } from '@/components/site/site-footer';
 import { SiteHeader } from '@/components/site/site-header';
-import { MoreLink } from '@/components/site/site-link';
+import { MoreLink, SiteLink } from '@/components/site/site-link';
 import { TurnItOver } from '@/components/site/turn-it-over';
 import {
     placeholderImages,
@@ -181,6 +183,58 @@ export function FilterPillsDemo() {
     );
 }
 
+export function FilterMenuDemo() {
+    const options = [
+        { value: 'all', label: 'All', count: sampleTotal },
+        ...sampleCategories.map((category) => ({
+            value: category.value,
+            label: category.label,
+            count: category.count,
+        })),
+    ].map((option) => ({ ...option, href: '#filter-menu' }));
+
+    return (
+        <div className="flex flex-col gap-3">
+            <div
+                role="group"
+                aria-label="Sample filters"
+                className="flex flex-wrap items-center gap-2"
+            >
+                <FilterMenu
+                    label="Collection"
+                    icon={Layers}
+                    options={options}
+                    value="stones"
+                    link={SiteLink}
+                />
+                <FilterMenu
+                    label="Purchasing"
+                    icon={DollarSign}
+                    value="all"
+                    link={SiteLink}
+                    options={[
+                        { value: 'all', label: 'All', href: '#filter-menu' },
+                        {
+                            value: 'for-sale',
+                            label: 'For sale',
+                            href: '#filter-menu',
+                        },
+                        {
+                            value: 'prints',
+                            label: 'Has prints',
+                            href: '#filter-menu',
+                        },
+                    ]}
+                />
+            </div>
+            <Caption>
+                A filter that is on is filled and shows its choice; one that is
+                off is its icon alone. Each opens a menu of links.
+            </Caption>
+        </div>
+    );
+}
+
 export function ArtworkCardDemo() {
     const [full, , minimal, , , , , , linked] = sampleArtworks;
 
@@ -188,7 +242,7 @@ export function ArtworkCardDemo() {
         <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-4">
             <div className="flex flex-col gap-3">
                 <ArtworkCard {...full} />
-                <Caption>Every detail: meta, status and price.</Caption>
+                <Caption>Every detail: meta, the original and prints.</Caption>
             </div>
             <div className="flex flex-col gap-3">
                 <ArtworkCard image={minimal.image} title={minimal.title} />

@@ -1,8 +1,9 @@
 // Presentational components of the public site. docs/components.md lists
 // each with its purpose and props.
-export { ArtworkCard, StatusBadge } from './artwork-card';
+export { ArtworkCard } from './artwork-card';
 export { ArtworkImage } from './artwork-image';
 export { CategoryCard } from './category-card';
+export { CommerceFlags, originalWords, printWords } from './commerce-flags';
 export { Eyebrow } from './eyebrow';
 export { FilterPills } from './filter-pills';
 export type { FilterOption } from './filter-pills';

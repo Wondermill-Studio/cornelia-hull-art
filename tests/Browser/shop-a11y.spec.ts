@@ -2,7 +2,14 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { accessibilityFindings } from './a11y-support';
 import { whole } from './public-support';
-import { animals, makePiece, openShop, titleFor } from './shop-support';
+import {
+    addPrint,
+    animals,
+    makePiece,
+    openPrints,
+    openShop,
+    titleFor,
+} from './shop-support';
 import { settle, themed, themes } from './support';
 import type { ThemeSlug } from './support';
 
@@ -51,28 +58,34 @@ for (const theme of themes) {
         await page.goto(themed('/cart', theme));
         await check(page, theme);
 
+        // The gallery with the shop on: what can be bought noted on each
+        // card, a purchasing filter on, and its menu open.
+        await page.goto(themed('/gallery', theme) + '&purchase=for-sale');
+        await check(page, theme);
+        await page
+            .getByRole('group', { name: 'Filter the gallery' })
+            .getByRole('button', { name: 'Purchasing: For sale' })
+            .click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await check(page, theme);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('menu')).toHaveCount(0);
+
         // A piece with its price, "Add to cart" for it and for a print.
         await page.goto(themed(`/artwork/${piece.slug}`, theme));
         await check(page, theme);
 
-        // A refusal (more prints than a cart may hold), then what was added.
-        await page.getByLabel('How many').fill('999');
-        await page
-            .getByRole('button', {
-                name: `Add the A4 print of ${title} to cart`,
-            })
-            .click();
+        // The print panel, open; a refusal (more prints than a cart may
+        // hold), then what was added.
+        await openPrints(page);
+        await check(page, theme);
+        await addPrint(page, title, 'A4', 999);
         await expect(
             page.locator('[data-test="cart-answer"] [role="alert"]'),
         ).not.toBeEmpty();
         await check(page, theme);
 
-        await page.getByLabel('How many').fill('2');
-        await page
-            .getByRole('button', {
-                name: `Add the A4 print of ${title} to cart`,
-            })
-            .click();
+        await addPrint(page, title, 'A4', 2);
         // One answer at a time, as a person reads them: the print's first.
         await expect(
             page.locator('[data-test="cart-answer"] [role="status"]'),

@@ -155,9 +155,18 @@ test('details appear only when known; prices are not shown', async ({
     await expect(details).toContainText('Year');
     await expect(details).toContainText('2025');
     await expect(details).toContainText('River stone');
+    // With the shop off: that the original can be had, without its price,
+    // and the print sizes as a plain list with nothing to press.
     await expect(
-        page.locator('main article').getByText('Available', { exact: true }),
-    ).toBeVisible();
+        page.locator('main article [data-flag="original"]'),
+    ).toHaveText('Original available');
+    await expect(page.locator('main article [data-flag="print"]')).toHaveCount(
+        0,
+    );
+    await expect(page.getByRole('button', { name: 'Buy a print' })).toHaveCount(
+        0,
+    );
+    await expect(page.getByRole('heading', { name: 'Prints' })).toBeVisible();
     await expect(page.getByText('A4 giclée print')).toBeVisible();
     await expect(page.getByText('Sold out')).toBeVisible();
     // An inactive print is not offered; prices stay hidden by default.
@@ -167,7 +176,8 @@ test('details appear only when known; prices are not shown', async ({
     await page.goto('/artwork/three-pebbles-one-tide');
     await expect(page.locator('dl')).not.toContainText('Year');
     await expect(page.locator('dl')).not.toContainText('Medium');
-    await expect(page.getByText('Not for sale')).toBeVisible();
+    // Not for sale: nothing is said about buying the original.
+    await expect(page.locator('[data-test="commerce-flags"]')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Prints' })).toHaveCount(0);
     // One view: no choice of views.
     await expect(page.getByRole('radiogroup')).toHaveCount(0);

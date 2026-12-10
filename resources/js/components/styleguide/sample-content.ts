@@ -1,4 +1,4 @@
-import type { ArtworkImageData, ArtworkStatus } from '@/types';
+import type { ArtworkImageData, OriginalFlag, PrintFlag } from '@/types';
 
 /*
  * Placeholder content for /styleguide and /styleguide/home. The images are
@@ -83,8 +83,8 @@ export type SampleArtwork = {
     image: ArtworkImageData;
     medium?: string;
     year?: number;
-    status?: ArtworkStatus;
-    price?: string;
+    original?: OriginalFlag;
+    print?: PrintFlag;
 };
 
 const {
@@ -108,8 +108,8 @@ export const sampleArtworks: SampleArtwork[] = [
         image: stoneWide,
         medium: 'Painted stone',
         year: 2024,
-        status: 'available',
-        price: '$000',
+        original: { state: 'available', price: '$000' },
+        print: { price: '$00', from: true },
     },
     {
         id: 2,
@@ -124,7 +124,8 @@ export const sampleArtworks: SampleArtwork[] = [
         category: 'stones',
         image: stoneRound,
         medium: 'Painted stone',
-        status: 'sold',
+        original: { state: 'sold' },
+        print: { price: '$00' },
     },
     {
         id: 4,
@@ -132,7 +133,7 @@ export const sampleArtworks: SampleArtwork[] = [
         category: 'objects',
         image: egg,
         medium: 'Painted egg · 2 faces',
-        status: 'on-hold',
+        original: { state: 'on-hold', price: '$000' },
     },
     {
         id: 5,
@@ -161,8 +162,7 @@ export const sampleArtworks: SampleArtwork[] = [
         category: 'paintings',
         image: paintingLandscape,
         medium: 'Painting',
-        status: 'available',
-        price: '$000',
+        original: { state: 'available', price: '$000' },
     },
     {
         id: 9,

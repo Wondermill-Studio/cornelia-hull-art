@@ -10,8 +10,8 @@ import {
 } from './support';
 
 /**
- * The gallery with the sample pieces (public.setup.ts): filters as links,
- * worked by keyboard; batches that load as she scrolls and by "More
+ * The gallery with the sample pieces (public.setup.ts): filters as icon
+ * buttons that open menus of links, worked by keyboard and by pointer; batches that load as she scrolls and by "More
  * pieces"; whole pictures. Other tests add pieces meanwhile, so counts are
  * read from the page rather than fixed.
  */
@@ -22,7 +22,7 @@ async function total(status: Locator): Promise<number> {
     return Number(/(\d+) pieces?/.exec(text)?.[1] ?? NaN);
 }
 
-test('the filters are links, worked by keyboard, and say what is shown', async ({
+test('the filters are menus of links, worked by keyboard, and say what is shown', async ({
     page,
 }) => {
     const problems = watchForProblems(page);
@@ -30,38 +30,77 @@ test('the filters are links, worked by keyboard, and say what is shown', async (
     await page.goto('/gallery');
     await settle(page);
 
-    const collections = page.getByRole('navigation', { name: 'Collections' });
-    const subjects = page.getByRole('navigation', { name: 'Subjects' });
+    // Three compact buttons beside the title, each opening a menu of links.
+    const filters = page.getByRole('group', { name: 'Filter the gallery' });
+    const collection = filters.getByRole('button', { name: /^Collection/ });
+    const subject = filters.getByRole('button', { name: /^Subject/ });
     const status = page.getByRole('status');
+    const clear = page.getByRole('link', { name: 'Clear filters' });
 
-    await expect(
-        collections.getByRole('link', { name: /^All/ }),
-    ).toHaveAttribute('aria-current', /page|true/);
+    await expect(collection).toHaveAccessibleName('Collection: All');
+    await expect(subject).toHaveAccessibleName('Subject: All');
+    // The shop is off: nothing can be bought, so no purchasing filter.
+    await expect(filters.getByRole('button')).toHaveCount(2);
+    await expect(clear).toHaveCount(0);
+    for (const button of [collection, subject]) {
+        const box = await button.boundingBox();
+        expect(box?.width).toBeGreaterThanOrEqual(44);
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
     const everything = await total(status);
     expect(everything).toBeGreaterThan(24);
 
-    // Keyboard: reach the "Stones" pill and follow it.
-    const stones = collections.getByRole('link', { name: /^Stones/ });
-    await stones.focus();
+    // The pointer resting on a button says what it filters and what is chosen.
+    await collection.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Collection: All');
+    await page.mouse.move(0, 0);
+
+    // Keyboard: open the menu, go down to "Stones" and follow it.
+    await collection.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(collection).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+        menu.getByRole('menuitemradio', { name: /^All/ }),
+    ).toBeChecked();
+    const stones = menu.getByRole('menuitemradio', { name: /^Stones/ });
+    await expect(stones).toHaveAttribute('href', '/gallery?collection=stones');
+    await page.keyboard.press('ArrowDown');
     await expect(stones).toBeFocused();
     await page.keyboard.press('Enter');
 
     await expect(page).toHaveURL(/\/gallery\?collection=stones$/);
+    await expect(menu).toHaveCount(0);
     await expect(status).toContainText('Stones');
-    await expect(
-        collections.getByRole('link', { name: /^Stones/ }),
-    ).toHaveAttribute('aria-current', /page|true/);
+    // The filter that is on is marked, and shows its choice in words.
+    await expect(collection).toHaveAccessibleName('Collection: Stones');
+    await expect(collection).toHaveAttribute('data-active', 'true');
+    await expect(collection).toContainText('Stones');
+    await expect(subject).not.toHaveAttribute('data-active');
+    await expect(clear).toHaveAttribute('href', '/gallery');
     await expect(page).toHaveTitle('Stones · Gallery · Cornelia Hull');
     expect(await total(status)).toBeLessThan(everything);
 
-    const wildlife = subjects.getByRole('link', { name: /^Wildlife/ });
-    await wildlife.focus();
+    // Escape closes a menu and changes nothing.
+    await subject.focus();
     await page.keyboard.press('Enter');
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(subject).toBeFocused();
+    await expect(page).toHaveURL(/\/gallery\?collection=stones$/);
+
+    // The subject by pointer; the collection stays chosen.
+    await subject.click();
+    await menu.getByRole('menuitemradio', { name: /^Wildlife/ }).click();
 
     await expect(page).toHaveURL(
         /\/gallery\?collection=stones&subject=wildlife$/,
     );
     await expect(status).toContainText('Stones, Wildlife');
+    await expect(subject).toHaveAccessibleName('Subject: Wildlife');
+    await expect(collection).toHaveAccessibleName('Collection: Stones');
     const cards = page.locator('main a[href^="/artwork/"]');
     await expect(cards.filter({ hasText: 'Heron at First Light' })).toHaveCount(
         1,
@@ -77,6 +116,14 @@ test('the filters are links, worked by keyboard, and say what is shown', async (
     // fault: the problems were checked above.)
     await page.goto('/gallery?collection=stones&subject=wildlife');
     await expect(status).toContainText('Stones, Wildlife');
+    await expect(collection).toHaveAccessibleName('Collection: Stones');
+
+    // "Clear filters" takes them all off.
+    await settle(page);
+    await clear.click();
+    await expect(page).toHaveURL(/\/gallery$/);
+    await expect(collection).toHaveAccessibleName('Collection: All');
+    await expect(clear).toHaveCount(0);
 });
 
 test('more pieces load near the end of the page, and by "More pieces"', async ({

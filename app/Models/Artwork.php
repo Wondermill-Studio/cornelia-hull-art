@@ -84,6 +84,10 @@ class Artwork extends Model implements PhotoOwner
         'title' => '',
         'status' => 'draft',
         'availability' => 'not_for_sale',
+        // A new piece is shown only until she says it is for sale. Only new
+        // pieces: the stored value of an existing one is never reread from
+        // this (the column's own default, fixed_price, is what pieces made
+        // before there was a choice were given, D-178).
         'sales_method' => 'fixed_price',
         'is_featured' => false,
         'lock_version' => 0,
@@ -200,7 +204,55 @@ class Artwork extends Model implements PhotoOwner
             ->orderByDesc($this->qualifyColumn('id'));
     }
 
+    /**
+     * Pieces whose original is offered for sale: at a set price, with a
+     * price, and still to be had. The same rule as isOriginalOnOffer(),
+     * written for the database. A piece a buyer holds this minute is still
+     * on offer; it only cannot be put in a second cart (canBeBought()).
+     *
+     * @param  Builder<Artwork>  $query
+     */
+    public function scopeOriginalOnOffer(Builder $query): void
+    {
+        $query->where($this->qualifyColumn('sales_method'), SalesMethod::FixedPrice)
+            ->whereIn($this->qualifyColumn('availability'), [Availability::Available, Availability::OnHold])
+            ->where($this->qualifyColumn('price_cents'), '>', 0);
+    }
+
+    /**
+     * Pieces with at least one print that is on offer (PrintOption::scopeOnOffer()),
+     * whatever has become of the original.
+     *
+     * @param  Builder<Artwork>  $query
+     */
+    public function scopeWithPrintsOnOffer(Builder $query): void
+    {
+        $query->whereHas('printOptions', fn (Builder $prints) => $prints->onOffer());
+    }
+
     // Selling --------------------------------------------------------------
+
+    /**
+     * Whether the original is offered for sale: at a set price, priced,
+     * and available or held by a buyer for the moment. A piece that is
+     * shown only is never on offer, whatever its availability says.
+     */
+    public function isOriginalOnOffer(): bool
+    {
+        return $this->sales_method === SalesMethod::FixedPrice
+            && in_array($this->availability, [Availability::Available, Availability::OnHold], true)
+            && $this->price_cents !== null && $this->price_cents > 0;
+    }
+
+    /**
+     * Whether the original was offered for sale and has been sold. A piece
+     * that is shown only is not "sold" on the site: it was never for sale
+     * there.
+     */
+    public function isOriginalSold(): bool
+    {
+        return $this->sales_method === SalesMethod::FixedPrice && $this->availability === Availability::Sold;
+    }
 
     /**
      * Whether the piece must have a price: only one offered at a fixed

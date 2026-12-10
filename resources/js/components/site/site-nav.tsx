@@ -432,7 +432,7 @@ export function SiteNav({ links, isCurrent }: SiteNavProps) {
                                         moveRailTo(index);
                                     }}
                                     className={cn(
-                                        'site-nav__link relative block py-1.5 text-base text-foreground outline-none focus-visible:outline-none',
+                                        'site-nav__link relative block py-1.5 text-base text-foreground outline-none select-none focus-visible:outline-none',
                                         current &&
                                             'site-nav__link--current font-semibold',
                                         current &&

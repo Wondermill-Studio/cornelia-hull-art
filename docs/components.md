@@ -68,8 +68,37 @@ In `resources/js/types/public.ts`, as the server sends them
 | `SiteLayout`      | Skip link, header, `<main id="main">`, footer. Rendered by a page inside `ThemedLayout`; adds no theme.                                                                                                                                                                                                                                                                                                    | `siteName`, `nav`, `footerLinks?` (defaults to `nav`), `header?: 'overlay' \| 'solid'`, `footerScenery?: 'shoreline' \| 'quiet'` (defaults to `'quiet'` when `header` is `'solid'`, else `'shoreline'`), `copyright?`, `homeHref?`, `notice?` (strip on top)        |
 | `SiteHeader`      | Wordmark and main navigation (`max-w-[104rem]` inner container); desktop uses `SiteNav`, below `md` links move into a menu sheet. Off `homeHref`, the wordmark is always an enabled `SiteLink` (`cursor-pointer`); on `homeHref` with `onBrandClickAtHome`, it renders as a `<button>` that disables (`cursor-default`) during the brief post-switch pause and restores `cursor-pointer` when reactivated. | `siteName`, `links`, `variant?: 'overlay' \| 'solid'` (overlay lies over hero scenery with `bg-header bg-header-fade backdrop-blur-header`), `homeHref?`, `onBrandClickAtHome?` (runs instead of navigating when clicking the wordmark while already on `homeHref`) |
 | `SiteNav`         | Desktop main navigation bar with a feathered active-page radial glow (fades from the old link, glides to the newly selected link, and briefly blooms on arrival) and a spring-gliding, fuzzy charcoal-textured underline rail for hover and keyboard focus (replacing the focus box on desktop nav links). Pure theme tokens; respects `prefers-reduced-motion`.                                           | `links`, `isCurrent`                                                                                                                                                                                                                                                |
-| `SiteFooter`      | Theme's painted `3.21:1` shoreline panorama (`SceneryStage`), footer links, optional public `SiteThemePicker` pill on the right end, and copyright.                                                                                                                                                                                                                                                        | `siteName`, `links`, `copyright?` (defaults to "© siteName"), `scenery?: 'shoreline' \| 'quiet'` (`shoreline` for Home/Gallery; `quiet` lower-profile colophon for content pages), `themes?`, `activeTheme?`, `onSelectTheme?`                                      |
-| `SiteThemePicker` | Compact horizontal pill of coloured dots (one per theme from `config/site.php` `swatch`), with an outer ring around the selected theme.                                                                                                                                                                                                                                                                    | `themes`, `active`, `onSelect`, `className?`                                                                                                                                                                                                                        |
+| `SiteFooter`      | Theme's painted `3.21:1` shoreline panorama (`SceneryStage`), footer links, the optional public `SiteThemePicker` dot to their right (beneath them on a phone), and copyright.                                                                                                                                                                                                                             | `siteName`, `links`, `copyright?` (defaults to "© siteName"), `scenery?: 'shoreline' \| 'quiet'` (`shoreline` for Home/Gallery; `quiet` lower-profile colophon for content pages), `themes?`, `activeTheme?`, `onSelectTheme?`                                      |
+| `SiteThemePicker` | One coloured dot for the theme shown (`swatch` in `config/site.php`); pressed, it opens a pill of dots, one per theme, with a ring around the selected one. See below.                                                                                                                                                                                                                                     | `themes`, `active`, `onSelect`, `className?`                                                                                                                                                                                                                        |
+
+**The theme picker** (`SiteThemePicker`). Closed, it is one button: the
+dot of the theme shown, named "Site theme: {name}. Change theme", with
+`aria-expanded`. Open, the group "Site theme" holds one `aria-pressed`
+button per theme. The pill is not in the flow of the page: it is placed
+over it, from the dot, so opening and closing move nothing. It grows to
+the right; where that would leave the window, or an ancestor that clips
+(the footer), it grows to the left instead, and where neither fits it is
+shifted to stay 8px inside. It closes when a theme is chosen (the active
+one included), on Escape, on a press outside it, and when focus leaves
+it. Keyboard: Enter or Space opens it and puts focus on the active dot;
+arrows, Home and End, or Tab, move among the dots; Escape and a choice
+give focus back to the button. Opening and closing are CSS transitions
+on the motion tokens ([motion.md](motion.md)).
+
+**Where the dot sits in the footer.** From `sm` up the links and the dot
+share one row that does not wrap: with one line of links it is as it was
+(the dot after the last link); when many links take several lines the
+dot stays at their right, level with the last line, and is never left on
+a line of its own. Below `sm` it sits beneath the links, centred.
+
+**The phone menu's close button** is the header's own, not the sheet's
+(`SheetContent` takes `showCloseButton={false}`): round, and ringed only
+on keyboard focus. Radix gives focus to the first control in an opening
+dialog that is not a link, which here is that button. Opened by a press
+or a tap, the header gives focus to the menu itself instead (inside the
+dialog, so focus stays trapped and Tab goes to the first link); opened
+from the keyboard, to the close button, with its ring. Escape, the
+button and a followed link behave as before.
 
 A public page does not render the shell itself. It names it once, in its
 `layout` property, with `publicPage()` from `@/layouts/public-layout`,
@@ -117,18 +146,19 @@ The styleguide renders `SiteLayout` directly:
 
 ## Artwork
 
-| Component       | Purpose                                                                                                                                                                                                                                                                                                                                                                                        | Main props                                                                                                                                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ArtworkImage`  | One artwork image, whole, lazy-loaded, with its size reserved.                                                                                                                                                                                                                                                                                                                                 | `image: ArtworkImageData`, `fit?: 'width' \| 'contain'`, `loading?`                                                                                                                                                         |
-| `ArtworkCard`   | An artwork in a gallery: image, title, then whatever is known (medium and year, what can be bought). A link when `href` is given. With `photos`, a visitor can go through the piece's photographs inside the card (see "Photographs inside a tile").                                                                                                                                           | `image`, `photos?: TilePhoto[]`, `title`, `medium?`, `year?`, `original?: OriginalFlag`, `print?: PrintFlag`, `price?` (pre-formatted; for a made-to-order series, not a piece), `href?`, `surface?: 'tile' \| 'plain'`     |
-| `CommerceFlags` | What can be bought of a piece, as two quiet, independent notes in plain text: "Original: $85", "Original: on hold" or "Sold" ("Original available" while the shop is off), and "Print: $15" or "Print: from $15". Either is left out when there is nothing to say. Used by `ArtworkCard` and the artwork page.                                                                                 | `original?: OriginalFlag`, `print?: PrintFlag`, `size?: 'card' \| 'page'`                                                                                                                                                   |
-| `PrintPurchase` | Buying a print, behind a "Buy a print" button that opens a panel in place (Radix Collapsible: `aria-expanded`, `aria-controls`): the sizes as one choice (radio buttons; a size that cannot be bought is shown and cannot be chosen), how many, the chosen size's price, and "Add print to cart" (`AddToCart`). Stays open after a print is added. Renders nothing when no size can be bought. | `href` (where the form posts), `piece` (slug), `title`, `prints: PrintOffer[]`, `quantityMax`                                                                                                                               |
-| `AddToCart`     | "Add to cart" for an original, or with `print` "Add print to cart" with a "How many" field. A form post that names the piece and the size, never a price.                                                                                                                                                                                                                                      | `href`, `piece`, `what` (for the button's full name), `print?`, `quantityMax?`                                                                                                                                              |
-| `MasonryGrid`   | Masonry of whole items: 1 column below 20rem of container width, 2 up to 48rem, then 3. Each item goes to the shortest column.                                                                                                                                                                                                                                                                 | `children` (each becomes an `<li>`), list props such as `aria-label`                                                                                                                                                        |
-| `FilterPills`   | One choice from a row of pills with counts ("Stones · 106"). Radio group with arrow keys, or links when every option has an `href`.                                                                                                                                                                                                                                                            | `options: { value, label, count?, href? }[]`, `label` (accessible name), `value?` + `onValueChange?` (controlled) or `defaultValue?`                                                                                        |
-| `FilterMenu`    | One filter of a list as a compact icon button that opens a menu of links (Radix dropdown: arrow keys, Home, End, typing, Enter, Escape). The button is named "Collection: Stones", says the same in a tooltip, and when a filter is on it is filled and shows the choice beside the icon. In `resources/js/components/filter-menu.tsx`, shared with the studio.                                | `label`, `icon` (a lucide icon), `options: { value, label, count?, href }[]`, `value`, `allValue?` (`'all'`), `link?` (the link component; `SiteLink` on the site), `size?: 'site' \| 'studio'`, `align?: 'start' \| 'end'` |
-| `CategoryCard`  | A way into the gallery: an illustration on a pebble, the category name and its count. Always a link.                                                                                                                                                                                                                                                                                           | `name`, `href`, `count?` or `countLabel?`, `illustration?` (e.g. `<ArtworkImage fit="contain" image={{ …, alt: '' }} />`), `shape?: 0–2`                                                                                    |
-| `TurnItOver`    | Front and reverse of one piece: side by side from 28rem of container width, otherwise one at a time with a pair of pills to switch.                                                                                                                                                                                                                                                            | `front`, `reverse` (each `{ image, label }`), `label?` (name of the switcher)                                                                                                                                               |
+| Component        | Purpose                                                                                                                                                                                                                                                                                                                                                                                        | Main props                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ArtworkImage`   | One artwork image, whole, lazy-loaded, with its size reserved.                                                                                                                                                                                                                                                                                                                                 | `image: ArtworkImageData`, `fit?: 'width' \| 'contain'`, `loading?`                                                                                                                                                                                                                                                               |
+| `ArtworkCard`    | An artwork in a gallery: image, title, then whatever is known (medium and year, what can be bought). A link when `href` is given. With `photos`, a visitor can go through the piece's photographs inside the card (see "Photographs inside a tile").                                                                                                                                           | `image`, `photos?: TilePhoto[]`, `draggableImage?: boolean` (`false` in the gallery: the browser's own drag does not pick the picture up), `title`, `medium?`, `year?`, `original?: OriginalFlag`, `print?: PrintFlag`, `price?` (pre-formatted; for a made-to-order series, not a piece), `href?`, `surface?: 'tile' \| 'plain'` |
+| `CommerceFlags`  | What can be bought of a piece, as two quiet, independent notes in plain text: "Original: $85", "Original: on hold" or "Sold" ("Original available" while the shop is off), and "Print: $15" or "Print: from $15". Either is left out when there is nothing to say. Used by `ArtworkCard` and the artwork page.                                                                                 | `original?: OriginalFlag`, `print?: PrintFlag`, `size?: 'card' \| 'page'`                                                                                                                                                                                                                                                         |
+| `PrintPurchase`  | Buying a print, behind a "Buy a print" button that opens a panel in place (Radix Collapsible: `aria-expanded`, `aria-controls`): the sizes as one choice (radio buttons; a size that cannot be bought is shown and cannot be chosen), how many, the chosen size's price, and "Add print to cart" (`AddToCart`). Stays open after a print is added. Renders nothing when no size can be bought. | `href` (where the form posts), `piece` (slug), `title`, `prints: PrintOffer[]`, `quantityMax`                                                                                                                                                                                                                                     |
+| `AddToCart`      | "Add to cart" for an original, or with `print` "Add print to cart" with a "How many" field. A form post that names the piece and the size, never a price.                                                                                                                                                                                                                                      | `href`, `piece`, `what` (for the button's full name), `print?`, `quantityMax?`                                                                                                                                                                                                                                                    |
+| `MasonryGrid`    | Masonry of whole items: 1 column below 20rem of container width, 2 up to 48rem, then 3. Each item goes to the shortest column.                                                                                                                                                                                                                                                                 | `children` (each becomes an `<li>`), list props such as `aria-label`                                                                                                                                                                                                                                                              |
+| `FilterPills`    | One choice from a row of pills with counts ("Stones · 106"). Radio group with arrow keys, or links when every option has an `href`.                                                                                                                                                                                                                                                            | `options: { value, label, count?, href? }[]`, `label` (accessible name), `value?` + `onValueChange?` (controlled) or `defaultValue?`                                                                                                                                                                                              |
+| `FilterMenu`     | One filter of a list as a compact icon button that opens a menu of links (Radix dropdown: arrow keys, Home, End, typing, Enter, Escape). The button is named "Collection: Stones", says the same in a tooltip, and when a filter is on it is filled and shows the choice beside the icon. In `resources/js/components/filter-menu.tsx`, shared with the studio.                                | `label`, `icon` (a lucide icon), `options: { value, label, count?, href }[]`, `value`, `allValue?` (`'all'`), `link?` (the link component; `SiteLink` on the site), `size?: 'site' \| 'studio'`, `align?: 'start' \| 'end'`                                                                                                       |
+| `CategoryCard`   | A way into the gallery: an illustration on a pebble, the category name and its count. Always a link.                                                                                                                                                                                                                                                                                           | `name`, `href`, `count?` or `countLabel?`, `illustration?` (e.g. `<ArtworkImage fit="contain" image={{ …, alt: '' }} />`), `shape?: 0–2`                                                                                                                                                                                          |
+| `FeaturedPieces` | The home page's featured pieces in the frosted panel, one at a time, chosen by the visitor with a small picker: see "The featured pieces".                                                                                                                                                                                                                                                     | `pieces: FeaturedPieceData[]` (a `PieceCard` with `picture`), `eyebrow?` ("Featured"), `id?` (of the section's name)                                                                                                                                                                                                              |
+| `TurnItOver`     | Front and reverse of one piece: side by side from 28rem of container width, otherwise one at a time with a pair of pills to switch.                                                                                                                                                                                                                                                            | `front`, `reverse` (each `{ image, label }`), `label?` (name of the switcher)                                                                                                                                                                                                                                                     |
 
 `MasonryGrid` and `TurnItOver` respond to the width of their container
 (Tailwind container queries), not the window, so they also fit inside a
@@ -165,8 +195,10 @@ data is an `ArtworkImageData` with two optional fields, `authored` and
 
 Also `maxHeight`, `loading`, `draggable` and `className`. Used by
 `ArtworkCard` (through `TilePhotoFrame` when the card has `photos`), the
-home page's featured pieces and collections, and `TurnItOver` (which is
-given whole photographs and passes `mask={false}`).
+home page's collections, the picker of its featured pieces (the picture
+shown large there is the cover photograph, whole, never the thumbnail),
+and `TurnItOver` (which is given whole photographs and passes
+`mask={false}`).
 
 **Masks** are in `resources/js/lib/thumbnail/mask.ts`, shared by the site
 and the studio's editor. A mask is `{ type }`; the registry `shapes` maps
@@ -183,17 +215,72 @@ A mask is applied where the picture is shown, with CSS. The file is the
 unmasked crop, so one file serves every mask and a mask can change
 without making a file again.
 
+### The featured pieces
+
+`<FeaturedPieces>` (`resources/js/components/site/featured-pieces.tsx`),
+used by the home page and by the sample at `/styleguide/home`. It shows
+one featured piece at a time; a visitor chooses which. Nothing rotates by
+itself.
+
+- **Composition**, as the section always had it: the words on the left
+  (above the picture on a phone), the picture on the right. The words are,
+  from the top: "Featured" (the section's name), the picker, the chosen
+  piece's title (the `h2`), its sentence, what can be bought of it
+  (`CommerceFlags`, as in the gallery) and "View the piece". The picture
+  is a link to the piece too.
+- **Which pieces** is the server's decision, `PublicCatalog::featured()`:
+  the public pieces marked "Featured on homepage" in the studio, in the
+  default order (`D-083`), at most `PublicCatalog::FEATURED_LIMIT` (6).
+  While none is marked, the `FEATURED_FALLBACK` (3) most recently
+  published stand in. With no public piece the section is absent.
+  `HomeController` sends each as a card with `picture`, the cover
+  photograph (`PublicPresenter::cover()`, so a thumbnail's source she left
+  out is honoured); `image` stays what every list gets, her authored
+  thumbnail if any.
+- **The picker** is there with two pieces or more; with one there is no
+  control at all. A group named "Featured pieces" of buttons 44 pixels
+  square, each a small `ArtworkThumbnail` of the piece (whole, with its
+  mask) and named "Title, 2 of 4". The chosen one has
+  `aria-current="true"`, full strength and a line under it in
+  `foreground`; the others are dimmed. Six fit one row from 360 pixels;
+  narrower, the row wraps. It is deliberately not the gallery's dots,
+  which mean "photographs of this piece".
+- **By keyboard** the picker is one stop: Left and Right go round, Home
+  and End to the ends, and focus follows. After a change a polite live
+  region says "Showing Title, 2 of 4"; focus is never moved for the
+  visitor.
+- **Nothing jumps.** The picture's stage is as tall as the tallest of the
+  featured pieces needs at the current width, and never more than 34rem,
+  72% of the screen's height, or the pictures' own height; each picture is
+  drawn whole inside it, centred, never enlarged (the stage is a size
+  container and the picture is sized in `cqw` and `cqh`). Every piece's
+  words are laid out in the same grid cell, the shown piece's alone
+  visible (the others `visibility: hidden`, so out of reading and tab
+  order), so the cell is as tall as the longest. The section therefore
+  keeps one size whichever piece is shown, on a phone too; the price is
+  some empty room around a wide picture among tall ones.
+- **Loading.** Only the first piece's picture is in the page at first.
+  The next one is fetched when the browser is idle, any other when its
+  button is pointed at or focused. A chosen piece replaces the one on
+  show, words and picture in the same frame, once its picture is decoded.
+- **Motion:** the picture fades in while the one before fades out, and
+  the words fade in rising `--motion-distance-sm` (`base`, `standard`);
+  CSS only, so nothing under reduced motion, where the one before is not
+  kept either ([motion.md](motion.md)).
+- Not built: rotation by a timer, swiping across the picture, an order of
+  its own for the featured pieces.
+
 ### Photographs inside a tile
 
 `resources/js/components/site/tile-photos.tsx`, put together by
 `ArtworkCard` when it is given `photos` (only the gallery does; related
 pieces and the home page pass none, and the server sends them none).
 
-| Part             | What it is                                                                                                                                                                                                                                           |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `useTilePhotos`  | One tile's state: which photograph is chosen and which is on show, what has been fetched, and the drag. `useTilePhotos(first, photos)`; each tile has its own, and it lasts while the tile is on the page (more pieces loading does not disturb it). |
-| `TilePhotoFrame` | The pictures, inside the card's link. The first is in the flow, whole, exactly as a card without `photos` draws it, and holds the frame's shape; another photograph is laid over it with `object-fit: cover`. The tile's size never changes.         |
-| `TilePhotoDots`  | A dot for each photograph, beside the link (buttons cannot go inside a link) and laid over the foot of the frame: a group named "Photos of {title}", buttons named "Photo 2 of 4, Reverse", the chosen one `aria-current="true"` and ringed.         |
+| Part             | What it is                                                                                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `useTilePhotos`  | One tile's state: which photograph is chosen, which is on show and which is coming in, what has been fetched, and the drag. `useTilePhotos(first, photos)`; each tile has its own, and it lasts while the tile is on the page (more pieces loading does not disturb it). |
+| `TilePhotoFrame` | The pictures, inside the card's link. The first is in the flow, whole, exactly as a card without `photos` draws it, and holds the frame's shape; another photograph is laid over it with `object-fit: cover`. The tile's size never changes.                             |
+| `TilePhotoDots`  | A dot for each photograph, beside the link (buttons cannot go inside a link) and laid over the foot of the frame: a group named "Photos of {title}", buttons named "Photo 2 of 4, Reverse", the chosen one `aria-current="true"` and ringed.                             |
 
 - **The first picture** is the card's `image`: the piece's authored
   thumbnail, or its cover photograph, whole (see "A piece's thumbnail").
@@ -202,14 +289,31 @@ pieces and the home page pass none, and the server sends them none).
   thumbnail is cut from. The thumbnail's mask clips the frame, so every
   photograph cycled through is seen through it; the dots are beside the
   frame and the focus ring is on the link, so neither is clipped.
-- **By pointer:** a drag sideways across the frame (mouse, pen or finger)
-  of more than 10 pixels, and more sideways than up or down, goes one step:
-  to the left the next, to the right the previous, round at the ends. The
-  click that ends a drag does not follow the link; any other click or tap
-  does. `touch-action: pan-y pinch-zoom` leaves scrolling and zooming to
-  the browser. The wheel and a trackpad's sideways scroll are not used.
+- **By pointer:** a movement sideways across the frame (mouse, pen or
+  finger) of more than 10 pixels, and more sideways than up or down, is a
+  drag. From then on the neighbouring photograph is drawn in over the one
+  on show as far as the pointer has gone: to the left the next, from the
+  right edge; to the right the previous, from the left edge; round at the
+  ends. Going back through where the drag began changes the neighbour.
+  Let go three tenths of the frame's width or more from where it began,
+  or flicked that way, the drag is kept: the dot changes then, and the
+  photograph finishes coming in. Let go sooner, flicked back, cancelled
+  by the browser, or with the page hidden meanwhile, it is undone: the
+  photograph on show comes back. One step for a drag, however long. The
+  click that ends a drag does not follow the link, kept or undone; any
+  other click or tap does. `touch-action: pan-y pinch-zoom` leaves
+  scrolling and zooming to the browser. The wheel and a trackpad's
+  sideways scroll are not used.
 - **By keyboard:** the row is one stop after the card's link. Left and
   Right go round, Home and End to the first and last, and focus follows.
+  A key or a dot sweeps its photograph in the same way: a step comes from
+  the side it goes to (round the ends too), a dot's photograph from the
+  right if it is later than the one on show and from the left if earlier.
+- **Not picked up.** No picture in the frame, and not the card's link,
+  can be carried off by the browser's own drag. The gallery asks the same
+  of its tiles with one photograph (`draggableImage={false}` on
+  `ArtworkCard`); cards elsewhere, the artwork page and every other
+  picture are as the browser has them.
 - **The dots** are `.photo-dots` and `.photo-dot` in `app.css`: 6 pixels to
   see, inside a button of 24 by 24; the chosen one has a 1 pixel ring 2
   pixels off. They are black in every theme because the owner asked for
@@ -221,13 +325,26 @@ pieces and the home page pass none, and the server sends them none).
 - **Loading.** Nothing but the first picture is in the page or fetched
   until a visitor shows interest in the tile: a mouse resting on it for
   150 ms, focus reaching its dots, or a drag starting. Then the next and
-  the previous are fetched. A photograph that is chosen replaces the one
-  on show only when it has been decoded. Each is asked for with a `sizes`
-  worked out from the frame as measured and the photograph's proportions,
-  so a wide photograph that has to cover a square frame gets a file large
-  enough for it.
-- **Motion:** the new photograph fades in over the one before (`base`);
-  nothing under reduced motion ([motion.md](motion.md)).
+  the previous are fetched. A photograph is put in the frame only when it
+  has been decoded. A drag that begins before its neighbour has arrived
+  (a finger, which rests on nothing first) leaves the photograph on show
+  as it is; the neighbour joins the drag when it arrives, coming up to
+  the pointer in a moment and not all at once. Let go far enough before
+  then, the dot changes and the photograph is swept in when it can be
+  drawn. One that cannot be fetched is never shown: the photograph on
+  show stays and its dot is the chosen one again. Each is asked for with
+  a `sizes` worked out from the frame as measured and the photograph's
+  proportions, so a wide photograph that has to cover a square frame gets
+  a file large enough for it.
+- **In the frame:** at rest, the first picture and, when another is on
+  show, that one over it. During a drag or a sweep, one more: the
+  photograph coming in, which becomes the one on show when it is in (the
+  same element). Each keeps its own fitting: the first whole, the others
+  covering. The mask of an authored thumbnail clips the frame, so the
+  sweep happens inside its shape.
+- **Motion:** a sweep with a feathered edge, by `photoReveal`
+  ([motion.md](motion.md), "A reveal that follows a drag"); no sweep
+  under reduced motion, where a photograph changes at once.
 
 On the server, `App\Site\PieceMedia` is the one place that answers which
 photographs of a piece go where: `viewer()` (the artwork page, the share

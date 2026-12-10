@@ -33,7 +33,7 @@ branch of their own (`D-124`).
 | 3. Studio and catalog | In progress; see below                                                                                                                                                                                                       |
 | 4. Public site        | In progress; see below                                                                                                                                                                                                       |
 | 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                               |
-| Design refinement     | Five painterly themes, navigation and signature approved by eye; four work packages of the next pass built on `design-refinement-themes` (`D-214` to `D-224`); waiting for the owner's visual review, then full verification |
+| Design refinement     | Five painterly themes, navigation and signature approved by eye; seven work packages of the next pass built on `design-refinement-themes` (`D-214` to `D-228`); packages 5 to 7 have had **no automated check of any kind**; waiting for the owner's visual review and his word to verify |
 | 6. Launch             | Not started                                                                                                                                                                                                                  |
 | After launch          | Not started                                                                                                                                                                                                                  |
 
@@ -120,6 +120,49 @@ stored piece was changed. No thumbnail has been authored on a real piece.
   Reverse takes its piece out of "Turn it over"; an oval mask clips a
   tile's other photographs too; whether the studio's filter buttons need
   visible labels for Cornelia.
+
+## Design refinement — packages 5 to 7 (`D-225` to `D-228`)
+
+On `design-refinement-themes`, after `093642a`. The owner's brief of 10
+December asked for three more packages and one correction, and forbade
+every test, lint, format, static-analysis and type-check command until he
+says otherwise. **Nothing below has been checked by a tool.** The code was
+written and formatted by hand; the only feedback was the development site
+in a headless browser and its console.
+
+| Commit    | Package                                                                  |
+| --------- | ------------------------------------------------------------------------ |
+| `a094f40` | 5. The footer theme picker is one dot that opens the pill (`D-225`)      |
+| `d2fe2df` | The phone menu's close button: no ring for mouse and touch (`D-226`)     |
+| `a023657` | 7. The home page's featured pieces as a carousel; studio mark (`D-228`)  |
+| `6d21f5a` | 6. A drag sweeps the next photograph in behind a feathered edge (`D-227`)|
+
+No migration and no change to stored data.
+
+- **Seen in a headless Chromium by each package's builder** (the steward
+  looked at a few of their screenshots, no more): the picker closed and
+  open on Home and Contact at 1440, 3440, 390 and 360 pixels in
+  morning-mist and blue-hour, by keyboard, under reduced motion, and with
+  twelve footer links; the phone menu opened by mouse, touch and keyboard;
+  the featured carousel on the real Home at 1440, 3440 and 390 pixels in
+  both themes; the tile sweep on the real gallery by mouse at 1440 and
+  touch at 390, both directions, below and above the threshold, reversal,
+  wraparound, cancel, a slow neighbour, dots and keys.
+- **Written and not seen:** the studio's "Featured on homepage" checkbox,
+  its hint and the mark on the Artwork list (the studio needs the owner's
+  second factor); a home page with no featured piece; the sweep on a tile
+  with a masked thumbnail; birch-shore, rose-dawn and meadow-stone;
+  Firefox and Safari; a real phone.
+- **Test definitions changed and not run:** `public-theme-picker`,
+  `site-navigation`, `public-tile-photos`, `site-home`, `public-home` and
+  `artwork` specs; `PublicSiteTest`, `PieceThumbnailTest`,
+  `PublicBoundaryTest`, `ArtworkScreensTest`.
+  `artwork-thumbnail.spec.ts` was left alone and its home-page check may
+  need changing, since the thumbnail now appears there only as a chip.
+- **Seen and not looked into:** a React hydration warning about ids under
+  reduced motion on `/contact` and `/gallery`, believed older than this
+  work.
+- **To run when the owner approves:** `make ci`, then `make e2e`.
 
 ## Design refinement — five painterly themes (`D-208`, `D-209`)
 

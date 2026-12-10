@@ -18,6 +18,7 @@ One mechanism per responsibility, the simplest that does the job.
 | Hover, colour, focus and other changes of state                       | CSS transitions (`transition-*` utilities) on the tokens                            |
 | Dialogs, sheets, menus, tooltips, the zoom, a view of a piece, a grid | CSS animations from `tw-animate-css` (`animate-in`, `animate-out`) on the tokens    |
 | Transitions between public pages                                      | [Motion for React](https://motion.dev) (`motion` 15), in `resources/js/motion`      |
+| A photograph swept in over another in a gallery tile, under a drag    | A CSS mask on one custom property; Motion's `animate` carries it when the drag ends |
 | The presets and playground in the styleguide                          | The same Motion code                                                                |
 | Moving between pages, history, scroll                                 | Inertia, unchanged                                                                  |
 | Reduced motion                                                        | CSS: the global rule in `app.css` (`D-050`). Script: an explicit gate, applied last |
@@ -369,13 +370,76 @@ These take their timing from the tokens. None was rewritten.
 | Dropdown menu, select, tooltip                        | The same, `fast`                                                                                            |
 | Zoom on the artwork page                              | Fades in and out, `base`                                                                                    |
 | Choosing another view of a piece; "Turn it over"      | The picture fades in, `base`                                                                                |
-| Another photograph inside a gallery tile              | The photograph fades in over the one before, `base`; the one before is removed when it is in                |
+| Another featured piece on the home page               | The picture fades in while the one before fades out; the words fade in, rising 8px; `base`                  |
+| Another photograph inside a gallery tile              | A sweep that follows the drag: Motion, on one value, by `photoReveal` (see "A reveal that follows a drag")  |
 | Gallery after a filter; pieces added by "More pieces" | The grid, or the new tiles, fade in, `slow`                                                                 |
 | Filter pills, links, buttons, category cards          | Transitions at the default (`fast`, `standard`)                                                             |
 | The print panel on the artwork page ("Buy a print")   | Radix Collapsible with `animate-collapsible-down` / `-up`: the panel unfolds in place, `base`, `ease-enter` |
+| The theme picker in the footer                        | A CSS transition: the pill grows from the dot (`clip-path`) as it fades in, `base`; back, `fast`            |
 
 Not changed: toasts (Sonner animates itself with its own timing), the
 spinner and the caret in the code field.
+
+The theme picker's pill is the one piece here that script removes after a
+CSS transition: it waits for the transition to end, and where the
+element has no transition (reduced motion) it does not wait at all.
+
+## A reveal that follows a drag
+
+A gallery tile's photographs change by a sweep, not a fade
+(`resources/js/components/site/tile-photos.tsx`; what a visitor can do is
+in [components.md](components.md), "Photographs inside a tile"). The
+photograph coming in is laid over the one on show and seen through a
+mask, `.photo-reveal` in `app.css`: a linear gradient whose soft edge
+crosses the frame, from the right for the next photograph and from the
+left for the previous.
+
+How far it has crossed is **one number**, from 0 (nothing of it) to 1
+(all of it): a Motion `MotionValue` that writes itself to the frame as
+the custom property `--photo-reveal`. The edge travels the frame's width
+and the feather's, so nothing of the photograph shows at 0 and nothing
+of the feather is left at 1.
+
+- **While a pointer drags**, the number is the pointer's distance from
+  where it went down, as a part of the frame's width. It is set from the
+  pointer's own events. React draws only when a photograph joins or
+  leaves the frame (the drag recognised, the neighbour changing as the
+  drag goes back through where it began, the end), never for a movement.
+- **When the drag is let go**, Motion's `animate` carries the same number
+  on to 1, or back to 0, from wherever it is.
+- **A dot or a key** is the same sweep from 0 to 1.
+- **A sweep still under way** when another begins (a key, a dot, a new
+  drag) is finished at once: there is never more than one photograph
+  coming in over the one on show.
+
+Its numbers are `photoReveal`, in `resources/js/motion/presets.ts`
+beside the presets (it is not a page transition, so it is not one of
+them):
+
+| Setting     | Value   | Meaning                                                                                                                                  |
+| ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `softness`  | 0.3     | The feathered edge's width, as a part of the frame's width. Sent to CSS as `--photo-reveal-soft`.                                        |
+| `threshold` | 0.3     | How far across the frame a drag must go to be kept.                                                                                      |
+| `flick`     | 0.5     | Pixels a millisecond. Let go this fast or faster, a drag is kept however short; this fast the other way, it is undone however long.      |
+| `duration`  | `slow`  | A whole sweep, edge to edge: a duration token, or seconds. A settle takes the part of it that is left to cross.                          |
+| `least`     | 0.5     | The least part of `duration` a settle takes, so that a short way left is not a jump.                                                     |
+| `easing`    | `enter` | An easing token, or the four numbers of a cubic Bézier.                                                                                  |
+| `catchUp`   | `fast`  | A photograph that arrives after the drag began comes up to the pointer over this long instead of appearing under it: a token or seconds. |
+
+The 10 pixels that make a movement a drag, and the 100 ms a pointer may
+rest before it is let go and still count as flicked, are the gesture's
+own and stay in the component.
+
+`animate` is part of the animation features loaded after the page
+(`motionAnimate()` from `@/motion` gives it, or nothing until it has
+arrived). Until then, and under reduced motion, a photograph changes at
+once: a drag far enough changes it when it is let go, with nothing drawn
+in between.
+
+This is the one gesture, written where it is used. There is no gesture
+engine, and `photoReveal` is not a layer of the page transitions'
+inheritance: a theme changes its timing through the `--motion-*` tokens
+it names.
 
 ## Reduced motion
 
@@ -390,6 +454,9 @@ For a visitor who asks for reduced motion nothing animates (`D-050`):
   page replaces the old in the same frame. A browser test watches every
   frame of three page changes under `prefers-reduced-motion` and finds no
   page dimmed, moved or kept.
+- A gallery tile's photographs: no sweep. A drag draws nothing in while
+  it is held and, if it went far enough, changes the photograph when it
+  is let go; a dot or a key changes it at once.
 
 ## Server rendering, and no scripts
 
@@ -457,6 +524,12 @@ working; a page that reads `useOwnPage()`, which is seen leaving and
 reads its own address and props throughout; three steps in one `group`,
 through which what was typed, the frame and the count of transitions
 stay as they were (on Back: the frame and the count).
+
+The reveal inside a gallery tile has its own tests,
+`tests/Browser/public-tile-photos.spec.ts`: the side a photograph comes
+from and how far it has crossed under a drag, a drag kept, undone, taken
+back through its start and cancelled, a sweep finished when another
+begins, a neighbour that arrives late, and reduced motion.
 
 Not checked in a browser: the About page's `turn-left` on the real About
 page (the test instance's About is a draft that other tests rely on; the

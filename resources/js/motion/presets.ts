@@ -176,6 +176,50 @@ export const motionPresets = {
     },
 } as const satisfies Record<string, MotionPreset>;
 
+/**
+ * A gesture-driven reveal: one photograph swept in over another, its soft
+ * edge following a drag and settling when the drag is let go (a gallery
+ * tile's photographs, tile-photos.tsx). Not a page transition, so it is
+ * not a preset; it is here so that its numbers are with the rest of the
+ * motion vocabulary and take their timing from the same tokens.
+ */
+export type PhotoReveal = {
+    /** The width of the feathered edge, as a part of the frame's width. */
+    softness: number;
+    /** How far across the frame a drag must go to be kept, from 0 to 1. */
+    threshold: number;
+    /**
+     * A drag let go at this speed or more, in pixels a millisecond, is
+     * kept however short it was; let go at this speed the other way, it
+     * is undone however long.
+     */
+    flick: number;
+    /** A whole sweep, edge to edge: a duration token, or seconds. */
+    duration: DurationName | number;
+    /**
+     * The least part of `duration` a settle takes, however little of the
+     * frame is left to cross, so that a short way is not a jump.
+     */
+    least: number;
+    /** An easing token, or the four numbers of a cubic Bézier. */
+    easing: EaseName | CubicBezier;
+    /**
+     * A photograph that arrives after the drag began catches up with the
+     * finger over this long: a duration token, or seconds.
+     */
+    catchUp: DurationName | number;
+};
+
+export const photoReveal: PhotoReveal = {
+    softness: 0.3,
+    threshold: 0.3,
+    flick: 0.5,
+    duration: 'slow',
+    least: 0.5,
+    easing: 'enter',
+    catchUp: 'fast',
+};
+
 export type PresetName = keyof typeof motionPresets;
 
 export const presetNames = Object.keys(motionPresets) as PresetName[];

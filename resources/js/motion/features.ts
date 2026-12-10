@@ -4,3 +4,5 @@
  * `loadMotionFeatures` in ./ready.ts and docs/motion.md).
  */
 export { domAnimation as default } from 'motion/react';
+/* For a value animated from a script (`motionAnimate` in ./ready.ts). */
+export { animate } from 'motion/react';

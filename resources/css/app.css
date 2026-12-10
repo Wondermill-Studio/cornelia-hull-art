@@ -712,6 +712,44 @@
     }
 
     /*
+     * A photograph coming in over the one on show in a gallery tile
+     * (TilePhotoFrame, tile-photos.tsx): seen through a mask whose soft
+     * edge crosses the frame. --photo-reveal, set on the frame by script,
+     * is how far it has crossed, from 0 (nothing of it) to 1 (all of it);
+     * --photo-reveal-soft is the width of the feather, from `photoReveal`
+     * (motion/presets.ts). The edge travels the frame's width and the
+     * feather's, so that both ends are clean. The next photograph comes
+     * from the right; the previous from the left. The colours here are a
+     * mask's: only their alpha is used, falling away along an S, not a
+     * straight line, so that the feather has no visible ends.
+     */
+    .photo-reveal {
+        --reveal-soft: var(--photo-reveal-soft, 0%);
+        --reveal-edge: calc(
+            var(--photo-reveal, 1) * (100% + var(--reveal-soft))
+        );
+        --reveal-from: to left;
+        --reveal-mask: linear-gradient(
+            var(--reveal-from),
+            oklch(0 0 0) calc(var(--reveal-edge) - var(--reveal-soft)),
+            oklch(0 0 0 / 0.84)
+                calc(var(--reveal-edge) - var(--reveal-soft) * 0.75),
+            oklch(0 0 0 / 0.5)
+                calc(var(--reveal-edge) - var(--reveal-soft) * 0.5),
+            oklch(0 0 0 / 0.16)
+                calc(var(--reveal-edge) - var(--reveal-soft) * 0.25),
+            oklch(0 0 0 / 0) var(--reveal-edge)
+        );
+
+        -webkit-mask-image: var(--reveal-mask);
+        mask-image: var(--reveal-mask);
+    }
+
+    .photo-reveal[data-photo-reveal='previous'] {
+        --reveal-from: to right;
+    }
+
+    /*
      * Artist signature mark (SiteHeader): uses the transparent brushstroke
      * signature as an alpha mask filled with the active theme's --foreground
      * ink token. Placing filter: var(--scenery-logo-shadow) on the wrapper

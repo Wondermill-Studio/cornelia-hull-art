@@ -1,15 +1,21 @@
+import { motionValue } from 'motion/react';
+import type { MotionValue } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+    CSSProperties,
     DragEvent,
     KeyboardEvent,
     MouseEvent,
     PointerEvent,
     RefObject,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { ArtworkImage } from '@/components/site/artwork-image';
 import { maskStyle } from '@/lib/thumbnail/mask';
 import type { ThumbnailMask } from '@/lib/thumbnail/mask';
 import { cn } from '@/lib/utils';
+import { motionAnimate, photoReveal, readMotionTokens } from '@/motion';
+import type { CubicBezier, MotionTokens } from '@/motion';
 import type { ArtworkImageData, TilePhoto } from '@/types';
 
 /*
@@ -36,6 +42,16 @@ import type { ArtworkImageData, TilePhoto } from '@/types';
  * drag starting. Then the next and previous are fetched, and one that is
  * chosen replaces the picture on show only once it has been decoded, so
  * the frame is never empty.
+ *
+ * One photograph replaces another by a sweep: the one coming in is laid
+ * over the one on show and seen through a soft-edged mask (`.photo-reveal`
+ * in app.css) that crosses the frame, from the right for the next and from
+ * the left for the previous. How far it has crossed is one number from 0
+ * to 1, written to the frame as `--photo-reveal`; a drag sets it from the
+ * pointer, and Motion carries it to 1 or back to 0 when the drag is let
+ * go, or from 0 to 1 for a dot or a key. Its numbers are `photoReveal`
+ * (motion/presets.ts, docs/motion.md). React draws only when a photograph
+ * joins or leaves the frame, never for a movement of the pointer.
  */
 
 /**
@@ -54,6 +70,10 @@ const dragDistance = 10;
 const restBeforeFetching = 150;
 /** The most dots in a row; with more photographs the row follows the chosen one. */
 const mostDots = 5;
+/** A pointer still for this many milliseconds before it is let go was not flicked. */
+const flickWithin = 100;
+/** A photograph arriving under a drag less far across than this just appears. */
+const catchUpFrom = 0.1;
 
 type Slide = {
     src: string;
@@ -62,30 +82,66 @@ type Slide = {
     label?: string;
 };
 
+/** The way round: 1 to the next (it comes from the right), -1 to the previous. */
+type Way = 1 | -1;
+
+/** A photograph coming in over the one on show. */
+type Reveal = { index: number; way: Way };
+
+/** A pointer that is down on the frame, and what it has done since. */
+type Drag = {
+    id: number;
+    x: number;
+    y: number;
+    dragging: boolean;
+    /** The photograph chosen when the drag began. */
+    from: number;
+    /** The frame's width when the drag began. */
+    width: number;
+    /** How far across the frame the pointer is from where it began, 0 to 1. */
+    amount: number;
+    way: Way;
+    /** Where and when the pointer last was, and its speed across then. */
+    lastX: number;
+    lastTime: number;
+    speed: number;
+    /** Photographs that could not be fetched during this drag. */
+    failed: Set<number>;
+    /**
+     * It has been let go, or taken away: nothing more follows it. One
+     * taken away while the pointer is still down stays held until the
+     * pointer is lifted, so that the click then is not the link's.
+     */
+    ended: boolean;
+};
+
+/** Something of Motion's that is running and can be stopped. */
+type Playing = { stop: () => void };
+
 export type TilePhotoCycle = {
     /** How many photographs there are, the first included. */
     count: number;
     /** The one chosen (its dot is current), from 0. */
     chosen: number;
-    /** The one on show: the chosen one once it has arrived. */
+    /** The one on show: the chosen one once it has arrived and is in. */
     shown: number;
-    /** The one that was on show before, kept underneath while the new one fades in. */
-    under: number | null;
+    /** The one coming in over it, during a drag or a sweep. */
+    over: Reveal | null;
     first: TileFirstPhoto;
     slides: Slide[];
     /** The `sizes` an alternate was asked for with. */
     sizesOf: (index: number) => string | undefined;
     choose: (index: number) => void;
-    step: (by: 1 | -1) => void;
+    step: (by: Way) => void;
     /** Fetch the neighbours of the chosen one: a visitor has shown interest. */
     prepare: () => void;
-    settled: () => void;
     frame: RefObject<HTMLDivElement | null>;
     frameProps: {
         onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
         onPointerMove: (event: PointerEvent<HTMLDivElement>) => void;
         onPointerUp: (event: PointerEvent<HTMLDivElement>) => void;
         onPointerCancel: (event: PointerEvent<HTMLDivElement>) => void;
+        onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) => void;
     };
     /** For the element that holds the link and the dots. */
     tileProps: {
@@ -100,6 +156,20 @@ function reducedMotion(): boolean {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+function seconds(
+    duration: keyof MotionTokens['duration'] | number,
+    tokens: MotionTokens,
+): number {
+    return typeof duration === 'number' ? duration : tokens.duration[duration];
+}
+
+function bezier(
+    easing: keyof MotionTokens['ease'] | CubicBezier,
+    tokens: MotionTokens,
+): [number, number, number, number] {
+    return [...(typeof easing === 'string' ? tokens.ease[easing] : easing)];
+}
+
 /**
  * The state of one tile's photographs. Each tile has its own; it lasts as
  * long as the tile is on the page (more pieces loading does not disturb
@@ -111,29 +181,50 @@ export function useTilePhotos(
 ): TilePhotoCycle {
     const count = photos.length + 1;
     const [chosen, setChosen] = useState(0);
-    const [show, setShow] = useState<{ shown: number; under: number | null }>({
+    const [view, setView] = useState<{ shown: number; over: Reveal | null }>({
         shown: 0,
-        under: null,
+        over: null,
     });
     const frame = useRef<HTMLDivElement>(null);
     const latest = useRef(0);
+    // What the frame holds, as `view` will say once React has drawn it.
+    const shown = useRef(0);
+    const over = useRef<Reveal | null>(null);
+    // How far the photograph coming in has crossed the frame, 0 to 1; made
+    // when a tile is first used.
+    const crossed = useRef<MotionValue<number> | null>(null);
+    // The sweep settling to its end, and which end: in (true) or gone.
+    const settling = useRef<Playing | null>(null);
+    const settlingTo = useRef(false);
+    // A photograph that arrived late catching up with the pointer: the
+    // part of the pointer's distance it has reached, 0 to 1.
+    const catching = useRef<Playing | null>(null);
+    const caught = useRef(1);
+    const tokens = useRef<MotionTokens | null>(null);
     // Alternates asked for (kept, so the browser keeps them decoded), the
     // ones that have arrived, and the `sizes` each was asked for with.
     const asked = useRef(new Map<number, HTMLImageElement>());
     const arrived = useRef(new Set<number>());
     const sizes = useRef(new Map<number, string>());
-    const drag = useRef<{
-        id: number;
-        x: number;
-        y: number;
-        dragging: boolean;
-    } | null>(null);
+    const drag = useRef<Drag | null>(null);
+    const whenHidden = useRef<(() => void) | null>(null);
     const swallowClick = useRef(false);
     const rest = useRef(0);
 
     useEffect(
         () => () => {
             window.clearTimeout(rest.current);
+            settling.current?.stop();
+            catching.current?.stop();
+            crossed.current?.destroy();
+            crossed.current = null;
+
+            if (whenHidden.current) {
+                document.removeEventListener(
+                    'visibilitychange',
+                    whenHidden.current,
+                );
+            }
         },
         [],
     );
@@ -193,8 +284,8 @@ export function useTilePhotos(
                     arrived.current.add(index);
                 },
                 () => {
-                    // It could not be fetched or decoded: shown anyway (the
-                    // picture in the page tries again), asked afresh later.
+                    // It could not be fetched or decoded: not shown, and
+                    // asked afresh the next time it is wanted.
                     asked.current.delete(index);
                 },
             );
@@ -202,16 +293,127 @@ export function useTilePhotos(
         [photos, coverSizes],
     );
 
-    const present = useCallback((index: number) => {
-        setShow((current) =>
-            current.shown === index
-                ? current
-                : {
-                      shown: index,
-                      under: reducedMotion() ? null : current.shown,
-                  },
-        );
+    /** How far the photograph coming in has crossed, written to the frame. */
+    const crossing = useCallback((): MotionValue<number> => {
+        if (!crossed.current) {
+            const value = motionValue(0);
+
+            value.on('change', (amount) => {
+                frame.current?.style.setProperty(
+                    '--photo-reveal',
+                    String(amount),
+                );
+            });
+            crossed.current = value;
+        }
+
+        return crossed.current;
     }, []);
+
+    /**
+     * Puts a photograph on show, another coming in over it or none, and
+     * has React draw it now: what is written to `--photo-reveal` next is
+     * about the frame as it then is.
+     */
+    const lay = useCallback((on: number, coming: Reveal | null) => {
+        shown.current = on;
+        over.current = coming;
+        flushSync(() => setView({ shown: on, over: coming }));
+    }, []);
+
+    /**
+     * Ends at once whatever is under way in the frame: the photograph
+     * coming in is in (`kept`), or gone.
+     */
+    const conclude = useCallback(
+        (kept: boolean) => {
+            settling.current?.stop();
+            settling.current = null;
+            catching.current?.stop();
+            catching.current = null;
+            caught.current = 1;
+
+            const coming = over.current;
+
+            if (coming) {
+                lay(kept ? coming.index : shown.current, null);
+            }
+
+            crossed.current?.set(0);
+        },
+        [lay],
+    );
+
+    /** A sweep that is settling is finished; one held by a drag is dropped. */
+    const finish = useCallback(() => {
+        conclude(settling.current !== null && settlingTo.current);
+    }, [conclude]);
+
+    /**
+     * Carries the photograph coming in the rest of the way (`kept`) or
+     * back out, from wherever it is; at once where nothing may move.
+     */
+    const settle = useCallback(
+        (kept: boolean) => {
+            const value = crossing();
+            const animate = reducedMotion() ? null : motionAnimate();
+            const timing = (tokens.current ??= readMotionTokens());
+            const left = kept ? 1 - value.get() : value.get();
+            const duration =
+                seconds(photoReveal.duration, timing) *
+                Math.max(left, photoReveal.least);
+
+            settling.current?.stop();
+            settling.current = null;
+            catching.current?.stop();
+            catching.current = null;
+            caught.current = 1;
+
+            if (!animate || duration <= 0 || left <= 0) {
+                conclude(kept);
+
+                return;
+            }
+
+            let running: Playing | null = null;
+            const playing: Playing = { stop: () => running?.stop() };
+
+            settling.current = playing;
+            settlingTo.current = kept;
+            running = animate(value, kept ? 1 : 0, {
+                duration,
+                ease: bezier(photoReveal.easing, timing),
+                onComplete: () => {
+                    // Not one that was stopped for another to begin.
+                    if (settling.current === playing) {
+                        conclude(kept);
+                    }
+                },
+            });
+        },
+        [conclude, crossing],
+    );
+
+    /** Sweeps a photograph that can be drawn in over the one on show. */
+    const sweepTo = useCallback(
+        (index: number, way: Way) => {
+            finish();
+
+            if (index === shown.current) {
+                return;
+            }
+
+            if (reducedMotion() || !motionAnimate()) {
+                lay(index, null);
+
+                return;
+            }
+
+            lay(shown.current, { index, way });
+            settle(true);
+        },
+        [finish, lay, settle],
+    );
 
     const prepareAround = useCallback(
         (index: number) => {
@@ -221,32 +423,55 @@ export function useTilePhotos(
         [fetchPhoto, count],
     );
 
-    const choose = useCallback(
-        (index: number) => {
+    /**
+     * Chooses a photograph: its dot is current at once, and it is swept in
+     * when it can be drawn. `way` is the side it comes from (a step, a
+     * drag: round the ends too); left out, a later photograph comes from
+     * the right and an earlier one from the left, as the dots lie.
+     */
+    const chooseFrom = useCallback(
+        (index: number, way?: Way) => {
             const next = ((index % count) + count) % count;
+            const from = latest.current;
+            const side: Way = way ?? (next > from ? 1 : -1);
 
             latest.current = next;
             setChosen(next);
 
             if (next === 0 || arrived.current.has(next)) {
-                present(next);
+                sweepTo(next, side);
             } else {
                 // What is on show stays until the new one can be drawn.
                 void fetchPhoto(next).then(() => {
-                    if (latest.current === next) {
-                        present(next);
+                    if (latest.current !== next) {
+                        return;
+                    }
+
+                    if (arrived.current.has(next)) {
+                        sweepTo(next, side);
+                    } else {
+                        // It cannot be drawn: nothing broken is swept in.
+                        // The one on show stays and is the chosen one
+                        // again; choosing it later asks for it afresh.
+                        latest.current = shown.current;
+                        setChosen(shown.current);
                     }
                 });
             }
 
             prepareAround(next);
         },
-        [count, fetchPhoto, prepareAround, present],
+        [count, fetchPhoto, prepareAround, sweepTo],
+    );
+
+    const choose = useCallback(
+        (index: number) => chooseFrom(index),
+        [chooseFrom],
     );
 
     const step = useCallback(
-        (by: 1 | -1) => choose(latest.current + by),
-        [choose],
+        (by: Way) => chooseFrom(latest.current + by, by),
+        [chooseFrom],
     );
 
     const prepare = useCallback(
@@ -254,11 +479,141 @@ export function useTilePhotos(
         [prepareAround],
     );
 
-    const settled = useCallback(() => {
-        setShow((current) =>
-            current.under === null ? current : { ...current, under: null },
-        );
-    }, []);
+    /**
+     * Shows a drag as it now is: the neighbour on the side the pointer
+     * has gone to, crossed as far as the pointer has. Going back through
+     * where the drag began changes the neighbour. One that has not arrived
+     * is fetched and joins the drag when it has; until then the photograph
+     * on show stays as it is.
+     */
+    const follow = useCallback(
+        (held: Drag) => {
+            if (reducedMotion()) {
+                // Nothing sweeps: letting go decides.
+                return;
+            }
+
+            if (settling.current) {
+                finish();
+            }
+
+            const index = (((held.from + held.way) % count) + count) % count;
+            let coming = over.current;
+
+            if (!coming || coming.index !== index || coming.way !== held.way) {
+                if (coming) {
+                    conclude(false);
+                }
+
+                if (index === shown.current || held.failed.has(index)) {
+                    return;
+                }
+
+                if (index !== 0 && !arrived.current.has(index)) {
+                    void fetchPhoto(index).then(() => {
+                        if (!arrived.current.has(index)) {
+                            held.failed.add(index);
+                        } else if (drag.current === held && !held.ended) {
+                            follow(held);
+                        }
+                    });
+
+                    return;
+                }
+
+                coming = { index, way: held.way };
+                crossing().set(0);
+                lay(shown.current, coming);
+
+                const animate = motionAnimate();
+                const timing = (tokens.current ??= readMotionTokens());
+                const duration = seconds(photoReveal.catchUp, timing);
+
+                if (animate && duration > 0 && held.amount > catchUpFrom) {
+                    // It arrived after the pointer had gone some way: it
+                    // comes up to the pointer, not all at once.
+                    caught.current = 0;
+                    catching.current = animate(0, 1, {
+                        duration,
+                        ease: bezier('standard', timing),
+                        onUpdate: (part) => {
+                            caught.current = part;
+
+                            if (drag.current === held && !held.ended) {
+                                crossing().set(held.amount * part);
+                            }
+                        },
+                        onComplete: () => {
+                            caught.current = 1;
+                        },
+                    });
+                }
+            }
+
+            crossing().set(held.amount * caught.current);
+        },
+        [conclude, count, crossing, fetchPhoto, finish, lay],
+    );
+
+    /**
+     * A drag is over: let go (`kept` to be decided), or taken away (the
+     * browser cancelled it, the capture was lost, the page was hidden).
+     */
+    const letGo = useCallback(
+        (held: Drag, taken: boolean) => {
+            held.ended = true;
+
+            if (whenHidden.current) {
+                document.removeEventListener(
+                    'visibilitychange',
+                    whenHidden.current,
+                );
+                whenHidden.current = null;
+            }
+
+            // Flicked: fast across, and the pointer was moving when it left.
+            const flicked =
+                Math.abs(held.speed) >= photoReveal.flick
+                    ? held.speed < 0
+                        ? 1
+                        : -1
+                    : 0;
+            const kept =
+                !taken &&
+                held.amount * held.width > dragDistance &&
+                flicked !== -held.way &&
+                (held.amount >= photoReveal.threshold || flicked === held.way);
+            const index = (((held.from + held.way) % count) + count) % count;
+            const coming = over.current;
+
+            if (!kept) {
+                if (coming && !settling.current) {
+                    settle(false);
+                }
+
+                return;
+            }
+
+            if (
+                coming &&
+                !settling.current &&
+                coming.index === index &&
+                coming.way === held.way
+            ) {
+                // Its dot now; the sweep goes on from where the pointer
+                // left it.
+                latest.current = index;
+                setChosen(index);
+                prepareAround(index);
+                settle(true);
+            } else {
+                // Nothing is coming in (it has not arrived, or nothing may
+                // move): as a dot would choose it.
+                chooseFrom(index, held.way);
+            }
+        },
+        [chooseFrom, count, prepareAround, settle],
+    );
 
     return useMemo(() => {
         const slides: Slide[] = [first, ...photos];
@@ -266,15 +621,14 @@ export function useTilePhotos(
         return {
             count,
             chosen,
-            shown: show.shown,
-            under: show.under,
+            shown: view.shown,
+            over: view.over,
             first,
             slides,
             sizesOf: (index) => sizes.current.get(index) ?? first.sizes,
             choose,
             step,
             prepare,
-            settled,
             frame,
             frameProps: {
                 onPointerDown: (event) => {
@@ -292,62 +646,147 @@ export function useTilePhotos(
                         x: event.clientX,
                         y: event.clientY,
                         dragging: false,
+                        from: latest.current,
+                        width: 1,
+                        amount: 0,
+                        way: 1,
+                        lastX: event.clientX,
+                        lastTime: event.timeStamp,
+                        speed: 0,
+                        failed: new Set(),
+                        ended: false,
                     };
                 },
                 onPointerMove: (event) => {
-                    const start = drag.current;
+                    const held = drag.current;
 
-                    if (
-                        !start ||
-                        start.id !== event.pointerId ||
-                        start.dragging
-                    ) {
+                    if (!held || held.id !== event.pointerId || held.ended) {
                         return;
                     }
 
-                    const across = Math.abs(event.clientX - start.x);
-                    const down = Math.abs(event.clientY - start.y);
+                    const across = event.clientX - held.x;
 
-                    if (down > dragDistance && down >= across) {
-                        // Up or down: scrolling, or nothing of ours.
-                        drag.current = null;
-                    } else if (across > dragDistance && across > down) {
-                        start.dragging = true;
+                    if (!held.dragging) {
+                        const down = Math.abs(event.clientY - held.y);
+
+                        if (down > dragDistance && down >= Math.abs(across)) {
+                            // Up or down: scrolling, or nothing of ours.
+                            drag.current = null;
+
+                            return;
+                        }
+
+                        if (
+                            Math.abs(across) <= dragDistance ||
+                            Math.abs(across) <= down
+                        ) {
+                            return;
+                        }
+
+                        held.dragging = true;
+                        held.from = latest.current;
+                        held.width = Math.max(
+                            event.currentTarget.getBoundingClientRect().width,
+                            1,
+                        );
                         // The release is ours wherever it happens.
                         event.currentTarget.setPointerCapture(event.pointerId);
+                        // A page that is hidden hears no more of the pointer.
+                        whenHidden.current = () => {
+                            if (
+                                document.hidden &&
+                                drag.current === held &&
+                                !held.ended
+                            ) {
+                                letGo(held, true);
+                            }
+                        };
+                        document.addEventListener(
+                            'visibilitychange',
+                            whenHidden.current,
+                        );
                         prepare();
                     }
+
+                    const elapsed = event.timeStamp - held.lastTime;
+
+                    if (elapsed > 0) {
+                        // Mostly the newest movement, a little of the ones
+                        // before, so that one uneven event does not decide.
+                        held.speed =
+                            0.7 * ((event.clientX - held.lastX) / elapsed) +
+                            0.3 * held.speed;
+                        held.lastX = event.clientX;
+                        held.lastTime = event.timeStamp;
+                    }
+
+                    if (across !== 0) {
+                        held.way = across < 0 ? 1 : -1;
+                    }
+
+                    held.amount = Math.min(Math.abs(across) / held.width, 1);
+                    follow(held);
                 },
                 onPointerUp: (event) => {
-                    const start = drag.current;
-                    drag.current = null;
+                    const held = drag.current;
 
-                    if (
-                        !start ||
-                        start.id !== event.pointerId ||
-                        !start.dragging
-                    ) {
+                    if (!held || held.id !== event.pointerId) {
                         return;
                     }
 
-                    const across = event.clientX - start.x;
+                    drag.current = null;
 
-                    // Dragged back to where it began: no change, and still
-                    // not a click.
-                    if (Math.abs(across) > dragDistance) {
-                        step(across < 0 ? 1 : -1);
+                    if (!held.dragging) {
+                        return;
+                    }
+
+                    if (!held.ended) {
+                        if (event.timeStamp - held.lastTime > flickWithin) {
+                            held.speed = 0;
+                        }
+
+                        letGo(held, false);
                     }
 
                     // The click that follows a drag must not follow the
-                    // link; a click that never comes must not cost the next
-                    // one.
+                    // link, whether the drag changed the photograph or was
+                    // taken back; a click that never comes must not cost
+                    // the next one.
                     swallowClick.current = true;
                     window.setTimeout(() => {
                         swallowClick.current = false;
                     }, 0);
                 },
-                onPointerCancel: () => {
+                onPointerCancel: (event) => {
+                    const held = drag.current;
+
+                    if (!held || held.id !== event.pointerId) {
+                        return;
+                    }
+
                     drag.current = null;
+
+                    if (held.dragging && !held.ended) {
+                        letGo(held, true);
+                    }
+                },
+                onLostPointerCapture: (event) => {
+                    const held = drag.current;
+
+                    // The frame's own capture only: a finger is first held
+                    // by the picture it touched, which loses it to the
+                    // frame when the drag is recognised. After a release
+                    // this finds nothing held. Otherwise the pointer was
+                    // taken from the frame mid-drag.
+                    if (
+                        event.target === event.currentTarget &&
+                        held &&
+                        held.id === event.pointerId &&
+                        held.dragging &&
+                        !held.ended
+                    ) {
+                        letGo(held, true);
+                    }
                 },
             },
             tileProps: {
@@ -375,11 +814,24 @@ export function useTilePhotos(
                 onPointerLeave: () => window.clearTimeout(rest.current),
             },
         };
-    }, [first, photos, count, chosen, show, choose, step, prepare, settled]);
+    }, [
+        first,
+        photos,
+        count,
+        chosen,
+        view,
+        choose,
+        step,
+        prepare,
+        follow,
+        letGo,
+    ]);
 }
 
-const fadeIn =
-    'motion-safe:animate-in motion-safe:ease-standard motion-safe:animation-duration-base motion-safe:fade-in-0';
+/** The feathered edge's width, for `.photo-reveal` (app.css). */
+const revealStyle = {
+    '--photo-reveal-soft': `${photoReveal.softness * 100}%`,
+} as CSSProperties;
 
 type TilePhotoFrameProps = {
     cycle: TilePhotoCycle;
@@ -392,25 +844,36 @@ type TilePhotoFrameProps = {
  * The tile's pictures. The first is in the flow, whole, exactly as a tile
  * without other photographs draws it, and stays there to hold the frame's
  * shape; another photograph covers it. Dragging sideways across the frame
- * goes to the next or the previous one; `touch-action` leaves scrolling up
- * and down, and pinching, to the browser.
+ * draws the next or the previous one in over the one on show, as far as
+ * the pointer has gone; `touch-action` leaves scrolling up and down, and
+ * pinching, to the browser.
+ *
+ * At rest the frame holds the first picture and, when another is on show,
+ * that one. During a drag or a sweep it holds one more, the photograph
+ * coming in (`.photo-reveal`), which becomes the one on show when it is
+ * in: the same element, so nothing is drawn twice. No picture here is
+ * picked up by the browser's own drag.
  */
 export function TilePhotoFrame({
     cycle,
     mask = null,
     loading,
 }: TilePhotoFrameProps) {
-    const { first, shown, under, slides } = cycle;
-    const top = slides[shown];
-    const below = under !== null && under > 0 ? slides[under] : null;
+    const { first, shown, over, slides } = cycle;
+    const side = over ? (over.way > 0 ? 'next' : 'previous') : undefined;
 
     return (
         <div
             ref={cycle.frame}
             data-photo-frame=""
             data-photo-shown={shown + 1}
+            data-photo-coming={over ? over.index + 1 : undefined}
             className="relative mx-auto w-full touch-pan-y touch-pinch-zoom select-none"
-            style={{ maxWidth: first.width, ...maskStyle(mask) }}
+            style={{
+                maxWidth: first.width,
+                ...revealStyle,
+                ...maskStyle(mask),
+            }}
             {...cycle.frameProps}
         >
             <ArtworkImage
@@ -419,36 +882,35 @@ export function TilePhotoFrame({
                 draggable={false}
                 className="w-full"
             />
-            {below && under !== null && (
+            {shown > 0 && (
                 <img
-                    key={`under-${under}`}
-                    src={below.src}
-                    srcSet={below.srcSet}
-                    sizes={cycle.sizesOf(under)}
-                    alt=""
-                    aria-hidden="true"
+                    key={`photo-${shown}`}
+                    src={slides[shown].src}
+                    srcSet={slides[shown].srcSet}
+                    sizes={cycle.sizesOf(shown)}
+                    alt={slides[shown].alt}
                     draggable={false}
                     className="absolute inset-0 size-full object-cover"
                 />
             )}
-            {shown > 0 ? (
-                <img
-                    key={shown}
-                    src={top.src}
-                    srcSet={top.srcSet}
-                    sizes={cycle.sizesOf(shown)}
-                    alt={top.alt}
-                    draggable={false}
-                    onAnimationEnd={cycle.settled}
-                    className={cn(
-                        'absolute inset-0 size-full object-cover',
-                        fadeIn,
-                    )}
-                />
-            ) : (
-                below && (
-                    // Back to the first: a copy of it fades in over the
-                    // one being left, then goes.
+            {over &&
+                (over.index > 0 ? (
+                    // Says nothing until it is the one on show.
+                    <img
+                        key={`photo-${over.index}`}
+                        src={slides[over.index].src}
+                        srcSet={slides[over.index].srcSet}
+                        sizes={cycle.sizesOf(over.index)}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        data-photo-reveal={side}
+                        className="photo-reveal absolute inset-0 size-full object-cover"
+                    />
+                ) : (
+                    // Back to the first: a copy of it, whole as it is
+                    // underneath, comes in over the one being left, then
+                    // goes.
                     <img
                         key="first-again"
                         src={first.src}
@@ -457,11 +919,10 @@ export function TilePhotoFrame({
                         alt=""
                         aria-hidden="true"
                         draggable={false}
-                        onAnimationEnd={cycle.settled}
-                        className={cn('absolute inset-0 size-full', fadeIn)}
+                        data-photo-reveal={side}
+                        className="photo-reveal absolute inset-0 size-full"
                     />
-                )
-            )}
+                ))}
         </div>
     );
 }
@@ -507,15 +968,16 @@ export function TilePhotoDots({ cycle, title, className }: TilePhotoDotsProps) {
     );
 
     const onKeyDown = (event: KeyboardEvent) => {
-        const to = {
-            ArrowRight: chosen + 1,
-            ArrowLeft: chosen - 1,
-            Home: 0,
-            End: count - 1,
+        // The arrows step, round the ends too; Home and End choose.
+        const go = {
+            ArrowRight: () => cycle.step(1),
+            ArrowLeft: () => cycle.step(-1),
+            Home: () => cycle.choose(0),
+            End: () => cycle.choose(count - 1),
         }[event.key];
 
         if (
-            to === undefined ||
+            go === undefined ||
             event.altKey ||
             event.ctrlKey ||
             event.metaKey
@@ -525,7 +987,7 @@ export function TilePhotoDots({ cycle, title, className }: TilePhotoDotsProps) {
 
         event.preventDefault();
         focusChosen.current = true;
-        cycle.choose(to);
+        go();
     };
 
     return (

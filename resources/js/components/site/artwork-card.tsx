@@ -33,6 +33,13 @@ type ArtworkCardProps = {
      * (tile-photos.tsx): they cover the first picture's frame.
      */
     photos?: TilePhoto[];
+    /**
+     * `false` where the browser's own drag must not pick the card's
+     * picture up and carry it off (the gallery's tiles): neither the
+     * picture nor, by it, the card's link is then draggable. A card with
+     * `photos` is always so, because its picture is dragged across.
+     */
+    draggableImage?: boolean;
     title: string;
     /** e.g. "Painted stone" or "Framed painting · 2 faces". */
     medium?: string;
@@ -70,6 +77,7 @@ export function ArtworkCard({
     image,
     mask,
     photos = noPhotos,
+    draggableImage,
     title,
     medium,
     year,
@@ -101,6 +109,7 @@ export function ArtworkCard({
                     thumbnail={image}
                     mask={shape ?? false}
                     loading={loading}
+                    draggable={draggableImage === false ? false : undefined}
                 />
             )}
             <figcaption className="flex flex-col gap-2">
@@ -131,6 +140,7 @@ export function ArtworkCard({
         return href ? (
             <SiteLink
                 href={href}
+                draggable={draggableImage === false ? false : undefined}
                 className={cn('group block rounded-tile', focusRing, className)}
             >
                 {card}

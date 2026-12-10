@@ -344,6 +344,7 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
                                                 sizes: cardSizes,
                                             }}
                                             photos={piece.photos}
+                                            draggableImage={false}
                                             medium={piece.medium}
                                             year={piece.year}
                                             original={piece.original}

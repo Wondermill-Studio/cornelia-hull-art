@@ -93,26 +93,99 @@ async function open(page: Page, path = objects): Promise<void> {
     await whole(page);
 }
 
+/**
+ * Longer than a pointer may rest before it is let go and still count as
+ * flicked (`flickWithin` in tile-photos.tsx): after it, only how far the
+ * drag went decides.
+ */
+const rested = 200;
+
+/**
+ * A drag with the mouse from one part of the frame's width to another (0
+ * the left edge, 1 the right), through any places between, let go after a
+ * rest so that its distance decides and not its speed.
+ */
 async function dragAcross(
     page: Page,
     frame: Locator,
     from: number,
-    to: number,
+    ...to: number[]
+): Promise<void> {
+    await dragTo(page, frame, from, ...to);
+    await page.waitForTimeout(rested);
+    await page.mouse.up();
+}
+
+/** The same drag, with the button still down at the end of it. */
+async function dragTo(
+    page: Page,
+    frame: Locator,
+    from: number,
+    ...to: number[]
 ): Promise<void> {
     const box = (await frame.boundingBox())!;
     const y = box.y + box.height / 2;
 
     await page.mouse.move(box.x + box.width * from, y);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width * to, y + 4, { steps: 6 });
-    await page.mouse.up();
+
+    for (const place of to) {
+        await page.mouse.move(box.x + box.width * place, y + 4, { steps: 6 });
+    }
 }
 
-/** A finger drawn across the page, as the browser's own touch input. */
+/**
+ * The photograph coming in over the one on show, if any: which it is
+ * (from 1), the side it comes from, how far it has crossed the frame (0
+ * to 1), and how many pictures the frame holds.
+ */
+function reveal(frame: Locator): Promise<{
+    coming: number | null;
+    side: string | null;
+    crossed: number;
+    pictures: number;
+    layers: number;
+}> {
+    return frame.evaluate((element: HTMLElement) => {
+        const layers = element.querySelectorAll<HTMLElement>('.photo-reveal');
+
+        return {
+            coming: element.dataset.photoComing
+                ? Number(element.dataset.photoComing)
+                : null,
+            side: layers[0]?.dataset.photoReveal ?? null,
+            crossed: Number(
+                element.style.getPropertyValue('--photo-reveal') || 0,
+            ),
+            pictures: element.querySelectorAll('img').length,
+            layers: layers.length,
+        };
+    });
+}
+
+/** Nothing is coming in, and nothing is left over from a sweep. */
+async function expectAtRest(tile: Tile, pictures: number): Promise<void> {
+    await expect
+        .poll(() => reveal(tile.frame))
+        .toEqual({
+            coming: null,
+            side: null,
+            crossed: 0,
+            pictures,
+            layers: 0,
+        });
+}
+
+/**
+ * A finger drawn across the page, as the browser's own touch input. It is
+ * lifted at the end (after a rest, so that distance decides and not
+ * speed), or the browser takes the touch away (`cancel`).
+ */
 async function swipe(
     page: Page,
     from: { x: number; y: number },
     to: { x: number; y: number },
+    end: 'lift' | 'cancel' = 'lift',
 ): Promise<void> {
     const client = await page.context().newCDPSession(page);
     const steps = 8;
@@ -135,8 +208,9 @@ async function swipe(
         await page.waitForTimeout(16);
     }
 
+    await page.waitForTimeout(rested);
     await client.send('Input.dispatchTouchEvent', {
-        type: 'touchEnd',
+        type: end === 'lift' ? 'touchEnd' : 'touchCancel',
         touchPoints: [],
     });
     await client.detach();
@@ -367,6 +441,24 @@ test('dragging sideways with the mouse goes round the photographs and is not a c
     // One step for a drag, however long, even past the tile's edge.
     await dragAcross(page, four.frame, 0.9, -0.2);
     await expectShown(four, 2);
+    await expectAtRest(four, 2);
+
+    // Not far enough (a fifth of the frame, of the three tenths asked):
+    // the photograph on show comes back, and the link is not followed.
+    await dragAcross(page, four.frame, 0.6, 0.4);
+    await expectAtRest(four, 2);
+    await expectShown(four, 2);
+    // Out and back to where it began: the same.
+    await dragAcross(page, four.frame, 0.7, 0.2, 0.7);
+    await expectAtRest(four, 2);
+    await expectShown(four, 2);
+    // Out to the left, then back through the start and on to the right:
+    // the previous, not the next.
+    await dragAcross(page, four.frame, 0.5, 0.2, 0.9);
+    await expectShown(four, 1);
+    await dragAcross(page, four.frame, 0.7, 0.3);
+    await expectShown(four, 2);
+    expect(page.url()).toBe(address);
     // Still the gallery, and nothing was selected or carried off.
     await page.waitForTimeout(300);
     expect(page.url()).toBe(address);
@@ -431,6 +523,26 @@ test('a finger drawn sideways changes the photograph; up and down it scrolls the
     await swipe(page, { x: at.x - 50, y: at.y }, { x: at.x + 50, y: at.y - 6 });
     await expectShown(four, 1);
     await swipe(page, { x: at.x - 50, y: at.y }, { x: at.x + 50, y: at.y });
+    await expectShown(four, 4);
+    expect(page.url()).toBe(address);
+
+    // Not far enough (a fifth of the frame): it comes back.
+    const fifth = at.box.width / 5;
+    await swipe(
+        page,
+        { x: at.x + fifth / 2, y: at.y },
+        { x: at.x - fifth / 2, y: at.y },
+    );
+    await expectAtRest(four, 2);
+    await expectShown(four, 4);
+    // Far enough, but the browser takes the touch away: it comes back.
+    await swipe(
+        page,
+        { x: at.x + 50, y: at.y },
+        { x: at.x - 50, y: at.y },
+        'cancel',
+    );
+    await expectAtRest(four, 2);
     await expectShown(four, 4);
     expect(page.url()).toBe(address);
 
@@ -570,7 +682,75 @@ test('each tile keeps its own photograph, also when more pieces arrive', async (
     expect(problems).toEqual([]);
 });
 
-test('the photograph fades in over the one before, and not at all for a visitor who asks for less motion', async ({
+test('a drag draws the next photograph in from the right and the previous from the left, as far as the pointer has gone', async ({
+    page,
+}) => {
+    const problems = watchForProblems(page);
+    await open(page);
+
+    const four = tileOf(page, egg);
+    await four.tile.scrollIntoViewIfNeeded();
+    const address = page.url();
+    const before = await four.tile.boundingBox();
+    // The neighbours, fetched while the pointer rests on the tile.
+    await four.frame.hover();
+    await page.waitForTimeout(600);
+
+    // Half the frame to the left: the second, half way across, from the
+    // right; the first is still on show under it and its dot is current.
+    await dragTo(page, four.frame, 0.8, 0.3);
+    await expect
+        .poll(async () => (await reveal(four.frame)).coming)
+        .toBe(2);
+    let now = await reveal(four.frame);
+    expect(now.side).toBe('next');
+    expect(now.crossed).toBeCloseTo(0.5, 1);
+    expect(now.pictures).toBe(2);
+    expect(now.layers).toBe(1);
+    await expectShown(four, 1);
+    // Seen through a mask, over the whole frame, cut to cover it; it says
+    // nothing while the first is the one on show.
+    const coming = four.frame.locator('.photo-reveal');
+    await expect(coming).toHaveAttribute('alt', '');
+    await expect(coming).toHaveCSS('object-fit', 'cover');
+    expect(
+        await coming.evaluate((image) => getComputedStyle(image).maskImage),
+    ).toContain('linear-gradient');
+    expect(await coming.boundingBox()).toEqual(await four.frame.boundingBox());
+    expect(await four.tile.boundingBox()).toEqual(before);
+
+    // Back through where it began and on to the right: the last, from the
+    // left. Never more than the one coming in over the one on show.
+    const box = (await four.frame.boundingBox())!;
+    await page.mouse.move(
+        box.x + box.width * 1.2,
+        box.y + box.height / 2 + 4,
+        { steps: 8 },
+    );
+    await expect
+        .poll(async () => (await reveal(four.frame)).coming)
+        .toBe(4);
+    now = await reveal(four.frame);
+    expect(now.side).toBe('previous');
+    expect(now.crossed).toBeCloseTo(0.4, 1);
+    expect(now.pictures).toBe(2);
+    expect(now.layers).toBe(1);
+    await expectShown(four, 1);
+
+    // Let go there, far enough: its dot at once, and it finishes coming in.
+    await page.waitForTimeout(rested);
+    await page.mouse.up();
+    await expect(four.dot(4)).toHaveAttribute('aria-current', 'true');
+    await expectShown(four, 4);
+    await expectAtRest(four, 2);
+    await expect(four.frame.locator('img:not([alt=""])')).toHaveCount(1);
+    expect(await four.tile.boundingBox()).toEqual(before);
+    expect(page.url()).toBe(address);
+
+    expect(problems).toEqual([]);
+});
+
+test('a dot or a key sweeps its photograph in by the motion tokens, and a sweep under way is finished when another begins', async ({
     page,
 }) => {
     await open(page);
@@ -579,53 +759,301 @@ test('the photograph fades in over the one before, and not at all for a visitor 
     await four.tile.scrollIntoViewIfNeeded();
     await four.dot(2).click();
     await expectShown(four, 2);
-    await four.dot(3).click();
-    await expectShown(four, 3);
+    await expectAtRest(four, 2);
 
-    // The third fades in, by the motion tokens, over the second.
-    const top = four.frame.locator('img:not([alt=""])');
-    const fade = await top.evaluate((image) => {
-        const style = getComputedStyle(image);
-        const root = getComputedStyle(document.documentElement);
-
-        return {
-            name: style.animationName,
-            duration: style.animationDuration,
-            token: root.getPropertyValue('--motion-duration-base').trim(),
-        };
-    });
-    expect(fade.name).not.toBe('none');
+    // The third comes in over the second, from the right, and takes time.
+    const token = await page.evaluate(() =>
+        getComputedStyle(document.documentElement)
+            .getPropertyValue('--motion-duration-slow')
+            .trim(),
+    );
     const milliseconds = (time: string) =>
         Number.parseFloat(time) * (time.endsWith('ms') ? 1 : 1000);
-    expect(milliseconds(fade.duration)).toBeCloseTo(
-        milliseconds(fade.token),
-        3,
+    expect(milliseconds(token)).toBeGreaterThan(0);
+
+    const seen = four.frame.evaluate(
+        (element: HTMLElement) =>
+            new Promise<{ between: boolean; side: string | null; ms: number }>(
+                (done) => {
+                    const began = performance.now();
+                    let between = false;
+                    let side: string | null = null;
+                    let started = false;
+
+                    const look = () => {
+                        const layer =
+                            element.querySelector<HTMLElement>(
+                                '.photo-reveal',
+                            );
+                        const crossed = Number(
+                            element.style.getPropertyValue('--photo-reveal') ||
+                                0,
+                        );
+
+                        if (layer) {
+                            started = true;
+                            side = layer.dataset.photoReveal ?? null;
+                            between ||= crossed > 0.05 && crossed < 0.95;
+                        }
+
+                        if (
+                            (started && !layer) ||
+                            performance.now() - began > 3000
+                        ) {
+                            done({
+                                between,
+                                side,
+                                ms: performance.now() - began,
+                            });
+                        } else {
+                            requestAnimationFrame(look);
+                        }
+                    };
+
+                    look();
+                },
+            ),
     );
-    expect(milliseconds(fade.duration)).toBeGreaterThan(0);
-    // Once it is in, only it and the first (underneath) are left.
-    await expect(four.frame.locator('img')).toHaveCount(2);
+    await four.dot(3).click();
+    const sweep = await seen;
+    expect(sweep.side).toBe('next');
+    expect(sweep.between).toBe(true);
+    // About the token's length; never several of them.
+    expect(sweep.ms).toBeGreaterThan(milliseconds(token) / 2);
+    expect(sweep.ms).toBeLessThan(milliseconds(token) * 3);
+    await expectShown(four, 3);
+    await expectAtRest(four, 2);
 
-    // Back to the first: nothing is left over it.
-    await four.dot(1).click();
-    await expectShown(four, 1);
-    await expect(four.frame.locator('img')).toHaveCount(1);
-
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // An earlier photograph comes from the left.
     await four.dot(2).click();
+    await expect
+        .poll(async () => (await reveal(four.frame)).side)
+        .toBe('previous');
+    // Another chosen before it is in: never three pictures over the first.
+    await four.dot(4).click();
+    expect((await reveal(four.frame)).layers).toBeLessThanOrEqual(1);
+    expect((await reveal(four.frame)).pictures).toBeLessThanOrEqual(3);
+    await expectShown(four, 4);
+    await expectAtRest(four, 2);
+
+    // Round the end by key: the first comes from the right, as a step on.
+    await four.dot(4).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(four.dot(1)).toHaveAttribute('aria-current', 'true');
+    await expectShown(four, 1);
+    // Back to the first: nothing is left over it.
+    await expectAtRest(four, 1);
+
+    // A drag begun while a sweep is under way: the sweep is finished, and
+    // the drag goes on from its photograph.
+    await four.dot(2).click();
+    await dragAcross(page, four.frame, 0.8, 0.3);
+    await expectShown(four, 3);
+    await expectAtRest(four, 2);
+});
+
+test('nothing sweeps for a visitor who asks for less motion: a drag far enough, a dot and a key change the photograph at once', async ({
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page);
+
+    const four = tileOf(page, egg);
+    await four.tile.scrollIntoViewIfNeeded();
+    const address = page.url();
+    const animations = () =>
+        four.frame.evaluate(
+            (frame) => frame.getAnimations({ subtree: true }).length,
+        );
+
+    // During the drag nothing comes in.
+    await dragTo(page, four.frame, 0.8, 0.3);
+    await page.waitForTimeout(400);
+    expect(await reveal(four.frame)).toEqual({
+        coming: null,
+        side: null,
+        crossed: 0,
+        pictures: 1,
+        layers: 0,
+    });
+    await expectShown(four, 1);
+    // Let go: the next, with nothing in between.
+    await page.waitForTimeout(rested);
+    await page.mouse.up();
     await expectShown(four, 2);
+    await expectAtRest(four, 2);
+    expect(await animations()).toBe(0);
+    // Not far enough: no change.
+    await dragAcross(page, four.frame, 0.6, 0.4);
+    await expectShown(four, 2);
+    expect(page.url()).toBe(address);
+
     await four.dot(4).click();
     await expectShown(four, 4);
-    // At once: no animation, and nothing kept underneath to fade over.
-    await expect(four.frame.locator('img')).toHaveCount(2);
-    await expect(top).toHaveCSS('animation-name', 'none');
-    expect(
-        await four.frame.evaluate(
-            (frame) => frame.getAnimations({ subtree: true }).length,
-        ),
-    ).toBe(0);
-    await four.dot(1).click();
+    await expectAtRest(four, 2);
+    expect(await animations()).toBe(0);
+    await four.dot(4).focus();
+    await page.keyboard.press('ArrowRight');
     await expectShown(four, 1);
-    await expect(four.frame.locator('img')).toHaveCount(1);
+    await expectAtRest(four, 1);
+    expect(await animations()).toBe(0);
+    expect(page.url()).toBe(address);
+});
+
+test('a drag begun before the next photograph has arrived shows nothing broken: it joins the drag when it comes, or is swept in after the drag was let go', async ({
+    page,
+    isMobile,
+}) => {
+    test.skip(isMobile, 'the drag is drawn with the mouse');
+
+    const problems = watchForProblems(page);
+    await open(page);
+
+    const firsts = await firstPhotos(page);
+    let wait = 1200;
+    await page.route('**/photos/**', async (route) => {
+        if (!firsts.includes(photoOf(route.request().url()) ?? '')) {
+            await new Promise((done) => setTimeout(done, wait));
+        }
+
+        await route.continue();
+    });
+
+    const four = tileOf(page, egg);
+    const two = tileOf(page, teapot);
+    await four.tile.scrollIntoViewIfNeeded();
+    const address = page.url();
+    const before = await four.tile.boundingBox();
+    const drawn = (frame: Locator) =>
+        frame.evaluate((element) =>
+            Array.from(element.querySelectorAll('img')).every(
+                (image) => image.complete && image.naturalWidth > 0,
+            ),
+        );
+
+    // Held half way across before anything has arrived: the first, alone
+    // and whole.
+    const box = (await four.frame.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width * 0.8, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.3, y, { steps: 3 });
+    expect((await reveal(four.frame)).pictures).toBe(1);
+    expect(await drawn(four.frame)).toBe(true);
+    await expectShown(four, 1);
+    // It arrives: it joins the drag where the pointer is, decoded.
+    await expect
+        .poll(async () => (await reveal(four.frame)).coming, { timeout: 5000 })
+        .toBe(2);
+    expect(await drawn(four.frame)).toBe(true);
+    await expect
+        .poll(async () => (await reveal(four.frame)).crossed)
+        .toBeCloseTo(0.5, 1);
+    await page.waitForTimeout(rested);
+    await page.mouse.up();
+    await expectShown(four, 2);
+    await expectAtRest(four, 2);
+    expect(await four.tile.boundingBox()).toEqual(before);
+
+    // Let go, far enough, before it has arrived: its dot at once, the
+    // photograph on show until the new one can be drawn, then the sweep.
+    await two.tile.scrollIntoViewIfNeeded();
+    const other = (await two.frame.boundingBox())!;
+    const height = other.y + other.height / 2;
+    await page.mouse.move(other.x + other.width * 0.8, height);
+    await page.mouse.down();
+    await page.mouse.move(other.x + other.width * 0.3, height, { steps: 3 });
+    await page.waitForTimeout(rested);
+    await page.mouse.up();
+    await expect(two.dot(2)).toHaveAttribute('aria-current', 'true');
+    await expect(two.frame).toHaveAttribute('data-photo-shown', '1');
+    expect((await reveal(two.frame)).pictures).toBe(1);
+    expect(await drawn(two.frame)).toBe(true);
+    await expectShown(two, 2);
+    await expectAtRest(two, 2);
+    expect(await drawn(two.frame)).toBe(true);
+    expect(page.url()).toBe(address);
+
+    wait = 0;
+    expect(problems).toEqual([]);
+});
+
+test('no gallery photograph is picked up by the browser’s own drag, with one photograph or several; pictures elsewhere are left alone', async ({
+    page,
+    isMobile,
+}) => {
+    await open(page);
+
+    const tiles = page.locator('main ul[aria-label^="Pieces"] > li');
+    expect(await tiles.count()).toBeGreaterThan(2);
+    expect(
+        await tiles.evaluateAll((items) =>
+            items.flatMap((item) => [
+                ...Array.from(
+                    item.querySelectorAll('img'),
+                    (image) => image.draggable,
+                ),
+                ...Array.from(
+                    item.querySelectorAll('a'),
+                    (link) => link.draggable,
+                ),
+            ]),
+        ),
+    ).not.toContain(true);
+
+    // Also another photograph of a tile, once it is on show.
+    const four = tileOf(page, egg);
+    await four.dot(2).click();
+    await expectShown(four, 2);
+    expect(
+        await four.frame
+            .locator('img')
+            .evaluateAll((images: HTMLImageElement[]) =>
+                images.map((image) => image.draggable),
+            ),
+    ).toEqual([false, false]);
+
+    if (!isMobile) {
+        // A tile with one photograph, dragged by its picture: the browser
+        // starts no drag of its own.
+        const single = page
+            .getByRole('link', { name: /Sand Dollar Sea/ })
+            .locator('img');
+        await single.scrollIntoViewIfNeeded();
+        await page.evaluate(() => {
+            document.addEventListener(
+                'dragstart',
+                () => document.documentElement.setAttribute('data-dragged', ''),
+                true,
+            );
+        });
+        const box = (await single.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(
+            box.x + box.width / 2 + 60,
+            box.y + box.height / 2 + 20,
+            { steps: 6 },
+        );
+        // Released off the tile, so that no click follows.
+        await page.mouse.move(2, box.y + box.height / 2);
+        await page.mouse.up();
+        await expect(page.locator('html')).not.toHaveAttribute(
+            'data-dragged',
+            '',
+        );
+    }
+
+    // The artwork page's own picture is as the browser has it.
+    await page.goto('/artwork/painted-ostrich-egg');
+    await settle(page);
+    expect(
+        await page
+            .locator('main img')
+            .evaluateAll((images: HTMLImageElement[]) =>
+                images.map((image) => image.draggable),
+            ),
+    ).not.toContain(false);
 });
 
 for (const theme of themes) {

@@ -15,6 +15,7 @@ export {
     mergeHalf,
     motionDefaults,
     motionPresets,
+    photoReveal,
     presetNames,
     resolveTransition,
     themeMotion,
@@ -25,10 +26,11 @@ export type {
     MotionHalf,
     MotionPreset,
     PageTransitionConfig,
+    PhotoReveal,
     PresetName,
     SpringSettings,
 } from './presets';
-export { loadMotionFeatures, useMotionReady } from './ready';
+export { loadMotionFeatures, motionAnimate, useMotionReady } from './ready';
 export { readMotionTokens, stillTokens, useMotionTokens } from './tokens';
 export type { CubicBezier, MotionTokens } from './tokens';
 export { buildVariants, perspectiveTemplate } from './variants';

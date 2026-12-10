@@ -86,7 +86,7 @@ final class PublicPage
      */
     private function shareImage(Artwork|Series|null $piece): ?ShareImage
     {
-        $piece ??= $this->catalog->featured(1)->first();
+        $piece ??= $this->catalog->featured()->first();
 
         return $piece !== null ? $this->presenter->shareImage($piece) : null;
     }

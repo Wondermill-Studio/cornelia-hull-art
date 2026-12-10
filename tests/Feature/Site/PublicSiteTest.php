@@ -69,9 +69,11 @@ class PublicSiteTest extends TestCase
             ->has('featured.pieces', 1)
             ->where('featured.pieces.0.title', 'Older')
             ->where('featured.pieces.0.href', '/artwork/'.$older->slug)
-            // The picture shown large is the cover photograph, whole.
-            ->where('featured.pieces.0.picture.width', 3000)
-            ->where('featured.pieces.0.picture.height', 2000)
+            // The picture shown large is the cover photograph, whole: its
+            // largest public size (a 3000 by 2000 photograph's is 2400 by
+            // 1600), never the photograph as she uploaded it.
+            ->where('featured.pieces.0.picture.width', 2400)
+            ->where('featured.pieces.0.picture.height', 1600)
             ->missing('featured.pieces.0.picture.authored')
         );
     }

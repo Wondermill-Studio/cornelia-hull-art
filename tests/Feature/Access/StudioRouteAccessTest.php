@@ -111,6 +111,8 @@ class StudioRouteAccessTest extends TestCase
         'studio.artwork.photos.try-again' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
         'studio.artwork.photos.source' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
         'studio.artwork.photos.size' => ['artwork' => 'artwork', 'photo' => 'artwork photo', 'size' => '=full'],
+        'studio.artwork.thumbnail.show' => ['artwork' => 'artwork'],
+        'studio.artwork.thumbnail.try-again' => ['artwork' => 'artwork'],
         'studio.series.edit' => ['series' => 'series'],
         'studio.series.save' => ['series' => 'series'],
         'studio.series.publish' => ['series' => 'series'],

@@ -19,15 +19,16 @@ type SiteFooterProps = {
     themes?: readonly SiteThemeOption[];
     /** Active theme slug for the footer theme picker. */
     activeTheme?: string;
-    /** Called when a visitor picks another theme from the footer dots. */
+    /** Called when a visitor picks another theme from the footer picker. */
     onSelectTheme?: (slug: string) => void;
     className?: string;
 };
 
 /**
  * The foot of every public page: the theme's painted 3.21:1 shoreline
- * panorama (dissolving softly into mist on ultrawides), footer links and the
- * copyright line. The scenery images are decoration (empty alt).
+ * panorama (dissolving softly into mist on ultrawides), footer links, the
+ * theme dot and the copyright line. The scenery images are decoration
+ * (empty alt).
  */
 export function SiteFooter({
     siteName,
@@ -59,8 +60,16 @@ export function SiteFooter({
         >
             <SceneryStage variant={scenery} />
             <div className="relative z-10 flex flex-col items-center gap-3 text-shadow-scenery">
-                <div className="flex flex-wrap items-center justify-center gap-x-7.5 gap-y-2.5">
-                    <nav aria-label="Footer">
+                {/*
+                  From `sm` up the links and the theme dot share one row
+                  that does not wrap: when the links run to several lines
+                  the dot stays to their right, level with the last line,
+                  and is not left on a line of its own. The margin under
+                  the links centres one line of them on the dot. On a
+                  phone the dot goes beneath the links, centred.
+                */}
+                <div className="flex flex-wrap items-center justify-center gap-x-7.5 gap-y-2.5 sm:flex-nowrap sm:items-end">
+                    <nav aria-label="Footer" className="min-w-0 sm:mb-1.25">
                         {/* Links get a 40px tall target; the negative margin keeps tight spacing. */}
                         <ul className="-my-2.5 flex flex-wrap justify-center gap-x-7.5 font-semibold">
                             {links.map((link) => (
@@ -83,6 +92,7 @@ export function SiteFooter({
                             themes={themes}
                             active={activeTheme}
                             onSelect={onSelectTheme}
+                            className="shrink-0"
                         />
                     )}
                 </div>

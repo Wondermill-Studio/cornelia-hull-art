@@ -2,9 +2,12 @@ import { expect, test } from '@playwright/test';
 import { settle, themes, watchForProblems } from './support';
 
 /**
- * Public-facing zero-reload theme picker in the footer, home-logo cycling
- * (D-210, D-211, D-212), and the refined desktop navigation indicators.
+ * Public-facing zero-reload theme picker in the footer (one dot that opens
+ * the pill of five), home-logo cycling (D-210, D-211, D-212), and the
+ * refined desktop navigation indicators.
  */
+
+const triggerName = (theme: string) => `Site theme: ${theme}. Change theme`;
 
 test.describe('public theme picker, home-logo cycling, and refined nav', () => {
     test.beforeEach(({ page: _page }, testInfo) => {
@@ -14,7 +17,7 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
         );
     });
 
-    test('footer dot picker switches themes in place without reloading or losing scroll and persists across pages', async ({
+    test('footer theme dot opens the picker, which switches themes in place without reloading or losing scroll, closes, and persists across pages', async ({
         page,
     }) => {
         const problems = watchForProblems(page);
@@ -29,22 +32,34 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
 
         const footer = page.getByRole('contentinfo');
         const nav = footer.getByRole('navigation', { name: 'Footer' });
+        const trigger = footer.getByRole('button', { name: /^Site theme: / });
         const picker = footer.getByRole('group', { name: 'Site theme' });
         await footer.scrollIntoViewIfNeeded();
-        await expect(picker).toBeVisible();
 
-        const buttons = picker.getByRole('button');
-        await expect(buttons).toHaveCount(themes.length);
-        await expect(
-            picker.getByRole('button', { name: 'Morning Mist & Spruce' }),
-        ).toHaveAttribute('aria-pressed', 'true');
+        // Closed: one dot, named for the theme shown; no pill.
+        await expect(trigger).toBeVisible();
+        await expect(trigger).toHaveAccessibleName(
+            triggerName('Morning Mist & Spruce'),
+        );
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        await expect(picker).toHaveCount(0);
 
-        // Positioned on the right end of the footer links row on desktop.
+        // Positioned on the right end of the footer links row on desktop,
+        // level with the last line of links however many lines they take.
         const navBox = await nav.boundingBox();
-        const pickerBox = await picker.boundingBox();
+        const triggerBox = await trigger.boundingBox();
+        const lastLinkBox = await nav.getByRole('link').last().boundingBox();
         expect(navBox).not.toBeNull();
-        expect(pickerBox).not.toBeNull();
-        expect(pickerBox!.x).toBeGreaterThan(navBox!.x + navBox!.width - 1);
+        expect(triggerBox).not.toBeNull();
+        expect(lastLinkBox).not.toBeNull();
+        expect(triggerBox!.x).toBeGreaterThan(navBox!.x + navBox!.width - 1);
+        expect(
+            Math.abs(
+                triggerBox!.y +
+                    triggerBox!.height / 2 -
+                    (lastLinkBox!.y + lastLinkBox!.height / 2),
+            ),
+        ).toBeLessThanOrEqual(3);
 
         // Mark this document instance and capture scroll + max scroll before switching.
         const beforeSwitch = await page.evaluate(() => {
@@ -58,10 +73,50 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
         });
         expect(beforeSwitch.scrollY).toBeGreaterThan(200);
 
+        // Open: the pill of all five themes lies over the page from the dot,
+        // with the theme shown pressed and focused.
+        await trigger.click();
+        await expect(picker).toBeVisible();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+        const buttons = picker.getByRole('button');
+        await expect(buttons).toHaveCount(themes.length);
+        await expect(
+            picker.getByRole('button', { name: 'Morning Mist & Spruce' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        await expect(
+            picker.getByRole('button', { name: 'Morning Mist & Spruce' }),
+        ).toBeFocused();
+
+        // Opening moved nothing: the links and the dot are where they were,
+        // the page did not scroll or grow sideways, and the pill starts at
+        // the dot and is whole inside the window.
+        expect(await nav.boundingBox()).toEqual(navBox);
+        expect(await trigger.boundingBox()).toEqual(triggerBox);
+        const pickerBox = await picker.boundingBox();
+        expect(pickerBox).not.toBeNull();
+        expect(pickerBox!.x).toBeGreaterThanOrEqual(0);
+        expect(pickerBox!.x + pickerBox!.width).toBeLessThanOrEqual(
+            page.viewportSize()!.width,
+        );
+        expect(
+            await page.evaluate(() => ({
+                scrollY: window.scrollY,
+                sideways:
+                    document.documentElement.scrollWidth -
+                    document.documentElement.clientWidth,
+            })),
+        ).toEqual({ scrollY: beforeSwitch.scrollY, sideways: 0 });
+
         // Pick Blue Hour & Deep Pines from the footer pill: switches smoothly in place.
         await picker
             .getByRole('button', { name: 'Blue Hour & Deep Pines' })
             .click();
+
+        // The pill closes on the choice and focus goes back to the dot.
+        await expect(picker).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
@@ -71,9 +126,9 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
             'data-scheme',
             'dark',
         );
-        await expect(
-            picker.getByRole('button', { name: 'Blue Hour & Deep Pines' }),
-        ).toHaveAttribute('aria-pressed', 'true');
+        await expect(trigger).toHaveAccessibleName(
+            triggerName('Blue Hour & Deep Pines'),
+        );
         await expect(page.locator('main h1')).toHaveText(
             'Where the evening light lingers',
         );
@@ -93,7 +148,20 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
                     Math.min(beforeSwitch.scrollY, afterSwitch.maxScroll),
             ),
         ).toBeLessThanOrEqual(4);
-        await expect(picker).toBeInViewport();
+        await expect(trigger).toBeInViewport();
+
+        // Opened again, the pill marks the new theme; Escape closes it and
+        // gives focus back to the dot.
+        await trigger.click();
+        await expect(
+            picker.getByRole('button', { name: 'Blue Hour & Deep Pines' }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        await expect(
+            picker.getByRole('button', { name: 'Morning Mist & Spruce' }),
+        ).toHaveAttribute('aria-pressed', 'false');
+        await page.keyboard.press('Escape');
+        await expect(picker).toHaveCount(0);
+        await expect(trigger).toBeFocused();
 
         // Navigating to Gallery keeps the SPA session (no 409 reload) and theme.
         await page.evaluate(() => window.scrollTo(0, 0));
@@ -141,12 +209,23 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
             };
         });
 
+        await expect(trigger).toHaveAccessibleName(
+            triggerName('Blue Hour & Deep Pines'),
+        );
+        await trigger.click();
+        await expect(
+            picker.getByRole('button', { name: 'Blue Hour & Deep Pines' }),
+        ).toHaveAttribute('aria-pressed', 'true');
         await picker
             .getByRole('button', { name: 'Rose Dawn Over the Peaks' })
             .click();
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
             'rose-dawn',
+        );
+        await expect(picker).toHaveCount(0);
+        await expect(trigger).toHaveAccessibleName(
+            triggerName('Rose Dawn Over the Peaks'),
         );
         await expect(page).toHaveURL(/\/contact$/);
         const contactAfter = await page.evaluate(() => ({
@@ -162,7 +241,149 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
                     Math.min(contactBefore.scrollY, contactAfter.maxScroll),
             ),
         ).toBeLessThanOrEqual(4);
-        await expect(picker).toBeInViewport();
+        await expect(trigger).toBeInViewport();
+
+        expect(problems).toEqual([]);
+    });
+
+    test('the theme dot works from the keyboard and closes on Escape, a press outside it and focus leaving it', async ({
+        page,
+    }) => {
+        const problems = watchForProblems(page);
+
+        await page.goto('/contact');
+        await settle(page);
+
+        const footer = page.getByRole('contentinfo');
+        const trigger = footer.getByRole('button', { name: /^Site theme: / });
+        const picker = footer.getByRole('group', { name: 'Site theme' });
+        const dot = (name: string) => picker.getByRole('button', { name });
+        await footer.scrollIntoViewIfNeeded();
+
+        // Tab reaches the dot after the last footer link, with a visible
+        // focus indicator.
+        await footer.getByRole('link').last().focus();
+        await page.keyboard.press('Tab');
+        await expect(trigger).toBeFocused();
+        await expect(trigger).toHaveCSS('outline-style', 'solid');
+
+        // Enter opens it and moves focus to the theme shown.
+        await page.keyboard.press('Enter');
+        await expect(picker).toBeVisible();
+        await expect(dot('Morning Mist & Spruce')).toBeFocused();
+        await expect(dot('Morning Mist & Spruce')).toHaveCSS(
+            'outline-style',
+            'solid',
+        );
+
+        // Arrows, Home and End move among the dots, going round at the ends.
+        await page.keyboard.press('ArrowRight');
+        await expect(dot('Birch Shore & Quiet Water')).toBeFocused();
+        await page.keyboard.press('End');
+        await expect(dot('Blue Hour & Deep Pines')).toBeFocused();
+        await page.keyboard.press('ArrowRight');
+        await expect(dot('Morning Mist & Spruce')).toBeFocused();
+        await page.keyboard.press('ArrowLeft');
+        await expect(dot('Blue Hour & Deep Pines')).toBeFocused();
+        await page.keyboard.press('Home');
+        await expect(dot('Morning Mist & Spruce')).toBeFocused();
+        // So does Tab.
+        await page.keyboard.press('Tab');
+        await expect(dot('Birch Shore & Quiet Water')).toBeFocused();
+
+        // Escape closes it and gives focus back to the dot; nothing changed.
+        await page.keyboard.press('Escape');
+        await expect(picker).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            'morning-mist',
+        );
+
+        // Space opens it too; focus leaving it (Shift+Tab from the first
+        // dot, to the last footer link) closes it.
+        await page.keyboard.press('Space');
+        await expect(dot('Morning Mist & Spruce')).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(picker).toHaveCount(0);
+        await expect(footer.getByRole('link').last()).toBeFocused();
+
+        // A press anywhere outside it closes it.
+        await trigger.click();
+        await expect(picker).toBeVisible();
+        await page.locator('main h1').click();
+        await expect(picker).toHaveCount(0);
+
+        // Chosen from the keyboard: the theme changes in place, the pill
+        // closes and focus is on the dot, not lost to the page.
+        await trigger.focus();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        await expect(dot('Rose Dawn Over the Peaks')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            'rose-dawn',
+        );
+        await expect(picker).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+        await expect(trigger).toHaveAccessibleName(
+            triggerName('Rose Dawn Over the Peaks'),
+        );
+
+        expect(problems).toEqual([]);
+    });
+
+    test('the open theme picker stays inside a narrow window, and opens at once under reduced motion', async ({
+        page,
+    }) => {
+        const problems = watchForProblems(page);
+
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+
+        for (const width of [390, 360]) {
+            await page.setViewportSize({ width, height: 844 });
+            await page.goto('/contact');
+            await settle(page);
+
+            const footer = page.getByRole('contentinfo');
+            const trigger = footer.getByRole('button', {
+                name: /^Site theme: /,
+            });
+            const picker = footer.getByRole('group', { name: 'Site theme' });
+            await footer.scrollIntoViewIfNeeded();
+
+            const before = await page.evaluate(() => window.scrollY);
+            await trigger.click();
+            // No transition to wait for: it is whole as soon as it is there.
+            await expect(picker).toHaveCSS('transition-duration', '0s');
+            await expect(picker).toHaveCSS('opacity', '1');
+            await expect(picker.getByRole('button')).toHaveCount(
+                themes.length,
+            );
+
+            const box = await picker.boundingBox();
+            expect(box).not.toBeNull();
+            expect(box!.x, `${width}px`).toBeGreaterThanOrEqual(0);
+            expect(box!.x + box!.width, `${width}px`).toBeLessThanOrEqual(
+                width,
+            );
+            expect(
+                await page.evaluate(() => ({
+                    scrollY: window.scrollY,
+                    sideways:
+                        document.documentElement.scrollWidth -
+                        document.documentElement.clientWidth,
+                })),
+                `${width}px`,
+            ).toEqual({ scrollY: before, sideways: 0 });
+
+            await page.keyboard.press('Escape');
+            await expect(picker).toHaveCount(0);
+            await expect(trigger).toBeFocused();
+        }
 
         expect(problems).toEqual([]);
     });
@@ -511,7 +732,9 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
         // Switch in place to dark Blue Hour via the footer picker: ink flips to warm ivory and glow updates.
         const footer = page.getByRole('contentinfo');
         await footer.scrollIntoViewIfNeeded();
+        await footer.getByRole('button', { name: /^Site theme: / }).click();
         await footer
+            .getByRole('group', { name: 'Site theme' })
             .getByRole('button', { name: 'Blue Hour & Deep Pines' })
             .click();
         await expect(page.locator('html')).toHaveAttribute(

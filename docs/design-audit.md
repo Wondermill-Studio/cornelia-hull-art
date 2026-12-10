@@ -346,7 +346,7 @@ matter.
 
 | ID | Recommendation | Where | V | U | T | E | R | C | P | Ev | Flag |
 | -- | -------------- | ----- | - | - | - | - | - | - | - | -- | ---- |
-| AU-41 | **Adaptive footer scenery (the owner's requirement, `D-233`)** | Scenery and layout | 60 | 15 | 55 | 55 | 45 | 75 | 85 | O ✓, E, J | — |
+| AU-41 | **Adaptive footer scenery (the owner's requirement, `D-233`; direction since revised, see section 7)** | Scenery and layout | 60 | 15 | 55 | 55 | 45 | 75 | 85 | O ✓, E, J | — |
 | AU-42 | The featured panel below the desktop layout | Home | 60 | 60 | 20 | 40 | 35 | 65 | 70 | O, E ✓ | — |
 | AU-43 | Made to order with nothing public: an empty state, not a 404 (`D-234`) | Made to order | 35 | 40 | 40 | 40 | 25 | 80 | 70 | S ✓, E | — |
 | AU-44 | Phone grids: the column rule and the tile title | Gallery, made to order | 45 | 35 | 15 | 25 | 20 | 70 | 60 | O, E | — |
@@ -1141,6 +1141,18 @@ oscillation, no flicker, no needless empty space, nothing measured on
 scroll. The quiet and shoreline treatments stay.
 
 This section evaluates the approach. **It is not built.**
+
+> **Revised direction, 10 December 2026 (after the audit was delivered).**
+> The owner has reconsidered the general-purpose page measurement
+> recommended in 7.4 and 7.5. His preference is now to explore a
+> lightweight, optional capability within the shared exhibition
+> composition, using displayed item counts, configurable thresholds and
+> responsive CSS rather than measuring rendered page heights. It is
+> conditional on implementation simplicity and visual quality, and he is
+> willing to drop it if it brings disproportionate complexity. Nothing
+> below has been redesigned to match: sections 7.3 to 7.5 stand as the
+> audit's evaluation of the earlier approach, and the details are to be
+> settled when the audit is reviewed (`D-233`).
 
 ### 7.1 What is there today
 

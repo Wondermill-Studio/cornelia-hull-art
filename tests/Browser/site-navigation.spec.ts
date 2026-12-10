@@ -6,7 +6,7 @@ import { themed } from './support';
  * screens, the menu sheet on phones.
  */
 
-const home = themed('/styleguide/home', 'misty-lake');
+const home = themed('/styleguide/home', 'morning-mist');
 
 test.describe('wide screens', () => {
     test.beforeEach(({ page }) =>

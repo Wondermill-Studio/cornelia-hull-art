@@ -342,14 +342,14 @@ class CartPageTest extends TestCase
         $page = '/artwork/'.$piece->slug;
 
         // With the query she had, when she came from that very page on this site.
-        $this->from(url($page).'?theme=alpine-dusk')->post('/cart/items', ['piece' => $piece->slug])->assertRedirect($page.'?theme=alpine-dusk');
+        $this->from(url($page).'?theme=blue-hour')->post('/cart/items', ['piece' => $piece->slug])->assertRedirect($page.'?theme=blue-hour');
         $line = $this->cartPage()['lines'][0];
-        $this->from(url('/cart').'?theme=alpine-dusk')->delete($line['removeHref'])->assertRedirect('/cart?theme=alpine-dusk');
+        $this->from(url('/cart').'?theme=blue-hour')->delete($line['removeHref'])->assertRedirect('/cart?theme=blue-hour');
 
         // From anywhere else, or with a query that is not plain: the page itself, and only ever the page.
         foreach ([
-            'https://elsewhere.example.test'.$page.'?theme=alpine-dusk',
-            url('/gallery').'?theme=alpine-dusk',
+            'https://elsewhere.example.test'.$page.'?theme=blue-hour',
+            url('/gallery').'?theme=blue-hour',
             url($page).'?next=//elsewhere.example.test/<script>',
             url($page).'/../../studio?x=1',
             'not an address',

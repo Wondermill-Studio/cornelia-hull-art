@@ -324,9 +324,9 @@ class PublicSiteTest extends TestCase
             $this->publicPiece(subjects: ['wildlife']);
         }
 
-        $this->get('/gallery?theme=alpine-dusk')->assertInertia(fn (Assert $page) => $page
-            ->where('pagination.nextHref', '/gallery?page=2&theme=alpine-dusk')
-            ->where('filters.collections.1.href', '/gallery?collection=stones&theme=alpine-dusk')
+        $this->get('/gallery?theme=blue-hour')->assertInertia(fn (Assert $page) => $page
+            ->where('pagination.nextHref', '/gallery?page=2&theme=blue-hour')
+            ->where('filters.collections.1.href', '/gallery?collection=stones&theme=blue-hour')
         );
         // An unknown theme is not carried along.
         $this->get('/gallery?theme=nope')->assertInertia(fn (Assert $page) => $page->where('pagination.nextHref', '/gallery?page=2'));
@@ -431,7 +431,7 @@ class PublicSiteTest extends TestCase
             ->where('meta.title', 'Not found · Cornelia Hull')
             ->has('site.nav')
         );
-        $this->get('/no-such-thing?theme=alpine-dusk')->assertNotFound()->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'alpine-dusk'));
+        $this->get('/no-such-thing?theme=blue-hour')->assertNotFound()->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'blue-hour'));
         // Files and JSON keep the plain answer.
         $file = $this->get('/storage/photos/nothing/full.webp');
         $this->assertContains($file->getStatusCode(), [403, 404]);

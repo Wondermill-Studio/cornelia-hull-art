@@ -188,7 +188,7 @@ class StudioRouteAccessTest extends TestCase
         'studio.pages.publish' => ['lock_version' => 0],
         'studio.pages.unpublish' => ['lock_version' => 0],
         'studio.pages.discard' => ['lock_version' => 0],
-        'studio.site-settings.update' => ['theme' => 'alpine-dusk', 'home_headline' => 'Changed', 'home_text' => 'Changed', 'contact_email' => 'changed@example.com'],
+        'studio.site-settings.update' => ['theme' => 'blue-hour', 'home_headline' => 'Changed', 'home_text' => 'Changed', 'contact_email' => 'changed@example.com'],
         'studio.site-settings.subjects.store' => ['name' => 'Changed by a refused request'],
         'studio.site-settings.subjects.update' => ['name' => 'Changed by a refused request'],
         'studio.site-settings.subjects.move' => ['direction' => 'down'],

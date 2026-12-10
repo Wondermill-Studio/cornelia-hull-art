@@ -19,7 +19,7 @@ class ConfirmSubmissionsTest extends TestCase
     use RefreshDatabase;
 
     /** @var array<string, string> */
-    private array $settings = ['theme' => 'misty-lake', 'home_headline' => 'Quiet things'];
+    private array $settings = ['theme' => 'morning-mist', 'home_headline' => 'Quiet things'];
 
     public function test_a_carried_out_request_is_confirmed_with_its_own_id(): void
     {
@@ -45,7 +45,7 @@ class ConfirmSubmissionsTest extends TestCase
 
         $this->withHeader(ConfirmSubmissions::HEADER, (string) Str::uuid())
             ->from('/studio/site-settings')
-            ->put('/studio/site-settings', ['theme' => 'misty-lake', 'contact_email' => 'not an address'])
+            ->put('/studio/site-settings', ['theme' => 'morning-mist', 'contact_email' => 'not an address'])
             ->assertSessionHasErrors('contact_email')
             ->assertCookieMissing(ConfirmSubmissions::COOKIE);
     }

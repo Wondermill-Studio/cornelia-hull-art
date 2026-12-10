@@ -10,6 +10,8 @@ import type { PageMeta, PublicPageProps } from '@/types';
 export type PublicPageConfig = {
     /** `overlay` when the page opens with scenery; otherwise `solid`. */
     header?: 'overlay' | 'solid';
+    /** Override the footer scenery register (`shoreline` on overlay, `quiet` on solid). */
+    footerScenery?: 'shoreline' | 'quiet';
     /**
      * How the page arrives and leaves (docs/motion.md). The default
      * preset when left out.
@@ -39,6 +41,7 @@ export default function PublicLayout({
     site,
     meta,
     header = 'solid',
+    footerScenery,
     transition,
     scenery,
     children,
@@ -52,6 +55,7 @@ export default function PublicLayout({
                 nav={site.nav}
                 footerLinks={site.footer}
                 header={header}
+                footerScenery={footerScenery}
             >
                 <PageTransition transition={transition} scenery={scenery}>
                     {children}

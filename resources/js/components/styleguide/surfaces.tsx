@@ -17,9 +17,9 @@ export function GlassOverScenery() {
     return (
         <div className="relative isolate overflow-hidden rounded-panel">
             <img
-                src={themeAsset(theme, 'hero.svg')}
+                src={themeAsset(theme, 'hero.webp')}
                 alt=""
-                className="absolute inset-0 -z-10 size-full object-cover"
+                className="absolute inset-0 -z-10 size-full object-cover object-center"
             />
             <SiteHeader
                 siteName={sampleSiteName}
@@ -66,35 +66,43 @@ export function Scenery() {
         <div className="flex flex-col gap-8">
             <figure className="flex flex-col gap-3">
                 <img
-                    src={themeAsset(theme, 'shore.svg')}
-                    alt="Shoreline scenery for this theme"
-                    className="w-full"
+                    src={themeAsset(theme, 'hero.webp')}
+                    alt="Panoramic hero scenery for this theme"
+                    className="w-full rounded-tile"
                 />
                 <figcaption className="text-small text-muted-foreground">
-                    shore.svg
+                    hero.webp (2424 × 756, 3.21:1 Extended + Mist panorama)
                 </figcaption>
             </figure>
             <figure className="flex flex-col gap-3">
                 <img
-                    src={themeAsset(theme, 'cairn.svg')}
-                    alt="Stone cairn scenery for this theme"
-                    className="w-full"
+                    src={themeAsset(theme, 'shore.webp')}
+                    alt="Shoreline scenery for this theme"
+                    className="w-full rounded-tile"
                 />
                 <figcaption className="text-small text-muted-foreground">
-                    cairn.svg
+                    shore.webp (2424 × 756, 3.21:1 shoreline panorama)
                 </figcaption>
             </figure>
-            <figure className="flex flex-col gap-3">
-                <div className="flex h-40 flex-col items-center justify-end gap-2 rounded-panel bg-linear-to-b from-scenery via-scenery-deep via-40% to-background pb-6">
-                    <span className="text-small font-semibold">
-                        Gallery · About · Contact
-                    </span>
-                    <span className="text-caption">© Cornelia Hull</span>
-                </div>
-                <figcaption className="text-small text-muted-foreground">
-                    Footer tint: from-scenery via-scenery-deep to-background
-                </figcaption>
-            </figure>
+            <div className="grid gap-6 sm:grid-cols-2">
+                <figure className="flex flex-col gap-3">
+                    <div className="h-36 rounded-panel border border-border bg-hero-wash" />
+                    <figcaption className="text-small text-muted-foreground">
+                        Hero horizon wash: bg-hero-wash (--hero-wash)
+                    </figcaption>
+                </figure>
+                <figure className="flex flex-col gap-3">
+                    <div className="flex h-36 flex-col items-center justify-end gap-1.5 rounded-panel border border-border bg-footer-wash pb-5">
+                        <span className="text-small font-semibold">
+                            Gallery · About · Contact
+                        </span>
+                        <span className="text-caption">© Cornelia Hull</span>
+                    </div>
+                    <figcaption className="text-small text-muted-foreground">
+                        Footer horizon wash: bg-footer-wash (--footer-wash)
+                    </figcaption>
+                </figure>
+            </div>
         </div>
     );
 }

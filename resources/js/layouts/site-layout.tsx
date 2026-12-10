@@ -16,7 +16,11 @@ type SiteLayoutProps = {
     copyright?: ReactNode;
     /** `overlay` when the page opens with a SceneryHero; otherwise `solid`. */
     header?: 'overlay' | 'solid';
-    footerScenery?: 'shoreline' | 'cairn';
+    /**
+     * `shoreline`: full panoramic shoreline (default for `overlay` pages).
+     * `quiet`: lower-profile colophon shoreline (default for `solid` pages).
+     */
+    footerScenery?: 'shoreline' | 'quiet';
     /** A strip above the header, e.g. a notice that the shop is closed. */
     notice?: ReactNode;
     children: ReactNode;
@@ -67,7 +71,10 @@ export default function SiteLayout({
                 siteName={siteName}
                 links={footerLinks ?? nav}
                 copyright={copyright}
-                scenery={footerScenery}
+                scenery={
+                    footerScenery ??
+                    (header === 'solid' ? 'quiet' : 'shoreline')
+                }
             />
         </div>
     );

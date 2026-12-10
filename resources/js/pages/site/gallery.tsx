@@ -5,7 +5,7 @@ import { ArtworkCard } from '@/components/site/artwork-card';
 import { FilterPills } from '@/components/site/filter-pills';
 import { MasonryGrid } from '@/components/site/masonry-grid';
 import { Panel } from '@/components/site/panel';
-import { SceneryImage } from '@/components/site/scenery-image';
+import { SceneryStage } from '@/components/site/scenery-stage';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { publicPage } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
@@ -218,21 +218,19 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
         <div className="relative isolate">
             <div
                 aria-hidden="true"
-                className="absolute inset-x-0 top-0 -z-10 h-[clamp(26rem,55vw,52rem)] overflow-hidden"
+                className="absolute inset-x-0 top-0 -z-10 h-[clamp(26rem,48vw,48rem)] overflow-hidden"
             >
-                <PageScenery className="size-full">
-                    <SceneryImage
-                        file="hero.svg"
-                        loading="eager"
-                        fetchPriority="high"
-                        className="size-full object-cover object-top"
-                    />
-                    <div className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-b from-transparent to-background" />
+                <PageScenery className="relative size-full">
+                    <SceneryStage variant="gallery" priority />
                 </PageScenery>
+                <div className="pointer-events-none absolute inset-x-0 -bottom-px h-24 bg-linear-to-b from-transparent to-background" />
             </div>
 
             <div className="px-3 pt-24 pb-12 sm:px-10 sm:pt-32 lg:px-18 lg:pt-40">
-                <Panel asChild className="p-4 sm:p-8 lg:p-12">
+                <Panel
+                    asChild
+                    className="mx-auto max-w-[88rem] p-4 sm:p-8 lg:p-12"
+                >
                     <PageMotion
                         as="section"
                         aria-labelledby="gallery-title"

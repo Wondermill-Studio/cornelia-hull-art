@@ -1,6 +1,12 @@
 import type { ConsoleMessage, Page, Request } from '@playwright/test';
 
-export const themes = ['misty-lake', 'alpine-dusk', 'winter-birches'] as const;
+export const themes = [
+    'morning-mist',
+    'birch-shore',
+    'rose-dawn',
+    'meadow-stone',
+    'blue-hour',
+] as const;
 
 export type ThemeSlug = (typeof themes)[number];
 

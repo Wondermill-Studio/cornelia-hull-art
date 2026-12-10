@@ -160,7 +160,22 @@ const groups: SwatchGroup[] = [
             {
                 token: 'ripple',
                 swatchClassName: 'bg-ripple',
-                usage: 'Glints on the water in the footer',
+                usage: 'Water highlight tint',
+            },
+            {
+                token: 'hero-cta',
+                swatchClassName: 'bg-hero-cta',
+                usage: 'Hero button surface over scenery',
+            },
+            {
+                token: 'hero-cta-hover',
+                swatchClassName: 'bg-hero-cta-hover',
+                usage: 'Hero button hover surface',
+            },
+            {
+                token: 'footer-veil',
+                swatchClassName: 'bg-footer-veil',
+                usage: 'Soft footer scrim behind navigation',
             },
         ],
     },

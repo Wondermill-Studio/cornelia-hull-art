@@ -86,7 +86,14 @@
     --color-scenery: var(--scenery);
     --color-scenery-deep: var(--scenery-deep);
     --color-ripple: var(--ripple);
+    --color-hero-cta: var(--hero-cta);
+    --color-hero-cta-hover: var(--hero-cta-hover);
+    --color-footer-veil: var(--footer-veil);
     --color-qr: var(--qr);
+
+    --background-image-header-fade: var(--header-fade);
+    --background-image-hero-wash: var(--hero-wash);
+    --background-image-footer-wash: var(--footer-wash);
 
     --text-shadow-scenery: var(--scenery-text-shadow);
 
@@ -195,10 +202,27 @@
     --glass-blur: 12px;
     --tile: var(--card);
     --header: transparent;
+    --header-fade: none;
     --header-blur: 0px;
     --scenery: var(--muted);
     --scenery-deep: var(--muted);
     --ripple: var(--card);
+    --hero-cta: color-mix(in oklab, var(--background) 45%, transparent);
+    --hero-cta-hover: var(--accent);
+    --footer-veil: color-mix(in oklab, var(--background) 52%, transparent);
+    --hero-wash: linear-gradient(
+        to bottom,
+        var(--scenery) 0%,
+        var(--scenery-deep) 55%,
+        var(--background) 98%
+    );
+    --footer-wash: linear-gradient(
+        to bottom,
+        var(--background) 8%,
+        var(--scenery) 46%,
+        var(--scenery-deep) 72%,
+        var(--background) 100%
+    );
     --scenery-text-shadow: none;
     --panel-radius: calc(var(--radius) * 2);
     --tile-radius: var(--radius);
@@ -310,6 +334,257 @@
     [data-theme] :where(h1, h2, h3, h4, h5, h6) {
         font-family: var(--heading-font);
         font-weight: var(--heading-weight);
+    }
+}
+
+/*
+ * Extended + Mist panoramic scenery (3.21:1 hero.webp and shore.webp).
+ *
+ * Below each variant's natural extended width, the 2424 × 756 painting renders
+ * 100% full-bleed with zero horizontal mask and no ambient blur layer. On wider
+ * monitors (e.g. 2560px–3440px+ ultrawides), the painted center stays locked to
+ * its panoramic proportion while its outer flanks dissolve smoothly into the
+ * theme's horizon wash, a softly blurred ambient echo, and subtle linen grain.
+ *
+ * Uses theme tokens only; dark-scheme tuning keys off [data-scheme='dark'].
+ */
+@layer components {
+    .scenery-stage {
+        container-type: inline-size;
+        container-name: scenery-stage;
+    }
+
+    .scenery-stage__grain {
+        display: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.14'/%3E%3C/svg%3E");
+        mix-blend-mode: multiply;
+        opacity: 0.62;
+    }
+
+    [data-scheme='dark'] .scenery-stage__grain {
+        mix-blend-mode: soft-light;
+    }
+
+    .scenery-stage__wash,
+    .scenery-stage__ambient {
+        display: none;
+    }
+
+    /* Home hero: 3.21:1 panorama fills edge-to-edge up to ~2740px, then dissolves. */
+    .scenery-stage--hero {
+        --scenery-h: clamp(34rem, 54cqi, 56rem);
+    }
+
+    .scenery-stage--hero .scenery-stage__img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 52%;
+    }
+
+    @container scenery-stage (min-width: 2741px) {
+        .scenery-stage--hero .scenery-stage__wash {
+            display: block;
+            opacity: 0.72;
+        }
+
+        .scenery-stage--hero .scenery-stage__ambient {
+            display: block;
+            opacity: 0.44;
+            filter: blur(54px) saturate(0.84) brightness(1.04);
+            transform: scale(1.1);
+        }
+
+        [data-scheme='dark'] .scenery-stage--hero .scenery-stage__ambient {
+            opacity: 0.56;
+            filter: blur(54px) saturate(0.9) brightness(0.95);
+        }
+
+        .scenery-stage--hero .scenery-stage__grain {
+            display: block;
+        }
+
+        .scenery-stage--hero .scenery-stage__img {
+            width: min(100%, calc(var(--scenery-h) * 3.21));
+            -webkit-mask-image: linear-gradient(
+                to right,
+                transparent 0%,
+                rgb(0 0 0 / 0.35) 4%,
+                #000000 12%,
+                #000000 88%,
+                rgb(0 0 0 / 0.35) 96%,
+                transparent 100%
+            );
+            mask-image: linear-gradient(
+                to right,
+                transparent 0%,
+                rgb(0 0 0 / 0.35) 4%,
+                #000000 12%,
+                #000000 88%,
+                rgb(0 0 0 / 0.35) 96%,
+                transparent 100%
+            );
+        }
+    }
+
+    /* Gallery backdrop: frames the frosted glass panel symmetrically up to 2600px, then dissolves. */
+    .scenery-stage--gallery .scenery-stage__img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 38%;
+    }
+
+    @container scenery-stage (min-width: 2601px) {
+        .scenery-stage--gallery .scenery-stage__wash {
+            display: block;
+            opacity: 0.72;
+        }
+
+        .scenery-stage--gallery .scenery-stage__ambient {
+            display: block;
+            opacity: 0.44;
+            filter: blur(54px) saturate(0.84) brightness(1.04);
+            transform: scale(1.1);
+        }
+
+        [data-scheme='dark'] .scenery-stage--gallery .scenery-stage__ambient {
+            opacity: 0.56;
+            filter: blur(54px) saturate(0.9) brightness(0.95);
+        }
+
+        .scenery-stage--gallery .scenery-stage__grain {
+            display: block;
+        }
+
+        .scenery-stage--gallery .scenery-stage__img {
+            width: min(100%, 160rem);
+            -webkit-mask-image: linear-gradient(
+                to right,
+                transparent 0%,
+                rgb(0 0 0 / 0.35) 4%,
+                #000000 12%,
+                #000000 88%,
+                rgb(0 0 0 / 0.35) 96%,
+                transparent 100%
+            );
+            mask-image: linear-gradient(
+                to right,
+                transparent 0%,
+                rgb(0 0 0 / 0.35) 4%,
+                #000000 12%,
+                #000000 88%,
+                rgb(0 0 0 / 0.35) 96%,
+                transparent 100%
+            );
+        }
+    }
+
+    /* Full shoreline footer (Home & Gallery): edge-to-edge up to 2400px, then dissolves. */
+    .scenery-stage--shoreline .scenery-stage__img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 66%;
+    }
+
+    @container scenery-stage (min-width: 2401px) {
+        .scenery-stage--shoreline .scenery-stage__wash {
+            display: block;
+            opacity: 0.86;
+        }
+
+        .scenery-stage--shoreline .scenery-stage__ambient {
+            display: block;
+            opacity: 0.22;
+            filter: blur(64px) saturate(0.65) brightness(1.12);
+            transform: scale(1.12);
+        }
+
+        [data-scheme='dark'] .scenery-stage--shoreline .scenery-stage__ambient {
+            opacity: 0.34;
+            filter: blur(64px) saturate(0.85) brightness(0.92);
+        }
+
+        .scenery-stage--shoreline .scenery-stage__grain {
+            display: block;
+        }
+
+        .scenery-stage--shoreline .scenery-stage__img {
+            width: min(100%, 154rem);
+            -webkit-mask-image: linear-gradient(
+                to right,
+                transparent 0%,
+                rgb(0 0 0 / 0.36) 5%,
+                #000000 14%,
+                #000000 86%,
+                rgb(0 0 0 / 0.36) 95%,
+                transparent 100%
+            );
+            mask-image: linear-gradient(
+                to right,
+                transparent 0%,
+                rgb(0 0 0 / 0.36) 5%,
+                #000000 14%,
+                #000000 86%,
+                rgb(0 0 0 / 0.36) 95%,
+                transparent 100%
+            );
+        }
+    }
+
+    /* Content-page quiet shoreline colophon: edge-to-edge up to 1940px, then dissolves softly. */
+    .scenery-stage--quiet .scenery-stage__img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 58%;
+        opacity: 0.78;
+    }
+
+    @container scenery-stage (min-width: 1941px) {
+        .scenery-stage--quiet .scenery-stage__wash {
+            display: block;
+            opacity: 0.62;
+        }
+
+        .scenery-stage--quiet .scenery-stage__ambient {
+            display: block;
+            opacity: 0.14;
+            filter: blur(64px) saturate(0.6) brightness(1.14);
+            transform: scale(1.12);
+        }
+
+        [data-scheme='dark'] .scenery-stage--quiet .scenery-stage__ambient {
+            opacity: 0.28;
+            filter: blur(64px) saturate(0.85) brightness(0.92);
+        }
+
+        .scenery-stage--quiet .scenery-stage__grain {
+            display: block;
+        }
+
+        .scenery-stage--quiet .scenery-stage__img {
+            width: min(100%, 124rem);
+            -webkit-mask-image: linear-gradient(
+                to right,
+                transparent 0%,
+                rgb(0 0 0 / 0.36) 5%,
+                #000000 14%,
+                #000000 86%,
+                rgb(0 0 0 / 0.36) 95%,
+                transparent 100%
+            );
+            mask-image: linear-gradient(
+                to right,
+                transparent 0%,
+                rgb(0 0 0 / 0.36) 5%,
+                #000000 14%,
+                #000000 86%,
+                rgb(0 0 0 / 0.36) 95%,
+                transparent 100%
+            );
+        }
     }
 }
 

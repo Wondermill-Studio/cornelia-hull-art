@@ -84,7 +84,7 @@ export const styleguideSections: StyleguideSection[] = [
         id: 'glass',
         title: 'Frosted glass over scenery',
         description:
-            'The theme’s hero.svg behind the site header and a glass Panel.',
+            'The theme’s hero.webp behind the site header and a glass Panel.',
         component: GlassOverScenery,
     },
     {
@@ -110,7 +110,7 @@ export const styleguideSections: StyleguideSection[] = [
         id: 'scenery-hero',
         title: 'Scenery hero',
         description:
-            'SceneryHero: the theme’s hero.svg with the display headline.',
+            'SceneryHero: the theme’s hero.webp with the display headline.',
         component: SceneryHeroDemo,
     },
     {
@@ -166,7 +166,8 @@ export const styleguideSections: StyleguideSection[] = [
     {
         id: 'site-footer',
         title: 'Site footer',
-        description: 'SiteFooter: shoreline scenery, cairn, links, copyright.',
+        description:
+            'SiteFooter: full shoreline and quiet content-page colophon, links, copyright.',
         component: SiteFooterDemo,
     },
     {

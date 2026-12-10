@@ -14,7 +14,8 @@ take `?theme={slug}` and are not served in production.
 
 - **Artwork is never cropped.** Images keep their own aspect ratio and carry
   `width` and `height`, so the page does not jump while they load. Scenery
-  (hero, shore, cairn) may be cropped; artwork may not.
+  (`hero.webp`, `shore.webp`) may be cropped or dissolved at the flanks on
+  ultrawide screens; artwork may not.
 - **Details only when known.** Optional props that are left out render
   nothing: no empty labels, no "unknown".
 - **Alt text is required** on artwork images (`ArtworkImageData.alt`). Use
@@ -41,11 +42,11 @@ In `resources/js/types/site.ts`:
 
 ## Page shell
 
-| Component    | Purpose                                                                                                 | Main props                                                                                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SiteLayout` | Skip link, header, `<main id="main">`, footer. Rendered by a page inside `ThemedLayout`; adds no theme. | `siteName`, `nav`, `footerLinks?` (defaults to `nav`), `header?: 'overlay' \| 'solid'`, `footerScenery?`, `copyright?`, `homeHref?`, `notice?` (strip on top) |
-| `SiteHeader` | Wordmark and main navigation; below `md` the links move into a menu sheet.                              | `siteName`, `links`, `variant?: 'overlay' \| 'solid'` (overlay lies over a hero, filled with `bg-header`), `homeHref?`                                        |
-| `SiteFooter` | Theme shore with its reflection and water glints, the cairn, footer links, copyright.                   | `siteName`, `links`, `copyright?` (defaults to "© siteName"), `scenery?: 'shoreline' \| 'cairn'`                                                              |
+| Component    | Purpose                                                                                                       | Main props                                                                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SiteLayout` | Skip link, header, `<main id="main">`, footer. Rendered by a page inside `ThemedLayout`; adds no theme.       | `siteName`, `nav`, `footerLinks?` (defaults to `nav`), `header?: 'overlay' \| 'solid'`, `footerScenery?: 'shoreline' \| 'quiet'` (defaults to `'quiet'` when `header` is `'solid'`, else `'shoreline'`), `copyright?`, `homeHref?`, `notice?` (strip on top) |
+| `SiteHeader` | Wordmark and main navigation (`max-w-[104rem]` inner container); below `md` the links move into a menu sheet. | `siteName`, `links`, `variant?: 'overlay' \| 'solid'` (overlay lies over hero scenery with `bg-header bg-header-fade backdrop-blur-header`), `homeHref?`                                                                                                     |
+| `SiteFooter` | Theme's painted `3.21:1` shoreline panorama (`SceneryStage`), footer links and copyright.                     | `siteName`, `links`, `copyright?` (defaults to "© siteName"), `scenery?: 'shoreline' \| 'quiet'` (`shoreline` for Home/Gallery; `quiet` lower-profile colophon for content pages)                                                                            |
 
 A public page does not render the shell itself. It names it once, in its
 `layout` property, with `publicPage()` from `@/layouts/public-layout`,
@@ -79,16 +80,17 @@ The styleguide renders `SiteLayout` directly:
 
 ## Sections and surfaces
 
-| Component        | Purpose                                                                                                        | Main props                                                                                                             |
-| ---------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `SceneryHero`    | Full-width theme scenery (`hero.svg`, decorative, loaded first) with the display headline.                     | `title`, `eyebrow?`, `subline?`, `action?: { label, href }`, `children?`, `level?` (h1 by default), `priority?` (true) |
-| `SceneryImage`   | One of the theme's scenery files (`hero.svg`, `shore.svg`, `cairn.svg`) with its canvas size, empty alt, lazy. | `file`, image props such as `className`, `loading`, `fetchPriority`                                                    |
-| `Panel`          | The large rounded panel. `glass` is the frosted one over scenery; `solid` an opaque card.                      | `variant?: 'glass' \| 'solid'`, `asChild?` (e.g. a `<section>`), `className` (padding is built in; override it here)   |
-| `SectionHeading` | Eyebrow, heading and lead at the top of a section.                                                             | `title`, `eyebrow?`, `lead?`, `level?` (h1–h4, default 2), `size?` (type size if it should differ), `align?`, `id?`    |
-| `Eyebrow`        | Small spaced capitals above a heading, in `text-eyebrow`.                                                      | `asChild?`, `className` (e.g. `text-foreground` on scenery)                                                            |
-| `QuoteBlock`     | A short quotation in the heading font (About teaser).                                                          | `children` (the quote), `cite?`, `align?: 'start' \| 'center'`                                                         |
-| `MoreLink`       | Text link in the link colour with a trailing arrow ("View the painting →").                                    | `href`, `plain?` (no arrow), anchor props                                                                              |
-| `SiteLink`       | Inertia link for site paths, plain anchor otherwise. No styling.                                               | `href`, `native?` (always a full page load), anchor props                                                              |
+| Component        | Purpose                                                                                                                                                         | Main props                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `SceneryHero`    | Full-width theme scenery (`hero.webp` via `SceneryStage`, decorative, loaded first) with display headline and `bg-hero-cta` action.                             | `title`, `eyebrow?`, `subline?`, `action?: { label, href }`, `children?`, `level?` (h1 by default), `priority?` (true) |
+| `SceneryStage`   | Extended + Mist panoramic backdrop layer shared by `SceneryHero`, `Gallery` and `SiteFooter`; dissolves flanks on ultrawide displays via CSS container queries. | `variant: 'hero' \| 'gallery' \| 'shoreline' \| 'quiet'`, `priority?`, `className?`                                    |
+| `SceneryImage`   | One of the theme's scenery files (`hero.webp`, `shore.webp`) with its `2424 × 756` canvas size, empty alt, lazy by default.                                     | `file`, image props such as `className`, `loading`, `fetchPriority`                                                    |
+| `Panel`          | The large rounded panel. `glass` is the frosted one over scenery; `solid` an opaque card.                                                                       | `variant?: 'glass' \| 'solid'`, `asChild?` (e.g. a `<section>`), `className` (padding is built in; override it here)   |
+| `SectionHeading` | Eyebrow, heading and lead at the top of a section.                                                                                                              | `title`, `eyebrow?`, `lead?`, `level?` (h1–h4, default 2), `size?` (type size if it should differ), `align?`, `id?`    |
+| `Eyebrow`        | Small spaced capitals above a heading, in `text-eyebrow`.                                                                                                       | `asChild?`, `className` (e.g. `text-foreground` on scenery)                                                            |
+| `QuoteBlock`     | A short quotation in the heading font (About teaser).                                                                                                           | `children` (the quote), `cite?`, `align?: 'start' \| 'center'`                                                         |
+| `MoreLink`       | Text link in the link colour with a trailing arrow ("View the painting →").                                                                                     | `href`, `plain?` (no arrow), anchor props                                                                              |
+| `SiteLink`       | Inertia link for site paths, plain anchor otherwise. No styling.                                                                                                | `href`, `native?` (always a full page load), anchor props                                                              |
 
 ## Artwork
 

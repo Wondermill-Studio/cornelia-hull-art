@@ -70,7 +70,7 @@ export function ThemePicker({
                 </p>
             )}
 
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
                 {themes.map((theme) => {
                     const SchemeIcon = theme.scheme === 'dark' ? Moon : Sun;
 
@@ -91,7 +91,7 @@ export function ThemePicker({
                                     className="peer sr-only"
                                 />
                                 <div
-                                    className="aspect-3/2 w-full overflow-hidden"
+                                    className="aspect-video w-full overflow-hidden"
                                     style={{
                                         backgroundColor: theme.background,
                                     }}
@@ -100,7 +100,7 @@ export function ThemePicker({
                                         src={theme.picture}
                                         alt=""
                                         loading="lazy"
-                                        className="size-full object-cover"
+                                        className="size-full object-cover object-center"
                                     />
                                 </div>
                                 <div className="flex flex-1 flex-col gap-2 p-4">
@@ -128,7 +128,7 @@ export function ThemePicker({
                                     <span className="text-base">
                                         {theme.description}
                                     </span>
-                                    <span className="text-base text-muted-foreground">
+                                    <span className="mt-auto pt-1 text-base text-muted-foreground">
                                         Headline: “{theme.headline}”
                                     </span>
                                     {saved === theme.slug && (

@@ -6,7 +6,7 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 7 December 2026
+**Last updated:** 9 December 2026
 
 ## Summary
 
@@ -26,16 +26,16 @@ branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 1. Foundation         | Done and merged                                                                                                                |
-| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                          |
-| 3. Studio and catalog | In progress; see below                                                                                                         |
-| 4. Public site        | In progress; see below                                                                                                         |
-| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop` |
-| Design refinement     | Not started; follows Phase 5 (`D-158`)                                                                                         |
-| 6. Launch             | Not started                                                                                                                    |
-| After launch          | Not started                                                                                                                    |
+| Phase                 | State                                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation         | Done and merged                                                                                                                  |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                            |
+| 3. Studio and catalog | In progress; see below                                                                                                           |
+| 4. Public site        | In progress; see below                                                                                                           |
+| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`   |
+| Design refinement     | Five painterly themes and Extended + Mist scenery built on `design-refinement-themes` (`D-208`, `D-209`); ready for owner review |
+| 6. Launch             | Not started                                                                                                                      |
+| After launch          | Not started                                                                                                                      |
 
 ## What stands in the way (7 December)
 
@@ -59,6 +59,46 @@ start of Phase 5.** What stands in the way is verification and decisions:
 
 The owner's visual and interaction feedback is held for the design
 refinement milestone after Phase 5 and blocks nothing (`D-158`).
+
+## Design refinement — five painterly themes (`D-208`, `D-209`)
+
+On branch `design-refinement-themes`, branched from `phase-5-shop`. Replaced
+the three legacy vector SVG themes (`misty-lake`, `alpine-dusk`,
+`winter-birches`) and `cairn.svg` with five painterly themes
+(`morning-mist`, `birch-shore`, `rose-dawn`, `meadow-stone`, `blue-hour`),
+`2424 × 756` (`3.21:1`) WebP panoramas (`hero.webp`, `shore.webp`,
+195–468 KB each, down from ~930 KB uncompressed `hero.svg`), `SceneryStage`
+Extended + Mist ultrawide dissolution via `@container scenery-stage`, the
+quieter content-page shoreline footer (`scenery="quiet"`), Studio Site
+settings support for five or more themes, and a reversible migration
+remapping stored retired theme slugs.
+
+- **Verified (automated):** `make ci` passes cleanly with only the five new
+  themes (`2,058` PHP tests, `45,834` assertions; production build + WOFF2
+  Bunny fonts, Pint, Larastan, `vp check`, `tsc`). `make e2e-gate` passes
+  (`82` passed, `17` skipped by design, `0` failed, including smoke checks
+  across all five themes and three viewports plus `pages.spec.ts:185 @gate`).
+  `tests/Browser/shop-a11y.spec.ts` passes (`12` passed, `8` skipped by
+  design, `0` failed; zero axe-core WCAG 2.1 A/AA findings across all five
+  themes). An earlier full `make e2e` run passed `611` tests across all five
+  themes (including `fonts.spec.ts`, `site-settings.spec.ts`,
+  `site-home.spec.ts`, `public-empty.spec.ts`, `public-gallery.spec.ts`, and
+  `public-a11y.spec.ts` with zero WCAG violations); its single failure was a
+  transient 30s timeout in `pages.spec.ts:185` under 8-worker concurrency
+  (subsequently green in `make e2e-gate`).
+- **Verified visually (headless Chromium on `http://corneliahull.localhost:8000`):**
+  Home in all five themes at `1440×900` (and `morning-mist` and `blue-hour`
+  at `3440×1100` ultrawide), Gallery in `morning-mist` (`1440×900`,
+  `3440×1100`) and `blue-hour` (`1440×900`), Contact content page with solid
+  header and `quiet` shoreline footer (`1440×900`), and `/styleguide`. Two
+  visual defects spotted during live inspection — Birch Shore's rectangular
+  header blur edge and a 1px bottom-edge hairline on Gallery's scaled
+  `<PageScenery>` wrapper — were fixed and confirmed gone in follow-up
+  screenshots.
+- **Not verified:** real Safari, real Firefox, physical mobile devices,
+  screen-reader speech, and a full `make e2e` re-run after the two final
+  visual polish lines (`birch-shore.css` header fade and `gallery.tsx`
+  bottom-edge blend, both covered by `make ci` and live screenshot re-check).
 
 ## Phase 5 progress
 

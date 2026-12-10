@@ -44,8 +44,8 @@ export function SiteHeaderDemo() {
             <div className="flex flex-col gap-3">
                 <div className="relative isolate h-56 overflow-hidden rounded-panel">
                     <SceneryImage
-                        file="hero.svg"
-                        className="absolute inset-0 -z-10 size-full object-cover object-top"
+                        file="hero.webp"
+                        className="absolute inset-0 -z-10 size-full object-cover object-center"
                     />
                     <SiteHeader siteName={sampleSiteName} links={demoNav} />
                 </div>
@@ -90,8 +90,8 @@ export function PanelDemo() {
         <div className="flex flex-col gap-8">
             <div className="relative isolate overflow-hidden rounded-panel p-4 sm:p-10">
                 <SceneryImage
-                    file="hero.svg"
-                    className="absolute inset-0 -z-10 size-full object-cover"
+                    file="hero.webp"
+                    className="absolute inset-0 -z-10 size-full object-cover object-center"
                 />
                 <Panel className="pt-24 sm:pt-32">
                     <SectionHeading
@@ -331,10 +331,12 @@ export function SiteFooterDemo() {
                     <SiteFooter
                         siteName={sampleSiteName}
                         links={demoNav.slice(1)}
-                        scenery="cairn"
+                        scenery="quiet"
                     />
                 </div>
-                <Caption>scenery=&quot;cairn&quot;.</Caption>
+                <Caption>
+                    scenery=&quot;quiet&quot; (content-page colophon shoreline).
+                </Caption>
             </div>
         </div>
     );

@@ -99,34 +99,34 @@ test.describe('the look, the words and the email', () => {
             page.getByRole('heading', { level: 1, name: 'Site settings' }),
         ).toBeVisible();
 
-        // Three large choices, each with its name and a picture, on Misty lake.
+        // Five large choices, each with its name and a picture, on Morning Mist & Spruce.
         const group = page.getByRole('group', {
             name: 'Choose the look of your site',
         });
-        await expect(group.getByRole('radio')).toHaveCount(3);
+        await expect(group.getByRole('radio')).toHaveCount(5);
         await expect(group.getByRole('img')).toHaveCount(0); // pictures are decoration
-        await expect(group.locator('img')).toHaveCount(3);
-        await expect(look(page, /Misty lake at first light/)).toBeChecked();
+        await expect(group.locator('img')).toHaveCount(5);
+        await expect(look(page, /Morning Mist & Spruce/)).toBeChecked();
         await expect(group.getByText('On your site now')).toHaveCount(1);
         await expect(save(page)).toBeDisabled();
         await expect(saveState(page)).toContainText('Saved');
 
         // The sample pages open in a new tab, in the look chosen.
         const preview = page.getByRole('link', {
-            name: /See it on the site with the Alpine dusk look/,
+            name: /See it on the site with the Blue Hour & Deep Pines look/,
         });
         await expect(preview).toHaveAttribute('target', '_blank');
         await expect(preview).toHaveAttribute(
             'href',
-            /\/styleguide\/home\?theme=alpine-dusk$/,
+            /\/styleguide\/home\?theme=blue-hour$/,
         );
 
         // Choose, by clicking the card: nothing is saved yet.
-        await choose(page, 'Alpine dusk');
-        await expect(look(page, /Alpine dusk/)).toBeChecked();
+        await choose(page, 'Blue Hour & Deep Pines');
+        await expect(look(page, /Blue Hour & Deep Pines/)).toBeChecked();
         await expect(saveState(page)).toContainText('Not saved yet');
         await expect(save(page)).toBeEnabled();
-        expect(await publicTheme(page)).toBe('misty-lake');
+        expect(await publicTheme(page)).toBe('morning-mist');
 
         await save(page).click();
 
@@ -137,11 +137,11 @@ test.describe('the look, the words and the email', () => {
         await expect(save(page)).toBeDisabled();
 
         // Now the public pages use it with no override at all.
-        expect(await publicTheme(page)).toBe('alpine-dusk');
+        expect(await publicTheme(page)).toBe('blue-hour');
         await page.goto('/styleguide/home');
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
-            'alpine-dusk',
+            'blue-hour',
         );
         await expect(page.locator('html')).toHaveAttribute(
             'data-scheme',
@@ -149,16 +149,16 @@ test.describe('the look, the words and the email', () => {
         );
 
         // A preview link still shows another look, without saving it.
-        await page.goto('/styleguide/home?theme=winter-birches');
+        await page.goto('/styleguide/home?theme=birch-shore');
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
-            'winter-birches',
+            'birch-shore',
         );
-        expect(await publicTheme(page)).toBe('alpine-dusk');
+        expect(await publicTheme(page)).toBe('blue-hour');
 
         // The screen remembers it, and the studio itself stays neutral.
         await page.goto(SETTINGS);
-        await expect(look(page, /Alpine dusk/)).toBeChecked();
+        await expect(look(page, /Blue Hour & Deep Pines/)).toBeChecked();
         await expect(
             page.getByRole('group', { name: 'Choose the look of your site' }),
         ).toContainText('On your site now');
@@ -197,12 +197,12 @@ test.describe('the look, the words and the email', () => {
             'placeholder',
             'Stillness, painted on stone',
         );
-        await choose(page, 'Alpine dusk');
+        await choose(page, 'Blue Hour & Deep Pines');
         await expect(headline).toHaveAttribute(
             'placeholder',
             'Where the evening light lingers',
         );
-        await choose(page, 'Winter birches');
+        await choose(page, 'Meadow & River Stone');
         await expect(headline).toHaveAttribute(
             'placeholder',
             'Small wild worlds, painted on stone',
@@ -229,7 +229,7 @@ test.describe('the look, the words and the email', () => {
         await expect(email).toHaveAttribute('aria-invalid', 'true');
         await expect(email).toBeFocused();
         await expect(words).toHaveValue('A few\nwords.');
-        await expect(look(page, /Winter birches/)).toBeChecked();
+        await expect(look(page, /Meadow & River Stone/)).toBeChecked();
 
         // Put right and save.
         await headline.fill('  Little worlds  ');
@@ -247,7 +247,7 @@ test.describe('the look, the words and the email', () => {
         await expect(headline).toHaveValue('Little worlds');
         await expect(words).toHaveValue('A few\nwords.');
         await expect(email).toHaveValue('studio@example.com');
-        await expect(look(page, /Winter birches/)).toBeChecked();
+        await expect(look(page, /Meadow & River Stone/)).toBeChecked();
 
         // Emptying the headline goes back to the look's own.
         await headline.fill('');
@@ -263,7 +263,7 @@ test.describe('the look, the words and the email', () => {
         page,
     }) => {
         await page.goto(SETTINGS);
-        await choose(page, 'Alpine dusk');
+        await choose(page, 'Blue Hour & Deep Pines');
         await headlineField(page).fill('A private headline');
         await page
             .getByLabel('Your email address for messages')
@@ -281,7 +281,7 @@ test.describe('the look, the words and the email', () => {
 
         await expect(latest).toContainText('Changed site settings');
         await expect(latest).toContainText(
-            'Theme: Misty lake at first light to Alpine dusk; Home headline changed; Contact email changed',
+            'Theme: Morning Mist & Spruce to Blue Hour & Deep Pines; Home headline changed; Contact email changed',
         );
         await expect(latest).toContainText(account('administrator').name);
         await expect(latest).toContainText(/Today at \d/);
@@ -511,7 +511,7 @@ test.describe('leaving with changes that are not saved', () => {
         await expect(page).toHaveURL(/\/studio\/pages$/);
 
         await page.goto(SETTINGS);
-        await choose(page, 'Winter birches');
+        await choose(page, 'Birch Shore & Quiet Water');
         await headlineField(page).fill('Typed but not saved');
 
         await page
@@ -534,7 +534,7 @@ test.describe('leaving with changes that are not saved', () => {
         await expect(question).toBeHidden();
         await expect(page).toHaveURL(/\/studio\/site-settings$/);
         await expect(headlineField(page)).toHaveValue('Typed but not saved');
-        await expect(look(page, /Winter birches/)).toBeChecked();
+        await expect(look(page, /Birch Shore & Quiet Water/)).toBeChecked();
 
         // Saving the same screen's subjects is not leaving: no question.
         // Leave for real.
@@ -548,7 +548,7 @@ test.describe('leaving with changes that are not saved', () => {
         await expect(page).toHaveURL(/\/studio\/pages$/);
 
         // Nothing was saved.
-        expect(await publicTheme(page)).not.toBe('winter-birches');
+        expect(await publicTheme(page)).not.toBe('birch-shore');
         await page.goto(SETTINGS);
         await expect(headlineField(page)).toHaveValue('');
     });
@@ -619,7 +619,7 @@ test.describe('who can reach it', () => {
             (
                 await page.request.put(SETTINGS, {
                     headers,
-                    data: { theme: 'alpine-dusk' },
+                    data: { theme: 'blue-hour' },
                 })
             ).status(),
         ).toBe(403);

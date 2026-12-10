@@ -40,7 +40,7 @@ enum SettingKey: string
     {
         return match ($this) {
             // One source of truth for the fallback theme.
-            self::Theme => is_string($theme = config('site.default_theme')) ? $theme : 'misty-lake',
+            self::Theme => is_string($theme = config('site.default_theme')) ? $theme : 'morning-mist',
             self::HomeHeadline => null,
             self::HomeText => '',
             self::ContactEmail => null,

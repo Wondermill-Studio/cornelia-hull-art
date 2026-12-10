@@ -114,7 +114,7 @@ for (const [title, slug] of [
     }) => {
         const problems = watchForProblems(page);
 
-        await page.goto(themed(`/artwork/${slug}`, 'winter-birches'));
+        await page.goto(themed(`/artwork/${slug}`, 'birch-shore'));
         await settle(page);
         await loadEverything(page);
 
@@ -205,13 +205,13 @@ for (const [what, slug] of [
         });
 
         const response = await page.goto(
-            themed(`/artwork/${slug}`, 'alpine-dusk'),
+            themed(`/artwork/${slug}`, 'blue-hour'),
         );
         expect(response?.status()).toBe(404);
 
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
-            'alpine-dusk',
+            'blue-hour',
         );
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(
             'This page is not here',

@@ -69,7 +69,7 @@ class SiteSettingsController extends Controller
                 'scheme' => $theme->scheme,
                 'headline' => $theme->headline,
                 'background' => $theme->background,
-                'picture' => $theme->assetUrl('hero.svg'),
+                'picture' => $theme->assetUrl('hero.webp'),
             ], $themes->all())),
             // ?theme= and the sample home page are not served in production.
             'canPreview' => ! app()->isProduction(),

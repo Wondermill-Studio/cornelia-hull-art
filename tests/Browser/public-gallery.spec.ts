@@ -156,7 +156,7 @@ test('every picture in the gallery is whole and the page fits', async ({
 }) => {
     const problems = watchForProblems(page);
 
-    await page.goto(themed('/gallery', 'alpine-dusk'));
+    await page.goto(themed('/gallery', 'blue-hour'));
     await settle(page);
     await loadEverything(page);
 

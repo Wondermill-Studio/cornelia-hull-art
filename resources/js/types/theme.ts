@@ -10,4 +10,4 @@ export type SiteTheme = {
 };
 
 /** Scenery files every theme provides in public/themes/{slug}/. */
-export type ThemeAsset = 'hero.svg' | 'shore.svg' | 'cairn.svg';
+export type ThemeAsset = 'hero.webp' | 'shore.webp';

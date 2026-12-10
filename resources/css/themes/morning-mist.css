@@ -1,0 +1,75 @@
+/*
+ * Morning Mist & Spruce: translucent silver-sage fog, feathery conifers,
+ * and still reflective water. Token reference: docs/theming.md.
+ */
+[data-theme='morning-mist'] {
+    color-scheme: light;
+
+    --background: #e6eae7;
+    --foreground: #1b2523;
+    --card: #f5f6f3;
+    --card-foreground: #1b2523;
+    --popover: #f5f6f3;
+    --popover-foreground: #1b2523;
+    --primary: #223531;
+    --primary-foreground: #f3f5f3;
+    --secondary: rgb(255 255 255 / 0.72);
+    --secondary-foreground: #1b2523;
+    --muted: #d7dfdb;
+    --muted-foreground: #465754;
+    --accent: rgb(238 242 239 / 0.8);
+    --accent-foreground: #1b2523;
+    --destructive: #a33932;
+    --destructive-foreground: #a33932;
+    --border: #c6d1cc;
+    --input: #6a7d79;
+    --ring: #24544e;
+    --radius: 0rem;
+
+    --link: #24544e;
+    --eyebrow: #73512b;
+    --glass: rgb(246 248 246 / 0.74);
+    --glass-border: rgb(255 255 255 / 0.78);
+    --glass-blur: 14px;
+    --tile: rgb(255 255 255 / 0.84);
+    --header: transparent;
+    --header-fade: linear-gradient(
+        to bottom,
+        rgb(230 234 231 / 0.55),
+        rgb(230 234 231 / 0)
+    );
+    --header-blur: 0px;
+    --scenery: #bac6c1;
+    --scenery-deep: #9faea8;
+    --ripple: #f4f7f5;
+    --hero-cta: rgb(245 246 243 / 0.56);
+    --hero-cta-hover: rgb(245 246 243 / 0.86);
+    --footer-veil: rgb(230 234 231 / 0.52);
+    --hero-wash: linear-gradient(
+        to bottom,
+        #cfd8d4 0%,
+        #dde4e0 28%,
+        #cfd9d4 46%,
+        #b8c5c0 64%,
+        #c3cfca 80%,
+        var(--background) 98%
+    );
+    --footer-wash: linear-gradient(
+        to bottom,
+        var(--background) 8%,
+        #d4ddd8 44%,
+        #bcc8c3 66%,
+        #d7e0dc 90%,
+        var(--background) 100%
+    );
+    --scenery-text-shadow:
+        0 1px 18px rgb(230 234 231 / 0.8), 0 0 4px rgb(230 234 231 / 0.65);
+    --panel-radius: 1.5rem;
+    --tile-radius: 0.875rem;
+
+    --heading-font: var(--font-lora, 'Lora'), Georgia, serif;
+    --body-font:
+        var(--font-mulish, 'Mulish'), ui-sans-serif, system-ui, sans-serif;
+    --heading-weight: 400;
+    --display-size: clamp(2.75rem, 1rem + 5.2vw, 4.95rem);
+}

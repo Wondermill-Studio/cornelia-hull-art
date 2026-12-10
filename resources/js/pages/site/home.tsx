@@ -69,8 +69,8 @@ export default function Home({
 
             <PageMotion order={1}>
                 {featured && (
-                    <div className="relative z-10 -mt-10 px-4 sm:px-10 lg:px-24">
-                        <Panel asChild>
+                    <div className="relative z-10 -mt-14 px-4 sm:px-10 lg:px-24">
+                        <Panel asChild className="mx-auto max-w-[84rem]">
                             <section
                                 aria-labelledby="featured-title"
                                 className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10"
@@ -189,7 +189,11 @@ export default function Home({
                             collections.length === 0 && 'pt-20 lg:pt-28',
                         )}
                     >
-                        <Panel variant="solid" asChild>
+                        <Panel
+                            variant="solid"
+                            asChild
+                            className="mx-auto max-w-[84rem]"
+                        >
                             <section
                                 aria-labelledby="turn-title"
                                 className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12 lg:p-16"

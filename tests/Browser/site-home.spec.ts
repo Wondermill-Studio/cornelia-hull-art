@@ -35,7 +35,7 @@ for (const theme of themes) {
 
         test('marks the theme and its colour scheme', async ({ page }) => {
             await page.goto(themed(home, theme));
-            const scheme = theme === 'alpine-dusk' ? 'dark' : 'light';
+            const scheme = theme === 'blue-hour' ? 'dark' : 'light';
 
             for (const element of [
                 page.locator('html'),
@@ -156,7 +156,7 @@ for (const theme of themes) {
 test('cards, grid and category illustrations show artwork whole', async ({
     page,
 }) => {
-    await page.goto(themed('/styleguide', 'winter-birches'));
+    await page.goto(themed('/styleguide', 'birch-shore'));
     await loadEverything(page);
 
     const { count, found } = await findCroppedArtwork(
@@ -170,7 +170,7 @@ test('cards, grid and category illustrations show artwork whole', async ({
 });
 
 test('the skip link moves focus to the main content', async ({ page }) => {
-    await page.goto(themed(home, 'misty-lake'));
+    await page.goto(themed(home, 'morning-mist'));
 
     await page.keyboard.press('Tab');
     const skip = page.getByRole('link', { name: 'Skip to content' });
@@ -184,7 +184,7 @@ test('the skip link moves focus to the main content', async ({ page }) => {
 test('the studio keeps its own look, without a site theme', async ({
     page,
 }) => {
-    await page.goto(`/login?theme=alpine-dusk`);
+    await page.goto(`/login?theme=blue-hour`);
 
     await expect(page.locator('[data-theme]')).toHaveCount(0);
     await expect(page.locator('[data-scheme]')).toHaveCount(0);
@@ -202,7 +202,7 @@ test('a dark system setting does not change a light theme', async ({
     page,
 }) => {
     const colours = async () => {
-        await page.goto(themed(home, 'winter-birches'));
+        await page.goto(themed(home, 'birch-shore'));
         await fontsReady(page);
 
         return page.evaluate(() => {
@@ -234,7 +234,7 @@ test.describe('with reduced motion', () => {
 
     test('the page does not animate', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto(themed(home, 'misty-lake'));
+        await page.goto(themed(home, 'morning-mist'));
         await fontsReady(page);
 
         // Turn the piece over, then open the menu: both would animate.

@@ -134,7 +134,7 @@ class BuiltFontsTest extends TestCase
 
         foreach (app(Themes::class)->all() as $theme) {
             foreach ($theme->fontDefinitions() as $definition) {
-                $variants = [];
+                $variants = $expected[$definition['alias']] ?? [];
 
                 foreach ($definition['weights'] as $weight) {
                     foreach ($definition['styles'] as $style) {
@@ -142,7 +142,7 @@ class BuiltFontsTest extends TestCase
                     }
                 }
 
-                $expected[$definition['alias']] = $variants;
+                $expected[$definition['alias']] = array_values(array_unique($variants));
             }
         }
 

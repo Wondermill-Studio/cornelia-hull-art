@@ -114,7 +114,7 @@ export const motionDefaults: MotionPreset = {
  * A theme's own motion, by theme slug. Empty: the three themes share one
  * identity for now (D-137). A theme changes timing and distances by
  * setting `--motion-*` tokens in its stylesheet; this is for the rest,
- * e.g. `'alpine-dusk': { enter: { direction: 'down' } }`.
+ * e.g. `'blue-hour': { enter: { direction: 'down' } }`.
  */
 export const themeMotion: Partial<Record<string, Partial<MotionPreset>>> = {};
 

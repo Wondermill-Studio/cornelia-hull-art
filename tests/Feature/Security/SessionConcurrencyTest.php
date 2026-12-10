@@ -145,7 +145,7 @@ class SessionConcurrencyTest extends TestCase
     private function refusedSave(): void
     {
         $this->from('/studio/site-settings')
-            ->put('/studio/site-settings', ['theme' => 'misty-lake', 'contact_email' => 'not an address'])
+            ->put('/studio/site-settings', ['theme' => 'morning-mist', 'contact_email' => 'not an address'])
             ->assertRedirect('/studio/site-settings')
             ->assertSessionHasErrors('contact_email');
     }

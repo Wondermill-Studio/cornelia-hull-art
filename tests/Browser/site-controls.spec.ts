@@ -8,7 +8,7 @@ import { themed } from './support';
 
 test.describe('FilterPills as a radio group', () => {
     test('one tab stop; arrows, Home and End choose', async ({ page }) => {
-        await page.goto(themed('/styleguide', 'winter-birches'));
+        await page.goto(themed('/styleguide', 'birch-shore'));
         const group = page
             .getByRole('radiogroup', { name: 'Filter by category' })
             .first();
@@ -63,7 +63,7 @@ test.describe('FilterPills as a radio group', () => {
     });
 
     test('a click chooses', async ({ page }) => {
-        await page.goto(themed('/styleguide', 'misty-lake'));
+        await page.goto(themed('/styleguide', 'morning-mist'));
         const group = page
             .getByRole('radiogroup', { name: 'Filter by category' })
             .first();
@@ -78,7 +78,7 @@ test.describe('FilterPills as a radio group', () => {
 });
 
 test('FilterPills as links mark the current one', async ({ page }) => {
-    await page.goto(themed('/styleguide', 'alpine-dusk'));
+    await page.goto(themed('/styleguide', 'blue-hour'));
     const nav = page.getByRole('navigation', { name: 'Gallery categories' });
     const links = nav.getByRole('link');
 
@@ -92,7 +92,7 @@ test('FilterPills as links mark the current one', async ({ page }) => {
 });
 
 test.describe('TurnItOver', () => {
-    const home = themed('/styleguide/home', 'alpine-dusk');
+    const home = themed('/styleguide/home', 'blue-hour');
     const front = 'Placeholder: the front of a painted stone';
     const reverse = 'Placeholder: the reverse of the same stone';
 

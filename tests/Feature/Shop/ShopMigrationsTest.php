@@ -27,10 +27,13 @@ class ShopMigrationsTest extends TestCase
     use CommitsItsData;
     use RefreshDatabase;
 
-    /** Every migration since the shop began (7 December 2026), counted from the files. */
-    private static function shopMigrations(): int
+    /** Every migration from the shop onward (7 December 2026), counted from the files. */
+    private static function migrationsFromShopOnward(): int
     {
-        return count(glob(database_path('migrations/2026_12_0[78]_*.php')) ?: []);
+        return count(array_filter(
+            glob(database_path('migrations/*.php')) ?: [],
+            static fn (string $file): bool => basename($file) >= '2026_12_07_',
+        ));
     }
 
     private const TABLES = [
@@ -76,7 +79,7 @@ class ShopMigrationsTest extends TestCase
             'byte_size' => 1000, 'checksum_sha256' => str_repeat('a', 64), 'width' => 10, 'height' => 10, 'public_token' => str_repeat('b', 32),
         ]);
 
-        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => self::shopMigrations(), '--force' => true]), Artisan::output());
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => self::migrationsFromShopOnward(), '--force' => true]), Artisan::output());
 
         foreach (self::TABLES as $table) {
             $this->assertFalse(Schema::hasTable($table), "{$table} is still there after going down");
@@ -104,7 +107,7 @@ class ShopMigrationsTest extends TestCase
 
         // A second time round, so that neither direction leaves anything
         // behind that the other trips over (an index, a constraint).
-        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => self::shopMigrations(), '--force' => true]), Artisan::output());
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => self::migrationsFromShopOnward(), '--force' => true]), Artisan::output());
         $this->assertSame(0, Artisan::call('migrate', ['--force' => true]), Artisan::output());
         $this->assertTrue(Schema::hasTable('reservations'));
     }
@@ -122,11 +125,13 @@ class ShopMigrationsTest extends TestCase
 
         $order = Order::factory()->create()->id;
 
+        $latestShopMigration = 'database/migrations/2026_12_08_100000_add_address_hash_to_orders.php';
+
         try {
             $this->app->detectEnvironment(fn (): string => 'production');
 
             try {
-                Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]);
+                Artisan::call('migrate:rollback', ['--path' => $latestShopMigration, '--force' => true]);
                 $refused = null;
             } catch (Throwable $error) {
                 $refused = $error->getMessage();
@@ -138,14 +143,14 @@ class ShopMigrationsTest extends TestCase
 
             // Elsewhere it goes down as before, whatever the tables hold.
             $this->app->detectEnvironment(fn (): string => 'testing');
-            $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]), Artisan::output());
+            $this->assertSame(0, Artisan::call('migrate:rollback', ['--path' => $latestShopMigration, '--force' => true]), Artisan::output());
             $this->assertFalse(Schema::hasColumn('orders', 'address_hash'));
             $this->assertSame(0, Artisan::call('migrate', ['--force' => true]), Artisan::output());
 
             // And on the live site too while there is nothing to lose.
             DB::table('orders')->where('id', $order)->delete();
             $this->app->detectEnvironment(fn (): string => 'production');
-            $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 1, '--force' => true]), Artisan::output());
+            $this->assertSame(0, Artisan::call('migrate:rollback', ['--path' => $latestShopMigration, '--force' => true]), Artisan::output());
         } finally {
             $this->app->detectEnvironment(fn (): string => 'testing');
             DB::table('orders')->where('id', $order)->delete();

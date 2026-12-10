@@ -43,7 +43,7 @@ class ShopSettingsTest extends TestCase
     private function save(array $changes = []): TestResponse
     {
         return $this->from('/studio/site-settings')->put('/studio/site-settings', [
-            'theme' => 'misty-lake', 'home_headline' => '', 'home_text' => '', 'contact_email' => 'studio@example.test',
+            'theme' => 'morning-mist', 'home_headline' => '', 'home_text' => '', 'contact_email' => 'studio@example.test',
             ...$changes,
         ]);
     }

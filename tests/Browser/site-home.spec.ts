@@ -271,7 +271,8 @@ test.describe('with reduced motion', () => {
 
 /**
  * The featured pieces (FeaturedPieces): the sample page has five, of
- * different shapes, some with a sentence and something to buy.
+ * different shapes, with descriptions of different lengths or none and
+ * some with something to buy.
  */
 function featuredParts(page: Page) {
     const section = page.locator('[data-slot="featured-pieces"]');
@@ -294,7 +295,8 @@ test('the featured pieces are shown one at a time, and the picker changes pictur
     await page.goto(themed(home, 'morning-mist'));
     await fontsReady(page);
 
-    const { section, buttons, words, stage, picture } = featuredParts(page);
+    const { section, picker, buttons, words, stage, picture } =
+        featuredParts(page);
 
     await expect(buttons).toHaveCount(5);
     await expect(buttons.first()).toHaveAttribute('aria-current', 'true');
@@ -326,14 +328,58 @@ test('the featured pieces are shown one at a time, and the picker changes pictur
         expect(target.top).toBe(targets[0].top);
     }
 
+    // The section, the stage and the picker: where each is and its size.
     const sizeOf = async () => {
         const box = await section.boundingBox();
         const stageBox = await stage.boundingBox();
+        const pickerBox = await picker.boundingBox();
 
-        return [box?.width, box?.height, stageBox?.width, stageBox?.height];
+        return [
+            box?.width,
+            box?.height,
+            stageBox?.width,
+            stageBox?.height,
+            pickerBox && box ? pickerBox.x - box.x : undefined,
+            pickerBox && box ? pickerBox.y - box.y : undefined,
+            pickerBox?.width,
+            pickerBox?.height,
+        ];
     };
     const before = await sizeOf();
     const address = page.url();
+
+    // The picker is in the section's lower left corner, under the words:
+    // beside the picture where the words are beside it, and under both
+    // where the picture comes first and the words follow it.
+    const placed = async () =>
+        section.evaluate((element) => {
+            const box = (selector: string) =>
+                element.querySelector(selector)!.getBoundingClientRect();
+            const all = element.getBoundingClientRect();
+            const pickerBox = box('[data-slot="featured-picker"]');
+            const wordsBox = box('[data-slot="featured-words"][data-shown]');
+            const stageBox = box('[data-slot="featured-stage"]');
+            const beside = stageBox.left >= wordsBox.right;
+
+            return {
+                left: Math.abs(pickerBox.left - wordsBox.left) <= 5,
+                lowerHalf: pickerBox.top > all.top + all.height / 2,
+                underTheWords: pickerBox.top >= wordsBox.bottom,
+                clearOfThePicture: beside
+                    ? pickerBox.right <= stageBox.left
+                    : pickerBox.top >= stageBox.bottom,
+                wordsBesideOrUnderThePicture:
+                    beside || wordsBox.top >= stageBox.bottom,
+            };
+        });
+    const inItsCorner = {
+        left: true,
+        lowerHalf: true,
+        underTheWords: true,
+        clearOfThePicture: true,
+        wordsBesideOrUnderThePicture: true,
+    };
+    expect(await placed()).toEqual(inItsCorner);
 
     await buttons.nth(1).click();
 
@@ -360,7 +406,8 @@ test('the featured pieces are shown one at a time, and the picker changes pictur
     // Local to the page: no visit, no change of address.
     expect(page.url()).toBe(address);
 
-    // Each in turn: the section and the stage keep one size, and the
+    // Each in turn: the section and the stage keep one size and the
+    // picker its place, clear of the words however long they are, and the
     // picture is whole, inside the stage and never enlarged.
     for (let index = 0; index < 5; index++) {
         await buttons.nth(index).click();
@@ -370,6 +417,7 @@ test('the featured pieces are shown one at a time, and the picker changes pictur
         );
         await expect(stage.locator('> div')).toHaveCount(1);
         expect(await sizeOf()).toEqual(before);
+        expect(await placed()).toEqual(inItsCorner);
 
         const fit = await picture.evaluate((image: HTMLImageElement) => {
             const box = image.getBoundingClientRect();
@@ -439,14 +487,21 @@ test('the featured picker is one stop for the keyboard, and the arrows go round'
     await page.keyboard.press('Home');
     await expect(buttons.first()).toBeFocused();
 
-    // One stop: the others are reached by the arrows, and Tab goes on to
-    // the piece.
+    // One stop: the others are reached by the arrows. It comes after the
+    // piece's words, as it is seen: Tab goes on to the picture, and back
+    // from the picker is the way to the piece.
     expect(
         await buttons.evaluateAll((elements) =>
             elements.map((element) => (element as HTMLElement).tabIndex),
         ),
     ).toEqual([0, -1, -1, -1, -1]);
     await page.keyboard.press('Tab');
+    await expect(
+        section.locator('[data-slot="featured-stage"] a'),
+    ).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(buttons.first()).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await expect(
         section.getByRole('link', { name: /View the piece/ }),
     ).toBeFocused();

@@ -65,9 +65,10 @@ const timing = 'ease-standard animation-duration-base';
 
 /**
  * The home page's featured pieces, one at a time, chosen by the visitor
- * (never by a timer): the section's name, the picker, the chosen piece's
- * title, sentence, what can be bought of it and the way to its page, and
- * beside them its cover photograph, whole.
+ * (never by a timer): the section's name, the chosen piece's title,
+ * description, what can be bought of it and the way to its page, the
+ * picker in the section's lower left corner, and beside them the piece's
+ * cover photograph, whole.
  *
  * - **The picker** is there with two pieces or more: a group named
  *   "Featured pieces" of small pictures, one button each ("Title, 2 of
@@ -75,6 +76,12 @@ const timing = 'ease-standard animation-duration-base';
  *   underlined. It is one stop for the keyboard: Left and Right go round,
  *   Home and End to the ends, and the focus follows. What is then shown is
  *   said politely to a screen reader.
+ * - **Where things stand.** From `lg` the words begin level with the top
+ *   of the stage and the picker ends level with its foot, in a column of
+ *   five twelfths beside the picture's seven. Narrower, the section's
+ *   name, the picture, the words and then the picker follow one another
+ *   (the words' column is `contents` there, and its parts are ordered). With one piece there
+ *   is no picker, and the words are centred beside the picture.
  * - **Nothing moves when another piece is chosen.** The stage is as tall
  *   as the tallest of the pieces needs at this width (never more than
  *   34rem or 72% of the screen's height) and every piece's words stand in the same place, so
@@ -242,68 +249,24 @@ export function FeaturedPieces({
             <section
                 aria-labelledby={id}
                 data-slot="featured-pieces"
-                className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10"
+                className="grid gap-8 lg:grid-cols-12 lg:grid-rows-[1fr_auto] lg:gap-x-8 xl:gap-x-10"
             >
-                <div className="flex flex-col gap-4 lg:col-span-4">
-                    <Eyebrow id={id}>{eyebrow}</Eyebrow>
-
-                    {count > 1 && (
-                        <div
-                            role="group"
-                            aria-label="Featured pieces"
-                            data-slot="featured-picker"
-                            className="-mx-1 flex flex-wrap gap-1"
-                            onKeyDown={onKeyDown}
-                        >
-                            {pieces.map((piece, index) => (
-                                <button
-                                    key={piece.slug}
-                                    ref={(element) => {
-                                        buttons.current[index] = element;
-                                    }}
-                                    type="button"
-                                    aria-label={`${piece.title}, ${index + 1} of ${count}`}
-                                    aria-current={
-                                        index === marked ? 'true' : undefined
-                                    }
-                                    tabIndex={index === marked ? 0 : -1}
-                                    onClick={() => choose(index)}
-                                    onPointerEnter={() =>
-                                        void fetchPicture(piece)
-                                    }
-                                    onFocus={() => void fetchPicture(piece)}
-                                    className={cn(
-                                        'group/pick relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-tile opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-[current=true]:cursor-default aria-[current=true]:opacity-100',
-                                        focusRing,
-                                        'outline-offset-0',
-                                    )}
-                                >
-                                    <span className="flex size-9 items-center justify-center">
-                                        <ArtworkThumbnail
-                                            fit="contain"
-                                            thumbnail={{
-                                                ...piece.image,
-                                                alt: '',
-                                            }}
-                                            sizes="2.25rem"
-                                            draggable={false}
-                                        />
-                                    </span>
-                                    <span
-                                        aria-hidden="true"
-                                        className="absolute inset-x-1.5 -bottom-1 h-0.5 rounded-full bg-foreground opacity-0 transition-opacity group-aria-[current=true]/pick:opacity-100"
-                                    />
-                                </button>
-                            ))}
-                        </div>
+                <div
+                    className={cn(
+                        'contents lg:col-span-5 lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:gap-4',
+                        count === 1 && 'lg:row-span-2 lg:self-center',
                     )}
+                >
+                    <Eyebrow id={id} className="order-1 -mb-4 lg:order-none lg:mb-0">
+                        {eyebrow}
+                    </Eyebrow>
 
                     {/*
                      * Every piece's words in the one place, the shown
                      * piece's alone to be seen, read or reached: the place
                      * is as tall as the longest, whichever is shown.
                      */}
-                    <div className="grid">
+                    <div className="order-3 grid lg:order-none">
                         {pieces.map((piece, index) => (
                             <div
                                 key={piece.slug}
@@ -349,13 +312,67 @@ export function FeaturedPieces({
                 </div>
 
                 {/*
+                 * The picker closes the words' column, level with the foot
+                 * of the stage; on a phone it closes the section, under
+                 * the words. After the words in the page, as it is seen.
+                 */}
+                {count > 1 && (
+                    <div
+                        role="group"
+                        aria-label="Featured pieces"
+                        data-slot="featured-picker"
+                        className="order-last -mx-1 flex flex-wrap gap-1 pb-1 lg:order-none lg:col-span-5 lg:col-start-1 lg:row-start-2"
+                        onKeyDown={onKeyDown}
+                    >
+                        {pieces.map((piece, index) => (
+                            <button
+                                key={piece.slug}
+                                ref={(element) => {
+                                    buttons.current[index] = element;
+                                }}
+                                type="button"
+                                aria-label={`${piece.title}, ${index + 1} of ${count}`}
+                                aria-current={
+                                    index === marked ? 'true' : undefined
+                                }
+                                tabIndex={index === marked ? 0 : -1}
+                                onClick={() => choose(index)}
+                                onPointerEnter={() => void fetchPicture(piece)}
+                                onFocus={() => void fetchPicture(piece)}
+                                className={cn(
+                                    'group/pick relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-tile opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-[current=true]:cursor-default aria-[current=true]:opacity-100 xl:size-14',
+                                    focusRing,
+                                    'outline-offset-0',
+                                )}
+                            >
+                                <span className="flex size-9 items-center justify-center xl:size-12">
+                                    <ArtworkThumbnail
+                                        fit="contain"
+                                        thumbnail={{
+                                            ...piece.image,
+                                            alt: '',
+                                        }}
+                                        sizes="(min-width: 1280px) 3rem, 2.25rem"
+                                        draggable={false}
+                                    />
+                                </span>
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute inset-x-1.5 -bottom-1 h-0.5 rounded-full bg-foreground opacity-0 transition-opacity group-aria-[current=true]/pick:opacity-100"
+                                />
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                {/*
                  * The stage measures itself (a size container), so each
                  * picture is drawn as large as fits inside it, whole, at
                  * its own proportions and never larger than it is.
                  */}
                 <div
                     data-slot="featured-stage"
-                    className="relative w-full lg:col-span-8"
+                    className="relative order-2 w-full lg:order-none lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1 lg:self-center"
                     style={{
                         aspectRatio: String(tallest),
                         maxHeight: `min(${stageMaxHeight}, ${highest}px)`,

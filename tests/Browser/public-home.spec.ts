@@ -94,9 +94,8 @@ test('the featured pieces are offered one at a time, and choosing another change
     await settle(page);
 
     const section = page.locator('section[aria-labelledby="featured-title"]');
-    const buttons = section
-        .getByRole('group', { name: 'Featured pieces' })
-        .getByRole('button');
+    const picker = section.getByRole('group', { name: 'Featured pieces' });
+    const buttons = picker.getByRole('button');
     const title = section.getByRole('heading', { level: 2 });
     const picture = section.locator('[data-slot="featured-stage"] a img');
     const pictureLink = section.locator('[data-slot="featured-stage"] a');
@@ -112,10 +111,20 @@ test('the featured pieces are offered one at a time, and choosing another change
     await expect(picture).toHaveCount(1);
     await expect(buttons.first()).toHaveAttribute('aria-current', 'true');
 
+    // The section's size, and where the picker is in it: neither changes
+    // with the piece, however long its description.
     const size = async () => {
         const box = await section.boundingBox();
+        const pickerBox = await picker.boundingBox();
 
-        return [box?.width, box?.height];
+        return [
+            box?.width,
+            box?.height,
+            pickerBox && box ? pickerBox.x - box.x : undefined,
+            pickerBox && box ? pickerBox.y - box.y : undefined,
+            pickerBox?.width,
+            pickerBox?.height,
+        ];
     };
     const before = await size();
     const seen = new Set<string>();

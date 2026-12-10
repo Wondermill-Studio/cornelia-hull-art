@@ -92,8 +92,9 @@ export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
         { label: 'Contact', href: '#contact' },
     ];
 
-    // Several, of different shapes, some with a sentence and something to
-    // buy: the section keeps one size whichever is chosen.
+    // Several, of different shapes, with descriptions of different lengths
+    // or none and some with something to buy: the section keeps one size
+    // whichever is chosen.
     const featuredPiece = (
         { id, title, image, original, print }: SampleArtwork,
         summary?: string,
@@ -110,11 +111,14 @@ export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
     const featured = [
         featuredPiece(
             sampleArtworks[1],
-            'Placeholder description of the featured piece, a sentence or so long.',
+            'Placeholder description of the featured piece, two sentences or so long. It says where the scene is and what it is painted on.',
         ),
         featuredPiece(sampleArtworks[0]),
         featuredPiece(sampleArtworks[6], 'A second placeholder sentence.'),
-        featuredPiece(sampleArtworks[2]),
+        featuredPiece(
+            sampleArtworks[2],
+            'The longest placeholder description, of three sentences and some sixty words, as long as she is likely to write for a piece on the home page. It says where the scene is, what it is painted on and how the piece came about. The last sentence is there so that the words reach as far down their column as they ever will.',
+        ),
         featuredPiece(sampleArtworks[5]),
     ];
 

@@ -25,10 +25,16 @@ final class CartLineView extends View
         public readonly ?string $unitPrice = null,
         /** For the line. */
         public readonly ?string $total = null,
-        /** The most that may be asked for, on a line that can have more than one. */
+        /**
+         * The most that may be asked for now, on a line whose number can be
+         * changed: the limit for one line, or what is left of a print if
+         * that is fewer.
+         */
         public readonly ?int $quantityMax = null,
         /** Why the line cannot be ordered as it stands, in a sentence. */
         public readonly ?string $problem = null,
+        /** The problem is with how many: the page says it at that field. */
+        public readonly ?bool $problemAtQuantity = null,
         /** The customer's note on something made to order. Plain text; the page escapes it. */
         public readonly ?string $note = null,
         /**

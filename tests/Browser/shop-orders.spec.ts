@@ -499,7 +499,35 @@ test.describe('as a buyer', () => {
         await page.waitForURL(/\/cart/);
         await settle(page);
 
-        await page.getByRole('button', { name: 'Cancel that order' }).click();
+        // "See that order" is a button's size, for a thumb.
+        const see = await page
+            .getByRole('link', { name: 'See that order' })
+            .boundingBox();
+        expect(see?.height).toBeGreaterThanOrEqual(44);
+
+        // Asked once more before it is done, as on the order's own page;
+        // "Keep the order" changes nothing.
+        const cancel = page.locator('[data-test="cart-cancel-order"]');
+        await cancel.getByRole('button', { name: 'Cancel that order' }).click();
+        await expect(cancel).toContainText(
+            'Cancel that order? If you have not paid, nothing is charged. Your cart stays as it is.',
+        );
+        await expect(
+            cancel.getByRole('button', { name: 'Keep the order' }),
+        ).toBeFocused();
+        await expectNoSidewaysScroll(page);
+        expect(await accessibilityFindings(page)).toEqual([]);
+        await cancel.getByRole('button', { name: 'Keep the order' }).click();
+        await expect(
+            cancel.getByRole('button', { name: 'Cancel that order' }),
+        ).toBeFocused();
+        await expect(page.locator('[data-test="cart-waiting"]')).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: 'Yes, cancel it' }),
+        ).toHaveCount(0);
+
+        await cancel.getByRole('button', { name: 'Cancel that order' }).click();
+        await cancel.getByRole('button', { name: 'Yes, cancel it' }).click();
 
         await expect(page.locator('[data-test="cart-notices"]')).toContainText(
             'You cancelled that order. Nothing was charged, and your cart is as you left it.',

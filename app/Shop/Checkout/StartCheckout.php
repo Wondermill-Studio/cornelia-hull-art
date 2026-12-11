@@ -412,6 +412,24 @@ final class StartCheckout
         return $address === null || trim($address) === '' ? null : hash_hmac('sha256', 'shop-address|'.trim($address), (string) config('app.key'));
     }
 
+    /**
+     * Whether "Check out" would ask this visitor to wait before holding
+     * this original again (ChangeKind::HeldRecently). Only looked up, for
+     * the cart page to say so beforehand: it decides nothing, and
+     * checkout asks again for itself.
+     *
+     * @param  string|null  $visitor  Cart::visitor()
+     * @param  string|null  $networkAddress  The request's address; never kept.
+     */
+    public function wouldAskToWait(?string $visitor, ?string $networkAddress, int $artworkId): bool
+    {
+        return $this->heldAndLetGoBy(
+            self::sourceHash($visitor),
+            config('shop.holds.by_address') ? self::addressHash($networkAddress) : null,
+            $artworkId,
+        );
+    }
+
     /** A limit from the configuration; zero switches it off. */
     private static function limit(string $key): int
     {

@@ -176,10 +176,22 @@ test('prints are bought several at a time, and the last of them sells the size o
     await expect(page.getByLabel('How many')).toHaveCount(0);
 
     await addPrint(page, title, 'A4', 4);
-    // More than there are: refused in words, and nothing is added.
+    // More than there are: refused in words beside the number, inside
+    // the panel, and nothing is added.
+    const refusal = printPanel(page).locator(
+        '[data-test="print-quantity-error"]',
+    );
+    await expect(refusal).toContainText('Only 3 of that print are left');
+    await expect(printPanel(page).getByLabel('How many')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+    );
+    await expect(
+        printPanel(page).getByLabel('How many'),
+    ).toHaveAccessibleDescription(/Only 3 of that print are left/);
     await expect(
         page.locator('[data-test="cart-answer"] [role="alert"]'),
-    ).not.toBeEmpty();
+    ).toBeEmpty();
     await expect(printPanel(page)).toBeVisible();
 
     await printPanel(page).getByLabel('How many').fill('2');
@@ -351,6 +363,11 @@ test('a second visitor is told a piece is being bought, and can buy it if the fi
         await whole(page);
         await expect(notices(page)).toContainText(
             'That payment was not completed, and nothing was charged.',
+        );
+        // She let it go herself, so the shop will ask her to wait before
+        // it keeps the piece for her again: said now, not after a press.
+        await expect(notices(page)).toContainText(
+            `So that others have a chance to buy “${title}”, please wait about 10 minutes before checking out with it again.`,
         );
 
         await open(second, '/cart');

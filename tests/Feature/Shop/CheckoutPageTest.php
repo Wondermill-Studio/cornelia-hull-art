@@ -326,8 +326,12 @@ class CheckoutPageTest extends TestCase
         $this->assertCount(1, $page['lines']);
         $this->assertNull($page['waiting']);
         $this->assertNotSame($order->submission_key, $page['checkout']['form']['submission']);
-        // She is told why her cart is back, once.
-        $this->assertSame([CartWords::NOT_COMPLETED], $page['notices']);
+        // She is told why her cart is back, once; and, since "Check out"
+        // would now ask her to wait for the piece that was let go, the
+        // same notice says so, and does not invite her to check out again
+        // (design audit AU-30).
+        $this->assertSame(['That payment was not completed, and nothing was charged. Your cart is still here. So that others have a chance to buy “Let Go Stone”, please wait about 10 minutes before checking out with it again.'], $page['notices']);
+        $this->assertSame([CartWords::notCompletedAndWait(['“Let Go Stone”'])], $page['notices']);
         $this->assertSame([], $this->notices());
 
         $this->checkOut()->assertRedirect('/cart');

@@ -62,7 +62,9 @@ export default function Artwork({
     const refused = useOwnPage().props.errors as
         | Partial<Record<'cart' | 'quantity', string>>
         | undefined;
-    const refusal = refused?.cart ?? refused?.quantity;
+    // How many prints is answered at that field, inside the print panel;
+    // anything else about the cart is answered under the buttons.
+    const refusal = refused?.cart;
     const cart = piece.cart;
     const prints = piece.prints ?? [];
     const printsToBuy = cart !== undefined && prints.some((p) => p.canBuy);
@@ -152,6 +154,7 @@ export default function Artwork({
                             title={piece.title}
                             prints={prints}
                             quantityMax={cart.quantityMax}
+                            quantityError={refused?.quantity}
                         />
                     )}
 
@@ -167,7 +170,7 @@ export default function Artwork({
                                 {refusal}
                             </p>
                             <p role="status">
-                                {added && !refusal && (
+                                {added && !refusal && !refused?.quantity && (
                                     <>
                                         {added.message}{' '}
                                         <SiteLink

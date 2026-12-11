@@ -189,7 +189,14 @@ final class CartReader
         };
 
         return [
-            'view' => $this->view($line, $piece->title, $piece, 'Print, '.$label, $size->price_cents, problem: $problem, quantityMax: Cart::maxQuantity()),
+            'view' => $this->view(
+                $line, $piece->title, $piece, 'Print, '.$label, $size->price_cents, problem: $problem,
+                // The field's real ceiling: what is left for her, when that
+                // is fewer than a line may hold. Sold out: nothing to
+                // choose, only to remove.
+                quantityMax: $left === 0 ? null : min(Cart::maxQuantity(), $left ?? Cart::maxQuantity()),
+                problemAtQuantity: $problem !== null && $left !== 0,
+            ),
             'name' => $name,
             'cents' => $size->price_cents,
             'request' => $request,
@@ -232,16 +239,18 @@ final class CartReader
             ];
         }
 
-        $problem = match ($offer->noteProblem($line->note)) {
+        $noteProblem = match ($offer->noteProblem($line->note)) {
             ChangeKind::NoteNotOffered => CartWords::noteNotOffered($name),
             ChangeKind::NoteRefused => CartWords::noteRefused($name),
-            default => $line->quantity > SeriesOffer::maxQuantity() ? CartWords::tooMany($name, SeriesOffer::maxQuantity()) : null,
+            default => null,
         };
+        $tooMany = $noteProblem === null && $line->quantity > SeriesOffer::maxQuantity();
+        $problem = $tooMany ? CartWords::tooMany($name, SeriesOffer::maxQuantity()) : $noteProblem;
 
         return [
             'view' => $this->view(
                 $line, $series->title, detail: $offer->description(), cents: $offer->unitCents, problem: $problem,
-                quantityMax: SeriesOffer::maxQuantity(), note: $line->note, href: $href, image: $picture,
+                quantityMax: SeriesOffer::maxQuantity(), problemAtQuantity: $tooMany, note: $line->note, href: $href, image: $picture,
                 // The note can always be taken out; it can be written or
                 // changed only while the series takes one.
                 noteForm: $series->accepts_notes || $line->note !== null ? [
@@ -259,7 +268,7 @@ final class CartReader
     /**
      * @param  array{href: string, prompt: string, max: int}|null  $noteForm
      */
-    private function view(CartLine $line, string $title, ?Artwork $piece = null, ?string $detail = null, ?int $cents = null, ?string $problem = null, ?int $quantityMax = null, ?string $note = null, ?string $href = null, ?ImageView $image = null, ?array $noteForm = null): CartLineView
+    private function view(CartLine $line, string $title, ?Artwork $piece = null, ?string $detail = null, ?int $cents = null, ?string $problem = null, ?int $quantityMax = null, ?string $note = null, ?string $href = null, ?ImageView $image = null, ?array $noteForm = null, bool $problemAtQuantity = false): CartLineView
     {
         return new CartLineView(
             line: $line->ref,
@@ -274,6 +283,7 @@ final class CartReader
             total: $cents !== null ? Money::cents($cents)->times($line->quantity)->formatExact() : null,
             quantityMax: $quantityMax,
             problem: $problem,
+            problemAtQuantity: $problemAtQuantity && $problem !== null && $quantityMax !== null ? true : null,
             note: $note,
             noteForm: $noteForm,
             updateHref: $quantityMax !== null ? route('cart.update', ['line' => $line->ref], absolute: false) : null,

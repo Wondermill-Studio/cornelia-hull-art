@@ -49,6 +49,25 @@ final class CartWords
         return $what === null ? 'something in your cart' : (str_starts_with($what, 'The ') ? lcfirst($what) : $what);
     }
 
+    /**
+     * NOT_COMPLETED, when "Check out" would now ask her to wait before one of
+     * her originals can be held again (heldRecently()): said at once, so
+     * that she is not invited to check out and then refused.
+     *
+     * @param  list<string>  $what  What must wait, each as it may be named.
+     */
+    public static function notCompletedAndWait(array $what): string
+    {
+        $minutes = max(1, (int) config('shop.holds.cooldown_minutes'));
+        $named = match (count($what)) {
+            0 => 'something in your cart',
+            1 => self::within($what[0]),
+            default => implode(', ', array_map(self::within(...), array_slice($what, 0, -1))).' and '.self::within($what[count($what) - 1]),
+        };
+
+        return 'That payment was not completed, and nothing was charged. Your cart is still here. So that others have a chance to buy '.$named.', please wait about '.$minutes.' minutes before checking out with '.(count($what) > 1 ? 'them' : 'it').' again.';
+    }
+
     public static function unavailable(?string $what): string
     {
         return ($what ?? self::NOT_NAMED).' is no longer offered on the site, so it cannot be ordered. Please remove it to go on.';
@@ -67,7 +86,7 @@ final class CartWords
     /** Held by the order this same visitor started and has not paid, after she changed her cart. */
     public static function inYourUnpaidOrder(?string $what): string
     {
-        return ($what ?? self::NOT_NAMED).' is being kept for the order you started paying for. Finish paying for that order, or remove this to go on.';
+        return ($what ?? self::NOT_NAMED).' is being kept for the order you started paying for. Finish paying for that order, cancel it, or remove this to go on.';
     }
 
     public static function soldOut(?string $what): string

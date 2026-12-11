@@ -81,7 +81,7 @@ for (const theme of themes) {
         await check(page, theme);
         await addPrint(page, title, 'A4', 999);
         await expect(
-            page.locator('[data-test="cart-answer"] [role="alert"]'),
+            page.locator('[data-test="print-quantity-error"]'),
         ).not.toBeEmpty();
         await check(page, theme);
 
@@ -257,7 +257,7 @@ for (const theme of themes) {
         await check(page, theme);
         await line.getByRole('textbox').fill('A blue ribbon, please.');
         await line.getByRole('button', { name: /^Save note/ }).click();
-        await expect(line.getByRole('status')).toHaveText(
+        await expect(line.locator('[data-test="cart-note-status"]')).toHaveText(
             'Your note is saved.',
         );
         await check(page, theme);

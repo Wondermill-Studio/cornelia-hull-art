@@ -156,9 +156,12 @@ export type CartLine = {
     detail?: string;
     unitPrice?: string;
     total?: string;
+    /** The most that may be asked for now: the line's limit, or what is left if fewer. */
     quantityMax?: number;
     /** Why the line cannot be ordered as it stands. */
     problem?: string;
+    /** The problem is with how many: it is said at that field. */
+    problemAtQuantity?: boolean;
     /** The buyer's note on something made to order: plain text. */
     note?: string;
     /** Where a changed note is sent, the words above its box, and its limit. */

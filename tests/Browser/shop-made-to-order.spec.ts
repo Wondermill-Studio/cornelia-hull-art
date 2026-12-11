@@ -372,9 +372,9 @@ test.describe('a visitor', () => {
         await lines(page)
             .getByRole('button', { name: /^Save note/ })
             .click();
-        await expect(lines(page).getByRole('status')).toHaveText(
-            'Your note is saved.',
-        );
+        await expect(
+            lines(page).locator('[data-test="cart-note-status"]'),
+        ).toHaveText('Your note is saved.');
         await expect(
             lines(page).locator('[data-test="note-error"]'),
         ).toBeEmpty();

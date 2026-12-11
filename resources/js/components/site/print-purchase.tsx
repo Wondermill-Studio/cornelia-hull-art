@@ -20,6 +20,8 @@ type PrintPurchaseProps = {
     prints: PrintOffer[];
     /** The most of one size that may be asked for. */
     quantityMax: number;
+    /** Why the number she asked for was not taken: said in the panel, at its field. */
+    quantityError?: string;
     className?: string;
 };
 
@@ -43,10 +45,12 @@ export function PrintPurchase({
     title,
     prints,
     quantityMax,
+    quantityError,
     className,
 }: PrintPurchaseProps) {
     const id = useId();
-    const [open, setOpen] = useState(false);
+    // A refusal about how many is said inside the panel, so it is open then.
+    const [open, setOpen] = useState(Boolean(quantityError));
     const [picked, setPicked] = useState<string | undefined>(undefined);
     // Her choice while it can still be bought; otherwise the first that can.
     const chosen =
@@ -136,6 +140,7 @@ export function PrintPurchase({
                         piece={piece}
                         print={chosen.label}
                         quantityMax={quantityMax}
+                        quantityError={quantityError}
                         what={`the ${chosen.label} print of ${title}`}
                     />
                 </section>

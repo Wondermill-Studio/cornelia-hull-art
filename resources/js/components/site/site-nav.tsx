@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FocusEvent } from 'react';
-import { SiteLink } from '@/components/site/site-link';
+import { focusRing, SiteLink } from '@/components/site/site-link';
 import { useActiveSiteTheme } from '@/lib/site-theme';
 import { cn } from '@/lib/utils';
 import { useOwnPage } from '@/motion';
@@ -33,7 +33,48 @@ type SpringState = {
 type SiteNavProps = {
     links: SiteNavLink[];
     isCurrent: (link: SiteNavLink) => boolean;
+    /** Shows the row from its breakpoint up (`navRowFrom`), e.g. `hidden lg:block`. */
+    className?: string;
 };
+
+/** The breakpoints a header can show its row of links from. */
+export type NavRowFrom = 'md' | 'lg' | 'xl' | '2xl';
+
+/*
+ * How wide the row of links is taken to be, without measuring it: so much
+ * for each letter and each gap, in pixels of the navigation's type, a
+ * little more than the widest of the five themes sets them (measured:
+ * tests/Browser/site-navigation.spec.ts holds the row to it). The cart's
+ * link is counted whether or not the cart holds anything, so that the
+ * header does not change its arrangement when the first thing is added.
+ */
+const LETTER = 9;
+const GAP = 28;
+const CART = 'Cart (9)';
+
+/** The room a header has for the row at each breakpoint, beside the signature. */
+const ROOM: [NavRowFrom, number][] = [
+    ['md', 558],
+    ['lg', 726],
+    ['xl', 982],
+];
+
+/**
+ * The narrowest breakpoint at which every link fits on one line beside
+ * the signature. Below it the links are in the menu (SiteHeader): the
+ * row never wraps and never runs off the header.
+ */
+export function navRowFrom(links: SiteNavLink[]): NavRowFrom {
+    const labels = links
+        .filter((link) => link.count === undefined)
+        .map((link) => link.label)
+        .concat(CART);
+    const row =
+        labels.reduce((sum, label) => sum + label.length * LETTER, 0) +
+        (labels.length - 1) * GAP;
+
+    return ROOM.find(([, room]) => row <= room)?.[0] ?? '2xl';
+}
 
 const AURA_PAD_X = 20;
 const RAIL_PAD_X = 3;
@@ -47,12 +88,13 @@ const SPRING_DAMPING = 24;
  *   link, glides to the newly selected link, and briefly blooms on arrival.
  * - Hover & keyboard focus: a textured, softly fuzzy charcoal-drawn underline
  *   driven by a velocity-preserving spring so it flows effortlessly from item
- *   to item (and serves as the keyboard focus indicator with no focus box).
+ *   to item. Keyboard focus shows the same rail and, for the keyboard only
+ *   (`:focus-visible`), the site's ordinary focus ring round the link.
  *
  * All colours come from theme tokens (resources/css/app.css) and every motion
  * respects prefers-reduced-motion automatically.
  */
-export function SiteNav({ links, isCurrent }: SiteNavProps) {
+export function SiteNav({ links, isCurrent, className }: SiteNavProps) {
     const { theme } = useOwnPage().props;
     const activeTheme = useActiveSiteTheme(theme);
     const activeIndex = links.findIndex((link) => isCurrent(link));
@@ -304,7 +346,7 @@ export function SiteNav({ links, isCurrent }: SiteNavProps) {
     };
 
     return (
-        <nav aria-label="Main" className="hidden md:block">
+        <nav aria-label="Main" className={className}>
             <div
                 ref={containerRef}
                 onPointerLeave={handlePointerLeave}
@@ -432,7 +474,11 @@ export function SiteNav({ links, isCurrent }: SiteNavProps) {
                                         moveRailTo(index);
                                     }}
                                     className={cn(
-                                        'site-nav__link relative block py-1.5 text-base text-foreground outline-none select-none focus-visible:outline-none',
+                                        // Keyboard focus shows the rail,
+                                        // as a pointer over the link
+                                        // does, and the site's ring too.
+                                        'site-nav__link relative block py-1.5 text-base whitespace-nowrap text-foreground select-none',
+                                        focusRing,
                                         current &&
                                             'site-nav__link--current font-semibold',
                                         current &&

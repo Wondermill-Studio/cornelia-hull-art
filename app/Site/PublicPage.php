@@ -165,7 +165,7 @@ final class PublicPage
             return [];
         }
 
-        return [new LinkView("Cart ({$count})", route('cart', absolute: false))];
+        return [new LinkView("Cart ({$count})", route('cart', absolute: false), $count)];
     }
 
     /**

@@ -41,7 +41,12 @@ const notices = (page: Page) => page.locator('[data-test="cart-notices"]');
  * phone the navigation is behind the menu button, and its links are on
  * the page only while the menu is open.
  */
+// Every link to the cart in the header: the one in the row of links, and
+// the bag a narrow header shows in the row's place. Both are there while
+// the cart holds something, one of them hidden; neither with an empty cart.
 const cartLinks = (page: Page) => page.locator('header a[href="/cart"]');
+const cartInRow = (page: Page) => page.locator('header nav a[href="/cart"]');
+const cartBag = (page: Page) => page.locator('header [data-header-cart]');
 
 /** Nothing wider than the window, and every picture of a piece whole. */
 async function expectFits(page: Page): Promise<void> {
@@ -72,7 +77,8 @@ test('an original is bought, and is then Sold on its page and in the gallery', a
     await expectFits(page);
     await addOriginal(page, piece);
     // The link is there as soon as the piece is in, with no new page.
-    await expect(cartLinks(page)).toHaveText('Cart (1)');
+    await expect(cartInRow(page)).toHaveText('Cart (1)');
+    await expect(cartBag(page)).toHaveAttribute('aria-label', 'Cart, 1 item');
 
     // The cart, by the link the page offers.
     await page.getByRole('link', { name: 'See your cart' }).click();
@@ -93,6 +99,15 @@ test('an original is bought, and is then Sold on its page and in the gallery', a
                 .getByRole('navigation', { name: 'Main' })
                 .getByRole('link', { name: 'Cart (1)' }),
         ).toBeVisible();
+        await expect(cartBag(page)).toBeHidden();
+    }
+
+    if (testInfo.project.name === 'shop-mobile') {
+        // The links are in the menu here; the cart itself stays in the
+        // header, as a bag with the number of things in it.
+        await expect(cartBag(page)).toBeVisible();
+        await expect(cartBag(page)).toHaveText('1');
+        await expect(cartInRow(page)).toBeHidden();
     }
 
     // The payment page states what the shop worked out, not the browser.
@@ -550,7 +565,8 @@ test('a sold piece still offers its prints, behind "Buy a print", worked by keyb
         page.locator('[data-test="cart-answer"] [role="status"]'),
     ).toContainText('in your cart');
     await expect(panel).toBeVisible();
-    await expect(cartLinks(page)).toHaveText('Cart (2)');
+    await expect(cartInRow(page)).toHaveText('Cart (2)');
+    await expect(cartBag(page)).toHaveAttribute('aria-label', 'Cart, 2 items');
 
     // Closing it puts the panel away again.
     await trigger.click();

@@ -7,6 +7,11 @@ export type SiteNavLink = {
      * when its path matches the page's path.
      */
     current?: boolean;
+    /**
+     * Only on the link to the cart: how many things it holds. A narrow
+     * header shows that link as an icon with this number beside it.
+     */
+    count?: number;
 };
 
 /**

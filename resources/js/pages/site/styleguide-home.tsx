@@ -81,15 +81,30 @@ function ReviewBar({
 }
 
 export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
-    const { theme } = useOwnPage().props;
+    const { props, url } = useOwnPage();
+    const { theme } = props;
     const query = { query: { theme: theme.slug } };
     const galleryHref = `${styleguide.url(query)}#gallery`;
+    // For the browser tests of the header: `?nav=full` gives the longest
+    // navigation the site itself can have, and `?cart=2` a cart holding
+    // that many things.
+    const asked = new URLSearchParams(url.split('?')[1] ?? '');
+    const inCart = Number(asked.get('cart') ?? 0);
 
     const nav: SiteNavLink[] = [
         { label: 'Home', href: styleguideHome.url(query) },
         { label: 'Gallery', href: galleryHref },
-        { label: 'About', href: '#about' },
+        ...(asked.get('nav') === 'full'
+            ? [
+                  { label: 'Made to order', href: '#made-to-order' },
+                  { label: 'Commissions', href: '#commissions' },
+                  { label: 'Artist Bio', href: '#about' },
+              ]
+            : [{ label: 'About', href: '#about' }]),
         { label: 'Contact', href: '#contact' },
+        ...(inCart > 0
+            ? [{ label: `Cart (${inCart})`, href: '#cart', count: inCart }]
+            : []),
     ];
 
     // Several, of different shapes, with descriptions of different lengths
@@ -129,7 +144,9 @@ export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
                 siteName={sampleSiteName}
                 homeHref={styleguideHome.url(query)}
                 nav={nav}
-                footerLinks={nav.slice(1)}
+                footerLinks={nav
+                    .slice(1)
+                    .filter((link) => link.count === undefined)}
                 notice={<ReviewBar themes={themes} current={theme.slug} />}
             >
                 <SceneryHero

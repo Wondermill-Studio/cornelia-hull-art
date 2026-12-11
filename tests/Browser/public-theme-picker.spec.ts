@@ -659,10 +659,16 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
             .poll(async () => Math.round((await rail.boundingBox())?.x ?? -1))
             .toBeCloseTo(Math.round(contactBox!.x - 3), -1);
 
-        // Keyboard focus moves the charcoal underline rail with NO focus outline box.
+        // A pointer over a link shows the rail alone: no outline.
+        await expect(contactLink).toHaveCSS('outline-style', 'none');
+
+        // Keyboard focus moves the charcoal underline rail too, and (since
+        // the refinement of December 2026, AU-54) shows the site's
+        // ordinary focus ring round the link as well.
         await galleryLink.focus();
         await expect(rail).toHaveAttribute('data-visible', 'true');
-        await expect(galleryLink).toHaveCSS('outline-style', 'none');
+        await expect(galleryLink).toHaveCSS('outline-style', 'solid');
+        await expect(galleryLink).toHaveCSS('outline-width', '2px');
         await expect
             .poll(async () => Math.round((await rail.boundingBox())?.x ?? -1))
             .toBeCloseTo(Math.round(galleryBox!.x - 3), -1);

@@ -341,10 +341,13 @@ class GalleryCommerceTest extends TestCase
         // It appears with the first thing added, in the answer to that very request.
         $this->followingRedirects()->post('/cart/items', ['piece' => $piece->slug])->assertOk()->assertInertia(fn ($page) => $page
             ->component('site/artwork')
-            ->where('site.nav', fn ($nav) => collect($nav)->contains(fn (array $link): bool => $link == ['label' => 'Cart (1)', 'href' => '/cart']))
+            ->where('site.nav', fn ($nav) => collect($nav)->contains(fn (array $link): bool => $link == ['label' => 'Cart (1)', 'href' => '/cart', 'count' => 1]))
         );
         $this->addPrint($piece, $print, 2);
-        $this->assertSame([['label' => 'Cart (3)', 'href' => '/cart']], $cartLinks('/gallery'));
+        // The number is given by itself too: a narrow header shows the
+        // cart as a bag with it. No other link has one.
+        $this->assertSame([['label' => 'Cart (3)', 'href' => '/cart', 'count' => 3]], $cartLinks('/gallery'));
+        $this->assertSame([], array_filter($this->props('/gallery')['site']['nav'], fn (array $link): bool => $link['href'] !== '/cart' && array_key_exists('count', $link)));
         $this->assertNotContains('/cart', array_column($this->props('/')['site']['footer'], 'href'));
 
         // And goes with the last line, in the answer to that very request.

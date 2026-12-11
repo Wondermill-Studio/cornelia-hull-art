@@ -122,6 +122,13 @@ teardown(
                 { status: 404, path: '/made-to-order' },
                 { status: 404, path: address },
             ],
+            // The test leaves each page as soon as it has settled. Seen on
+            // 11 December 2026 when the whole suite ran: the home page asked
+            // for its larger picture 39 ms after the visit to /made-to-order
+            // had begun, and the browser cancelled it. As in watchShop(), a
+            // picture cancelled by a page load begun after it was asked for
+            // is the page being left; any other cancelled picture counts.
+            leftBehind: ['font', 'image'],
         });
 
         const studio = await newSignedInContext(browser, 'owner');

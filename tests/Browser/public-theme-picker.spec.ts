@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { settle, themes, watchForProblems } from './support';
 
 /**
@@ -9,6 +9,31 @@ import { settle, themes, watchForProblems } from './support';
  */
 
 const triggerName = (theme: string) => `Site theme: ${theme}. Change theme`;
+
+/**
+ * The pill of looks, once it has finished growing out of its dot.
+ *
+ * Press a look only then. While the pill is still opening, most of it is
+ * clipped away, and a press finds the look covered; Playwright then tries
+ * again and, to get at the look, scrolls the page itself until the look's
+ * lower edge is at the window's (62 px on Contact). A person cannot do
+ * that. It made "the scroll stays where it was" fail now and then when the
+ * machine was busy: traced on 11 December 2026, frame by frame, to a
+ * scroll that came with the press and before the look changed, with no
+ * part of the page changing its size.
+ */
+async function opened(picker: Locator): Promise<Locator> {
+    await expect(picker).toHaveAttribute('data-state', 'open');
+    await picker.evaluate(async (pill) => {
+        // One frame, so that the transition to the open shape has begun.
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        await Promise.allSettled(
+            pill.getAnimations().map((animation) => animation.finished),
+        );
+    });
+
+    return picker;
+}
 
 test.describe('public theme picker, home-logo cycling, and refined nav', () => {
     test.beforeEach(({ page: _page }, testInfo) => {
@@ -110,7 +135,9 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
         ).toEqual({ scrollY: beforeSwitch.scrollY, sideways: 0 });
 
         // Pick Blue Hour & Deep Pines from the footer pill: switches smoothly in place.
-        await picker
+        await (
+            await opened(picker)
+        )
             .getByRole('button', { name: 'Blue Hour & Deep Pines' })
             .click();
 
@@ -217,7 +244,9 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
         await expect(
             picker.getByRole('button', { name: 'Blue Hour & Deep Pines' }),
         ).toHaveAttribute('aria-pressed', 'true');
-        await picker
+        await (
+            await opened(picker)
+        )
             .getByRole('button', { name: 'Rose Dawn Over the Peaks' })
             .click();
         await expect(page.locator('html')).toHaveAttribute(
@@ -738,8 +767,9 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
         const footer = page.getByRole('contentinfo');
         await footer.scrollIntoViewIfNeeded();
         await footer.getByRole('button', { name: /^Site theme: / }).click();
-        await footer
-            .getByRole('group', { name: 'Site theme' })
+        await (
+            await opened(footer.getByRole('group', { name: 'Site theme' }))
+        )
             .getByRole('button', { name: 'Blue Hour & Deep Pines' })
             .click();
         await expect(page.locator('html')).toHaveAttribute(
@@ -771,8 +801,9 @@ test.describe('a look that cannot be loaded', () => {
         const footer = page.getByRole('contentinfo');
         await footer.scrollIntoViewIfNeeded();
         await footer.getByRole('button', { name: /^Site theme: / }).click();
-        await footer
-            .getByRole('group', { name: 'Site theme' })
+        await (
+            await opened(footer.getByRole('group', { name: 'Site theme' }))
+        )
             .getByRole('button', { name: 'Blue Hour & Deep Pines' })
             .click();
     };

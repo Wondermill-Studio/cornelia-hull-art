@@ -210,7 +210,7 @@ shop pictures alone.
 [axe-core](https://github.com/dequelabs/axe-core) (Deque's
 `@axe-core/playwright`, a development dependency only, never shipped) on
 every kind of public page and on the studio's main screens, against WCAG
-2.1 levels A and AA. `accessibilityFindings(page)` in `a11y-support.ts`
+2.2 levels A and AA. `accessibilityFindings(page)` in `a11y-support.ts`
 runs it on the page as it is at that moment and returns one line per
 failing element; a test expects that list to be empty.
 
@@ -357,6 +357,15 @@ rule below exists because breaking it caused a real failure.
   helper holds the photo at the window's edge until the page has scrolled,
   as a person must. The page keeps moving while the photo is held: the
   helper drops only where the target is at that moment.
+- **Pressing something that is still opening.** When a press finds its
+  target covered, Playwright tries again, and from the second try on it
+  scrolls the page itself to get at the target (its lower edge to the
+  window's, then its middle, then its top). A test that checks where the
+  page is scrolled must therefore press only what has finished opening.
+  The theme picker's pill grows out of its dot behind a clip; `opened()`
+  in `public-theme-picker.spec.ts` waits for that to end. Before it, "the
+  scroll stays where it was" failed now and then on a busy machine, by
+  the 62 px that brought a look's lower edge to the window's.
 
 ## Firefox and WebKit
 
@@ -364,7 +373,10 @@ rule below exists because breaking it caused a real failure.
 (`ENGINES="webkit"` for one): every public page's test, and the studio
 journeys most likely to differ between engines (signing in, a piece with
 photographs including upload and drag and drop, a page, the save states,
-the accessibility check). Both engines are already in the browser image;
+the accessibility check, the keyboard focus after dialogs and actions, a
+page that cannot be shown, and the home page of an empty site, whose line
+of phrases is laid out with container units). Both engines are already in
+the browser image;
 nothing is installed. It is never part of `make e2e` or of CI.
 
 - `playwright.browsers.config.ts` holds the selection. One engine per run,
@@ -402,6 +414,13 @@ nothing is installed. It is never part of `make e2e` or of CI.
       `artwork.spec.ts`, which also holds an upload while a leave is
       refused: once in two WebKit runs the released photo never arrived.
       Left running, so the next occurrence is seen.
+      Narrowed on 11 December 2026, with that test alone in WebKit: ten
+      times with four at once, 5 failed (the first four, started
+      together, all of them); six times one at a time, none failed. So
+      one page holding one upload delivers it; the photo is lost when
+      several WebKit pages hold uploads at the same moment. That points
+      at the held requests of the test engine more than at the site, but
+      it is not a cause, and the check in real Safari stands.
     - The two tests that rely on a trusted device are skipped in WebKit:
       its cookie is `Secure`, and WebKit keeps such a cookie only over
       HTTPS, where Chromium and Firefox also keep it for

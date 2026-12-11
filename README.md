@@ -47,6 +47,7 @@ Technical references:
 
 - [Development environment](docs/development.md)
 - [Browser testing](docs/browser-testing.md)
+- [Browser support](docs/browser-support.md)
 - [Secrets and Doppler](docs/secrets.md)
 - [Architecture](docs/architecture.md)
 - [Theming](docs/theming.md)

@@ -485,3 +485,38 @@ what was decided on the way, and what was dropped or left.
   a start that did not get through…"). Returned to A1.
 - Not verified: a screen reader on the waiting dialog; browsers without
   `:has()` fall back to the tall toast offset and no bottom scroll padding.
+
+### B3b, artwork and series pages, tiles (`67bdd71` to `79f035b`)
+
+- **AU-19, done.** Related pieces are the next four after this one in the
+  gallery's own order within its collection, wrapping at the end; never
+  the piece itself, none twice; a small collection shows the others it
+  has. Heading and cards unchanged. Two reads, not one: the gallery's
+  order has six parts with nulls, so "after this one" is not a safe single
+  comparison.
+- **AU-20, done.** The full-size dialog opens scrolled to the middle on
+  both axes, without animation, once per opening. The title may wrap. Fit,
+  sizes and zoom levels untouched.
+- **AU-21, done.** On a single-photograph tile a pointer that goes down on
+  the picture and travels sideways more than 10 px does not follow the
+  link. A click, a tap, the keyboard and a small wobble still open the
+  piece. A drag that starts on the title still clicks, as on the other
+  tiles. Answers the question left open in `docs/motion.md`.
+- **AU-45, done.** Breadcrumb, article and related strip are held to the
+  header's measure (`page-measure.ts`). Element boxes are identical before
+  and after at 1366, 1440, 1680 and 1800; the change begins at about 1824
+  px. At 1920, 2560 and 3440 the breadcrumb starts under the signature.
+- **AU-46, done in three parts** (the caption point belongs to `AU-17`).
+  From `md` the four related cards share rows, so pictures and titles are
+  level when one title wraps (CSS subgrid; without it each card is
+  top-aligned as before). On a phone four view thumbnails share one line.
+  The empty answer box under the buying buttons takes no room, so the band
+  between "Buy a print" and the details is 24 px, not 72 (`:has()`;
+  without it 48 px). The "Collection" row stays.
+- Checked: the related-pieces PHP tests; `public-artwork` and
+  `public-tile-photos` on the desktop, tablet and phone public projects
+  (82 and 50 passed, none failed). Looked at on the development site, read
+  only, from 320 to 3440 px. No existing assertion changed.
+- Not verified: the single-tile drag with a real finger; the series page's
+  measure has no browser test (the samples have no series); browsers
+  without subgrid or `:has()`.

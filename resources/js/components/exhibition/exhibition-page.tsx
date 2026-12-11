@@ -25,13 +25,16 @@ export const exhibitionLayout: PublicPageConfig = {
 };
 
 /**
- * How many things are one row of an exhibition's grid: below `sm`, from
- * `sm`, and from `lg`.
+ * How many things an exhibition may show and still be sparse: below `sm`,
+ * from `sm`, and from `lg`.
  */
 type SparseUpTo = { phone: number; tablet: number; desktop: number };
 
-/** ExhibitionGrid as it comes: two columns, two, then three. */
-const oneRow: SparseUpTo = { phone: 2, tablet: 2, desktop: 3 };
+/**
+ * Six or fewer, at every width: the owner's threshold (`D-258`), for the
+ * gallery and made to order alike. Seven or more keep the painting.
+ */
+const sixOrFewer: SparseUpTo = { phone: 6, tablet: 6, desktop: 6 };
 
 type ExhibitionPageProps = {
     /** The `id` of the page's heading (ExhibitionHeader): it names the section. */
@@ -45,9 +48,8 @@ type ExhibitionPageProps = {
     count?: number;
     /**
      * With this many things or fewer the exhibition is sparse: on a
-     * phone, on a tablet, and wider (below). A row of the page's grid at
-     * each; ExhibitionGrid's own columns unless the page says otherwise;
-     * `false` never.
+     * phone, on a tablet, and wider (below). Six at each unless the page
+     * says otherwise; `false` never.
      */
     sparseUpTo?: SparseUpTo | false;
     /**
@@ -68,23 +70,23 @@ type ExhibitionPageProps = {
  * It knows nothing of what is exhibited: the page gives it words and
  * content, and keeps its own data, addresses and loading.
  *
- * A sparse exhibition. With no more than a row of things the page ends
- * soon after the scenery at its head does, and the footer's own painting
- * would begin straight under it: two shorelines, one on top of the other.
- * So the page says how much it shows (`count`), and is marked
- * `data-exhibition-sparse` with the widths at which that is a row or
- * less (`phone`, `tablet`, `desktop`: `sparseUpTo`). The footer reads the
+ * A sparse exhibition. With a handful of things the page ends soon after
+ * the scenery at its head does, and the footer's own painting would begin
+ * not far under it: two shorelines, one close over the other. So the page
+ * says how much it shows (`count`), and is marked `data-exhibition-sparse`
+ * with the widths at which that is few enough (`phone`, `tablet`,
+ * `desktop`: `sparseUpTo`, six or fewer at each). The footer reads the
  * mark and, at those widths, shows its links and the theme dot without
  * its painting (SiteFooter and the `sparse-exhibition` variant in
  * app.css; nothing is measured). The mark follows what is shown, so a
- * filter that leaves three pieces puts the painting away and clearing it
+ * filter that leaves six pieces puts the painting away and clearing it
  * brings the painting back; `data-exhibition-changed` then lets the footer
  * move gradually, which it does not do for a page that only arrives.
  */
 export function ExhibitionPage({
     titleId,
     count,
-    sparseUpTo = oneRow,
+    sparseUpTo = sixOrFewer,
     children,
 }: ExhibitionPageProps) {
     // Only the page of the address speaks: one on its way out leaves the
@@ -239,7 +241,7 @@ type ExhibitionEmptyProps = {
  *
  * Words only: no picture and no sign. It keeps some room under it, so
  * the panel is not a strip across the scenery; the page marks itself
- * sparse as it does with a row or less (`count={0}`), so the footer puts
+ * sparse as it does with a handful (`count={0}`), so the footer puts
  * its painting away.
  *
  * The sentence is a `status`, as ExhibitionStatus is: it is what the

@@ -220,11 +220,11 @@ test('made to order has one column on a phone, two on a tablet and three wider, 
     }
 });
 
-// AU-41. A list of no more than a row of series is a sparse exhibition:
-// the footer under it is its links, the theme dot and the copyright line,
-// without the painting that would sit straight under the scenery at the
-// page's head.
-test('a list of one row of series has the plain footer, and a longer one the painting', async ({
+// AU-41. A list of six series or fewer is a sparse exhibition (the
+// owner's threshold, `D-258`): the footer under it is its links, the theme
+// dot and the copyright line, without the painting that would sit close
+// under the scenery at the page's head. Seven or more keep the painting.
+test('a list of six series or fewer has the plain footer, and a longer one the painting', async ({
     page,
     request,
 }, testInfo) => {
@@ -232,17 +232,10 @@ test('a list of one row of series has the plain footer, and a longer one the pai
     await makeSeries(request, titleFor(testInfo, 'Footed'));
     await open(page, '/made-to-order');
 
-    // A row of this list or less: one series on a phone, two on a tablet,
-    // three on a wider screen (made-to-order.tsx).
+    // Six or fewer at every width (ExhibitionPage).
     const count = await cards(page).count();
-    const wide = page.viewportSize()?.width ?? 0;
-    const here = wide < 640 ? 'phone' : wide < 1024 ? 'tablet' : 'desktop';
-    const rows = { phone: 1, tablet: 2, desktop: 3 };
-    const expected =
-        (['phone', 'tablet', 'desktop'] as const)
-            .filter((one) => count <= rows[one])
-            .join(' ') || null;
-    const plain = count <= rows[here];
+    const plain = count <= 6;
+    const expected = plain ? 'phone tablet desktop' : null;
     const footer = page.locator('footer[data-scenery]');
 
     expect(

@@ -4,11 +4,12 @@ import { settle } from './support';
 
 /**
  * The footer under a sparse exhibition (AU-41, final refinement package
- * B4a): with no more than a row of pieces the gallery ends soon after the
- * scenery at its head, and the footer's painting would sit straight under
- * it, so the footer puts its painting away and keeps its links, the theme
- * dot and the copyright line. The page says how much it shows
- * (ExhibitionPage `count`); nothing is measured.
+ * B4a; the owner's threshold, `D-258`): with six pieces or fewer the
+ * gallery ends soon after the scenery at its head, and the footer's
+ * painting would sit close under it, so the footer puts its painting away
+ * and keeps its links, the theme dot and the copyright line; with seven or
+ * more it keeps its painting, at every width. The page says how much it
+ * shows (ExhibitionPage `count`); nothing is measured.
  *
  * The sample pieces leave no choice of filters with so few pieces that
  * can be relied on (other tests add pieces meanwhile), so the gallery is
@@ -21,15 +22,19 @@ import { settle } from './support';
  * first few of its footer's links, as a site has.
  */
 
-/** How many pieces the gallery is answered with; `null` for all it has. */
-type Answer = { count: number | null };
+/**
+ * How many pieces the gallery's first batch is answered with; `null` for
+ * all it has. With `more`, the gallery is told there are more to come, and
+ * the next batch is answered as the site has it (progressive loading).
+ */
+type Answer = { count: number | null; more?: boolean };
 
 type Held = { props: Record<string, unknown> };
 
 /** As many links as a footer has on a site, not in a run of every test. */
 const FOOTER_LINKS = 4;
 
-function trimmed<T extends Held>(held: T, count: number): T {
+function trimmed<T extends Held>(held: T, count: number, more = false): T {
     const pieces = held.props.pieces;
 
     if (!Array.isArray(pieces)) {
@@ -37,12 +42,14 @@ function trimmed<T extends Held>(held: T, count: number): T {
     }
 
     held.props.pieces = pieces.slice(0, count);
-    held.props.pagination = {
-        ...(held.props.pagination as Record<string, unknown>),
-        total: Math.min(count, pieces.length),
-        nextHref: null,
-        previousHref: null,
-    };
+    held.props.pagination = more
+        ? held.props.pagination
+        : {
+              ...(held.props.pagination as Record<string, unknown>),
+              total: Math.min(count, pieces.length),
+              nextHref: null,
+              previousHref: null,
+          };
 
     return held;
 }
@@ -73,12 +80,16 @@ async function answerPages(page: Page): Promise<Answer> {
             return;
         }
 
+        const url = new URL(request.url());
+        // The first batch only: a later one (`?page=`) is the site's own.
         const count =
-            new URL(request.url()).pathname === '/gallery'
+            url.pathname === '/gallery' && !url.searchParams.has('page')
                 ? answer.count
                 : null;
         const less = <T extends Held>(held: T): T =>
-            fewerLinks(count === null ? held : trimmed(held, count));
+            fewerLinks(
+                count === null ? held : trimmed(held, count, answer.more),
+            );
         const response = await route.fetch();
         const type = response.headers()['content-type'] ?? '';
 
@@ -278,15 +289,14 @@ test('the footer keeps its painting under a full gallery and on other pages', as
     }
 });
 
-// A row of the gallery or less: two pieces on a phone and a tablet, three
-// on a wider screen.
+// Six pieces or fewer at every width; seven or more keep the painting.
 for (const { count, sparse } of [
     { count: 0, sparse: 'phone tablet desktop' },
     { count: 1, sparse: 'phone tablet desktop' },
-    { count: 2, sparse: 'phone tablet desktop' },
-    { count: 3, sparse: 'desktop' },
-    { count: 4, sparse: null },
+    { count: 3, sparse: 'phone tablet desktop' },
+    { count: 6, sparse: 'phone tablet desktop' },
     { count: 7, sparse: null },
+    { count: 12, sparse: null },
 ]) {
     test(`a gallery of ${count} arrives with its footer already in place: ${sparse === null ? 'painted' : `plain on a ${sparse.replaceAll(' ', ', ')}`}`, async ({
         page,
@@ -376,7 +386,7 @@ test('the footer follows the filters: plain with a handful, its painting back wi
         .elementHandle();
     expect((await foot(page)).painting).toBe(1);
 
-    // A choice that leaves two: a row or less at every width.
+    // A choice that leaves two: six or fewer, at every width.
     answer.count = 2;
     await choose(page, /^(?!All)/);
     await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(2);
@@ -435,6 +445,142 @@ test('the footer follows the filters: plain with a handful, its painting back wi
     await expect
         .poll(async () => await foot(page), { timeout: 3_000 })
         .toMatchObject({ sparse: null, changed: false, painting: 1 });
+});
+
+/** Waits for the footer to come to rest painted, at its full height. */
+async function expectPainted(page: Page): Promise<void> {
+    await expect
+        .poll(async () => await foot(page), { timeout: 3_000 })
+        .toMatchObject({ sparse: null, painting: 1 });
+    await expect
+        .poll(async () => (await foot(page)).height, { timeout: 3_000 })
+        .toBeGreaterThanOrEqual(PAINTED);
+}
+
+/** Waits for the footer to come to rest plain. */
+async function expectPlain(page: Page): Promise<void> {
+    await expect
+        .poll(async () => await foot(page), { timeout: 3_000 })
+        .toMatchObject({ sparse: 'phone tablet desktop', painting: 0 });
+    await expect
+        .poll(async () => isPlain(await foot(page)), { timeout: 3_000 })
+        .toBe(true);
+}
+
+test('between six and seven pieces the footer changes, both ways and on quick changes', async ({
+    page,
+}) => {
+    const answer = await answerPages(page);
+    const tiles = page.locator('main a[href^="/artwork/"]');
+
+    answer.count = 7;
+    await page.goto('/gallery');
+    await settle(page);
+    await expect(tiles).toHaveCount(7);
+    expect((await foot(page)).sparse).toBeNull();
+    expect((await foot(page)).painting).toBe(1);
+    const link = await page
+        .locator('footer[data-scenery]')
+        .getByRole('navigation', { name: 'Footer' })
+        .getByRole('link')
+        .first()
+        .elementHandle();
+
+    // Seven to six: the painting goes, gradually.
+    answer.count = 6;
+    await choose(page, /^(?!All)/);
+    await expect(tiles).toHaveCount(6);
+    const down = await foot(page);
+    expect(down.sparse).toBe('phone tablet desktop');
+    expect(down.changed).toBe(true);
+    expect(down.gradual).toBe(true);
+    await expectPlain(page);
+
+    // Six to seven: it comes back.
+    answer.count = 7;
+    await choose(page, /^All/);
+    await expect(tiles).toHaveCount(7);
+    expect((await foot(page)).gradual).toBe(true);
+    await expectPainted(page);
+
+    // Quick changes, one straight after another, settle on the last.
+    answer.count = 6;
+    await choose(page, /^(?!All)/);
+    answer.count = 7;
+    await choose(page, /^All/);
+    answer.count = 6;
+    await choose(page, /^(?!All)/);
+    await expect(tiles).toHaveCount(6);
+    await expectPlain(page);
+    answer.count = 7;
+    await choose(page, /^All/);
+    answer.count = 6;
+    await choose(page, /^(?!All)/);
+    answer.count = 7;
+    await choose(page, /^All/);
+    await expect(tiles).toHaveCount(7);
+    await expectPainted(page);
+
+    // The same footer throughout, with its links and dot in reach.
+    expect(await link?.evaluate((node) => node.isConnected)).toBe(true);
+    await expectUsable(page);
+});
+
+test('a gallery that arrives with six and loads more gets its painting back', async ({
+    page,
+}) => {
+    const answer = await answerPages(page);
+    answer.count = 6;
+    answer.more = true;
+    const tiles = page.locator('main a[href^="/artwork/"]');
+
+    // Every state the mark goes through, from the first: on a phone the
+    // next batch is asked for at once, before a test could look.
+    await page.addInitScript(() => {
+        const states: (string | null)[] = [];
+        (window as unknown as { sparseStates: typeof states }).sparseStates =
+            states;
+        new MutationObserver(() => {
+            const now =
+                document
+                    .querySelector('[data-exhibition-sparse]')
+                    ?.getAttribute('data-exhibition-sparse') ?? null;
+
+            if (states.at(-1) !== now) {
+                states.push(now);
+            }
+        }).observe(document, {
+            subtree: true,
+            attributes: true,
+            childList: true,
+            attributeFilter: ['data-exhibition-sparse'],
+        });
+    });
+
+    await page.goto('/gallery');
+    await settle(page);
+    // The next batch is asked for by itself once "More pieces" is near:
+    // at once on a phone, where six tiles are short; on a wide screen
+    // their columns are tall and she scrolls down to it first.
+    await page
+        .getByRole('link', { name: 'More pieces' })
+        .scrollIntoViewIfNeeded();
+    await expect
+        .poll(async () => await tiles.count(), { timeout: 10_000 })
+        .toBeGreaterThan(6);
+    await expectPainted(page);
+    await expectUsable(page);
+
+    // Six first, then more: sparse, then not.
+    const states = await page.evaluate(
+        () =>
+            (window as unknown as { sparseStates: (string | null)[] })
+                .sparseStates,
+    );
+    expect(states.filter((one) => one !== null)).toEqual([
+        'phone tablet desktop',
+    ]);
+    expect(states.at(-1)).toBeNull();
 });
 
 test('with reduced motion the footer changes at once', async ({ page }) => {

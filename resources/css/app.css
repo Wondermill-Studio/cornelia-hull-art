@@ -24,10 +24,10 @@
 
 /*
  * A sparse exhibition (ExhibitionPage's `data-exhibition-sparse`): a page
- * with the theme's scenery at its head and no more than a row of things
- * under it, so short that the footer's painting would sit straight under
- * the header's. The mark names the widths at which what is shown is a row
- * or less (`phone`, `tablet`, `desktop`); the footer, which stays in place
+ * with the theme's scenery at its head and a handful of things under it
+ * (six or fewer), so short that the footer's painting would sit close
+ * under the header's. The mark names the widths at which what is shown is
+ * few enough (`phone`, `tablet`, `desktop`); the footer, which stays in place
  * from page to page, reads it from here and puts its painting away
  * (SiteFooter). `changed-exhibition` is an exhibition shown again with
  * other things in it (a filter), not one arriving with its page: only

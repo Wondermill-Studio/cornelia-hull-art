@@ -23,13 +23,6 @@ type MadeToOrderProps = PublicPageProps & {
 };
 
 /**
- * How many series are one row of the list, for the footer under a short
- * one (ExhibitionPage): one on a phone, where every series has the whole
- * width, then two, then three.
- */
-const oneRow = { phone: 1, tablet: 2, desktop: 3 };
-
-/**
  * The width a tile's picture is drawn at, by the width of the window, when
  * there are fewer series than the grid has columns and the tiles stand
  * beside the page's words (below): for one series, from `lg`, half of what
@@ -100,7 +93,7 @@ export default function MadeToOrder({ series, elsewhere }: MadeToOrderProps) {
 
     if (series.length === 0) {
         return (
-            <ExhibitionPage titleId="page-title" count={0} sparseUpTo={oneRow}>
+            <ExhibitionPage titleId="page-title" count={0}>
                 {header}
                 {intro}
                 <ExhibitionEmpty links={elsewhere}>
@@ -111,11 +104,7 @@ export default function MadeToOrder({ series, elsewhere }: MadeToOrderProps) {
     }
 
     return (
-        <ExhibitionPage
-            titleId="page-title"
-            count={series.length}
-            sparseUpTo={oneRow}
-        >
+        <ExhibitionPage titleId="page-title" count={series.length}>
             <div
                 className={cn(
                     'grid gap-6 lg:gap-8',

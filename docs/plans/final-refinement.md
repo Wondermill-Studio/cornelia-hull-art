@@ -574,3 +574,59 @@ nothing was typed. No "dismiss the notice" step was added to any test.
   tests, `painting-panorama.svg`, and the notes in `docs/components.md`
   and `docs/development.md`.
 - Not seen on a real phone, in Safari or Firefox, or with a screen reader.
+
+### A3, Studio editors (`b070769` to `2f5b7b2`)
+
+- **AU-08, reproduced, then done.** With the fix switched off, three new
+  tests (a piece, a page and a series on the site) each failed with the
+  status still "failed" after the old title was typed back. Cause: on
+  something on the site, typing only republishes values, and the queue
+  looked at a refusal again only when it next sent something. Now the
+  whole refusal goes when the values equal what is stored, and each
+  field's message goes when that field is no longer what was refused. An
+  editor's red headline goes with the last line of its list.
+- **AU-09, done.** Pages ask before "Take off the site" and "Move to
+  trash" and wait for the server; "Put on the site" says the page is
+  there; a page on the site has "View on site". In the thumbnail editor,
+  after a change, Escape and the cross ask "Discard your changes to the
+  thumbnail?" in place of the buttons, with focus on "Keep editing"; an
+  outside press still does nothing; with no change they close as before.
+  "Remove thumbnail" acts at once and offers "Put it back": the thumbnail
+  is a form value, so putting it back is exact. The unsent quote's
+  "Discard this draft" followed in a B2 follow-up.
+- **AU-25, done.** The dialog no longer grows past the screen; its header
+  and footer stay put and only the body scrolls. At 1366×768 and 1280×720
+  the photograph, the preview, Shape, Mask and the three buttons are in
+  view together, and choosing Oval moves nothing. The four number fields
+  are one press away, behind "Exact position and size". The photograph
+  keeps its size (585×390 at 1366×768); the preview is the part that
+  became smaller on a small laptop (about 161 px, from about 307). Crop,
+  handles, keyboard steps and numbers are unchanged.
+- **AU-26, done.** The drop zone says "Sending 2 of 5…", then "5 photos
+  added below." and how many were not added. No scrolling. One polite live
+  region, announcing the start and the end; the running count is visual.
+- **AU-27, done.** On a phone the bar shows only the status while every
+  button in it is disabled, and two buttons share a row when there is a
+  change (72 px quiet, 140 px with a change, at 390 wide). "Not saved yet.
+  Your changes aren't on the site until you save them." What the buttons
+  do, "Try now" and the leave-page guard are unchanged.
+- **AU-50, done.** Two rows of jump links, headed "Saved with “Save
+  changes”" and "Saved at once"; a rule and a sentence before Collections;
+  the button reads "Save changes"; and a sentence with a new-tab link:
+  open the site and press the coloured dot at the foot of any page, which
+  changes the look for her alone. No preview machinery.
+- **AU-51, done.** A refused "Put on the site" turns the "Before it can go
+  on the site" box into the alert, with the refusal's words and any line
+  the list lacked; no second list; on "Check and finish" the box sits
+  above the piece while anything is missing. Pieces and series alike.
+- Checked: the new `studio-editors.spec.ts` and nine Studio specs on the
+  desktop and phone projects (119 passed), six on all three sizes (93
+  passed), `artwork-thumbnail` on desktop and phone (20), two shop specs
+  (7). Looked at in light and dark at 390 and 1366×768, the thumbnail
+  editor also at 1280×720, 1440×900 and 1920×1080.
+- Test definitions changed with the behaviour: two page tests confirm in
+  the dialog before the page goes to the trash; the thumbnail test opens
+  "Exact position and size" before filling the numbers; the refused
+  publish of a series is read in the one list; "Not saved yet. Trying
+  again…" has its full stop; the Site settings button is "Save changes".
+- Not run: the guide's screenshot spec (two wordings changed in it).

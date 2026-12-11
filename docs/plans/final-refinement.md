@@ -437,3 +437,51 @@ what was decided on the way, and what was dropped or left.
   calibrated on today's five theme typefaces (`LETTER` in `site-nav.tsx`,
   `EM_PER_CHARACTER` in `phrase-line.tsx`); a much wider face would want
   them revisited.
+
+### A2, Studio shell, focus and notifications (`3cbf15a` to `965449a`)
+
+- **AU-06, done.** Toasts are body size, stay eight seconds, are up to
+  32rem wide and sit under a dialog's veil, dimmed, never on top of it.
+  They sit low where there is no bottom bar and above the bar where there
+  is one. The undo message is stacked: the sentence on its own line, Undo
+  and Close beneath.
+- **AU-07, done.** Scroll padding on the Studio's root keeps a focused
+  control clear of the save bar and the phone header. A dialog hands focus
+  back to what opened it, or to the nearest surviving part of the page
+  (`hooks/use-return-focus.ts`, in `Dialog` and `DecisionDialog`, so the
+  confirmations, the thumbnail editor and the picture dialogs have it).
+  The phone menu opens with focus on the sheet.
+- **AU-10, done.** The administrator's and the editor's sentences say what
+  each role reaches, following `UserRole::permissions()`: an administrator
+  "also messages, orders and requests, with buyers' names, addresses and
+  email addresses"; an editor "no messages, orders or buyers' details".
+- **AU-18, done.** No positive tab indexes: Email, Password, Show
+  password, Forgot your password?, Sign in. The eye is a tab stop with a
+  pressed state. The card is the page's `main`. The arrival message is a
+  bordered status above the form. Sign-in security untouched.
+- **AU-24, done.** The sidebar's foot is pinned and only the menu scrolls;
+  on a short wide window the rows tighten so the whole menu shows at
+  1366×768. "View the site" opens in a new tab. On a phone the menu
+  scrolls as one sheet (pinning the foot there hid "Activity").
+- **AU-31 (dialogs), done** for trash, take off the site and hide in the
+  artwork and series editors, the People actions and cancelling an
+  invitation: the confirmation stays open, busy and undismissable until
+  answered. The order and request pages' confirmations followed in a B2
+  follow-up.
+- **AU-37 (Studio), done.** A full-strength outline on Studio radios and
+  tick boxes and on the rich-text frame.
+- **AU-40, done.** A row's text takes the remaining width, so the status
+  label has one place; "Trash (n pieces)" under the Artwork list; "Copy
+  the email address" on Messages.
+- Checked: 46 PHP tests; 19 Studio specs on the desktop and phone projects
+  (194 passed; three of its own corrected; one failure traced to A1's
+  notice, below); the order and request specs after the dialog changes (17
+  passed); `public-contact` (20). Looked at in light and dark at 390 and
+  1366×768.
+- Test definition changed with the behaviour: "View the site" is asserted
+  to open a new tab.
+- Found: A1's problem notice at the top of the Studio covered the "All
+  pieces" link in one existing test (`artwork.spec.ts`, "photos chosen for
+  a start that did not get through…"). Returned to A1.
+- Not verified: a screen reader on the waiting dialog; browsers without
+  `:has()` fall back to the tall toast offset and no bottom scroll padding.

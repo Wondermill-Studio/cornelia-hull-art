@@ -148,6 +148,26 @@ class ThemeTest extends TestCase
         $this->assertSame([1024, 465, IMAGETYPE_WEBP], [$size[0], $size[1], $size[2]]);
     }
 
+    public function test_a_looks_description_names_no_typeface_and_the_styleguide_names_them()
+    {
+        foreach (app(Themes::class)->all() as $theme) {
+            $this->assertNotSame('', $theme->description);
+
+            foreach (array_keys($theme->fonts) as $family) {
+                $first = explode(' ', $family)[0];
+                $this->assertStringNotContainsString($first, $theme->description, "{$theme->slug}: Site settings shows this sentence");
+            }
+        }
+
+        $this->assertSame('Lora and Mulish', app(Themes::class)->find('morning-mist')?->typefaces());
+
+        $this->get(route('styleguide', ['theme' => 'birch-shore']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('themes.1.slug', 'birch-shore')
+                ->where('themes.1.typefaces', 'Cormorant Garamond and Source Sans 3'));
+    }
+
     public function test_font_definitions_split_italics_that_differ_from_upright_weights()
     {
         $theme = new Theme('t', 'T', 'light', '#fff', '', [

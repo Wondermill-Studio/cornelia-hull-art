@@ -84,7 +84,7 @@ class StyleguideController extends Controller
     /**
      * The registered themes, for the theme switcher.
      *
-     * @return list<array{slug: string, name: string, scheme: 'light'|'dark', description: string}>
+     * @return list<array{slug: string, name: string, scheme: 'light'|'dark', description: string, typefaces: string}>
      */
     private function themeOptions(Themes $themes): array
     {
@@ -93,6 +93,7 @@ class StyleguideController extends Controller
             'name' => $theme->name,
             'scheme' => $theme->scheme,
             'description' => $theme->description,
+            'typefaces' => $theme->typefaces(),
         ], $themes->all()));
     }
 }

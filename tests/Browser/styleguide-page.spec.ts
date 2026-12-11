@@ -28,6 +28,11 @@ for (const theme of themes) {
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(
             await current.innerText(),
         );
+        // The typefaces are named here, where the studio's description of
+        // a look leaves them out.
+        await expect(
+            page.locator('header p').filter({ hasText: 'Set in ' }),
+        ).toHaveText(/ Set in [A-Z][\w ]+ and [A-Z][\w ]+\. A (light|dark) theme\.$/);
 
         // Every contents link leads to a section headed with its own text.
         const contents = page.getByRole('navigation', { name: 'Sections' });

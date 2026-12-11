@@ -64,6 +64,19 @@ final readonly class Theme
         );
     }
 
+    /**
+     * The theme's typefaces in words, "Lora and Mulish": for the
+     * styleguide, not for the studio, where a look is described by its
+     * colours and scenery alone.
+     */
+    public function typefaces(): string
+    {
+        $families = array_keys($this->fonts);
+        $last = array_pop($families);
+
+        return $families === [] ? (string) $last : implode(', ', $families).' and '.$last;
+    }
+
     public function isDark(): bool
     {
         return $this->scheme === 'dark';

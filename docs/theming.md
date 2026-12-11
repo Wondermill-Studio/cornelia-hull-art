@@ -10,7 +10,9 @@ the neutral shadcn palette and the visitor's light/dark setting.
 1. **Registry**: an entry in `config/site.php` under `themes`, keyed by the
    slug: `name`, `scheme` (`light` or `dark`), `background` (the page colour,
    painted before CSS loads), `swatch` (the dot colour in the public footer
-   theme picker), `description`, `headline` (default home page headline when
+   theme picker), `description` (its colours and scenery in a sentence, as
+   Site settings shows it: no typefaces, which mean nothing to the owner;
+   the styleguide names them from `fonts`), `headline` (default home page headline when
    none is set in Site settings), and `fonts`: Bunny font families with the
    weights per style, e.g.
    `'Lora' => ['normal' => [400], 'italic' => [400]]`.
@@ -34,6 +36,10 @@ the neutral shadcn palette and the visitor's light/dark setting.
 The five themes registered at launch are `morning-mist` (default, light),
 `birch-shore` (light), `rose-dawn` (light), `meadow-stone` (light), and
 `blue-hour` (dark).
+Their typefaces, headings first: Lora and Mulish (`morning-mist`);
+Cormorant Garamond and Source Sans 3 (`birch-shore`); Newsreader and Work
+Sans (`rose-dawn`); Spectral and Plus Jakarta Sans (`meadow-stone`); EB
+Garamond and Source Sans 3 (`blue-hour`).
 
 Restart Vite (`make restart`, or save `vite.config.ts`) to pick up a new
 stylesheet or font family. `vite.config.ts` finds the stylesheets by listing

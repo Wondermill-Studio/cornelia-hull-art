@@ -21,7 +21,7 @@ class StyleguideHomeTest extends TestCase
             ->where('theme.assetBase', asset('themes/morning-mist'))
             ->has('themes', count(config('site.themes')))
             ->has('themes.0', fn (Assert $theme) => $theme
-                ->hasAll(['slug', 'name', 'scheme', 'description'])
+                ->hasAll(['slug', 'name', 'scheme', 'description', 'typefaces'])
             )
         );
     }

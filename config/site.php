@@ -35,7 +35,7 @@ return [
             'scheme' => 'light',
             'background' => '#e6eae7',
             'swatch' => '#4c746a',
-            'description' => 'Silver-sage morning mist, feathery conifers, and still water. Lora and Mulish.',
+            'description' => 'Silver-sage morning mist, feathery conifers, and still water.',
             'headline' => 'Stillness, painted on stone',
             'fonts' => [
                 'Lora' => ['normal' => [400], 'italic' => [400]],
@@ -47,7 +47,7 @@ return [
             'scheme' => 'light',
             'background' => '#eceeeb',
             'swatch' => '#6e8da3',
-            'description' => 'White paper birches and pale gold leaves over slate water. Cormorant Garamond and Source Sans.',
+            'description' => 'White paper birches and pale gold leaves over slate water.',
             'headline' => 'Quiet water, painted on stone',
             'fonts' => [
                 'Cormorant Garamond' => ['normal' => [500, 600], 'italic' => [500]],
@@ -59,7 +59,7 @@ return [
             'scheme' => 'light',
             'background' => '#f0ebe8',
             'swatch' => '#b8707a',
-            'description' => 'Dusty-rose dawn light over granite peaks and warm alabaster. Newsreader and Work Sans.',
+            'description' => 'Dusty-rose dawn light over granite peaks and warm alabaster.',
             'headline' => 'First light over quiet water',
             'fonts' => [
                 'Newsreader' => ['normal' => [400], 'italic' => [400]],
@@ -71,7 +71,7 @@ return [
             'scheme' => 'light',
             'background' => '#f0ece4',
             'swatch' => '#a6853c',
-            'description' => 'Warm raw linen, sunlit ochre meadows, and mossy river boulders. Spectral and Plus Jakarta Sans.',
+            'description' => 'Warm raw linen, sunlit ochre meadows, and mossy river boulders.',
             'headline' => 'Small wild worlds, painted on stone',
             'fonts' => [
                 'Spectral' => ['normal' => [400], 'italic' => [400]],
@@ -83,7 +83,7 @@ return [
             'scheme' => 'dark',
             'background' => '#151d26',
             'swatch' => '#263a52',
-            'description' => 'Smoky slate-indigo twilight with warm ivory ink and antique gold. EB Garamond and Source Sans.',
+            'description' => 'Smoky slate-indigo twilight with warm ivory ink and antique gold.',
             'headline' => 'Where the evening light lingers',
             'fonts' => [
                 'EB Garamond' => ['normal' => [400, 500], 'italic' => [400]],

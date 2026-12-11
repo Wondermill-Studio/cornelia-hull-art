@@ -20,6 +20,18 @@ export default function Login({ status, canResetPassword }: Props) {
         <>
             <Head title="Sign in" />
 
+            {/* Said first, where it is seen on arriving (from a set-up
+                link, after a new password), not under the button. */}
+            {status && (
+                <div
+                    role="status"
+                    data-test="arrival-message"
+                    className="rounded-lg border border-border bg-muted px-4 py-3 text-center text-base font-medium text-foreground"
+                >
+                    {status}
+                </div>
+            )}
+
             <PasskeyVerify />
 
             <Form
@@ -38,39 +50,42 @@ export default function Login({ status, canResetPassword }: Props) {
                                     name="email"
                                     required
                                     autoFocus
-                                    tabIndex={1}
                                     autoComplete="email"
                                 />
                                 <InputError message={errors.email} />
                             </div>
 
-                            <div className="grid gap-2">
-                                <div className="flex items-center">
-                                    <Label htmlFor="password">Password</Label>
-                                    {canResetPassword && (
-                                        <TextLink
-                                            href={request()}
-                                            className="ml-auto text-sm"
-                                            tabIndex={5}
-                                        >
-                                            Forgot your password?
-                                        </TextLink>
-                                    )}
+                            {/* The link stands beside the label but
+                                comes after the field in the page, so Tab
+                                goes from Email straight to Password, then
+                                "Show password", the link and Sign in. No
+                                tab order is set by number. */}
+                            <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+                                <Label htmlFor="password">Password</Label>
+                                <div className="col-span-2 row-start-2">
+                                    <PasswordInput
+                                        id="password"
+                                        name="password"
+                                        required
+                                        autoComplete="current-password"
+                                    />
                                 </div>
-                                <PasswordInput
-                                    id="password"
-                                    name="password"
-                                    required
-                                    tabIndex={2}
-                                    autoComplete="current-password"
-                                />
-                                <InputError message={errors.password} />
+                                {canResetPassword && (
+                                    <TextLink
+                                        href={request()}
+                                        className="col-start-2 row-start-1 text-sm"
+                                    >
+                                        Forgot your password?
+                                    </TextLink>
+                                )}
+                                <div className="col-span-2 empty:hidden">
+                                    <InputError message={errors.password} />
+                                </div>
                             </div>
 
                             <Button
                                 type="submit"
                                 className="mt-4 w-full"
-                                tabIndex={4}
                                 disabled={processing}
                                 data-test="login-button"
                             >
@@ -81,15 +96,6 @@ export default function Login({ status, canResetPassword }: Props) {
                     </>
                 )}
             </Form>
-
-            {status && (
-                <div
-                    role="status"
-                    className="mb-4 text-center text-sm font-medium text-foreground"
-                >
-                    {status}
-                </div>
-            )}
         </>
     );
 }

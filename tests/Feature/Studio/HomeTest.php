@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Studio;
 
+use App\Enums\SettingKey;
 use App\Http\Controllers\Studio\HomeController;
 use App\Models\Artwork;
 use App\Models\User;
+use App\Support\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -81,5 +83,36 @@ class HomeTest extends TestCase
                 ->where('drafts.recent.0.id', $piece->id)
                 ->missing('drafts.recent.0.private_note'),
             );
+    }
+
+    public function test_home_says_when_the_shop_is_on_and_the_site_has_no_contact_email(): void
+    {
+        $settings = app(SiteSettings::class);
+        $administrator = User::factory()->administrator()->create();
+
+        $says = fn (): mixed => $this->actingAs($administrator)->get('/studio')->assertOk()->viewData('page')['props']['settings'];
+
+        // The shop off and no requests taken: nothing to say.
+        $this->assertSame(['noContactEmail' => false], $says());
+
+        // The shop on with no contact email: said. So with requests alone.
+        $settings->setMany([SettingKey::ShopEnabled->value => true]);
+        $this->assertSame(['noContactEmail' => true], $says());
+
+        $settings->setMany([SettingKey::ShopEnabled->value => false, SettingKey::CommissionsEnabled->value => true]);
+        $this->assertSame(['noContactEmail' => true], $says());
+
+        // With an address: nothing to say.
+        $settings->setMany([SettingKey::ShopEnabled->value => true, SettingKey::ContactEmail->value => 'studio.contact@example.com']);
+        $this->assertSame(['noContactEmail' => false], $says());
+    }
+
+    public function test_home_says_it_only_to_someone_who_can_put_it_right(): void
+    {
+        app(SiteSettings::class)->setMany([SettingKey::ShopEnabled->value => true]);
+
+        $this->actingAs(User::factory()->editor()->create())
+            ->get('/studio')
+            ->assertInertia(fn (Assert $page) => $page->where('settings', null));
     }
 }

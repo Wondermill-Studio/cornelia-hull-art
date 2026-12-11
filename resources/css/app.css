@@ -321,6 +321,16 @@
     }
 
     /*
+     * On the public site, a word too long for its line in a heading or a
+     * breadcrumb breaks where it must, and does not push the page
+     * sideways. It changes nothing while every word fits.
+     */
+    :where([data-theme]) :where(h1, h2, h3),
+    :where([data-theme]) nav[aria-label='Breadcrumb'] {
+        overflow-wrap: anywhere;
+    }
+
+    /*
      * The studio and the sign-in pages (everything without a site theme):
      * a generous base size for Cornelia. Every rem-based size scales with it,
      * so text is 18px, a default button or field is 40px tall and spacing
@@ -786,6 +796,36 @@
             background-color: CanvasText;
             forced-color-adjust: none;
         }
+    }
+
+    /*
+     * A line of phrases with a mark between them (PhraseLine): the hero's
+     * tagline. --phrase-fit is how wide the whole line is taken to be, in
+     * ems, and 100cqw the room its container has. With room, each phrase
+     * is as wide as its words and the marks show; without, each phrase
+     * takes a line of its own and the marks close up to nothing. Both
+     * follow from the one comparison, multiplied until it is all or
+     * nothing, so the three phrases always change together.
+     */
+    .phrase-line {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .phrase-line__phrase {
+        flex: none;
+        width: max-content;
+        min-width: clamp(0px, calc((var(--phrase-fit) - 100cqw) * 9999), 100%);
+        max-width: 100%;
+    }
+
+    .phrase-line__mark {
+        display: inline-block;
+        overflow: hidden;
+        max-width: clamp(0px, calc((100cqw - var(--phrase-fit)) * 9999), 4em);
+        vertical-align: bottom;
+        white-space: pre;
     }
 
     /*

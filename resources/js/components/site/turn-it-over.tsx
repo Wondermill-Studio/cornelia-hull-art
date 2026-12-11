@@ -19,10 +19,19 @@ type TurnItOverProps = {
 };
 
 /**
+ * A face's name under its photograph, only where both faces show: in a
+ * narrow space the pills name them.
+ */
+const faceName =
+    'mt-3 hidden text-center text-caption text-muted-foreground @md:block';
+
+/**
  * Two faces of one piece, each a whole photograph: never her thumbnail's
  * crop, and never masked (`mask={false}`). With room for both (28rem of its container)
- * they stand side by side, the reverse a little smaller; in a narrow space
- * one shows at a time, with a pair of pills to turn the piece over.
+ * they stand side by side, the reverse a little smaller, each with its
+ * name under it so that they read as two faces of one piece and not as
+ * two pieces; in a narrow space one shows at a time, with a pair of pills
+ * that carry the same names to turn the piece over.
  */
 export function TurnItOver({
     front,
@@ -36,7 +45,7 @@ export function TurnItOver({
         <div className={cn('@container', className)}>
             <div className="flex flex-col items-center gap-5">
                 <div className="grid w-full items-end gap-6 @md:grid-cols-2">
-                    <div
+                    <figure
                         className={cn(
                             shown !== 'front' && 'hidden @md:block',
                             'motion-safe:animate-in motion-safe:ease-standard motion-safe:animation-duration-base motion-safe:fade-in-0',
@@ -46,8 +55,11 @@ export function TurnItOver({
                             thumbnail={front.image}
                             mask={false}
                         />
-                    </div>
-                    <div
+                        <figcaption className={faceName}>
+                            {front.label}
+                        </figcaption>
+                    </figure>
+                    <figure
                         className={cn(
                             shown !== 'reverse' && 'hidden @md:block',
                             'motion-safe:animate-in motion-safe:ease-standard motion-safe:animation-duration-base motion-safe:fade-in-0 @md:w-[82%]',
@@ -57,7 +69,10 @@ export function TurnItOver({
                             thumbnail={reverse.image}
                             mask={false}
                         />
-                    </div>
+                        <figcaption className={faceName}>
+                            {reverse.label}
+                        </figcaption>
+                    </figure>
                 </div>
                 <FilterPills
                     label={label}

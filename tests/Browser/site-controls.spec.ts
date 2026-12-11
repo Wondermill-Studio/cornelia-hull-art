@@ -105,6 +105,24 @@ test.describe('TurnItOver', () => {
         await expect(
             page.getByRole('radiogroup', { name: 'Show a face of this piece' }),
         ).toBeHidden();
+
+        // Each face is named under its photograph, so that the two read
+        // as two faces of one piece.
+        for (const [picture, name] of [
+            [front, 'Front'],
+            [reverse, 'Reverse'],
+        ]) {
+            const figure = page.getByRole('figure').filter({
+                has: page.getByRole('img', { name: picture }),
+            });
+            const caption = figure.locator('figcaption');
+
+            await expect(caption).toBeVisible();
+            await expect(caption).toHaveText(name);
+            const image = (await figure.getByRole('img').boundingBox())!;
+            const words = (await caption.boundingBox())!;
+            expect(words.y).toBeGreaterThanOrEqual(image.y + image.height);
+        }
     });
 
     test('turns the piece over on a phone', async ({ page }) => {
@@ -116,6 +134,8 @@ test.describe('TurnItOver', () => {
 
         await expect(page.getByRole('img', { name: front })).toBeVisible();
         await expect(page.getByRole('img', { name: reverse })).toBeHidden();
+        // The pills name the faces here; nothing is said twice.
+        await expect(page.locator('figcaption:visible')).toHaveCount(0);
 
         await switcher.getByRole('radio', { name: 'Front' }).focus();
         await page.keyboard.press('ArrowRight');

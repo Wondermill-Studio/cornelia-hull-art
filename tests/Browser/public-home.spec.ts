@@ -316,3 +316,60 @@ test('the title, the line above it and the navigation cannot be selected by acci
     expect(await selectable('main h2')).not.toBe('none');
     expect(await selectable('footer')).not.toBe('none');
 });
+
+test('the tagline is one line where it fits and one phrase to a line where it does not, with the same words', async ({
+    page,
+}) => {
+    const words = 'Tiny treasures • Gathered wonders • Wild enchantment';
+
+    for (const [width, lines] of [
+        [320, 3],
+        [390, 3],
+        [768, 3],
+        [1024, 1],
+        [1366, 1],
+    ] as const) {
+        await page.setViewportSize({ width, height: 800 });
+
+        for (const theme of ['rose-dawn', 'blue-hour'] as const) {
+            await page.goto(themed('/', theme));
+            await settle(page);
+            const line = page.locator('main .phrase-line');
+
+            await expect(line).toHaveText(words);
+            const seen = await line.evaluate((element) => {
+                const phrases = Array.from(
+                    element.querySelectorAll('.phrase-line__phrase'),
+                    (phrase) => phrase.getBoundingClientRect(),
+                );
+
+                return {
+                    tops: new Set(phrases.map((box) => Math.round(box.top)))
+                        .size,
+                    // A phrase on more than one line would be taller.
+                    whole: phrases.every(
+                        (box) =>
+                            box.height <
+                            parseFloat(getComputedStyle(element).lineHeight) *
+                                1.5,
+                    ),
+                    marks: Array.from(
+                        element.querySelectorAll('.phrase-line__mark'),
+                        (mark) => mark.getBoundingClientRect().width > 0,
+                    ),
+                    sideways:
+                        document.documentElement.scrollWidth -
+                        document.documentElement.clientWidth,
+                };
+            });
+            const at = `${theme} at ${width}`;
+
+            expect(seen.tops, at).toBe(lines);
+            expect(seen.whole, at).toBe(true);
+            expect(seen.marks, at).toEqual(
+                lines === 1 ? [true, true] : [false, false],
+            );
+            expect(seen.sideways, at).toBe(0);
+        }
+    }
+});

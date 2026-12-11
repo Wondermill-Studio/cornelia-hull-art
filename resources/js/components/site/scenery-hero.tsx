@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { Eyebrow } from '@/components/site/eyebrow';
+import { PhraseLine } from '@/components/site/phrase-line';
 import { SceneryStage } from '@/components/site/scenery-stage';
 import { SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
@@ -86,9 +87,18 @@ export function SceneryHero({
                  * picture, pressed and dragged over by accident: they are
                  * not selectable (`select-none`). Ordinary text is.
                  */}
+                {/*
+                 * A tagline of several phrases keeps each phrase whole:
+                 * one line where it fits, one phrase to a line where it
+                 * does not (PhraseLine, which needs the container).
+                 */}
                 {eyebrow && (
-                    <Eyebrow className="text-small tracking-eyebrow text-foreground select-none sm:text-[0.9375rem] sm:tracking-[0.26em]">
-                        {eyebrow}
+                    <Eyebrow className="@container w-full text-small tracking-eyebrow text-foreground select-none sm:text-[0.9375rem] sm:tracking-[0.26em]">
+                        {typeof eyebrow === 'string' ? (
+                            <PhraseLine text={eyebrow} />
+                        ) : (
+                            eyebrow
+                        )}
                     </Eyebrow>
                 )}
                 <Heading

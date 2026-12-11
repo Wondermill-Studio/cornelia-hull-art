@@ -247,3 +247,53 @@ test('her pages are served at their own address', async ({ page }) => {
     await expect(page.locator('form')).toHaveCount(0);
     expect(problems).toEqual([]);
 });
+
+test('a word too long for its line in the title or the breadcrumb breaks, and the page does not move sideways', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/artwork/heron-at-first-light');
+    await settle(page);
+    const sideways = () =>
+        page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+    const long = 'Llanfairpwllgwyngyllgogerychwyrndrobwll';
+
+    expect(await sideways()).toBe(0);
+    // The title as it is breaks only between its words.
+    const title = page.getByRole('heading', { level: 1 });
+    expect(
+        await title.evaluate((heading) => {
+            const before = heading.getBoundingClientRect().height;
+            (heading as HTMLElement).style.overflowWrap = 'normal';
+            const after = heading.getBoundingClientRect().height;
+            (heading as HTMLElement).style.overflowWrap = '';
+
+            return before === after;
+        }),
+    ).toBe(true);
+
+    await title.evaluate((heading, word) => {
+        heading.textContent = `Heron of ${word}`;
+    }, long);
+    expect(await sideways()).toBe(0);
+
+    await page
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .locator('li')
+        .last()
+        .evaluate((crumb, word) => {
+            const text = Array.from(crumb.querySelectorAll('*'))
+                .concat(crumb)
+                .find(
+                    (node) =>
+                        node.childElementCount === 0 &&
+                        (node.textContent ?? '').trim() !== '',
+                )!;
+            text.textContent = `Heron of ${word}${word}`;
+        }, long);
+    expect(await sideways()).toBe(0);
+});

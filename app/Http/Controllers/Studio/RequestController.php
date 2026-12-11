@@ -67,7 +67,7 @@ class RequestController extends Controller
     /** The flash key the request's page shows as the answer to an action. */
     public const ANSWER = 'requestAnswer';
 
-    private const SHOP_OFF = 'The quote is saved but was not sent: the shop is off, so the buyer could not pay. Turn the shop on in Site settings, then send it.';
+    private const SHOP_OFF = 'The quote is saved but was not sent: the shop is off, so it could not be paid. Turn the shop on in Site settings, then send it.';
 
     public function index(Request $http): Response
     {
@@ -134,7 +134,7 @@ class RequestController extends Controller
             return self::answer($request, 'A quote cannot be written for this request as it stands. Look below to see where it is.', 'warning');
         }
 
-        return self::answer($request, 'The quote is saved. The buyer has not been sent anything yet.');
+        return self::answer($request, 'The quote is saved. Nothing has been sent to the person who asked yet.');
     }
 
     /** "Discard this draft". A quote that was sent is not touched. */
@@ -147,7 +147,7 @@ class RequestController extends Controller
             ActivityRecorder::record(ActivityAction::QuoteDraftSaved, $request, $request->inWords().': the unsent quote was discarded', self::person($http));
         }
 
-        return self::answer($request, $discarded ? 'The unsent quote is discarded. Nothing was sent to the buyer.' : 'There was no unsent quote to discard.');
+        return self::answer($request, $discarded ? 'The unsent quote is discarded. Nothing was sent to the person who asked.' : 'There was no unsent quote to discard.');
     }
 
     /**
@@ -180,13 +180,13 @@ class RequestController extends Controller
                     .($sending->replaced ? ' The email says that it replaces the earlier quote, which can no longer be paid.' : '')),
                 OrderEmails::WITHHELD => self::answer(
                     $request,
-                    'The quote is written and can be paid, but its email was not sent. '.MailNotSent::words($email).' Copy the link below and send it to the buyer yourself. It is shown only this once.',
+                    'The quote is written and can be paid, but its email was not sent. '.MailNotSent::words($email).' Copy the link below and send it to the person who asked yourself. It is shown only this once.',
                     'warning',
                     ShopAddresses::quote((string) $sending->token),
                 ),
                 default => self::answer(
                     $request,
-                    'The quote is written and can be paid, but nobody was emailed: this request has no email address any more. Copy the link below and send it to the buyer yourself. It is shown only this once.',
+                    'The quote is written and can be paid, but nobody was emailed: this request has no email address any more. Copy the link below and send it to the person who asked yourself. It is shown only this once.',
                     'warning',
                     ShopAddresses::quote((string) $sending->token),
                 ),
@@ -198,7 +198,7 @@ class RequestController extends Controller
                 Withdrawal::Paid => 'The buyer has paid the earlier quote, so it stands. The order is in Orders.',
                 Withdrawal::NeedsAttention => 'The earlier quote’s payment needs your attention first: see its order in Orders.',
                 Withdrawal::Busy => 'The shop was busy with the earlier quote at that moment. Please try again.',
-                default => 'The buyer has a payment page open for the earlier quote, and it could not be closed just now, so that quote may still turn out paid. Nothing is wrong: the site keeps trying. Send the new quote again in a few minutes.',
+                default => 'The person who asked has a payment page open for the earlier quote, and it could not be closed just now, so that quote may still turn out paid. Nothing is wrong: the site keeps trying. Send the new quote again in a few minutes.',
             }, 'warning'),
             default => self::answer($request, 'There is no finished quote to send. Fill in the quote below and try again.', 'warning'),
         };
@@ -226,13 +226,13 @@ class RequestController extends Controller
             OrderEmails::SENT => self::answer($request, 'The quote’s email has been sent to '.$email.', with a new link to pay.'),
             OrderEmails::WITHHELD => self::answer(
                 $request,
-                'The quote’s email was not sent. '.MailNotSent::words($email).' Copy the link below and send it to the buyer yourself. It is shown only this once.',
+                'The quote’s email was not sent. '.MailNotSent::words($email).' Copy the link below and send it to the person who asked yourself. It is shown only this once.',
                 'warning',
                 ShopAddresses::quote($invited['token']),
             ),
             default => self::answer(
                 $request,
-                'Nobody was emailed: this request has no email address any more. Copy the link below and send it to the buyer yourself. It is shown only this once.',
+                'Nobody was emailed: this request has no email address any more. Copy the link below and send it to the person who asked yourself. It is shown only this once.',
                 'warning',
                 ShopAddresses::quote($invited['token']),
             ),
@@ -251,7 +251,7 @@ class RequestController extends Controller
 
         return match ($quotes->withdraw($quote, self::person($http))) {
             Withdrawal::Withdrawn => $this->withdrawn($request, $quote->id),
-            Withdrawal::BeingWithdrawn => self::answer($request, 'The quote can no longer be opened to pay. But the buyer has a payment page open for it, and that page could not be closed just now, so it may still turn out paid. Nothing is wrong: the site keeps trying, and you can try again here in a few minutes.', 'warning'),
+            Withdrawal::BeingWithdrawn => self::answer($request, 'The quote can no longer be opened to pay. But the person who asked has a payment page open for it, and that page could not be closed just now, so it may still turn out paid. Nothing is wrong: the site keeps trying, and you can try again here in a few minutes.', 'warning'),
             Withdrawal::Paid => self::answer($request, 'The quote was not withdrawn: the buyer has paid it. The payment stands on the terms they saw, and the order is in Orders. If they paid at the very moment you withdrew it, the order asks for your attention there.', 'warning'),
             Withdrawal::NeedsAttention => self::answer($request, 'The quote can no longer be opened to pay, but what the payment provider says about a payment already started does not add up. See that order in Orders: it needs your attention.', 'warning'),
             Withdrawal::Busy => self::answer($request, 'The shop was busy with this quote at that moment, so nothing was changed. Please try again.', 'warning'),
@@ -265,7 +265,7 @@ class RequestController extends Controller
         $done = 'The quote is withdrawn and can no longer be paid.';
 
         return match ($email) {
-            OrderEmails::SENT => self::answer($request, $done.' The requester has been emailed a short note saying so.'),
+            OrderEmails::SENT => self::answer($request, $done.' The person who asked has been emailed a short note saying so.'),
             OrderEmails::WITHHELD => self::answer($request, $done.' '.MailNotSent::words((string) $request->email), 'warning'),
             default => self::answer($request, $done.' Nobody was emailed: the request has no email address for them.'),
         };
@@ -304,7 +304,7 @@ class RequestController extends Controller
         ActivityRecorder::record(ActivityAction::RequestDeclined, $request, $request->inWords(), $by);
 
         return match ($emails->fromStudio($request, 'declined', 'declined:'.$request->id, new RequestDeclined($request))) {
-            OrderEmails::SENT => self::answer($request, 'The request is declined, and the requester has been emailed'.($note !== null ? ' with your message.' : '.')),
+            OrderEmails::SENT => self::answer($request, 'The request is declined, and the person who asked has been emailed'.($note !== null ? ' with your message.' : '.')),
             OrderEmails::WITHHELD => self::answer($request, 'The request is declined. '.MailNotSent::words((string) $request->email), 'warning'),
             default => self::answer($request, 'The request is declined. Nobody was emailed: the request has no email address for them.'),
         };
@@ -329,7 +329,7 @@ class RequestController extends Controller
 
         ActivityRecorder::record(ActivityAction::RequestClosed, $request, $request->inWords(), $by);
 
-        return self::answer($request, 'The request is closed. The requester has not been told anything. You can open it again.');
+        return self::answer($request, 'The request is closed. The person who asked has not been told anything. You can open it again.');
     }
 
     public function reopen(Request $http, PieceRequest $request): RedirectResponse

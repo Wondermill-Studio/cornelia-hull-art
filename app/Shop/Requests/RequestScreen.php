@@ -271,7 +271,7 @@ final class RequestScreen
             // Every withdrawal passes through "being withdrawn"; the line
             // is true only of one that is still there.
             if ($quote->state === QuoteState::BeingWithdrawn) {
-                $add($quote->being_withdrawn_at, 'The quote was closed to new payments. A payment page the buyer had open could not be closed at once.');
+                $add($quote->being_withdrawn_at, 'The quote was closed to new payments. A payment page open for it could not be closed at once.');
             }
             $add($quote->expired_at, 'The quote ran out without being paid.');
 
@@ -293,12 +293,12 @@ final class RequestScreen
             $name = $entry->user_id === null ? 'The site' : ($entry->user->name ?? 'Someone who is no longer here');
 
             $add($entry->created_at, match ($entry->action) {
-                ActivityAction::QuoteSent => $name.' sent a quote to the buyer'.(str_contains($entry->summary, 'replacing') ? ', replacing the earlier one.' : '.'),
+                ActivityAction::QuoteSent => $name.' sent a quote to the person who asked'.(str_contains($entry->summary, 'replacing') ? ', replacing the earlier one.' : '.'),
                 ActivityAction::QuoteWithdrawn => $name.(str_contains($entry->summary, 'to be replaced') ? ' withdrew the earlier quote, to replace it.' : ' withdrew the quote. It can no longer be paid.'),
                 ActivityAction::RequestDeclined => $name.' declined the request.',
                 ActivityAction::RequestClosed => $name.' closed the request without a quote.',
                 ActivityAction::RequestReopened => $name.' opened the request again.',
-                default => $name.' removed the requester’s name and email address from the request.',
+                default => $name.' removed the name and email address of the person who asked from the request.',
             });
         }
 
@@ -311,16 +311,18 @@ final class RequestScreen
     public static function email(RequestEmail $email): string
     {
         $what = self::EMAILS[$email->kind] ?? 'an email about the request';
-        $to = $email->recipient === RequestEmails::STUDIO ? 'studio' : 'requester';
+        $to = $email->recipient === RequestEmails::STUDIO ? 'studio' : 'person who asked';
 
         return match ($email->outcome) {
             OrderEmails::SENT => 'The '.$to.' was emailed '.$what.'.',
             OrderEmails::WITHHELD => 'An email to the '.$to.' was withheld: this test site only writes to listed addresses. It was '.$what.'.',
             OrderEmails::HELD_BACK => 'The '.$to.' was not emailed '.$what.': the day’s limit for emails caused by visitors had been reached.',
-            OrderEmails::FAILED => 'The site tried to email the '.$to.' '.$what.', but the email could not be sent.'.($to === 'requester' ? ' You can write to them yourself.' : ''),
+            OrderEmails::FAILED => $to === 'studio'
+                ? 'The site tried to email the studio '.$what.', but the email could not be sent.'
+                : 'An email to the person who asked could not be sent. It was '.$what.'. You can write to them yourself.',
             default => $to === 'studio'
                 ? 'The studio was not emailed '.$what.': the site has no contact email address. You can set one in Site settings.'
-                : 'The requester was not emailed '.$what.': the request has no email address for them.',
+                : 'The person who asked was not emailed '.$what.': the request has no email address for them.',
         };
     }
 }

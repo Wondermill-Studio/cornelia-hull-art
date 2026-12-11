@@ -997,14 +997,16 @@ async function fillQuote(page: Page, quote: QuoteWords): Promise<void> {
         .getByRole('textbox', { name: /^How long it takes/ })
         .fill(quote.leadTime);
     await form
-        .getByRole('textbox', { name: /^Anything else the buyer should know/ })
+        .getByRole('textbox', {
+            name: /^Anything else the person who asked should know/,
+        })
         .fill(quote.conditions);
 }
 
 async function sendQuote(page: Page): Promise<void> {
     await page
         .locator('[data-test="quote-form"]')
-        .getByRole('button', { name: 'Send to the buyer…' })
+        .getByRole('button', { name: 'Send the quote…' })
         .click();
     await confirm(page, 'Send the quote');
     await expect(page.locator('[data-test="request-answer"]')).toContainText(
@@ -1495,7 +1497,9 @@ test.describe('the shop', () => {
                 name: 'Decline or close',
             });
             await ending
-                .getByRole('textbox', { name: /^A message to the requester/ })
+                .getByRole('textbox', {
+                    name: /^A message to the person who asked/,
+                })
                 .fill(
                     'Thank you for thinking of me. I am sorry: I do not paint buildings, and I would not do your lighthouse justice.',
                 );

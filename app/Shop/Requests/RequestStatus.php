@@ -73,7 +73,7 @@ enum RequestStatus: string
             self::BeingWithdrawn => 'Quote being withdrawn',
             self::RanOut => 'Quote ran out',
             self::Withdrawn => 'Quote withdrawn',
-            self::Quoted => 'Waiting for the buyer',
+            self::Quoted => 'Quote sent, not paid yet',
             self::Paid => 'Paid',
             self::Declined => 'Declined',
             self::Closed => 'Closed',
@@ -85,13 +85,13 @@ enum RequestStatus: string
     {
         return match ($this) {
             self::New => 'Read it and write to them by email if you need to. Then write a quote, or decline.',
-            self::Draft => 'Your quote is saved but the buyer has not been sent it. Finish it and send it.',
-            self::BeingWithdrawn => 'The buyer has a payment page open that could not be closed yet, so the quote may still turn out paid. The site keeps trying; you can also try again.',
+            self::Draft => 'Your quote is saved but has not been sent. Finish it and send it.',
+            self::BeingWithdrawn => 'The person who asked has a payment page open that could not be closed yet, so the quote may still turn out paid. The site keeps trying; you can also try again.',
             self::RanOut => 'The quote was not paid in time. Write a new one if they still want the piece, or close the request.',
             self::Withdrawn => 'No quote is open. Write a new one, or close the request.',
             self::Quoted => 'The quote has been sent. Nothing to do until they pay or its date passes.',
             self::Paid => 'The buyer has paid. The order is in Orders, to make and then send.',
-            self::Declined => 'You declined this request, and the requester was told. Nothing to do.',
+            self::Declined => 'You declined this request, and the person who asked was told. Nothing to do.',
             self::Closed => 'You closed this request. Nothing to do. It can be opened again.',
         };
     }

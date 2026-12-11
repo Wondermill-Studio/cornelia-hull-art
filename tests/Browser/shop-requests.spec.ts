@@ -255,7 +255,7 @@ async function sendQuote(
     await form
         .getByRole('textbox', { name: /^Shipping, in dollars/ })
         .fill('12');
-    await form.getByRole('button', { name: 'Send to the buyer…' }).click();
+    await form.getByRole('button', { name: 'Send the quote…' }).click();
     await confirm(page, 'Send the quote', /\/quote\/send$/);
     await expect(page.locator('[data-test="request-answer"]')).toContainText(
         'The quote has been sent to',
@@ -526,7 +526,9 @@ test.describe('as the artist', () => {
                 .click();
             await expect(
                 page.locator('[data-test="request-answer"]'),
-            ).toContainText('The buyer has not been sent anything yet.');
+            ).toContainText(
+                'Nothing has been sent to the person who asked yet.',
+            );
             await expect(
                 page.locator('[data-slot="request-status"]'),
             ).toHaveText('Quote not sent yet');
@@ -540,13 +542,13 @@ test.describe('as the artist', () => {
             });
             await expect(
                 page.locator('[data-slot="request-status"]'),
-            ).toHaveText('Waiting for the buyer');
+            ).toHaveText('Quote sent, not paid yet');
             await expect(
                 page.locator('[data-test="sent-quote-total"]'),
             ).toContainText('$192.00');
             await expect(
                 page.locator('[data-test="sent-quote"]'),
-            ).toContainText('The buyer has not opened it yet.');
+            ).toContainText('The person who asked has not opened it yet.');
             await expectNoSidewaysScroll(page);
             expect(await accessibilityFindings(page)).toEqual([]);
             await shot(page, 'studio-request-quoted', project);
@@ -818,7 +820,9 @@ test.describe('as the artist', () => {
             await shot(page, 'studio-commission-new', project);
 
             await page
-                .getByRole('textbox', { name: /^A message to the requester/ })
+                .getByRole('textbox', {
+                    name: /^A message to the person who asked/,
+                })
                 .fill('I am sorry: my year is full.');
             await page
                 .getByRole('button', { name: 'Decline this request…' })
@@ -830,7 +834,7 @@ test.describe('as the artist', () => {
             await expect(
                 page.locator('[data-test="request-answer"]'),
             ).toContainText(
-                'The request is declined, and the requester has been emailed with your message.',
+                'The request is declined, and the person who asked has been emailed with your message.',
             );
             await expect(
                 page.locator('[data-slot="request-status"]'),
@@ -912,7 +916,7 @@ test.describe('as the artist', () => {
         // The total follows what she types, read as the server reads it.
         await price.fill('1,500');
         await expect(total).toHaveText(
-            'Total the buyer pays: $1,512.50, before any tax the payment page adds.',
+            'Total to pay: $1,512.50, before any tax the payment page adds.',
         );
         await total.scrollIntoViewIfNeeded();
         await page.screenshot({
@@ -921,12 +925,12 @@ test.describe('as the artist', () => {
         // A decimal comma is not guessed at: no total, here or below.
         await price.fill('12,50');
         await expect(total).toHaveText(
-            'The total the buyer pays shows here once the price and the shipping are both amounts.',
+            'The total to pay shows here once the price and the shipping are both amounts.',
         );
         await expectNoSidewaysScroll(page);
         expect(await accessibilityFindings(page)).toEqual([]);
 
-        const send = form.getByRole('button', { name: 'Send to the buyer…' });
+        const send = form.getByRole('button', { name: 'Send the quote…' });
         const question = page.getByRole('alertdialog');
         await send.click();
         await expect(
@@ -1050,7 +1054,7 @@ test.describe('as the artist', () => {
             .click();
         await expect(
             page.locator('[data-test="request-answer"]'),
-        ).toContainText('The buyer has not been sent anything yet.');
+        ).toContainText('Nothing has been sent to the person who asked yet.');
         await expect(status).toHaveText('Quote not sent yet');
 
         // Asked first, in words that name what would be lost.
@@ -1098,7 +1102,7 @@ test.describe('as the artist', () => {
         );
         await expectAnswerInView(
             page,
-            'The unsent quote is discarded. Nothing was sent to the buyer.',
+            'The unsent quote is discarded. Nothing was sent to the person who asked.',
             page.getByRole('region', { name: 'The quote' }),
         );
         await expect(discard).toHaveCount(0);
@@ -1152,9 +1156,7 @@ test.describe('as the artist', () => {
             await settle(page);
             await expect(
                 page.locator('[data-test="sent-quote"]'),
-            ).toContainText(
-                'The buyer has started paying and has not finished.',
-            );
+            ).toContainText('They have started paying and have not finished.');
             await page
                 .getByRole('button', {
                     name: 'Write a new quote to replace it',

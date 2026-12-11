@@ -202,7 +202,7 @@ export default function RequestShow({ request, limits }: Props) {
                         <p>{answer.message}</p>
                         {answer.copy && (
                             <div className="grid gap-3 font-normal">
-                                <Field label="The buyer’s link to the quote">
+                                <Field label="The quote’s link, for the person who asked">
                                     <Input
                                         readOnly
                                         data-test="quote-link"
@@ -337,8 +337,8 @@ export default function RequestShow({ request, limits }: Props) {
                 <Section id="request-who" title="Who asked">
                     {request.detailsRemoved ? (
                         <p className="text-base text-muted-foreground">
-                            The requester’s name and email address have been
-                            removed from this request.
+                            The name and email address of the person who asked
+                            have been removed from this request.
                         </p>
                     ) : (
                         <>
@@ -414,13 +414,13 @@ export default function RequestShow({ request, limits }: Props) {
                                 .{' '}
                                 {quote.state === 'sent' &&
                                     (quote.opened
-                                        ? `The buyer first opened it ${friendlyDateInSentence(quote.opened)}. `
-                                        : 'The buyer has not opened it yet. ')}
+                                        ? `The person who asked first opened it ${friendlyDateInSentence(quote.opened)}. `
+                                        : 'The person who asked has not opened it yet. ')}
                                 {quote.state === 'sent' &&
                                     `It can be paid until the end of ${quote.payUntil}.`}
                                 {quote.state === 'sent' &&
                                     quote.paying &&
-                                    ' The buyer has started paying and has not finished.'}
+                                    ' They have started paying and have not finished.'}
                             </p>
                             <div className="grid gap-1">
                                 <p className="text-lg font-semibold wrap-anywhere">
@@ -440,7 +440,8 @@ export default function RequestShow({ request, limits }: Props) {
                             )}
                             {quote.conditions && (
                                 <p className="text-base wrap-anywhere whitespace-pre-line">
-                                    Your notes to the buyer: {quote.conditions}
+                                    Your notes to the person who asked:{' '}
+                                    {quote.conditions}
                                 </p>
                             )}
                             <p
@@ -473,10 +474,10 @@ export default function RequestShow({ request, limits }: Props) {
                                 >
                                     <p>
                                         {quote.invitation === 'failed'
-                                            ? 'The email with this quote’s link could not be sent, so the buyer does not have it.'
-                                            : 'The email with this quote’s link has not gone out, so the buyer does not have it yet.'}{' '}
-                                        You can send it now. The buyer gets a
-                                        new link.
+                                            ? 'The email with this quote’s link could not be sent, so the person who asked does not have it.'
+                                            : 'The email with this quote’s link has not gone out, so the person who asked does not have it yet.'}{' '}
+                                        You can send it now. They get a new
+                                        link.
                                     </p>
                                     <Button
                                         type="button"
@@ -520,7 +521,7 @@ export default function RequestShow({ request, limits }: Props) {
                                             </Button>
                                         }
                                         title="Withdraw this quote?"
-                                        description="The buyer will no longer be able to pay it, and is emailed a short note saying that it was withdrawn. If they have a payment page open, the site closes it first. If they pay at that very moment, the payment stands and you are told."
+                                        description="The person who asked will no longer be able to pay it, and is emailed a short note saying that it was withdrawn. If they have a payment page open, the site closes it first. If they pay at that very moment, the payment stands and you are told."
                                         confirmLabel="Withdraw the quote"
                                         processing={busy}
                                         onConfirm={() =>
@@ -593,8 +594,8 @@ export default function RequestShow({ request, limits }: Props) {
                         >
                             <p className="text-base text-muted-foreground">
                                 {request.can.replaces
-                                    ? 'This new quote replaces the one above. When you send it, the earlier quote can no longer be paid, and the buyer’s email says so.'
-                                    : 'Write what you will make and what it costs, as you agreed it with the buyer. You can save it and come back; the buyer sees nothing until you send it.'}
+                                    ? 'This new quote replaces the one above. When you send it, the earlier quote can no longer be paid, and the email to the person who asked says so.'
+                                    : 'Write what you will make and what it costs, as you agreed it with the person who asked. You can save it and come back; they see nothing until you send it.'}
                             </p>
                             <Field
                                 label="Title"
@@ -613,7 +614,7 @@ export default function RequestShow({ request, limits }: Props) {
                             </Field>
                             <Field
                                 label="What you will make"
-                                hint="In your words: the piece, its size, colours, anything you agreed. The buyer reads this before paying, and it is kept with the order."
+                                hint="In your words: the piece, its size, colours, anything you agreed. The person who asked reads this before paying, and it is kept with the order."
                                 error={errors.description}
                                 required
                             >
@@ -664,7 +665,7 @@ export default function RequestShow({ request, limits }: Props) {
                                 >
                                     {amounts ? (
                                         <>
-                                            Total the buyer pays:{' '}
+                                            Total to pay:{' '}
                                             <span className="font-semibold text-foreground tabular-nums">
                                                 {amounts.total}
                                             </span>
@@ -672,7 +673,7 @@ export default function RequestShow({ request, limits }: Props) {
                                             adds.
                                         </>
                                     ) : (
-                                        'The total the buyer pays shows here once the price and the shipping are both amounts.'
+                                        'The total to pay shows here once the price and the shipping are both amounts.'
                                     )}
                                 </p>
                             </div>
@@ -692,7 +693,7 @@ export default function RequestShow({ request, limits }: Props) {
                                 />
                             </Field>
                             <Field
-                                label="Anything else the buyer should know"
+                                label="Anything else the person who asked should know"
                                 optional
                                 hint="For example that a made-to-order piece cannot be returned, or what you need from them first."
                                 error={errors.conditions}
@@ -709,7 +710,7 @@ export default function RequestShow({ request, limits }: Props) {
                             </Field>
                             <Field
                                 label="Last day the quote can be paid"
-                                hint="After this day the buyer can no longer pay it, and you can write a new one."
+                                hint="After this day the quote can no longer be paid, and you can write a new one."
                                 error={errors.valid_until}
                                 required
                                 className="max-w-xs"
@@ -730,9 +731,9 @@ export default function RequestShow({ request, limits }: Props) {
                                     className="rounded-xl border-2 border-foreground bg-card p-4 text-base font-semibold text-card-foreground"
                                 >
                                     The shop is off, so a quote cannot be sent
-                                    yet: the buyer could not pay it. You can
-                                    save it. Turn the shop on in Site settings
-                                    to send it.
+                                    yet: it could not be paid. You can save it.
+                                    Turn the shop on in Site settings to send
+                                    it.
                                 </p>
                             )}
 
@@ -747,13 +748,13 @@ export default function RequestShow({ request, limits }: Props) {
                                             }
                                         >
                                             <Send aria-hidden="true" />
-                                            Send to the buyer…
+                                            Send the quote…
                                         </Button>
                                     }
                                     title={
                                         request.can.replaces
                                             ? 'Send this quote, replacing the earlier one?'
-                                            : 'Send this quote to the buyer?'
+                                            : 'Send this quote to the person who asked?'
                                     }
                                     description={
                                         <>
@@ -856,9 +857,10 @@ export default function RequestShow({ request, limits }: Props) {
                                                 everything you wrote for it,
                                                 with anything typed here since
                                                 you saved. Nothing was sent to
-                                                the buyer, and nothing is sent
-                                                now. This cannot be undone; you
-                                                would write the quote again.
+                                                the person who asked, and
+                                                nothing is sent now. This cannot
+                                                be undone; you would write the
+                                                quote again.
                                             </>
                                         }
                                         confirmLabel="Discard the draft"
@@ -906,7 +908,7 @@ export default function RequestShow({ request, limits }: Props) {
                                 onSubmit={(event) => event.preventDefault()}
                             >
                                 <Field
-                                    label="A message to the requester"
+                                    label="A message to the person who asked"
                                     optional
                                     hint="If you decline, they are emailed that you cannot take the request, with these words if you write any."
                                     error={errors.message}
@@ -936,7 +938,7 @@ export default function RequestShow({ request, limits }: Props) {
                                             </Button>
                                         }
                                         title="Decline this request?"
-                                        description="The requester is emailed that you cannot take it. This cannot be undone: if you change your mind, they would have to ask again."
+                                        description="The person who asked is emailed that you cannot take it. This cannot be undone: if you change your mind, they would have to ask again."
                                         confirmLabel="Decline and email them"
                                         processing={busy}
                                         onConfirm={() =>
@@ -960,9 +962,9 @@ export default function RequestShow({ request, limits }: Props) {
                             <div className="grid gap-2 border-t border-border pt-4">
                                 <p className="text-base text-muted-foreground">
                                     Closing puts the request away without
-                                    telling the requester anything: for one that
-                                    came to nothing, or that you settled by
-                                    email. You can open it again.
+                                    telling the person who asked anything: for
+                                    one that came to nothing, or that you
+                                    settled by email. You can open it again.
                                 </p>
                                 <div>
                                     <Button
@@ -1032,7 +1034,7 @@ export default function RequestShow({ request, limits }: Props) {
                         <Field
                             label="A note about this request"
                             optional
-                            hint="Only people who can see requests in the studio see this. The requester never does. It is saved when you press “Save the note”."
+                            hint="Only people who can see requests in the studio see this. The person who asked never does. It is saved when you press “Save the note”."
                             error={errors.note}
                         >
                             <Textarea

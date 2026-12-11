@@ -331,7 +331,7 @@ export default function Order({
                 quote && <QuoteStanding quote={quote} />}
 
             {order.state === 'attention' && contactHref && (
-                <MoreLink href={contactHref}>Send us a message</MoreLink>
+                <MoreLink href={contactHref}>Write to Cornelia</MoreLink>
             )}
 
             {order.shipments && order.shipments.length > 0 && (

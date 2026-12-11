@@ -140,7 +140,7 @@ class EmailsThatFailTest extends TestCase
 
         $row = RequestEmail::query()->where('marker', 'declined:'.$request->id)->sole();
         $this->assertSame('failed', $row->outcome);
-        $this->assertSame('The site tried to email the requester that the request was declined, but the email could not be sent. You can write to them yourself.', RequestScreen::email($row));
+        $this->assertSame('An email to the person who asked could not be sent. It was that the request was declined. You can write to them yourself.', RequestScreen::email($row));
     }
 
     /** M2: the announcement was marked delivered when the listener was only queued; a listener that then failed was lost. */

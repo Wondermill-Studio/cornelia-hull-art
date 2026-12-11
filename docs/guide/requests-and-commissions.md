@@ -184,8 +184,11 @@ something you type here.
 **You do not have to finish in one go.** Press **Save without sending**.
 The studio answers "The quote is saved. The buyer has not been sent
 anything yet.", and the request's status becomes **Quote not sent yet**.
-Come back to it whenever you like. **Discard this draft** throws the
-unsent quote away.
+Come back to it whenever you like. **Discard this draft…** throws the
+unsent quote away. It asks first, **Discard this unsent quote?**, showing
+the draft's title and total: **Discard the draft** does it, and **Keep
+the draft** changes nothing. A discarded draft cannot be brought back; you
+would write the quote again.
 
 ## Sending it, and what the buyer receives
 
@@ -233,9 +236,9 @@ it then: "It is shown only this once."
 **If the quote's email did not go.** Now and then an email cannot be sent
 at all. The quote then says so on the request: "The email with this
 quote’s link could not be sent, so the buyer does not have it." Press
-**Send the invitation again**. The buyer gets a new link, and the studio
-answers "The invitation has been sent to" their address, "with a new link
-to pay." If it still cannot be emailed, the studio shows the link for you
+**Send the quote’s email again**. The buyer gets a new link, and the
+studio answers "The quote’s email has been sent to" their address, "with a
+new link to pay." If it still cannot be emailed, the studio shows the link for you
 to copy, as above. The site does not send it again by itself once it has
 given up, so do press it.
 

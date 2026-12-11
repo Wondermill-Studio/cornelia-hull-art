@@ -452,7 +452,7 @@ Usable now, locally:
 - **Signing in** with a password and a code, a trusted device or a
   passkey; people and invitations; the activity list; My account.
 - **Artwork in the studio:** the list, the editor and the guided "Add a
-  piece"; photographs (upload, order, labels, descriptions, replace,
+  piece"; photographs (upload, order, labels, captions, descriptions, replace,
   remove and restore); print sizes; publish, hide, trash and restore.
 - **Pages** with rich text and pictures, autosave for drafts and explicit
   Save for published pages; site settings and subjects.

@@ -75,10 +75,10 @@ fallbacks, and `@theme inline` there turns them into utilities.
 | `--scenery-logo-shadow`                      | `.site-brand-signature-wrap--scenery`                    | Contour-hugging `drop-shadow` halo behind the signature logo on overlay headers |
 | `--panel-radius`, `--tile-radius`            | `rounded-panel`, `rounded-tile`                          | Panels; tiles                                                                   |
 | `--heading-font`, `--body-font`              | `font-heading`, `font-body`                              | Font stacks                                                                     |
-| `--heading-weight`                           | via `text-display`, `text-h1`–`h4`                       | Heading weight                                                                  |
+| `--heading-weight`                           | via `text-display`, `text-h1`–`h5`                       | Heading weight                                                                  |
 | `--display-size`                             | `text-display`                                           | Hero headline size                                                              |
 
-Shared, not per theme: `text-h1`–`text-h4`, `text-lead`, `text-body`,
+Shared, not per theme: `text-h1`–`text-h5`, `text-lead`, `text-body`,
 `text-small`, `text-caption`, `tracking-eyebrow`, `tracking-caps`.
 Inside a theme, `h1`–`h6` get the heading font and weight by default.
 
@@ -91,8 +91,7 @@ theme's atmospheric background colour where needed (see `blue-hour.css` and
 On ultrawide monitors, `.scenery-stage` in `resources/css/app.css` uses CSS
 container queries (`@container scenery-stage`) so each `3.21:1` panorama
 renders edge-to-edge with zero blur overhead below its extended threshold
-(`2740px` hero, `2600px` gallery, `2400px` shoreline footer, `1940px` quiet
-content footer) and dissolves smoothly into `--hero-wash` / `--footer-wash`,
+(`2740px` hero, `2400px` shoreline footer, `1940px` quiet content footer) and dissolves smoothly into `--hero-wash` / `--footer-wash`,
 a blurred ambient echo, and subtle linen grain above it.
 
 Under an exhibition with no more than a row of things in it (a filtered
@@ -102,9 +101,9 @@ links, the theme dot and the copyright line stay. Nothing about a theme
 changes for it and no theme needs to provide anything: see "A sparse
 exhibition" in [components.md](components.md).
 
-Under `prefers-reduced-motion`, `app.css` switches off animations and
-transitions inside any `[data-theme]` region, including menus portalled to
-`<body>`. The studio is not affected.
+Under `prefers-reduced-motion`, `app.css` switches off animations,
+transitions and smooth scrolling everywhere: the themed site, menus
+portalled to `<body>`, and the studio.
 
 Motion has tokens too (`--motion-duration-*`, `--motion-ease-*`,
 `--motion-distance-*` and others), set once in `app.css` for all themes. A
@@ -158,10 +157,15 @@ twin beside it in `text/`.
 - **Light and dark.** Tailwind's `dark:` variant applies under `.dark` (the
   studio's appearance setting) or `data-scheme="dark"`, and never under
   `data-scheme="light"`. On themed pages the appearance setting is ignored.
-- **Crossing over.** The Inertia asset version includes the theme slug (or
-  `studio`), so a client-side visit between the studio and the site, or to
-  another theme, becomes a full page load and gets the right stylesheet,
-  fonts and scheme.
+- **Crossing over.** The Inertia asset version says `studio` or `site`,
+  so a client-side visit between the studio and the site becomes a full
+  page load and gets the right stylesheet, fonts and scheme. A visitor's
+  change of theme is not a page load (`D-212`): `lib/site-theme.ts` asks
+  `/themes/{slug}/manifest` for the theme's stylesheet and fonts, loads
+  them, and changes `data-theme` and `data-scheme` in place, with the
+  browser's View Transition cross-fade where it has one
+  ([motion.md](motion.md)). Only the development preview `?theme=` is a
+  full page load to another theme.
 
 ## Styleguide
 

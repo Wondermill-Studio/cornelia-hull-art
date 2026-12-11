@@ -111,7 +111,7 @@ export const motionDefaults: MotionPreset = {
 };
 
 /**
- * A theme's own motion, by theme slug. Empty: the three themes share one
+ * A theme's own motion, by theme slug. Empty: the themes share one
  * identity for now (D-137). A theme changes timing and distances by
  * setting `--motion-*` tokens in its stylesheet; this is for the rest,
  * e.g. `'blue-hour': { enter: { direction: 'down' } }`.

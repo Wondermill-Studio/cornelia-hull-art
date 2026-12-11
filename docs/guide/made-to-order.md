@@ -8,7 +8,7 @@ for it. The studio calls a group of such pieces a **series**. "Felted farm
 animals" is a series; the pig, the sheep and the chicken are its
 **styles**.
 
-A series has nothing to do with the look of your site. The three looks in
+A series has nothing to do with the look of your site. The five looks in
 **Site settings** ([chapter 10](README.md#10-the-look-of-your-site)) change
 colours and lettering. A series is something you sell.
 
@@ -218,10 +218,10 @@ was placed with.
 
 At the bottom of the page:
 
-- **Take off the site** makes it a draft again.
-- **Hide it** keeps it in the studio, marked **Hidden**, without showing
+- **Take off the site…** makes it a draft again.
+- **Hide it…** keeps it in the studio, marked **Hidden**, without showing
   it.
-- **Move to trash** puts it in the trash. Nothing is deleted: open **Made
+- **Move to trash…** puts it in the trash. Nothing is deleted: open **Made
   to order**, press **Trash**, and **Restore** brings it back.
 
 Its address on the site stays the same when you change the title, so links

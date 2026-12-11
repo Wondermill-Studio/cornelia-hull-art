@@ -215,9 +215,9 @@ To take a piece off later, open it and go to the bottom of the page:
 
 ![Taking it off the site](images/take-off-site.png)
 
-- **Take off the site** makes it a draft again, so you can work on it
+- **Take off the site…** makes it a draft again, so you can work on it
   unseen.
-- **Hide it** keeps it in the studio for your records without showing it.
+- **Hide it…** keeps it in the studio for your records without showing it.
   It is marked **Hidden**.
 
 Either way, nothing you wrote and none of its photos are lost, and **Put
@@ -325,7 +325,7 @@ you replaced waits there too.
 
 ![Removed photos, with Restore](images/removed-photos.png)
 
-**A whole piece.** Open the piece and press **Move to trash** at the
+**A whole piece.** Open the piece and press **Move to trash…** at the
 bottom of the page. The studio checks with you first:
 
 ![Move this piece to the trash?](images/move-to-trash.png)
@@ -386,7 +386,7 @@ Open **Site settings**.
 
 ![Choosing the look of the site](images/site-settings-look.jpg)
 
-**Choose the look of your site** offers three looks. Press one to choose
+**Choose the look of your site** offers five looks. Press one to choose
 it; **See it on the site** under each opens a sample home page in that
 look, in a new tab, so you can compare them first.
 
@@ -424,10 +424,10 @@ The bottom of every piece and page tells you where your work stands.
 | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ![Saved](images/save-saved.png)                                                                                   | **Saved.** Everything is stored. You can close the window.                                                                                                                                                                                                                                    |
 | **Saving…**                                                                                                       | It is being stored right now. Give it a second.                                                                                                                                                                                                                                               |
-| **Not saved yet** Your changes aren't on the site until you save them.                                            | The piece is on the site and is waiting for you to press **Save changes**.                                                                                                                                                                                                                    |
+| **Not saved yet** Your changes aren’t on the site until you save them.                                            | The piece is on the site and is waiting for you to press **Save changes**.                                                                                                                                                                                                                    |
 | ![Not saved yet. Trying again…](images/save-not-saved.png)                                                        | **Not saved yet. Trying again…** The studio cannot reach the internet. Keep the window open and carry on; it saves by itself when the connection is back. **Try now** makes it try at once.                                                                                                   |
 | ![This piece was changed somewhere else.](images/save-changed-elsewhere.png)                                      | The same piece was saved in another window, or by someone else, after you opened it. **Show me the latest** shows you that newer version (and then offers **Bring mine back**). **Keep my version** saves yours over it. If you are not sure, choose **Show me the latest**; nothing is lost. |
-| "You have changes from 3:42 pm that weren't saved."                                                               | Last time, the window was closed before something could be saved. The studio kept it. **Restore them** brings it back; **Discard** forgets it.                                                                                                                                                |
+| "You have changes from 3:42 pm that weren’t saved."                                                               | Last time, the window was closed before something could be saved. The studio kept it. **Restore them** brings it back; **Discard** forgets it.                                                                                                                                                |
 | "You were signed out, so your changes are not saved yet."                                                         | Press **Sign in again**. A new tab opens; sign in there, come back, and your changes are saved.                                                                                                                                                                                               |
 | ![This change could not be saved. Please tell the person who looks after the site.](images/save-tell-someone.png) | Something is wrong that you cannot fix. What you typed is still safe in the window. Please tell the person who looks after the site what you were doing when it appeared. You can go on working in the meantime.                                                                              |
 

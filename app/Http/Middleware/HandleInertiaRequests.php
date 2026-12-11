@@ -26,8 +26,9 @@ class HandleInertiaRequests extends Middleware
      *
      * The themed site and the studio load different stylesheets, fonts and
      * colour schemes in the root view, so the version names which one a page
-     * belongs to. A client-side visit across that line (or to another theme)
-     * then becomes a full page load and the root view is rendered afresh.
+     * belongs to. A client-side visit across that line then becomes a full
+     * page load and the root view is rendered afresh. A visitor's change of
+     * theme is not one: the site's pages share one version (D-212).
      *
      * @see https://inertiajs.com/asset-versioning
      */

@@ -161,11 +161,16 @@ export type TilePhotoCycle = {
  * draws nothing and says nothing. Spread `link` on the link and `picture`
  * on an element round the picture.
  *
- * A click made by the keyboard has no pointer behind it (`detail` 0) and
- * always follows; so does a click whose pointer never moved that far.
+ * A click made by the keyboard always follows; so does a click whose
+ * pointer never moved that far. A drag let go outside the tile ends with no
+ * click here to forget it by, so it is forgotten by whatever comes next: a
+ * key, or a new press anywhere on the tile. (A keyboard's click cannot be
+ * told by `detail` alone: it is 0 in Chromium and WebKit and 1 in Firefox.)
  */
 export function useDragIsNotAClick(): {
     link: {
+        onPointerDownCapture: () => void;
+        onKeyDown: () => void;
         onPointerMove: (event: PointerEvent) => void;
         onClickCapture: (event: MouseEvent) => void;
     };
@@ -191,6 +196,15 @@ export function useDragIsNotAClick(): {
                 },
             },
             link: {
+                // Before the picture hears the same press (it is inside).
+                onPointerDownCapture: () => {
+                    dragged.current = false;
+                    held.current = null;
+                },
+                onKeyDown: () => {
+                    dragged.current = false;
+                    held.current = null;
+                },
                 onPointerMove: (event) => {
                     const from = held.current;
 

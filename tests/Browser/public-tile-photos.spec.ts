@@ -547,6 +547,19 @@ test('a sideways drag across a tile with one photograph is not a click either; a
     await whole(page);
     await tile.scrollIntoViewIfNeeded();
 
+    // Nor a press on the tile's name, where no drag can begin.
+    const again = (await picture.boundingBox())!;
+    await dragTo(page, picture, 0.6, 0.3);
+    await page.mouse.move(2, again.y + again.height / 2);
+    await page.mouse.up();
+    await stayed();
+    await tile.locator('[data-tile-title]').click();
+    await expect(page).toHaveURL(/\/artwork\/sand-dollar-sea/);
+    await page.goBack();
+    await settle(page);
+    await whole(page);
+    await tile.scrollIntoViewIfNeeded();
+
     // A press that moves a few pixels is still a click.
     const now = (await picture.boundingBox())!;
     await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2);
@@ -851,6 +864,11 @@ test('a dot or a key sweeps its photograph in by the motion tokens, and a sweep 
         Number.parseFloat(time) * (time.endsWith('ms') ? 1 : 1000);
     expect(milliseconds(token)).toBeGreaterThan(0);
 
+    // Every amount the frame is given while the photograph comes in, as
+    // it is written (a watch on the frame's style), not as this test
+    // happens to look: headless WebKit in the test container may draw
+    // only three or four frames in the whole sweep, so a look once a
+    // frame can see it at its start and its end only.
     const seen = four.frame.evaluate(
         (element: HTMLElement) =>
             new Promise<{ between: boolean; side: string | null; ms: number }>(
@@ -880,24 +898,46 @@ test('a dot or a key sweeps its photograph in by the motion tokens, and a sweep 
 
                             started = true;
                             side = layer.dataset.photoReveal ?? null;
-                            between ||= crossed > 0.05 && crossed < 0.95;
+                            // Part of the way across: drawn over the one on
+                            // show, not put in its place at once.
+                            between ||= crossed > 0 && crossed < 1;
                         }
 
                         if (
                             (started && !layer) ||
                             performance.now() - began > 3000
                         ) {
+                            watch.disconnect();
                             done({
                                 between,
                                 side,
                                 ms: performance.now() - appeared,
                             });
-                        } else {
-                            requestAnimationFrame(look);
+
+                            return true;
+                        }
+
+                        return false;
+                    };
+
+                    const watch = new MutationObserver(() => {
+                        look();
+                    });
+                    watch.observe(element, {
+                        attributes: true,
+                        attributeFilter: ['style'],
+                        childList: true,
+                        subtree: true,
+                    });
+
+                    // And once a frame, for the end and the time limit.
+                    const tick = () => {
+                        if (!look()) {
+                            requestAnimationFrame(tick);
                         }
                     };
 
-                    look();
+                    tick();
                 },
             ),
     );

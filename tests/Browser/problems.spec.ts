@@ -265,7 +265,7 @@ test.describe('in the studio', () => {
             'You were signed out while this page was open, so that was not saved.',
         );
         await expect(notice(page)).toContainText(
-            'What you typed is still here.',
+            'Anything you typed is still here.',
         );
         // (Before, the sign-in page took the place of this one.)
         await expect(page).toHaveURL(/\/studio\/account\/profile$/);

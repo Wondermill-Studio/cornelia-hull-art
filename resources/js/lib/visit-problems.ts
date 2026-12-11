@@ -282,7 +282,8 @@ export function problemWords(
     problem: VisitProblem,
     place: string,
 ): ProblemWords {
-    const kept = 'What you typed is still here.';
+    // True also where nothing was typed (a button, a chooser of files).
+    const kept = 'Anything you typed is still here.';
     const Place = place.charAt(0).toUpperCase() + place.slice(1);
     // "On the site", "in the studio".
     const there = place === 'the studio' ? `in ${place}` : `on ${place}`;

@@ -7,8 +7,10 @@ import { cn } from '@/lib/utils';
  * set of words, two dresses: the public site's
  * (components/site/site-problem-notice.tsx) and the studio's
  * (components/studio/studio-problem-notice.tsx). Each layout shows its
- * own, once, over the page: at the foot of the window on the public site,
- * at the top in the studio, clear of the bar its editors keep at the foot.
+ * own, once, over the page, at the foot of the window: where the studio's
+ * other messages are (components/ui/sonner.tsx), and away from the header,
+ * the menu and a page's links back, which are at the top and must stay in
+ * reach. (It was first put at the top in the studio, and covered them.)
  *
  * The page underneath is not changed and focus is not moved: the notice is
  * read out (`role="alert"`) and goes away when she begins something else,
@@ -16,22 +18,32 @@ import { cn } from '@/lib/utils';
  */
 
 /**
- * Over the page, at the foot or the top of the window. Only the notice
- * itself takes the pointer: the page around it stays in reach, also while
- * a dialog is open.
+ * Over the page, at the foot of the window. Only the notice itself takes
+ * the pointer: the page around it stays in reach.
+ *
+ * - `foot`: the public site, at the very foot.
+ * - `lifted`: the studio, as far above the foot as its other messages, so
+ *   clear of the bar an editor keeps there with its Save button
+ *   (`--toast-lift`, app.css).
+ *
+ * Above those other messages, and under an open dialog and its veil, as
+ * they are: it never covers a dialog's buttons, and is there when the
+ * dialog has gone.
  */
 export function PlacedNotice({
     where,
     children,
 }: {
-    where: 'foot' | 'top';
+    where: 'foot' | 'lifted';
     children: ReactNode;
 }) {
     return (
         <div
             className={cn(
-                'pointer-events-none fixed inset-x-0 z-[60] flex justify-center p-4 sm:p-6',
-                where === 'foot' ? 'bottom-0' : 'top-0',
+                'pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-4 sm:px-6',
+                where === 'foot'
+                    ? 'bottom-4 sm:bottom-6'
+                    : 'bottom-[var(--toast-lift,6.5rem)]',
             )}
         >
             {children}

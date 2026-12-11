@@ -26,7 +26,7 @@ export function StudioProblemNotice() {
     const { headline, detail } = problemWords(problem, 'the studio');
 
     return (
-        <PlacedNotice where="top">
+        <PlacedNotice where="lifted">
             <div
                 key={problem.id}
                 role="alert"

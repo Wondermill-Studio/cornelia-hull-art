@@ -191,7 +191,7 @@ test.describe('a form that cannot be sent', () => {
             'Something went wrong on the site, so that may not have gone through.',
         );
         await expect(notice(page)).toContainText(
-            'What you typed is still here.',
+            'Anything you typed is still here.',
         );
         // Whether it arrived is not known: sending it again is hers to
         // decide, so the notice offers no button that would.

@@ -7,7 +7,7 @@ import { signedInAs, test } from './auth';
 import { settle } from './support';
 
 /**
- * The automated accessibility check (axe-core, WCAG 2.1 A and AA) on the
+ * The automated accessibility check (axe-core, WCAG 2.2 A and AA) on the
  * studio's main screens, as the owner, who sees all of them: on the laptop
  * window and on the phone, where the menu and the layout differ. Read-only
  * but for one piece of its own.

@@ -8,7 +8,7 @@ import { settle, themed, themes } from './support';
 import type { ThemeSlug } from './support';
 
 /**
- * The automated accessibility check (axe-core, WCAG 2.1 A and AA) on every
+ * The automated accessibility check (axe-core, WCAG 2.2 A and AA) on every
  * kind of public page, with the sample pieces on the site
  * (public.setup.ts): in each theme on the laptop window, since the themes
  * change every colour, and in the first theme on the phone, where the

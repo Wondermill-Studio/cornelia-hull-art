@@ -14,7 +14,7 @@ import { settle, themed, themes } from './support';
 import type { ThemeSlug } from './support';
 
 /**
- * The automated accessibility check (axe-core, WCAG 2.1 A and AA) on the
+ * The automated accessibility check (axe-core, WCAG 2.2 A and AA) on the
  * shop's pages, as public-a11y.spec.ts does it for the others: in each
  * theme on the laptop window, and in the first theme on the phone. It
  * supplements the review by a person; it does not replace it.

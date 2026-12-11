@@ -55,7 +55,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
     const [confirming, setConfirming] = useState<
         'take-off' | 'hide' | 'trash' | null
     >(null);
-    const alertRef = useRef<HTMLDivElement>(null);
+    const alertRef = useRef<HTMLElement & HTMLDivElement>(null);
     const status = record.status as StudioStatus;
 
     useEffect(() => {
@@ -168,16 +168,21 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                         </section>
                     ))}
 
+                    {/* A refused "Put on the site" is answered in this
+                        one box, not in a second list under it. */}
                     {!onSite && (
                         <MissingList
                             missing={editor.missing}
                             onGo={go}
                             headingLevel={2}
+                            refused={editor.publishRefusal}
+                            also={links}
+                            alertRef={alertRef}
                         />
                     )}
                 </div>
 
-                {editor.message && (
+                {editor.message && editor.publishRefusal === null && (
                     <div
                         ref={alertRef}
                         role="alert"

@@ -147,7 +147,7 @@ export default function EditSeries({
     const [confirming, setConfirming] = useState<
         'take-off' | 'hide' | 'trash' | null
     >(null);
-    const alertRef = useRef<HTMLDivElement>(null);
+    const alertRef = useRef<HTMLElement & HTMLDivElement>(null);
     const status = record.status as StudioStatus;
     const direct = values.order_mode === 'direct';
     const descriptionError = saver.errors.description;
@@ -574,16 +574,21 @@ export default function EditSeries({
                         </div>
                     </Section>
 
+                    {/* A refused "Put on the site" is answered in this
+                        one box, not in a second list under it. */}
                     {!onSite && (
                         <MissingList
                             missing={editor.missing}
                             onGo={(item) => goTo(item.targetId)}
                             headingLevel={2}
+                            refused={editor.publishRefusal}
+                            also={links}
+                            alertRef={alertRef}
                         />
                     )}
                 </div>
 
-                {editor.message && (
+                {editor.message && editor.publishRefusal === null && (
                     <div
                         ref={alertRef}
                         role="alert"

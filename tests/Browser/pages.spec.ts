@@ -495,6 +495,15 @@ test.describe('the main text on the site waits for Save', () => {
     });
 });
 
+/** "Move to trash" asks first (as a piece's does); this says yes. */
+async function moveToTrash(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Move to trash' }).click();
+    await page
+        .getByRole('alertdialog', { name: 'Move this page to the trash?' })
+        .getByRole('button', { name: 'Move to trash' })
+        .click();
+}
+
 test.describe('the list of pages', () => {
     test('Add a page makes an untitled draft, opens it, and it is in the list', async ({
         page,
@@ -532,7 +541,7 @@ test.describe('the list of pages', () => {
         });
 
         await openPageEditor(page, created.id);
-        await page.getByRole('button', { name: 'Move to trash' }).click();
+        await moveToTrash(page);
 
         await expect(page).toHaveURL(/\/studio\/pages$/);
         const rows = page
@@ -563,7 +572,7 @@ test.describe('the list of pages', () => {
         });
 
         await openPageEditor(page, created.id);
-        await page.getByRole('button', { name: 'Move to trash' }).click();
+        await moveToTrash(page);
         await expect(page).toHaveURL(/\/studio\/pages$/);
         await page.getByRole('link', { name: /^Trash/ }).click();
 

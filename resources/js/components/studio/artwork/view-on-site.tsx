@@ -9,17 +9,19 @@ type Props = {
     site: PieceOnSite | undefined;
     /** Changes she has made here that the site does not show yet. */
     unsaved: boolean;
+    /** What is being viewed, for the note about unsaved changes. */
+    noun?: 'piece' | 'page';
 };
 
 /**
- * "View on site": the piece's public page in a new tab, so the editor, and
+ * "View on site": the piece's public page (or a page's own) in a new tab, so the editor, and
  * whatever is typed in it, stays as it is. It is a plain link to another
  * tab, so nothing here asks about unsaved changes.
  *
  * A piece visitors cannot see has no page to open and no preview: the
  * action is shown switched off, with the reason beside it.
  */
-export function ViewOnSite({ site, unsaved }: Props) {
+export function ViewOnSite({ site, unsaved, noun = 'piece' }: Props) {
     const noteId = useId();
 
     if (!site) {
@@ -75,7 +77,7 @@ export function ViewOnSite({ site, unsaved }: Props) {
                     id={noteId}
                     className="max-w-xs text-right text-base text-muted-foreground"
                 >
-                    The site shows the piece as it was last saved.
+                    The site shows the {noun} as it was last saved.
                 </p>
             )}
         </div>

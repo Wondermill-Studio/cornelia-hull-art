@@ -196,6 +196,19 @@ function rowIdentity(row: unknown): string | null {
     return typeof key === 'string' && key !== '' ? `key:${key}` : null;
 }
 
+/** The value a message's key names: "title", "photos.2.alt_text". */
+function valueAt(values: Values, key: string): unknown {
+    return key
+        .split('.')
+        .reduce<unknown>(
+            (value, part) =>
+                typeof value === 'object' && value !== null
+                    ? (value as Record<string, unknown>)[part]
+                    : undefined,
+            values,
+        );
+}
+
 export function sameValues(a: unknown, b: unknown): boolean {
     if (a === b) {
         return true;
@@ -352,6 +365,7 @@ export class RecordSaveQueue<V extends Values> {
 
         this.local = values;
         this.changedAt = Date.now();
+        this.forgetAnsweredRefusals();
         this.mirror();
 
         if (this.mode === 'auto') {
@@ -360,6 +374,65 @@ export class RecordSaveQueue<V extends Values> {
 
         this.publish();
     };
+
+    /**
+     * A refusal is about the values that were sent. Once she is back at
+     * what is stored there is nothing left to refuse, and a field she has
+     * changed since is no longer the one that was refused: its message
+     * goes, and with the last message the "Couldn't save". Without this a
+     * page on the site, which sends nothing until Save changes, kept the
+     * message and the red field after she had put the old words back,
+     * with nothing to save and nothing to discard.
+     */
+    private forgetAnsweredRefusals(): void {
+        if (this.inFlight !== null || this.uncertain !== null) {
+            return;
+        }
+
+        if (!this.isDirty()) {
+            this.refused = null;
+            this.abandoned = null;
+            this.saveErrors = {};
+            this.requested = false;
+
+            if (
+                this.problem === 'invalid' ||
+                this.problem === 'failed' ||
+                this.problem === 'stuck'
+            ) {
+                this.problem = null;
+            }
+
+            return;
+        }
+
+        if (this.problem !== 'invalid' || this.refused === null) {
+            return;
+        }
+
+        const kept: FieldErrors = {};
+
+        for (const [key, messages] of Object.entries(this.saveErrors)) {
+            const placed = this.placeError(key, this.refused);
+
+            if (
+                placed !== null &&
+                sameValues(
+                    valueAt(this.refused, key),
+                    valueAt(this.local, placed),
+                )
+            ) {
+                kept[key] = messages;
+            }
+        }
+
+        this.saveErrors = kept;
+
+        if (Object.keys(kept).length === 0) {
+            this.problem = null;
+            this.refused = null;
+        }
+    }
 
     /** Sets one field. */
     set = <K extends keyof V>(field: K, value: V[K]): void => {

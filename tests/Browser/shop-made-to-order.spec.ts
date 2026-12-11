@@ -163,12 +163,17 @@ test.describe('in the studio', () => {
             timeout: 20_000,
         });
         await page.getByRole('button', { name: 'Put on the site' }).click();
-        await expect(
-            page.locator('[data-slot="series-message"]'),
-        ).toContainText("The series can't go on the site yet.");
-        await expect(
-            page.locator('[data-slot="series-message"]'),
-        ).toContainText('Give a price');
+        // The refusal is answered in the one box of what is missing, which
+        // becomes the alert; there is no second list under it (AU-51).
+        const missing = page.locator('[data-slot="missing-list"]');
+        await expect(missing).toHaveAttribute('role', 'alert');
+        await expect(missing).toContainText(
+            "The series can't go on the site yet.",
+        );
+        await expect(missing).toContainText('Give a price');
+        await expect(page.locator('[data-slot="series-message"]')).toHaveCount(
+            0,
+        );
         expect(await accessibilityFindings(page)).toEqual([]);
 
         await page.getByRole('textbox', { name: /^Price of one/ }).fill('85');

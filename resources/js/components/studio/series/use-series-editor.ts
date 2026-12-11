@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useListedPhotos } from '@/components/studio/artwork/use-listed-photos';
 import { showUndoMessage } from '@/components/studio/undo-message';
+import { useClearWhenResolved } from '@/hooks/use-clear-when-resolved';
 import { useRecordSaver } from '@/hooks/use-record-saver';
 import { cents, priceProblem } from '@/lib/price';
 import { discardRefusal } from '@/lib/saving/discard-refusal';
@@ -290,7 +291,21 @@ export function useSeriesEditor(series: SeriesProps) {
 
     // ---- Explicit actions --------------------------------------------------
 
-    const [message, setMessage] = useState<string | null>(null);
+    // As in a piece's editor: a refused "Put on the site" is told apart,
+    // and answered in the "Before it can go on the site" box.
+    const [message, setMessageText] = useState<string | null>(null);
+    const [publishRefused, setPublishRefused] = useState(false);
+    const setMessage = (next: string | null) => {
+        setPublishRefused(false);
+        setMessageText(next);
+    };
+
+    useClearWhenResolved(
+        message,
+        Object.keys(saver.errors).length +
+            (publishRefused ? missing.length : 0),
+        () => setMessage(null),
+    );
     const [working, setWorking] = useState(false);
 
     useEffect(() => {
@@ -317,6 +332,7 @@ export function useSeriesEditor(series: SeriesProps) {
             publish.url(series.id),
             "The series can't go on the site yet.",
         );
+        setPublishRefused(!ok);
 
         if (ok) {
             const name =
@@ -471,6 +487,7 @@ export function useSeriesEditor(series: SeriesProps) {
         toggleStylePhoto,
         missing,
         message,
+        publishRefusal: publishRefused ? message : null,
         setMessage,
         working,
         putOnSite,

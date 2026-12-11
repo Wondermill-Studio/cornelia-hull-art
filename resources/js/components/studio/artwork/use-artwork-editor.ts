@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { UploadTask as Task } from '@/components/studio/photos/use-photo-uploads';
 import { showUndoMessage } from '@/components/studio/undo-message';
+import { useClearWhenResolved } from '@/hooks/use-clear-when-resolved';
 import { useRecordSaver } from '@/hooks/use-record-saver';
 import { cents, priceProblem } from '@/lib/price';
 import { discardRefusal } from '@/lib/saving/discard-refusal';
@@ -420,8 +421,24 @@ export function useArtworkEditor(piece: PieceProps) {
 
     // ---- Explicit actions ------------------------------------------------
 
-    const [message, setMessage] = useState<string | null>(null);
+    // What an action answered when it was refused. A refused "Put on the
+    // site" is told apart: the screens answer it in the "Before it can go
+    // on the site" box, not in a message of its own.
+    const [message, setMessageText] = useState<string | null>(null);
+    const [publishRefused, setPublishRefused] = useState(false);
     const [working, setWorking] = useState(false);
+    const setMessage = (next: string | null) => {
+        setPublishRefused(false);
+        setMessageText(next);
+    };
+
+    // Put right, the refusal has nothing left to say.
+    useClearWhenResolved(
+        message,
+        Object.keys(saver.errors).length +
+            (publishRefused ? missing.length : 0),
+        () => setMessage(null),
+    );
 
     const title = (record.values.title || '').trim() || 'Untitled piece';
 
@@ -444,6 +461,7 @@ export function useArtworkEditor(piece: PieceProps) {
             publish.url(piece.id),
             "The piece can't go on the site yet.",
         );
+        setPublishRefused(!ok);
 
         if (ok && !quiet) {
             const name =
@@ -630,6 +648,8 @@ export function useArtworkEditor(piece: PieceProps) {
         thumbnailChecked: () => setThumbnailMoved(false),
         missing,
         message,
+        /** The same words, only when they answer "Put on the site". */
+        publishRefusal: publishRefused ? message : null,
         setMessage,
         working,
         putOnSite,

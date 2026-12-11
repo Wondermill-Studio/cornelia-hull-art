@@ -12,6 +12,7 @@ import type {
 } from '@/components/rich-text/types';
 import {
     ActionBar,
+    ConfirmDialog,
     Field,
     PageHeader,
     SaveState,
@@ -19,6 +20,7 @@ import {
     StatusLabel,
 } from '@/components/studio';
 import type { StudioStatus } from '@/components/studio';
+import { ViewOnSite } from '@/components/studio/artwork/view-on-site';
 import {
     RecordSaverDialogs,
     SaveProblemNotice,
@@ -36,6 +38,7 @@ import {
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
+import { useClearWhenResolved } from '@/hooks/use-clear-when-resolved';
 import { useRecordSaver } from '@/hooks/use-record-saver';
 import { discardRefusal } from '@/lib/saving/discard-refusal';
 import type { ActionResult } from '@/lib/saving/save-queue';
@@ -149,6 +152,11 @@ export default function EditPage({ page, limits }: Props) {
     const [message, setMessage] = useState<string | null>(null);
     const [working, setWorking] = useState(false);
     const [moreOpen, setMoreOpen] = useState(false);
+    // Taking a page off the site and moving it to the trash are asked about
+    // first, as they are for a piece.
+    const [confirming, setConfirming] = useState<'take-off' | 'trash' | null>(
+        null,
+    );
     const alertRef = useRef<HTMLDivElement>(null);
 
     const { values, record, errors } = saver;
@@ -202,6 +210,9 @@ export default function EditPage({ page, limits }: Props) {
         }
     });
 
+    // Put right, the refusal has nothing left to say.
+    useClearWhenResolved(message, fieldErrors.length, () => setMessage(null));
+
     const focusId = (id: string) =>
         window.requestAnimationFrame(() => {
             const element = document.getElementById(id);
@@ -222,17 +233,35 @@ export default function EditPage({ page, limits }: Props) {
         return result.ok;
     };
 
-    const putOnSite = () =>
-        void run(publish.url(page.id), "The page can't go on the site yet.");
+    const putOnSite = async () => {
+        if (
+            await run(
+                publish.url(page.id),
+                "The page can't go on the site yet.",
+            )
+        ) {
+            const name = (saver.record.values.title || '').trim() || 'The page';
+            showUndoMessage({
+                message: `“${name}” is on the site now.`,
+                undoLabel: 'Take it off again',
+                onUndo: () =>
+                    void run(
+                        unpublish.url(page.id),
+                        'The page is still on the site.',
+                    ),
+            });
+        }
+    };
 
     const takeOffSite = async () => {
         if (
             await run(unpublish.url(page.id), 'The page is still on the site.')
         ) {
             showUndoMessage({
-                message: 'The page was taken off the site.',
+                message:
+                    'The page was taken off the site. It is a draft again.',
                 undoLabel: 'Put it back',
-                onUndo: putOnSite,
+                onUndo: () => void putOnSite(),
             });
         }
     };
@@ -279,17 +308,22 @@ export default function EditPage({ page, limits }: Props) {
             return;
         }
 
-        router.delete(moveToTrash.url(page.id), {
-            onSuccess: () =>
-                showUndoMessage({
-                    message: `“${label}” was moved to the trash.`,
-                    onUndo: () =>
-                        router.post(
-                            restore.url(page.id),
-                            {},
-                            { preserveScroll: true },
-                        ),
-                }),
+        // Settles when the server has answered, so the dialog that asked
+        // can wait with it (ConfirmDialog).
+        await new Promise<void>((answered) => {
+            router.delete(moveToTrash.url(page.id), {
+                onFinish: () => answered(),
+                onSuccess: () =>
+                    showUndoMessage({
+                        message: `“${label}” was moved to the trash.`,
+                        onUndo: () =>
+                            router.post(
+                                restore.url(page.id),
+                                {},
+                                { preserveScroll: true },
+                            ),
+                    }),
+            });
         });
     };
 
@@ -333,13 +367,20 @@ export default function EditPage({ page, limits }: Props) {
                                     : status
                             }
                         />
+                        {onSite && slug !== null && (
+                            <ViewOnSite
+                                site={{ url: `/${slug}`, reason: null }}
+                                unsaved={saver.dirty}
+                                noun="page"
+                            />
+                        )}
                         {onSite && (
                             <Button
                                 type="button"
                                 variant="outline"
                                 className="text-base"
                                 disabled={working || saver.dirty}
-                                onClick={() => void takeOffSite()}
+                                onClick={() => setConfirming('take-off')}
                             >
                                 Take off the site
                             </Button>
@@ -527,7 +568,7 @@ export default function EditPage({ page, limits }: Props) {
                             type="button"
                             size="lg"
                             disabled={working}
-                            onClick={putOnSite}
+                            onClick={() => void putOnSite()}
                         >
                             Put on the site
                         </Button>
@@ -585,7 +626,7 @@ export default function EditPage({ page, limits }: Props) {
                             className="mt-4 text-base"
                             aria-describedby="page-remove-hint"
                             disabled={onSite && saver.dirty}
-                            onClick={() => void trash()}
+                            onClick={() => setConfirming('trash')}
                         >
                             <Trash2 aria-hidden="true" />
                             Move to trash
@@ -593,6 +634,27 @@ export default function EditPage({ page, limits }: Props) {
                     </>
                 )}
             </section>
+
+            <ConfirmDialog
+                open={confirming === 'take-off'}
+                onOpenChange={(open) => !open && setConfirming(null)}
+                title="Take this page off the site?"
+                description="Visitors will no longer see it. It stays here as a draft, with everything you wrote and its pictures, and you can put it back at any time."
+                confirmLabel="Take off the site"
+                onConfirm={() => takeOffSite()}
+            />
+            <ConfirmDialog
+                open={confirming === 'trash'}
+                onOpenChange={(open) => !open && setConfirming(null)}
+                title="Move this page to the trash?"
+                description={
+                    onSite
+                        ? 'It comes off the site. Nothing is deleted: you can restore it from the Trash, and it comes back on the site just as it was.'
+                        : 'Nothing is deleted: you can restore it from the Trash at any time, just as it was.'
+                }
+                confirmLabel="Move to trash"
+                onConfirm={() => trash()}
+            />
 
             <RecordSaverDialogs saver={saver} />
         </>

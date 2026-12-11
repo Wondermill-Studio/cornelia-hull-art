@@ -110,7 +110,9 @@ final class PublicPresenter
         // The middle size for browsers that ignore srcset; the largest one
         // gives the true size, so it is never shown larger than it is.
         $default = $candidates[intdiv(count($candidates), 2)];
-        $label = trim((string) $photo->label);
+        // Her working label stays in the studio (D-241): only the caption
+        // she wrote for visitors, if any, leaves with the photograph.
+        $caption = trim((string) $photo->caption);
         $alt = trim((string) $photo->alt_text);
 
         return new ImageView(
@@ -118,8 +120,8 @@ final class PublicPresenter
             srcSet: implode(', ', array_map(fn (array $c) => $c['url'].' '.$c['width'].'w', $byWidth)),
             width: $largest['width'],
             height: $largest['height'],
-            alt: $alt !== '' ? $alt : ($label !== '' ? "{$piece->title}, {$label}" : $piece->title),
-            label: $label !== '' ? $label : null,
+            alt: $alt !== '' ? $alt : ($caption !== '' ? "{$piece->title}, {$caption}" : $piece->title),
+            caption: $caption !== '' ? $caption : null,
             fullSrc: $largest['url'],
         );
     }
@@ -133,6 +135,32 @@ final class PublicPresenter
     public function images(Artwork|Series $piece): array
     {
         return $this->views(PieceMedia::of($piece, $this->publisher)->viewer(), $piece);
+    }
+
+    /**
+     * The two faces of a piece for "Turn it over": the photograph she
+     * labelled "Reverse", and the one she labelled "Front" or, failing
+     * that, the first of the others. Her labels are read here, on the
+     * server, to tell the faces apart; they are not sent (D-241). Null
+     * unless both faces have a public photograph.
+     *
+     * @return array{front: ImageView, reverse: ImageView}|null
+     */
+    public function faces(Artwork $piece): ?array
+    {
+        $labelled = fn (Photograph $photo, string $word): bool => mb_strtolower(trim((string) $photo->label)) === $word;
+        $photos = PieceMedia::of($piece, $this->publisher)->viewer();
+        $reverse = array_values(array_filter($photos, fn (Photograph $photo) => $labelled($photo, 'reverse')))[0] ?? null;
+        $others = array_values(array_filter($photos, fn (Photograph $photo) => ! $labelled($photo, 'reverse')));
+        $front = array_values(array_filter($others, fn (Photograph $photo) => $labelled($photo, 'front')))[0] ?? $others[0] ?? null;
+
+        if ($reverse === null || $front === null) {
+            return null;
+        }
+
+        $faces = ['front' => $this->image($front, $piece), 'reverse' => $this->image($reverse, $piece)];
+
+        return $faces['front'] !== null && $faces['reverse'] !== null ? $faces : null;
     }
 
     /**
@@ -524,6 +552,9 @@ final class PublicPresenter
             summary: self::text($series->summary),
             price: $this->seriesPrice($series, null),
             photos: $photos && $tile !== [] ? array_map(TilePhoto::of(...), $tile) : null,
+            // Only while the shop is on, as the price is: with it off
+            // nothing is bought either way, so there is nothing to tell apart.
+            byRequest: self::showsPrices() && ! $series->isOrderedDirectly() ? true : null,
         );
     }
 

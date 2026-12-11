@@ -1,11 +1,20 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { makeSeries, open, openShop, titleFor } from './shop-support';
+import {
+    animals,
+    makeSeries,
+    open,
+    openShop,
+    titleFor,
+    watchShop,
+} from './shop-support';
+import { settle } from './support';
 
 /**
  * The made-to-order list with the shop on (final refinement, package
- * B4a): how many columns the list has at each width (AU-44). Other tests
- * add series meanwhile, so counts are read from the page.
+ * B4a): how a series that is asked for is told from one that is bought
+ * (AU-36), and how many columns the list has at each width (AU-44). Other
+ * tests add series meanwhile, so counts are read from the page.
  */
 
 test.beforeAll(async ({ request }) => {
@@ -13,6 +22,92 @@ test.beforeAll(async ({ request }) => {
 });
 
 const cards = (page: Page) => page.locator('[data-test="series-card"]');
+const price = '[data-test="series-card-price"]';
+
+test('a series that is asked for says so quietly beside its price, and one that is bought says nothing more', async ({
+    page,
+    request,
+}, testInfo) => {
+    test.setTimeout(120_000);
+    const problems = watchShop(page);
+    const bought = await makeSeries(
+        request,
+        titleFor(testInfo, 'Bought Stones'),
+        { price: 3000 },
+    );
+    const styled = await animals(request, titleFor(testInfo, 'Bought Animals'));
+    const asked = await makeSeries(
+        request,
+        titleFor(testInfo, 'Asked Portraits'),
+        { price: 12000, direct: false },
+    );
+
+    await open(page, '/made-to-order');
+    const card = (title: string) => cards(page).filter({ hasText: title });
+
+    // Bought directly: the price alone, as before.
+    await expect(card(bought.title).locator(price)).toHaveText('$30');
+    await expect(card(styled.title).locator(price)).toHaveText('From $85');
+
+    // Asked for: where prices start, then the note, in the same line.
+    const note = card(asked.title).locator(price);
+    await expect(note).toHaveText('From $120 · by request');
+
+    // Lower in key than the amount: the line's quiet colour and weight,
+    // not the amount's; no badge, no second label anywhere in the tile.
+    const key = await note.evaluate((line) => {
+        const amount = line.querySelector('span');
+        const own = getComputedStyle(line);
+        const loud = amount ? getComputedStyle(amount) : own;
+
+        return {
+            sameColour: own.color === loud.color,
+            weight: Number(own.fontWeight),
+            amountWeight: Number(loud.fontWeight),
+            amount: amount?.textContent,
+        };
+    });
+    expect(key.amount).toBe('$120');
+    expect(key.sameColour).toBe(false);
+    expect(key.weight).toBeLessThan(key.amountWeight);
+    await expect(card(asked.title).getByText(/request/i)).toHaveCount(1);
+    await expect(card(bought.title).getByText(/request/i)).toHaveCount(0);
+    await expect(card(styled.title).getByText(/request/i)).toHaveCount(0);
+
+    // With no price given (she may leave it out for a series she quotes),
+    // the note stands in the price's place. The fixture always gives a
+    // price, so the list is answered here as the server answers for such
+    // a series: the same card without `price`
+    // (MadeToOrderTest::test_with_the_shop_off… checks the server's part).
+    await page.route(/\/made-to-order$/, async (route) => {
+        if (!route.request().headers()['x-inertia']) {
+            return route.continue();
+        }
+
+        const response = await route.fetch();
+        const body = await response.json();
+
+        for (const one of body.props.series) {
+            if (one.title === asked.title) {
+                delete one.price;
+            }
+        }
+
+        await route.fulfill({ response, json: body });
+    });
+    await open(page, `/made-to-order/${bought.slug}`);
+    await page
+        .getByRole('navigation', { name: 'Footer' })
+        .getByRole('link', { name: 'Made to order' })
+        .click();
+    await expect(card(asked.title).locator(price)).toHaveText(
+        'Price by request',
+    );
+    await expect(card(bought.title).locator(price)).toHaveText('$30');
+    await settle(page);
+
+    expect(problems).toEqual([]);
+});
 
 // AU-44. A series' tile carries a sentence and a price under its picture,
 // so a phone shows one to a row; from a tablet they sit side by side.

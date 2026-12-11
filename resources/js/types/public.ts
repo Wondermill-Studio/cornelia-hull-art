@@ -10,8 +10,11 @@ import type { ArtworkImageData, ArtworkStatus, SiteNavLink } from './site';
 /** A published photograph of a piece (App\Site\Views\ImageView). */
 export type PublicImage = ArtworkImageData & {
     srcSet: string;
-    /** The view's name, such as "Front" or "Reverse". */
-    label?: string;
+    /**
+     * Her caption for this photograph, when she wrote one. Her working
+     * label stays in the studio and is never sent (D-241).
+     */
+    caption?: string;
     /** The largest published size, for zooming in. */
     fullSrc?: string;
     /**
@@ -33,7 +36,8 @@ export type TilePhoto = {
     width: number;
     height: number;
     alt: string;
-    label?: string;
+    /** Her caption for it, when she wrote one. */
+    caption?: string;
 };
 
 export type PublicLink = { label: string; href: string };
@@ -184,6 +188,11 @@ export type SeriesCard = {
      * the list cycles through them (made to order). `image` is the first.
      */
     photos?: TilePhoto[];
+    /**
+     * Only while the shop is on: a piece of this series is asked for and
+     * quoted, not put in a cart.
+     */
+    byRequest?: true;
 };
 
 /** One style of a series that is offered (App\Site\Views\StyleChoice). */

@@ -22,5 +22,11 @@ final class SeriesCard extends View
         public readonly ?string $price = null,
         /** @var list<TilePhoto>|null */
         public readonly ?array $photos = null,
+        /**
+         * True for a series whose pieces are asked for and quoted, not put
+         * in a cart; only when the shop is on. The list says so beside the
+         * price, or in its place when she gave none.
+         */
+        public readonly ?bool $byRequest = null,
     ) {}
 }

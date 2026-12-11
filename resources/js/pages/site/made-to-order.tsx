@@ -131,7 +131,10 @@ export default function MadeToOrder({ series }: MadeToOrderProps) {
                                             {one.summary}
                                         </p>
                                     )}
-                                    <SeriesPrice price={one.price} />
+                                    <SeriesPrice
+                                        price={one.price}
+                                        byRequest={one.byRequest}
+                                    />
                                 </ExhibitionTile>
                             </div>
                         ))}

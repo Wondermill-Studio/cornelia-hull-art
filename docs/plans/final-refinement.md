@@ -316,7 +316,7 @@ what was decided on the way, and what was dropped or left.
   Cancel, because it can succeed there.
 - Checked: 105 PHP tests in six files; `shop-orders` and `shop-requests`
   on the desktop and phone shop projects (28 passed; one intermittent
-  failure in a B1 test, since corrected); looked at in the Studio's light
+  failure in a B1 test, since corrected at `df9769a`); looked at in the Studio's light
   appearance at 1366×768 and on a phone. Not seen rendered: the
   "already covered by a refund" variants, the Studio's dark appearance.
 - Test definitions changed with the behaviour: three `StudioOrdersTest`
@@ -379,3 +379,61 @@ what was decided on the way, and what was dropped or left.
   request's origin, so the handling was tested with a forced answer.
 - Left as it is: a stale password confirmation on the People pages still
   takes an Inertia form to the confirm-password page.
+
+- Afterwards (`3e47220`): one of this package's tests failed once in a
+  repeat run, and the cause was real. A refusal that arrived while the
+  confirmation dialog was still closing put focus on the refused field too
+  early, and the closing dialog took it back. Both paths of the hook now
+  wait for the dialog to leave. The test forces the race: it fails with
+  the old hook and passed 8 of 8 with the new one.
+
+### B3a, public chrome and home (`2f22c9b` to `3597850`)
+
+- **AU-12, done.** The row of links shows only where it fits on one line
+  beside the signature; below that the existing menu takes over. The
+  breakpoint is chosen from the links' words (`navRowFrom` in
+  `site-nav.tsx`), by an estimate and not by measuring; it always leaves
+  room for the cart link, so the header does not rearrange when something
+  is added. With the site's full set of links the row starts at 1024 px,
+  so **an upright tablet now gets the menu button**; a short set keeps the
+  row from 768.
+- **AU-49, done.** While the cart holds something a narrow header shows a
+  bag icon and the count beside the menu button, named "Cart, 2 items", 44
+  px. Absent when the cart is empty. The menu keeps "Cart (2)".
+- **AU-13, done.** In the dark scheme only, the theme dot's rim is drawn
+  at `foreground/70` (all five dots of the open pill, not only the closed
+  one). The dark aura under the current link is eased from 46%/18% to
+  32%/14%: its worst contrast goes from 4.08:1 to 4.75:1, measured from
+  pixels on the solid header. The page-load line is drawn in `--primary`,
+  which removes the colour literal in `app.tsx`.
+- **AU-22, done.** One line with bullets where the whole tagline fits,
+  otherwise one phrase to a line without bullets, decided in CSS from the
+  container's width (`PhraseLine`). Words unchanged. Between 768 and about
+  800 px it stacks in every theme, including two where one line would just
+  fit, because the estimate uses the widest theme's type.
+- **AU-23, done.** "Front" and "Reverse" under each photograph when both
+  show.
+- **AU-37 (public), done.** The site's ring on the commissions radios; the
+  tile dots' keyboard focus ringed in the dot's own black on its light
+  disc. Pointer appearance unchanged.
+- **AU-38, done.** `overflow-wrap: anywhere` on public headings and the
+  breadcrumb; 266 heading measurements on 13 pages were the same with the
+  rule on and off.
+- **AU-54, done.** Navigation links show the standard ring on keyboard
+  focus as well as the rail. In forced colours the swatches keep their
+  colours, the chosen one is outlined and every button has an edge.
+- Checked: 337 browser tests on five projects (two unrelated failures of
+  its own scaffolding aside, one existing theme-picker scroll assertion
+  failed once under load and passed on rerun, the second time this has
+  been seen); the buying specs on the desktop and phone shop projects; 57
+  PHP tests. Looked at from 320 to 1366 px in morning mist and blue hour,
+  and in forced colours. Not measured: the current link's contrast over
+  scenery (the overlay header).
+- Test definitions changed with the behaviour: a focused navigation link
+  now expects the ring (it was asserted to have none); "Cart (n)" is read
+  from the row link now that a narrow header holds a second cart link; the
+  cart link's props include `count`.
+- The estimates behind the navigation breakpoint and the tagline's fit are
+  calibrated on today's five theme typefaces (`LETTER` in `site-nav.tsx`,
+  `EM_PER_CHARACTER` in `phrase-line.tsx`); a much wider face would want
+  them revisited.

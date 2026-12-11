@@ -181,6 +181,16 @@ signature's button had been renamed an hour before. It was repaired in the
 test by the time Firefox ran, where it passed; it has not been run
 again in WebKit.
 
+The whole of `make e2e-browsers` was then run on the finished tree
+(`63c501d`, the final refinement's C3 package, recorded in
+`docs/plans/final-refinement.md`). **Firefox: 291 passed, none failed.
+WebKit: 448 passed, 1 failed**, the upload held in WebKit below; the
+forced-colours test above passed there. The run before it found one
+defect of the site in every engine (a tile believing it had been dragged,
+`3e0ad38`) and several tests written to Chromium's behaviour, made
+engine-neutral; the record lists them, and
+[browser-testing.md](browser-testing.md) keeps what they teach.
+
 `studio-focus`, `problems` and `site-home` were not in the Firefox and
 WebKit selection before; they are now
 (`playwright.browsers.config.ts`), since focus, failed pages and

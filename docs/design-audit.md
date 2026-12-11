@@ -12,6 +12,14 @@ nothing is to be until the owner has chosen what to adopt** (`D-235`).
 > `D-243`). Where that register differs from a proposal below, the
 > register wins. This document is left as it was written: its evidence,
 > ratings and proposals are the historical record.
+>
+> **Implemented (11 December 2026).** The register's State column gives
+> each recommendation's outcome (done, partly, dropped, deferred, or for
+> the owner's eye), and section 7 of that plan records how each was
+> built and checked. In short: everything approved was built except
+> AU-32, measured and dropped; AU-42, prepared as a comparison only; and
+> the deferred AU-15 and AU-62 to AU-69. AU-29 and AU-39 were adopted in
+> part.
 
 - What the project is: [project-brief.md](project-brief.md)
 - Where it stands: [project-status.md](project-status.md)

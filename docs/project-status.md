@@ -6,7 +6,7 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 10 December 2026
+**Last updated:** 11 December 2026
 
 ## Summary
 
@@ -26,16 +26,16 @@ branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Foundation         | Done and merged                                                                                                                                                                                                                                                                                                                                       |
-| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                                                                                                                                                                                                                                                 |
-| 3. Studio and catalog | In progress; see below                                                                                                                                                                                                                                                                                                                                |
-| 4. Public site        | In progress; see below                                                                                                                                                                                                                                                                                                                                |
-| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                                                                                                                                                        |
-| Design refinement     | Five painterly themes, navigation and signature approved by eye; the work packages of the next pass built on `design-refinement-themes` (`D-214` to `D-232`); the whole branch **verified on 10 December** (`make ci`, `make e2e`, Firefox and WebKit; see below); the design audit delivered and waiting for the owner's review, nothing of it built |
-| 6. Launch             | Not started                                                                                                                                                                                                                                                                                                                                           |
-| After launch          | Not started                                                                                                                                                                                                                                                                                                                                           |
+| Phase                 | State                                                                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Foundation         | Done and merged                                                                                                                                                                                                                                                    |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                                                                                                                                                              |
+| 3. Studio and catalog | In progress; see below                                                                                                                                                                                                                                             |
+| 4. Public site        | In progress; see below                                                                                                                                                                                                                                             |
+| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                                                                     |
+| Design refinement     | Themes, navigation and signature approved by eye; the next pass built (`D-214` to `D-232`) and verified on 10 December; **the final refinement built and verified on 11 December** (`D-237` to `D-257`; see below): waiting for the owner's review. Nothing pushed |
+| 6. Launch             | Not started                                                                                                                                                                                                                                                        |
+| After launch          | Not started                                                                                                                                                                                                                                                        |
 
 ## What stands in the way (7 December)
 
@@ -121,14 +121,71 @@ stored piece was changed. No thumbnail has been authored on a real piece.
   tile's other photographs too; whether the studio's filter buttons need
   visible labels for Cornelia.
 
-## Final design refinement (from 10 December)
+## Final design refinement (10 and 11 December)
 
 The owner accepted `fa80ccb` as the baseline (`D-237`), reviewed the
 [design audit](design-audit.md) with the steward and approved a register
 of refinements (`D-238` to `D-243`). The plan, the disposition of every
-recommendation and the record of the work are in
-[plans/final-refinement.md](plans/final-refinement.md). **In progress** on
-`design-refinement-themes`; nothing is pushed.
+recommendation and the record of each package are in
+[plans/final-refinement.md](plans/final-refinement.md); the steward's
+decisions on the way are `D-245` to `D-257` (`D-244`, the catalog
+direction, is the owner's). **Built and verified on
+`design-refinement-themes`; waiting for the owner's review. Nothing is
+pushed, merged or deployed.**
+
+**What became of the register.** Every approved item is done, except:
+
+- **AU-32 dropped:** a hero preload was built, measured on the compiled
+  site and removed: the painting came a second sooner and the page's first
+  words a second later (`D-248`).
+- **AU-42 not adopted, as instructed:** a development-only comparison at
+  `/styleguide/featured-comparison`, for the owner's eye.
+- **AU-41 kept,** because it came out simple: one data attribute, one CSS
+  variant, no measuring. The threshold is one row, not about six, by
+  measurement (`D-246`); the owner should look at the pictures.
+- **AU-29 partly:** no link back to the quote from a paid order, because
+  the site keeps a quote's address only as a hash (`D-254`).
+- **AU-39 partly:** four wording questions are the owner's.
+- **AU-15** stays deferred, a prelaunch requirement. AU-47 is content.
+  AU-62 to AU-69 were not built.
+
+**Choices to look at** (all recorded as the steward's): two gallery
+columns on phones from 358 px, so at 360 too (`D-247`); the menu, not the
+row, wherever the row does not fit, tablets included (`D-249`); made to
+order switched off works as if every series were taken off the site, so a
+line already in a cart becomes unavailable (`D-253`).
+
+**Schema and data.** One additive migration, `photographs.caption`,
+applied to the development database; no label was copied into it (labels
+and alternative text unchanged, by checksum). One new setting,
+`made_to_order_enabled`, in the existing table. No dependency and no
+polyfill added.
+
+**Verified on 11 December (the final tree):** `make ci` passed (2,228 PHP
+tests); a whole `make e2e` 1,097 passed and 1 failed, a picture cancelled
+by the test leaving a page, allowed by the shop's existing rule
+(`b21da72`), after which that project passed three runs; `make
+e2e-browsers`: Firefox 291 passed, WebKit 448 passed and 1 failed (the
+documented held upload). Earlier whole runs, what each found and what was
+changed are in the plan's C3 record. Forty-five guide pictures retaken.
+
+**Not verified:** real Safari, iOS and Firefox; real phones and touch; a
+screen reader; contrast of words over scenery; Windows High Contrast;
+browsers at the support floor; real mail programs; the payment provider.
+See [browser-support.md](browser-support.md).
+
+**Before staging or launch:** AU-15 with the payment provider;
+`MAIL_FROM_ADDRESS` (its default is an example address, and buyers' replies
+go there when the site has no contact email); the Studio over HTTPS
+(uploads use `crypto.randomUUID()`); the held upload tried in real Safari;
+the browser support policy confirmed.
+
+**For the owner to decide:** AU-42, A or B; AU-41's threshold, from the
+pictures in `storage/app/design-audit/2026-12/refinement/B4a/au41/`;
+AU-44 at 360 px; the four wording questions (the plan's C1 record); the
+browser support policy; whether a cart line should survive made to order
+being switched off; removing `@radix-ui/react-avatar` and
+`@radix-ui/react-navigation-menu`, which nothing imports now.
 
 ## Baseline verification of `design-refinement-themes` (10 December)
 
@@ -1844,6 +1901,8 @@ administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
     before work can start. Then the plan's approval.
 13. **The draft [staging plan](staging-plan.md#9-for-the-owner-to-approve-or-decide):**
     six points, once the hosting checks are in.
+14. **The final design refinement:** its review, and the seven points
+    listed under "Final design refinement" above.
 
 ## Next steps
 
@@ -1857,8 +1916,9 @@ administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
 
 4. The owner's decisions on the [Phase 5 plan](plans/phase-5-shop.md);
    Phase 5 starts only on his word (`D-159`).
-5. After Phase 5, the design refinement milestone (`D-158`); then
-   Phase 6.
+5. The owner reviews the final design refinement on
+   `design-refinement-themes` and says what to push, merge or change;
+   then Phase 6.
 
 Requirements the owner has set for later phases are listed in the
 [brief](project-brief.md#requirements-set-during-review).

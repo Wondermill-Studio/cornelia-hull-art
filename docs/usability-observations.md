@@ -84,9 +84,12 @@ Recorded, not built.
 
 - A person who uses only a passkey has no recovery codes; the only way
   back is the owner's reset.
-- The "too many tries" and "page open too long" answers still appear on
-  the framework's own error page, with our words as its title.
-- The page shown when the studio was busy is plain and unstyled.
+- ~~The "too many tries" and "page open too long" answers still appear on
+  the framework's own error page, with our words as its title.~~ Since
+  11 December 2026 they are said in the site's own notice or page
+  (`AU-02`, [plans/final-refinement.md](plans/final-refinement.md)).
+- ~~The page shown when the studio was busy is plain and unstyled.~~ It
+  now wears the same plain themed layout as the other problem pages.
 - The code screen has no way back to signing in with a passkey.
 - On the sign-in page, error messages are not tied to their fields for
   screen readers.

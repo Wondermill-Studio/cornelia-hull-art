@@ -323,3 +323,59 @@ what was decided on the way, and what was dropped or left.
   sentences that now name the item and the amount.
 - For later: the guide's pictures of the order and request pages predate
   these changes (C3).
+
+### A1, reliability (`40f8f77` to `d52fbf0`)
+
+- **AU-02, done** (fulfils `D-163`). Three presentations:
+    1. A notice over the page she is on, for any visit or form that gets no
+       page back (server failure, the site away, no connection, an old form
+       token, too many tries, a refusal). Its words separate "that may not
+       have gone through" from "that was not sent". A page that was asked
+       for gets "Try again"; **something that was sent is never sent again
+       by the notice**, and what was typed stays. It sits at the foot of
+       the window on the public site and at the top in the Studio.
+    2. A boundary inside each layout: a page that fails while drawing, or
+       whose script cannot be fetched, is replaced inside the public header
+       and footer, the Studio's menu or the sign-in frame, in the manner of
+       the not-found page. A last boundary stands round the whole
+       application.
+    3. Server pages: a page in the Studio's or the sign-in frame for a
+       Studio address that is refused, missing or asked for too often; and
+       plain themed pages for 500, 503, 419, 429, 403 and 404 that need no
+       script, session or database (`resources/views/errors`,
+       `App\Http\ProblemPages`).
+       Two things beyond the audit's note. A Studio form sent after she has
+       been signed out is answered "signed out" with a notice offering sign-in
+       in a new tab, where before the sign-in page replaced her page and her
+       typing. And a refusal for an old form token carries the present
+       session's token cookie, so "send it again" works; the check itself is
+       unchanged.
+- **AU-03, done.** A gallery batch that fails is asked for once, said
+  beside "More pieces", and tried again only when she chooses the link
+  (48 requests in three seconds before; one now). A save refused with a
+  status the queue does not name is not sent again by itself: it goes on a
+  change, "Try now" or "Save changes" (six sends in four seconds before;
+  one now).
+- **AU-14, done.** "Earlier pieces" only when pieces are shown.
+- **AU-16, done.** The gap was real: pieces are matched by slug, so a later
+  batch can give a tile fewer photographs than the one it is showing. The
+  tile reads nothing past the end and goes back to its first. No redesign.
+- **AU-56, done.** The tree's shape is decided when a page arrives, not at
+  hydration. Checked on the development site, where pages are rendered on
+  the server: no hydration message with or without reduced motion, and the
+  warning returns with the fix reversed. The test instance does not render
+  on the server, so no automated test guards this.
+- **AU-64 (functional), done.** With something typed in the page, a failed
+  change of look no longer reloads; a notice says so.
+- Checked: 982 PHP tests (Access, Auth, Security, Studio, Site and the new
+  `ProblemPagesTest`); 177 public and 161 Studio browser tests on the
+  desktop and phone projects (one existing theme-picker scroll assertion
+  failed once and passed 4 of 4 on repeat); about 80 screenshots in four
+  themes and both Studio appearances. No existing assertion was changed.
+- Not verified: the notice while a dialog is open (it may close the
+  dialog, or be hidden from assistive technology); the plain 500 and 503
+  pages in a browser (they share the 404's layout, which was seen); a real
+  expired token in a current browser, which Laravel 13 lets through by the
+  request's origin, so the handling was tested with a forced answer.
+- Left as it is: a stale password confirmation on the People pages still
+  takes an Inertia form to the confirm-password page.

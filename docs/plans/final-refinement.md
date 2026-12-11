@@ -1059,8 +1059,8 @@ engine.
 **Final tree:** `make ci` passed (2,228 PHP tests, 51,136 assertions);
 `make e2e-browsers` passed Firefox whole (291) and WebKit apart from the
 documented upload limitation (448 passed, 1 failed: `artwork.spec.ts`,
-the wizard). A whole `make e2e` with the teardown change was not run
-again; the change touches that one test's watcher only.
+the wizard). A whole `make e2e` with the teardown change, at `5e08e20`:
+**1,098 passed, none failed.**
 
 **Firefox and WebKit** (`3e0ad38`, `ffc16d6`, `2842785`): Firefox 289 and
 WebKit 440 passed at first, with 2 and 9 failures.

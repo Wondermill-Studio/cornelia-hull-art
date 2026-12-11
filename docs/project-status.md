@@ -164,7 +164,7 @@ polyfill added.
 **Verified on 11 December (the final tree):** `make ci` passed (2,228 PHP
 tests); a whole `make e2e` 1,097 passed and 1 failed, a picture cancelled
 by the test leaving a page, allowed by the shop's existing rule
-(`b21da72`), after which that project passed three runs; `make
+(`b21da72`), after which the whole run passed (1,098, none failed); `make
 e2e-browsers`: Firefox 291 passed, WebKit 448 passed and 1 failed (the
 documented held upload). Earlier whole runs, what each found and what was
 changed are in the plan's C3 record. Forty-five guide pictures retaken.

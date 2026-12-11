@@ -319,9 +319,18 @@ export function PageTransition({
         wait: 0,
     }));
 
+    // Whether pages are kept for their exit (`AnimatePresence` below).
+    // Decided when a page arrives, never under a page that is already
+    // there: the first page is built the same way on the server and in the
+    // browser, where only the browser knows the visitor asked for reduced
+    // motion (ids made by `useId` depend on the tree above them), and a
+    // preference changed while a page is open does not rebuild that page.
+    const [keepsLeaving, setKeepsLeaving] = useState(true);
+
     // Another page: note what it chose and what it follows. (State set
     // while rendering: React starts this render again with it.)
     if (visit.identity !== identity) {
+        setKeepsLeaving(!reduced);
         setVisit({
             identity,
             count: visit.count + 1,
@@ -375,14 +384,18 @@ export function PageTransition({
                      * With reduced motion no page is kept to leave: the
                      * new one replaces the old in the same frame. (So it
                      * is without the animation code: a page with nothing
-                     * to animate its exit is removed at once.)
+                     * to animate its exit is removed at once.) The page
+                     * the site was loaded on is always inside
+                     * `AnimatePresence`, which changes nothing for it: it
+                     * has no entrance, and it leaves as the preference
+                     * says when the next page arrives (`keepsLeaving`).
                      */}
-                    {reduced ? (
-                        frame
-                    ) : (
+                    {keepsLeaving ? (
                         <AnimatePresence initial={false}>
                             {frame}
                         </AnimatePresence>
+                    ) : (
+                        frame
                     )}
                 </div>
             </LazyMotion>

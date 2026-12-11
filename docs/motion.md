@@ -454,6 +454,15 @@ For a visitor who asks for reduced motion nothing animates (`D-050`):
   page replaces the old in the same frame. A browser test watches every
   frame of three page changes under `prefers-reduced-motion` and finds no
   page dimmed, moved or kept.
+- The first page is built as the server built it. The server cannot know
+  the visitor's preference, so it wraps the page in `AnimatePresence`;
+  the browser does the same for that first page whatever the preference,
+  and drops the wrapper only when the next page arrives. Deciding at once
+  made the two trees differ by one level, which changed every generated
+  id below it (`useId`): React reported a hydration mismatch and, until
+  it had repaired the page, labels pointed at ids that were not there
+  (the design audit's AU-56). Nothing animates either way: with one page
+  inside, the wrapper does nothing.
 - A gallery tile's photographs: no sweep. A drag draws nothing in while
   it is held and, if it went far enough, changes the photograph when it
   is let go; a dot or a key changes it at once.

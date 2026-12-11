@@ -241,7 +241,17 @@ final class PublicCatalog
     }
 
     /**
-     * Other public pieces of the same collection, in the default order.
+     * The public pieces that follow this one in its collection, in the
+     * gallery's own order, going round to the collection's first piece
+     * after its last (the design audit's AU-19). So each piece's page
+     * offers its neighbours, not the collection's same first few, and
+     * following the strip walks the whole collection. Never the piece
+     * itself, and never one piece twice: a small collection shows the
+     * others it has.
+     *
+     * The order has six parts (Artwork::scopeInDefaultOrder), so "after
+     * this one" is not written as a comparison: the collection's ids are
+     * read in order (numbers only), and the neighbours' cards after them.
      *
      * @return Collection<int, Artwork>
      */
@@ -251,13 +261,34 @@ final class PublicCatalog
             return new Collection;
         }
 
-        return $this->cards(
-            $this->pieces()
-                ->where('artworks.category_id', $piece->category_id)
-                ->whereKeyNot($piece->id)
-                ->inDefaultOrder()
-                ->limit($limit),
-        );
+        /** @var list<int> $ids */
+        $ids = $this->pieces()
+            ->where('artworks.category_id', $piece->category_id)
+            ->inDefaultOrder()
+            ->pluck('artworks.id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+
+        $at = array_search($piece->id, $ids, true);
+
+        // From the one after this piece to the end, then from the start up
+        // to it. A piece that is not in the list (it should be: its page
+        // is only shown while it is public) is followed by the first ones.
+        $others = $at === false
+            ? $ids
+            : [...array_slice($ids, $at + 1), ...array_slice($ids, 0, $at)];
+
+        $next = array_slice($others, 0, $limit);
+
+        if ($next === []) {
+            return new Collection;
+        }
+
+        $place = array_flip($next);
+
+        return $this->cards($this->pieces()->whereKey($next))
+            ->sortBy(fn (Artwork $other): int => $place[$other->id])
+            ->values();
     }
 
     /**

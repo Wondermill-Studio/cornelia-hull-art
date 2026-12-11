@@ -444,6 +444,44 @@ class PublicSiteTest extends TestCase
         );
     }
 
+    public function test_related_pieces_are_the_ones_that_follow_in_the_gallerys_order_and_go_round_at_the_end(): void
+    {
+        // Seven stones in her order, A to G; one more in another collection
+        // and one stone that is not public, neither of which is ever offered.
+        $stones = [];
+
+        foreach (['A', 'B', 'C', 'D', 'E', 'F', 'G'] as $place => $title) {
+            $stones[$title] = $this->publicPiece(['title' => $title, 'sort_order' => $place + 1], 'stones');
+        }
+
+        $this->publicPiece(['title' => 'Elsewhere', 'sort_order' => 2], 'painted-objects');
+        Artwork::factory()->create(['title' => 'Draft', 'sort_order' => 3, 'category_id' => $stones['A']->category_id]);
+
+        $related = fn (string $title): array => array_column($this->get('/artwork/'.$stones[$title]->slug)->assertOk()->viewData('page')['props']['related']['pieces'], 'title');
+
+        // The four after it, not the collection's first four.
+        $this->assertSame(['B', 'C', 'D', 'E'], $related('A'));
+        $this->assertSame(['D', 'E', 'F', 'G'], $related('C'));
+        // Round to the start after the last; never the piece itself.
+        $this->assertSame(['F', 'G', 'A', 'B'], $related('E'));
+        $this->assertSame(['A', 'B', 'C', 'D'], $related('G'));
+    }
+
+    public function test_a_small_collection_offers_its_other_pieces_once_each(): void
+    {
+        $one = $this->publicPiece(['title' => 'One', 'sort_order' => 1], 'stones');
+        $two = $this->publicPiece(['title' => 'Two', 'sort_order' => 2], 'stones');
+        $this->publicPiece(['title' => 'Three', 'sort_order' => 3], 'stones');
+        $alone = $this->publicPiece(['title' => 'Alone'], 'painted-objects');
+
+        $related = fn (Artwork $piece): array => array_column($this->get('/artwork/'.$piece->slug)->assertOk()->viewData('page')['props']['related']['pieces'], 'title');
+
+        $this->assertSame(['Two', 'Three'], $related($one));
+        $this->assertSame(['Three', 'One'], $related($two));
+        // The only piece of its collection is offered nothing.
+        $this->assertSame([], $related($alone));
+    }
+
     public function test_images_offer_their_sizes_and_are_never_described_larger_than_they_are(): void
     {
         $piece = Artwork::factory()->create(['category_id' => $this->collection('stones')->id, 'title' => 'Small']);

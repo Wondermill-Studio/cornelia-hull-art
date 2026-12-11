@@ -157,6 +157,37 @@ class RequestFormsTest extends TestCase
         $this->assertSame(0, PieceRequest::query()->count());
     }
 
+    /**
+     * Design audit AU-53: with the shop off a series' page has nothing to
+     * buy and nothing to ask for, so it leads to the Contact page, as a
+     * piece's page does. With the shop on it has its own way.
+     */
+    public function test_with_the_shop_off_a_series_page_leads_to_the_contact_page_while_that_is_on_the_site(): void
+    {
+        $direct = $this->publicSeries(['title' => 'Bought Directly']);
+
+        foreach ([$this->series, $direct] as $series) {
+            $this->assertNull($this->seriesPage($series)['askHref'], 'with the shop on');
+        }
+
+        app(SiteSettings::class)->set(SettingKey::ShopEnabled, false);
+
+        // Only while the Contact page is on the site.
+        $this->assertNull($this->seriesPage($this->series)['askHref']);
+
+        $contact = Page::query()->where('slug', 'contact')->firstOrFail();
+        $contact->forceFill(['body' => '<p>Write to me.</p>'])->save();
+        $contact->publish();
+
+        foreach ([$this->series, $direct] as $series) {
+            $this->assertSame('/contact', $this->seriesPage($series)['askHref']);
+        }
+
+        // And never beside the shop's own ways.
+        app(SiteSettings::class)->set(SettingKey::ShopEnabled, true);
+        $this->assertNull($this->seriesPage($this->series)['askHref']);
+    }
+
     public function test_a_request_for_a_piece_from_a_series_is_stored_as_asked_and_both_emails_go(): void
     {
         $this->askForOne()->assertRedirect('/made-to-order/farmyard-animals/request?style=sheep')->assertSessionHasNoErrors();

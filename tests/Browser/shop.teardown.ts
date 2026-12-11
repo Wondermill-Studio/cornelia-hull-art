@@ -22,6 +22,10 @@ teardown('close the shop', async ({ request, page }) => {
     await openShop(request);
     const series = await animals(request, 'Shop Off Animals');
     await closeShop(request);
+    // The Contact page, which a series' page leads to while the shop is
+    // off. On already in a whole run (public.setup.ts), where asking
+    // again changes nothing; asked so that this can be run alone.
+    expect((await request.post('/e2e/fixtures/contact')).ok()).toBe(true);
 
     const problems = watchForProblems(page);
 
@@ -60,6 +64,20 @@ teardown('close the shop', async ({ request, page }) => {
         await expect(page.locator('main article')).not.toContainText(
             'after you order',
         );
+        // Nothing follows from choosing a style here, so the page does
+        // not ask her to choose one: the styles are shown, and the one
+        // thing she can do is ask (design audit AU-53).
+        await expect(
+            page
+                .getByRole('navigation', { name: 'Styles' })
+                .getByRole('heading', { name: 'Styles', exact: true }),
+        ).toBeVisible();
+        await expect(page.locator('main article')).not.toContainText(
+            'Choose a style',
+        );
+        await expect(
+            page.getByRole('link', { name: 'Ask about this series' }),
+        ).toHaveAttribute('href', '/contact');
         await expectNoSidewaysScroll(page);
         expect(await accessibilityFindings(page)).toEqual([]);
     }

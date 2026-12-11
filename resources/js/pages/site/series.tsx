@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useId, useRef, useState } from 'react';
 import { RichTextContent } from '@/components/rich-text/rich-text-content';
 import { pressName } from '@/components/site/add-to-cart';
+import { BusyLabel } from '@/components/site/busy-label';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
 import { Eyebrow } from '@/components/site/eyebrow';
 import { NoteField, noteLength } from '@/components/site/note-field';
@@ -23,6 +24,8 @@ type SeriesProps = PublicPageProps & {
     requestHref: string | null;
     /** Said once after "Add to cart": what is in the cart now, and the way to it. */
     added?: { message: string; href: string } | null;
+    /** With nothing to buy or ask for here (the shop is off): the Contact page. */
+    askHref: string | null;
 };
 
 /* As on a piece's page: the picture grows into place, the words rise after it. */
@@ -58,10 +61,14 @@ export default function Series({
     breadcrumbs,
     requestHref,
     added,
+    askHref,
 }: SeriesProps) {
     const refused = (useOwnPage().props.errors ?? {}) as Refusals;
     const styles = series.styles ?? [];
     const chosen = styles.find((style) => style.chosen);
+    // Whether choosing a style leads to anything here: adding to a cart,
+    // or asking for one. Otherwise the styles are simply shown.
+    const toChoose = Boolean(series.cart || (series.byRequest && requestHref));
     // Whether she has chosen a style on this visit: only then does the
     // picture fade in as it changes, and is the change said aloud.
     const [changed, setChanged] = useState(false);
@@ -137,7 +144,9 @@ export default function Series({
                             <h2 className="text-small font-semibold">
                                 {chosen
                                     ? `Style: ${chosen.label}`
-                                    : 'Choose a style'}
+                                    : toChoose
+                                      ? 'Choose a style'
+                                      : 'Styles'}
                             </h2>
                             <ul className="flex flex-wrap gap-2.5">
                                 {styles.map((style) => (
@@ -244,6 +253,21 @@ export default function Series({
 
                     {series.description && (
                         <RichTextContent html={series.description} />
+                    )}
+
+                    {askHref && !toChoose && (
+                        <div className="border-t border-border pt-5">
+                            <Button
+                                asChild
+                                variant="outline"
+                                size="lg"
+                                className="text-small tracking-caps uppercase"
+                            >
+                                <SiteLink href={askHref}>
+                                    Ask about this series
+                                </SiteLink>
+                            </Button>
+                        </div>
                     )}
                 </PageMotion>
             </article>
@@ -379,6 +403,10 @@ function OrderForm({
                         max={cart.quantityMax}
                         value={quantity}
                         onChange={(event) => setQuantity(event.target.value)}
+                        aria-invalid={refused.quantity ? true : undefined}
+                        aria-describedby={
+                            refused.quantity ? `${id}-refusal` : undefined
+                        }
                         className="h-11 w-20 bg-background text-body md:text-body"
                     />
                 </div>
@@ -388,10 +416,12 @@ function OrderForm({
                     disabled={sending}
                     className="text-small tracking-caps uppercase"
                 >
-                    <span>
-                        Add <span className="sr-only">{series.title} </span>to
-                        cart
-                    </span>
+                    <BusyLabel busy={sending} working="Adding…">
+                        <span>
+                            Add <span className="sr-only">{series.title} </span>
+                            to cart
+                        </span>
+                    </BusyLabel>
                 </Button>
             </div>
 
@@ -401,6 +431,7 @@ function OrderForm({
                 className="flex min-h-6 flex-col gap-1 text-body"
             >
                 <p
+                    id={`${id}-refusal`}
                     role="alert"
                     className="font-semibold text-destructive-foreground"
                 >

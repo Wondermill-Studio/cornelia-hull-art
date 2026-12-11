@@ -83,6 +83,9 @@ final class MadeToOrderController extends Controller
             'requestHref' => PublicPresenter::showsPrices() && ! $series->isOrderedDirectly()
                 ? SeriesRequestController::address($slug, $detail->style)
                 : null,
+            // With the shop off there is nothing to buy or ask for here:
+            // the page offers the Contact page instead, as a piece's does.
+            'askHref' => ! PublicPresenter::showsPrices() && $catalog->page('contact') !== null ? route('contact', absolute: false) : null,
         ], canonical: PublicPresenter::seriesHref($detail->slug), piece: $series);
     }
 }

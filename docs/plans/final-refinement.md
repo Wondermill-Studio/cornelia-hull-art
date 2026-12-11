@@ -630,3 +630,79 @@ nothing was typed. No "dismiss the notice" step was added to any test.
   publish of a series is read in the one list; "Not saved yet. Trying
   again…" has its full stop; the Site settings button is "Save changes".
 - Not run: the guide's screenshot spec (two wordings changed in it).
+
+### B5, the hero preload (`1bc69d8`, taken out again in `a1223a3`) — AU-32, verified, not adopted
+
+The owner asked for it to be verified on the compiled application and
+improved "if beneficial". It was built, measured, and removed.
+
+Compiled application, 1.6 Mbps with 150 ms latency, home and gallery,
+three themes, two runs each; means in seconds, home / gallery:
+
+| Variant                         | Hero request starts | Last script | First contentful paint | The hero on screen |
+| ------------------------------- | ------------------- | ----------- | ---------------------- | ------------------ |
+| No preload                      | 5.37 / 5.55         | 6.66 / 6.84 | 5.43 / 5.62            | 8.71 / 8.89        |
+| Preload, default priority       | 0.17 / 0.14         | 7.54 / 7.61 | 6.41 / 6.43            | 7.66 / 7.96        |
+| Preload, `fetchpriority="high"` | 0.20 / 0.15         | 7.56 / 7.61 | 6.43 / 6.43            | 7.66 / 7.97        |
+
+Run-to-run noise was about 0.05 s. Either preload shows the painting
+about a second sooner and the page's first words about a second later,
+because on the host a page is drawn in the browser and the painting
+shares the line with the scripts. A second more of blank page for a
+painting that fills in a second sooner is not an improvement, so there is
+no preload. A test now holds what was confirmed on the way: a page asks
+for the hero once, only if it draws it, in the visitor's theme
+(`site-scenery-requests.spec.ts`). Not testable here: a host with HTTP/2
+prioritisation might treat the default-priority preload more kindly;
+`1bc69d8` holds the complete preload if that is ever shown.
+
+### B4a, exhibition (`b9e5332` to `3e710a7`, stylesheet in `b551c60`)
+
+- **AU-33, done.** The grid's `sizes` stop growing at the tile's real
+  width from a 1552 px window; the home page's collection cards and the
+  two faces of "Turn it over" state the widths they are laid out at.
+  Tested at 1920 and 2560 and at pixel densities 2 and 3.
+- **AU-35, done.** The next batch is asked for a window and a half ahead,
+  between 600 and 1800 px, read when the watch is set and after each
+  batch; no resize listener. Only ever the next batch; A1's failed-batch
+  rule untouched.
+- **AU-44, done.** Gallery: two columns from a 358 px window (so 360, 375,
+  390 and 414 have two), one at 320; where two tiles share a phone's
+  width the titles step down to 16 px (a new `--text-h5` token), never
+  truncated. Made to order: one column on phones, two from about 506 px.
+  `sizes` follows the columns. Refines `D-045`.
+- **AU-36, done.** The server sends `byRequest` on a series card only
+  while the shop is on and the series is not bought directly; the price
+  line then reads "From $30 · by request" in the quiet colour, or "Price
+  by request" with no price. Nothing more for a series bought directly,
+  nothing with the shop off. The shared tile knows none of it.
+- **AU-41, done: it came out simple, so it was kept.** `ExhibitionPage`
+  takes the count of what it shows and `sparseUpTo` (how many make one row
+  on a phone, a tablet and a desktop; `false` switches it off) and marks
+  its root `data-exhibition-sparse`. One CSS variant (`:root:has()`) lets
+  the footer put its painting away and shrink to its links, theme dot and
+  copyright line. No measuring, no observer, no listener. After a change
+  of filter the footer's height and the painting's opacity ease over the
+  slow duration token (420 ms); a page that arrives is already in place.
+  Nothing in the footer is unmounted, so focus stays. Reduced motion is
+  covered by the existing global rule. A browser without `:has()` keeps
+  the painting.
+    - **The threshold became one row, not six.** Measured with the
+      painting kept at 390, 768, 1366 and 1920 in two themes: with a row
+      or less the two paintings sat within a tenth of a window of each
+      other; with two rows the page read as one page with two paintings.
+      So the gallery's marks are 2 / 2 / 3 items (phone / tablet /
+      desktop) and made to order's 1 / 2 / 3.
+    - Two borderline cases keep the painting: four to six pieces at 1920
+      (a gap of 0.12 to 0.24 of the window) and three or four on a phone.
+      The owner should look at the pictures before the rule is called
+      settled: `storage/app/design-audit/2026-12/refinement/B4a/au41/`.
+- Checked: `MadeToOrderTest` and `ShopOffTest` (23); the gallery, home and
+  footer specs on the three public projects (the footer spec 41 passed
+  after two corrections of its own); the new series-list spec (5). Looked
+  at against the development site, read only, with 0 to 12 pieces at four
+  widths in two themes. No existing assertion changed.
+- Not verified: the transition was confirmed by its events and timings,
+  not watched as frames; Chromium only; `sparseUpTo={false}` has no user.
+- Seen on the way, outside the package: between 1024 and 1124 px "Turn it
+  over" shows one face, because its columns are narrower than 28rem there.

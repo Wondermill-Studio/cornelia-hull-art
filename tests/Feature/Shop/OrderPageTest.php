@@ -8,12 +8,14 @@ use App\Enums\SendingState;
 use App\Enums\SettingKey;
 use App\Http\Controllers\Shop\OrderController;
 use App\Models\Order;
+use App\Models\OrderEmail;
 use App\Models\Page;
 use App\Models\Shipment;
 use App\Payments\CustomerFacts;
 use App\Payments\Fake\FakeGatewayControl as Control;
 use App\Shop\Cart\Cart;
 use App\Shop\Checkout\LineRequest;
+use App\Shop\Orders\OrderEmails;
 use App\Support\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -138,7 +140,10 @@ class OrderPageTest extends TestCase
         $page = $this->page($order);
 
         $this->assertSame('paid', $page['order']['state']);
-        $this->assertSame(['name' => 'Grace Sample', 'lines' => ['22 Sample Avenue', 'Apartment 3', 'Sampleton, OR 00001', 'US']], $page['order']['sendTo']);
+        // The country by its name, as her confirmation email has it (design audit AU-29).
+        $this->assertSame(['name' => 'Grace Sample', 'lines' => ['22 Sample Avenue', 'Apartment 3', 'Sampleton, OR 00001', 'United States']], $page['order']['sendTo']);
+        // An order from a cart: nothing about a quote.
+        $this->assertNull($page['quote']);
         $this->assertSame('grace.sample@example.com', $page['order']['email']);
         $this->assertSame('$225.00', $page['order']['totals']['total']);
         $this->assertSame([], $page['order']['shipments']);
@@ -151,6 +156,55 @@ class OrderPageTest extends TestCase
         foreach (['fake_cs_', 'fake_pi_', $order->submission_key, $this->referenceOf($order), 'studio_note', 'attention', 'payment_reference', 'gateway'] as $private) {
             $this->assertStringNotContainsString($private, $sent, $private);
         }
+    }
+
+    /**
+     * Design audit AU-29: the page says a confirmation was emailed only
+     * when the site recorded handing it to the mail queue for the buyer
+     * (App\Shop\Orders\OrderEmails): not before that, not for an email
+     * to the studio, and not when it was withheld, held back or given up.
+     */
+    public function test_the_page_says_a_confirmation_was_emailed_only_when_the_site_recorded_sending_it(): void
+    {
+        $order = $this->paidOrder();
+        OrderEmail::query()->where('order_id', $order->id)->delete();
+
+        $this->assertArrayNotHasKey('confirmationSent', $this->page($order)['order'], 'nothing is recorded yet');
+
+        $row = fn (string $kind, string $recipient, string $outcome): array => [
+            'order_id' => $order->id, 'kind' => $kind, 'recipient' => $recipient,
+            'marker' => 'test:'.$kind.':'.$recipient.':'.$outcome, 'outcome' => $outcome, 'created_at' => now(),
+        ];
+
+        // To the studio, and to the buyer but never sent: no claim.
+        OrderEmail::query()->insert([
+            $row('new_order', OrderEmails::STUDIO, OrderEmails::SENT),
+            $row('confirmed', OrderEmails::BUYER, OrderEmails::WITHHELD),
+            $row('confirmed', OrderEmails::BUYER, OrderEmails::HELD_BACK),
+            $row('confirmed', OrderEmails::BUYER, OrderEmails::FAILED),
+            $row('confirmed', OrderEmails::BUYER, OrderEmails::NO_ADDRESS),
+            $row('refunded', OrderEmails::BUYER, OrderEmails::SENT),
+        ]);
+        $this->assertArrayNotHasKey('confirmationSent', $this->page($order)['order']);
+
+        OrderEmail::query()->insert([$row('confirmed', OrderEmails::BUYER, OrderEmails::SENT)]);
+        $this->assertTrue($this->page($order)['order']['confirmationSent']);
+
+        // The queue gave it up after all: the claim is withdrawn.
+        OrderEmails::couldNotBeSent('test:confirmed:buyer:sent');
+        $this->assertArrayNotHasKey('confirmationSent', $this->page($order)['order']);
+    }
+
+    public function test_the_confirmation_the_shop_sends_when_an_order_is_paid_is_what_the_page_reports(): void
+    {
+        $order = $this->paidOrder();
+
+        // Paying made the buyer's confirmation and recorded what became of it.
+        $this->assertSame(OrderEmails::SENT, OrderEmail::query()->where('order_id', $order->id)->where('kind', 'confirmed')->where('recipient', OrderEmails::BUYER)->value('outcome'));
+        $this->assertTrue($this->page($order)['order']['confirmationSent']);
+
+        // An order that is not paid shows no address and makes no claim.
+        $this->assertArrayNotHasKey('confirmationSent', $this->page($this->orderAtThePaymentPage(LineRequest::original($this->sellable(8000, 'Another Stone')->id)))['order']);
     }
 
     public function test_an_order_that_has_been_sent_shows_its_tracking(): void

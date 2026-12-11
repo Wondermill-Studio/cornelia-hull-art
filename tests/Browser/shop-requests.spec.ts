@@ -42,6 +42,10 @@ test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
 test.beforeAll(async ({ request }) => {
     await openShop(request);
+    // The Contact page, which a paid order's page links to. On already
+    // in a whole run (public.setup.ts), where asking again changes
+    // nothing; asked so that this file can be run alone.
+    expect((await request.post('/e2e/fixtures/contact')).ok()).toBe(true);
 });
 
 const SHOTS = 'storage/app/browser/screenshots/requests';
@@ -493,6 +497,41 @@ test.describe('as the artist', () => {
             await expect(
                 asker.page.locator('[data-test="fake-total"]'),
             ).toHaveText('$192.00');
+
+            // She leaves without paying, and arrives at the order's page.
+            // It began from a quote, not a cart: it speaks of the quote
+            // and how to get back to it, and offers no cart (design
+            // audit AU-29).
+            await asker.page
+                .getByRole('button', { name: 'Leave without paying' })
+                .click();
+            await asker.page.waitForURL(/\/order\/[A-Za-z0-9]{64}$/);
+            await settle(asker.page);
+            await whole(asker.page);
+            await expect(asker.page.locator('main article')).toHaveAttribute(
+                'data-state',
+                'confirming',
+            );
+            await expect(
+                asker.page.locator('[data-test="order-quote"]'),
+            ).toHaveText(
+                /^Your quote from Cornelia stays open until [A-Z][a-z]+ \d{1,2}, \d{4}\. The link in her email takes you back to your quote\.$/,
+            );
+            await expect(
+                asker.page.getByRole('link', { name: 'Back to your cart' }),
+            ).toHaveCount(0);
+            await expect(asker.page.locator('main')).not.toContainText(
+                'your cart',
+            );
+            await expectFits(asker.page);
+            expect(await accessibilityFindings(asker.page)).toEqual([]);
+            await shot(asker.page, 'order-from-quote-waiting', project);
+            await asker.page
+                .getByRole('button', { name: 'Go to the payment page' })
+                .click();
+            await asker.page.waitForURL(/\/fake-gateway\/pay\//);
+            await settle(asker.page);
+
             await asker.page
                 .getByRole('button', { name: 'Pay $192.00 (test)' })
                 .click();
@@ -507,7 +546,33 @@ test.describe('as the artist', () => {
             await expect(
                 asker.page.locator('[data-test="order-total"]'),
             ).toHaveText('$192.00');
+            // Paid: the country by its name, and the one link for when
+            // something is not right.
+            await expect(
+                asker.page.locator('[data-test="order-help"]'),
+            ).toHaveText('Something not right? Write to Cornelia.');
+            await expect(asker.page.locator('main')).toContainText(
+                'United States',
+            );
+            await expect(
+                asker.page.locator('[data-test="order-quote"]'),
+            ).toHaveCount(0);
+            // That a confirmation was emailed is said once the site has
+            // recorded sending it, which the queue does a moment after
+            // the payment: so when she looks at the page again.
+            await expect(async () => {
+                await asker.page.reload();
+                await settle(asker.page);
+                await expect(
+                    asker.page.locator('[data-test="order-confirmation-sent"]'),
+                ).toHaveText(
+                    'A confirmation was emailed to that address. If you cannot find it, look in your spam folder.',
+                    { timeout: 2_000 },
+                );
+            }).toPass({ timeout: 45_000 });
+            await whole(asker.page);
             await expectFits(asker.page);
+            expect(await accessibilityFindings(asker.page)).toEqual([]);
             await shot(asker.page, 'order-from-quote', project);
             const number = /Order (\d{4}-\d{4})/.exec(
                 await asker.page.locator('main article').innerText(),

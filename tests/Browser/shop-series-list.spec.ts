@@ -13,8 +13,9 @@ import { settle } from './support';
 /**
  * The made-to-order list with the shop on (final refinement, package
  * B4a): how a series that is asked for is told from one that is bought
- * (AU-36), and how many columns the list has at each width (AU-44). Other
- * tests add series meanwhile, so counts are read from the page.
+ * (AU-36), how many columns the list has at each width (AU-44), and the
+ * footer under a list of only a few series (AU-41). Other tests add
+ * series meanwhile, so counts are read from the page.
  */
 
 test.beforeAll(async ({ request }) => {
@@ -217,4 +218,65 @@ test('made to order has one column on a phone, two on a tablet and three wider, 
             expect(Math.abs(said - drawn)).toBeLessThanOrEqual(10);
         }
     }
+});
+
+// AU-41. A list of no more than a row of series is a sparse exhibition:
+// the footer under it is its links, the theme dot and the copyright line,
+// without the painting that would sit straight under the scenery at the
+// page's head.
+test('a list of one row of series has the plain footer, and a longer one the painting', async ({
+    page,
+    request,
+}, testInfo) => {
+    test.setTimeout(120_000);
+    await makeSeries(request, titleFor(testInfo, 'Footed'));
+    await open(page, '/made-to-order');
+
+    // A row of this list or less: one series on a phone, two on a tablet,
+    // three on a wider screen (made-to-order.tsx).
+    const count = await cards(page).count();
+    const wide = page.viewportSize()?.width ?? 0;
+    const here = wide < 640 ? 'phone' : wide < 1024 ? 'tablet' : 'desktop';
+    const rows = { phone: 1, tablet: 2, desktop: 3 };
+    const expected =
+        (['phone', 'tablet', 'desktop'] as const)
+            .filter((one) => count <= rows[one])
+            .join(' ') || null;
+    const plain = count <= rows[here];
+    const footer = page.locator('footer[data-scenery]');
+
+    expect(
+        await page.evaluate(
+            () =>
+                document
+                    .querySelector('[data-exhibition-sparse]')
+                    ?.getAttribute('data-exhibition-sparse') ?? null,
+        ),
+    ).toBe(expected);
+    expect(
+        await page.evaluate(
+            () => document.querySelector('[data-exhibition-changed]') !== null,
+        ),
+    ).toBe(false);
+    await expect(footer.locator('.scenery-stage')).toHaveCSS(
+        'opacity',
+        plain ? '0' : '1',
+    );
+
+    const height = (await footer.boundingBox())?.height ?? 0;
+
+    if (plain) {
+        expect(height).toBeLessThan(220);
+    } else {
+        expect(height).toBeGreaterThanOrEqual(300);
+    }
+
+    // What the footer is for is there either way.
+    await expect(
+        footer
+            .getByRole('navigation', { name: 'Footer' })
+            .getByRole('link', { name: 'Made to order' }),
+    ).toBeVisible();
+    await expect(footer.getByRole('button', { name: /theme/i })).toBeVisible();
+    await expect(footer.getByText(/^©/)).toBeVisible();
 });

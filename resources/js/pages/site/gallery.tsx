@@ -267,7 +267,7 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
         filters.purchases.length > 1;
 
     return (
-        <ExhibitionPage titleId="gallery-title">
+        <ExhibitionPage titleId="gallery-title" count={shown}>
             <ExhibitionHeader
                 title="Gallery"
                 id="gallery-title"

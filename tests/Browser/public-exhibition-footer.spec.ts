@@ -1,0 +1,396 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { settle } from './support';
+
+/**
+ * The footer under a sparse exhibition (AU-41, final refinement package
+ * B4a): with no more than a row of pieces the gallery ends soon after the
+ * scenery at its head, and the footer's painting would sit straight under
+ * it, so the footer puts its painting away and keeps its links, the theme
+ * dot and the copyright line. The page says how much it shows
+ * (ExhibitionPage `count`); nothing is measured.
+ *
+ * The sample pieces leave no choice of filters with so few pieces that
+ * can be relied on (other tests add pieces meanwhile), so the gallery is
+ * answered with its first few pieces, in the page it is first given and
+ * in the visits after it, as public-gallery.spec.ts gives it none.
+ */
+
+/** How many pieces the gallery is answered with; `null` for all it has. */
+type Answer = { count: number | null };
+
+function trimmed<T extends { props: Record<string, unknown> }>(
+    held: T,
+    count: number,
+): T {
+    const pieces = held.props.pieces;
+
+    if (!Array.isArray(pieces)) {
+        return held;
+    }
+
+    held.props.pieces = pieces.slice(0, count);
+    held.props.pagination = {
+        ...(held.props.pagination as Record<string, unknown>),
+        total: Math.min(count, pieces.length),
+        nextHref: null,
+        previousHref: null,
+    };
+
+    return held;
+}
+
+async function answerGallery(page: Page): Promise<Answer> {
+    const answer: Answer = { count: null };
+
+    await page.route(
+        (url) => url.pathname === '/gallery',
+        async (route) => {
+            const { count } = answer;
+            const visit = route.request().headers()['x-inertia'] !== undefined;
+
+            if (
+                count === null ||
+                (!visit && route.request().resourceType() !== 'document')
+            ) {
+                await route.continue();
+
+                return;
+            }
+
+            const response = await route.fetch();
+
+            if (visit) {
+                await route.fulfill({
+                    response,
+                    json: trimmed(await response.json(), count),
+                });
+
+                return;
+            }
+
+            const html = await response.text();
+            const less = html.replace(
+                /(<script[^>]*data-page[^>]*>)([\s\S]*?)(<\/script>)/,
+                (_whole, open: string, data: string, close: string) =>
+                    open +
+                    JSON.stringify(trimmed(JSON.parse(data), count)).replace(
+                        /</g,
+                        '\\u003c',
+                    ) +
+                    close,
+            );
+            expect(less).not.toBe(html);
+            await route.fulfill({ response, body: less });
+        },
+    );
+
+    return answer;
+}
+
+type Foot = {
+    /** The widths at which the exhibition is sparse, or null when at none. */
+    sparse: string | null;
+    changed: boolean;
+    height: number;
+    /** The opacity of the footer's painting. */
+    painting: number;
+    /** Whether the footer's height would change gradually. */
+    gradual: boolean;
+};
+
+function foot(page: Page): Promise<Foot> {
+    return page.evaluate(() => {
+        const footer = document.querySelector<HTMLElement>(
+            'footer[data-scenery]',
+        );
+        const stage = footer?.querySelector<HTMLElement>('.scenery-stage');
+
+        if (!footer || !stage) {
+            throw new Error('There is no footer with scenery.');
+        }
+
+        return {
+            sparse:
+                document
+                    .querySelector('[data-exhibition-sparse]')
+                    ?.getAttribute('data-exhibition-sparse') ?? null,
+            changed:
+                document.querySelector('[data-exhibition-changed]') !== null,
+            height: footer.getBoundingClientRect().height,
+            painting: Number(getComputedStyle(stage).opacity),
+            gradual: getComputedStyle(footer)
+                .transitionDuration.split(',')
+                .some((one) => parseFloat(one) > 0),
+        };
+    });
+}
+
+/** The footer's parts that are for use: always there, and within reach. */
+async function expectUsable(page: Page): Promise<void> {
+    const footer = page.locator('footer[data-scenery]');
+    const links = footer
+        .getByRole('navigation', { name: 'Footer' })
+        .getByRole('link');
+
+    expect(await links.count()).toBeGreaterThan(1);
+
+    for (const link of await links.all()) {
+        await expect(link).toBeVisible();
+    }
+
+    await links.first().focus();
+    await expect(links.first()).toBeFocused();
+
+    const dot = footer.getByRole('button', { name: /theme/i });
+    await expect(dot).toBeVisible();
+    await dot.focus();
+    await expect(dot).toBeFocused();
+    await expect(footer.getByText(/^©/)).toBeVisible();
+
+    // All of it inside the footer, none of it cut off by its edge.
+    const inside = await footer.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+
+        return Array.from(element.querySelectorAll('a, button, p')).every(
+            (one) => {
+                const own = one.getBoundingClientRect();
+
+                return own.top >= box.top && own.bottom <= box.bottom + 1;
+            },
+        );
+    });
+    expect(inside).toBe(true);
+}
+
+/**
+ * Chooses in the gallery's first filter menu: an Inertia visit. A visit
+ * that lands meanwhile makes the page anew and closes the menu, so the
+ * menu is opened again until the choice can be pressed.
+ */
+async function choose(page: Page, name: RegExp): Promise<void> {
+    const item = page.getByRole('menuitemradio', { name }).first();
+
+    await expect(async () => {
+        if (!(await item.isVisible())) {
+            await page
+                .getByRole('group', { name: 'Filter the gallery' })
+                .getByRole('button')
+                .first()
+                .click({ timeout: 2_000 });
+        }
+
+        await item.click({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+}
+
+/** The footer's name for the width of this window (app.css). */
+function width(page: Page): 'phone' | 'tablet' | 'desktop' {
+    const wide = page.viewportSize()?.width ?? 0;
+
+    return wide < 640 ? 'phone' : wide < 1024 ? 'tablet' : 'desktop';
+}
+
+/** The plain footer is as tall as its words; the painted one much taller. */
+const PLAIN = 220;
+const PAINTED = 300;
+
+test('the footer keeps its painting under a full gallery and on other pages', async ({
+    page,
+}) => {
+    await page.goto('/gallery');
+    await settle(page);
+    const gallery = await foot(page);
+    expect(gallery.sparse).toBeNull();
+    expect(gallery.painting).toBe(1);
+    expect(gallery.height).toBeGreaterThanOrEqual(PAINTED);
+    await expectUsable(page);
+
+    // Pages with no scenery at their head are never an exhibition's
+    // concern: their footer is as the layout has it, however short they
+    // are.
+    for (const path of ['/', '/contact']) {
+        await page.goto(path);
+        await settle(page);
+        const other = await foot(page);
+        expect(other.sparse, path).toBeNull();
+        expect(other.painting, path).toBe(1);
+        expect(other.height, path).toBeGreaterThanOrEqual(200);
+    }
+});
+
+// A row of the gallery or less: two pieces on a phone and a tablet, three
+// on a wider screen.
+for (const { count, sparse } of [
+    { count: 0, sparse: 'phone tablet desktop' },
+    { count: 1, sparse: 'phone tablet desktop' },
+    { count: 2, sparse: 'phone tablet desktop' },
+    { count: 3, sparse: 'desktop' },
+    { count: 4, sparse: null },
+    { count: 7, sparse: null },
+]) {
+    test(`a gallery of ${count} arrives with its footer already in place: ${sparse === null ? 'painted' : `plain on a ${sparse.replaceAll(' ', ', ')}`}`, async ({
+        page,
+    }) => {
+        const answer = await answerGallery(page);
+        answer.count = count;
+
+        // The footer's height in every frame from its first: it arrives
+        // as it will stay, without growing or shrinking into place.
+        await page.addInitScript(() => {
+            const heights: number[] = [];
+            (window as unknown as { footHeights: number[] }).footHeights =
+                heights;
+            const look = () => {
+                const footer = document.querySelector('footer[data-scenery]');
+
+                if (footer) {
+                    heights.push(
+                        Math.round(footer.getBoundingClientRect().height),
+                    );
+                }
+
+                if (heights.length < 90) {
+                    requestAnimationFrame(look);
+                }
+            };
+            requestAnimationFrame(look);
+        });
+
+        await page.goto('/gallery');
+        await settle(page);
+        await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(
+            count,
+        );
+
+        const plain = sparse?.split(' ').includes(width(page)) ?? false;
+        const now = await foot(page);
+        expect(now.sparse).toBe(sparse);
+        expect(now.changed).toBe(false);
+        expect(now.gradual).toBe(false);
+        expect(now.painting).toBe(plain ? 0 : 1);
+
+        if (plain) {
+            expect(now.height).toBeLessThan(PLAIN);
+        } else {
+            expect(now.height).toBeGreaterThanOrEqual(PAINTED);
+        }
+
+        await page.waitForFunction(
+            () =>
+                (window as unknown as { footHeights: number[] }).footHeights
+                    .length >= 30,
+        );
+        const heights = await page.evaluate(() =>
+            Array.from(
+                new Set(
+                    (window as unknown as { footHeights: number[] })
+                        .footHeights,
+                ),
+            ),
+        );
+        expect(heights).toEqual([Math.round(now.height)]);
+
+        await expectUsable(page);
+        expect(
+            await page.evaluate(
+                () =>
+                    document.documentElement.scrollWidth -
+                    document.documentElement.clientWidth,
+            ),
+        ).toBeLessThanOrEqual(0);
+    });
+}
+
+test('the footer follows the filters: plain with a handful, its painting back with more, gradually and without losing its links', async ({
+    page,
+}) => {
+    const answer = await answerGallery(page);
+
+    await page.goto('/gallery');
+    await settle(page);
+    const footer = page.locator('footer[data-scenery]');
+    const link = await footer
+        .getByRole('navigation', { name: 'Footer' })
+        .getByRole('link')
+        .first()
+        .elementHandle();
+    expect((await foot(page)).painting).toBe(1);
+
+    // A choice that leaves two: a row or less at every width.
+    answer.count = 2;
+    await choose(page, /^(?!All)/);
+    await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(2);
+    const during = await foot(page);
+    expect(during.sparse).toBe('phone tablet desktop');
+    expect(during.changed).toBe(true);
+    expect(during.gradual).toBe(true);
+    await expect
+        .poll(async () => (await foot(page)).painting, { timeout: 3_000 })
+        .toBe(0);
+    await expect
+        .poll(async () => (await foot(page)).height, { timeout: 3_000 })
+        .toBeLessThan(PLAIN);
+    // The same footer, not another put in its place.
+    expect(await link?.evaluate((node) => node.isConnected)).toBe(true);
+    await expectUsable(page);
+
+    // Everything again: the painting comes back.
+    answer.count = null;
+    await choose(page, /^All/);
+    await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(24);
+    expect((await foot(page)).sparse).toBeNull();
+    await expect
+        .poll(async () => (await foot(page)).painting, { timeout: 3_000 })
+        .toBe(1);
+    await expect
+        .poll(async () => (await foot(page)).height, { timeout: 3_000 })
+        .toBeGreaterThanOrEqual(PAINTED);
+    expect(await link?.evaluate((node) => node.isConnected)).toBe(true);
+
+    // Two choices one straight after the other settle on the last.
+    answer.count = 2;
+    await choose(page, /^(?!All)/);
+    answer.count = null;
+    await choose(page, /^All/);
+    await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(24);
+    await expect
+        .poll(async () => await foot(page), { timeout: 3_000 })
+        .toMatchObject({ sparse: null, painting: 1 });
+    await expect
+        .poll(async () => (await foot(page)).height, { timeout: 3_000 })
+        .toBeGreaterThanOrEqual(PAINTED);
+    await expectUsable(page);
+
+    // Leaving a sparse gallery for another page: that page's footer is
+    // its own, at once.
+    answer.count = 1;
+    await choose(page, /^(?!All)/);
+    await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(1);
+    await footer
+        .getByRole('navigation', { name: 'Footer' })
+        .getByRole('link', { name: 'Contact' })
+        .click();
+    await expect(page).toHaveURL(/\/contact$/);
+    await settle(page);
+    await expect
+        .poll(async () => await foot(page), { timeout: 3_000 })
+        .toMatchObject({ sparse: null, changed: false, painting: 1 });
+});
+
+test('with reduced motion the footer changes at once', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const answer = await answerGallery(page);
+
+    await page.goto('/gallery');
+    await settle(page);
+    answer.count = 2;
+    await choose(page, /^(?!All)/);
+    await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(2);
+
+    const now = await foot(page);
+    expect(now.sparse).toBe('phone tablet desktop');
+    expect(now.gradual).toBe(false);
+    expect(now.painting).toBe(0);
+    expect(now.height).toBeLessThan(PLAIN);
+});

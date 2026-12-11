@@ -124,7 +124,9 @@ test.describe('the shop in Site settings', () => {
 
         // A rate that is not a number: refused in words at the field, nothing saved.
         await shop.getByLabel(/^Shipping, one rate/).fill('twelve');
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await page
+            .getByRole('button', { name: 'Save changes', exact: true })
+            .click();
         await expect(shop).toContainText(
             'The shipping rate must be a number, such as 15 or 12.50.',
         );

@@ -24,7 +24,7 @@ function desktopOnly(projectName: string): void {
 }
 
 function save(page: Page): Locator {
-    return page.getByRole('button', { name: 'Save', exact: true });
+    return page.getByRole('button', { name: 'Save changes', exact: true });
 }
 
 function saveState(page: Page): Locator {
@@ -87,6 +87,72 @@ test.describe('the look, the words and the email', () => {
     test.beforeEach(({ page: _page }, testInfo) =>
         desktopOnly(testInfo.project.name),
     );
+
+    test('the page opens with links to its parts, grouped by how each is saved', async ({
+        page,
+    }) => {
+        await page.goto(SETTINGS);
+        await settle(page);
+
+        const parts = page.getByRole('navigation', { name: 'On this page' });
+        await expect(parts).toContainText('Saved with “Save changes”');
+        await expect(parts).toContainText('Saved at once');
+        await expect(parts.getByRole('link')).toHaveText([
+            'The look',
+            'Words on the home page',
+            'Contact email',
+            'Shop',
+            'Collections',
+            'Subjects',
+        ]);
+
+        // A link brings its part into the window and gives it the keyboard;
+        // the address does not change, so Back still leaves the page.
+        for (const name of ['Collections', 'Shop', 'Subjects']) {
+            await parts.getByRole('link', { name, exact: true }).click();
+            const heading = page.getByRole('heading', {
+                level: 2,
+                name,
+                exact: true,
+            });
+            await expect(heading).toBeFocused();
+            await expect(heading).toBeInViewport({ ratio: 1 });
+        }
+
+        await parts.getByRole('link', { name: 'The look' }).click();
+        await expect(page.locator('#site-look')).toBeFocused();
+        await expect(page).toHaveURL(/\/studio\/site-settings$/);
+
+        // Where the second way of saving begins is said, between the Save
+        // button and the collections.
+        const divide = page.locator('[data-slot="settings-saved-at-once"]');
+        await expect(divide).toContainText(
+            'From here on, changes are saved at once.',
+        );
+        const order = await page.evaluate(() => {
+            const at = (selector: string) =>
+                document.querySelector(selector)!.getBoundingClientRect().top +
+                window.scrollY;
+
+            return [
+                at('[data-slot="action-bar"]'),
+                at('[data-slot="settings-saved-at-once"]'),
+                at('#collections-heading'),
+            ];
+        });
+        expect(order[0]).toBeLessThan(order[1]);
+        expect(order[1]).toBeLessThan(order[2]);
+
+        // How to try a look before choosing it: the site itself, in a new
+        // tab, where its own picker is.
+        const tryFirst = page.locator('[data-slot="theme-try-first"]');
+        await expect(tryFirst).toContainText(
+            'It changes the look for you alone, in this browser.',
+        );
+        const site = tryFirst.getByRole('link', { name: /open your site/ });
+        await expect(site).toHaveAttribute('href', '/');
+        await expect(site).toHaveAttribute('target', '_blank');
+    });
 
     test('a look is chosen with its picture and changes nothing until Save, then the public site uses it', async ({
         page,

@@ -43,7 +43,7 @@ Everything else (**Waiting for payment**, **Sent**, **Refunded**,
 
 ## Going away
 
-Open **Site settings**, go to **Shop**, press **Off**, then **Save**
+Open **Site settings**, go to **Shop**, press **Off**, then **Save changes**
 ([chapter 13](selling.md#turning-the-shop-on-and-off)). Prices and the cart
 leave the site at once; your pieces stay. Send what is already **To
 send** before you go, or write to those buyers. Turn the shop on again the

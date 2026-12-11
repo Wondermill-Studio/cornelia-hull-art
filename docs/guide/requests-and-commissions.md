@@ -40,7 +40,7 @@ down to **Shop**, and find **Take commission requests**.
 
 ![Take commission requests, turned on](images/shop-commissions.png)
 
-Press **On**, then **Save** at the bottom of the page. Your site's menu
+Press **On**, then **Save changes** at the bottom of the page. Your site's menu
 now has a **Commissions** entry, leading to a page with a form.
 
 Above the form the page shows words of your own: what you like to make,
@@ -51,7 +51,7 @@ on the site. Until you do, the page shows the form without them.
 Taking requests does not need the shop to be open. But a quote can only be
 sent while the shop is on, because the buyer has to be able to pay it.
 
-To stop taking commission requests, press **Off** and **Save**. Requests
+To stop taking commission requests, press **Off** and **Save changes**. Requests
 you already have are kept.
 
 ## What a visitor fills in

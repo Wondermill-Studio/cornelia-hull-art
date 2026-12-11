@@ -236,7 +236,7 @@ export function CollectionsSection({ collections, removed, nameLimit }: Props) {
                     The parts of your gallery, such as Stones or Paintings and
                     drawings. Every piece belongs to one. They are shown in this
                     order. Changes to collections happen as soon as you make
-                    them. You do not need to press Save.
+                    them. You do not need to press “Save changes”.
                 </p>
             </div>
 

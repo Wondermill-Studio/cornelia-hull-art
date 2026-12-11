@@ -44,6 +44,7 @@ export function ThemePicker({
 
     return (
         <fieldset
+            id="site-look"
             data-slot="theme-picker"
             aria-describedby={[error ? errorId : null, hintId]
                 .filter(Boolean)
@@ -55,7 +56,26 @@ export function ThemePicker({
             </legend>
             <p id={hintId} className="text-base text-muted-foreground">
                 The look new visitors see first. Visitors can still switch looks
-                on your site. Nothing changes until you press Save.
+                on your site. Nothing changes until you press “Save changes”.
+            </p>
+            <p
+                data-slot="theme-try-first"
+                className="text-base text-muted-foreground"
+            >
+                To try a look before you choose it,{' '}
+                <a
+                    href="/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                >
+                    open your site
+                    <ExternalLink aria-hidden="true" className="size-4" />
+                    <span className="sr-only">(opens in a new tab)</span>
+                </a>{' '}
+                and press the coloured dot at the foot of any page. It changes
+                the look for you alone, in this browser. Visitors see nothing
+                different until you save a new default here.
             </p>
 
             {error && (
@@ -172,8 +192,8 @@ export function ThemePicker({
                 </p>
             ) : (
                 <p className="text-base text-muted-foreground">
-                    After you press Save, new visitors will see this look by
-                    default.
+                    After you press “Save changes”, new visitors will see this
+                    look by default.
                 </p>
             )}
         </fieldset>

@@ -82,7 +82,9 @@ test('a refused save keeps its message and her typing while another request of h
         await route.fulfill({ response });
     });
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page
+        .getByRole('button', { name: 'Save changes', exact: true })
+        .click();
 
     await expect(
         page.getByText("That doesn't look like an email address."),
@@ -133,7 +135,9 @@ test('an answer that does not confirm the save never replaces her typing', async
         });
     });
 
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page
+        .getByRole('button', { name: 'Save changes', exact: true })
+        .click();
 
     await expect(
         page.getByText('That may not have been saved', { exact: false }),

@@ -210,7 +210,7 @@ export function SubjectsSection({ subjects, removed, nameLimit }: Props) {
                 <p className="max-w-prose text-base text-muted-foreground">
                     The words visitors use to filter your gallery, such as
                     Landscapes or Wildlife. Changes to subjects happen as soon
-                    as you make them. You do not need to press Save.
+                    as you make them. You do not need to press “Save changes”.
                 </p>
             </div>
 

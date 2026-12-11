@@ -272,13 +272,20 @@ You can choose a part of any of the piece's photos instead.
 5. Press **Use this thumbnail**. **Reset** puts the box back as it was
    when the window opened, and **Cancel** closes it with nothing changed.
 
+The three buttons stay at the bottom of the window. If you have changed
+something and press the Escape key or the cross in the corner, the studio
+asks **Discard your changes to the thumbnail?** first: **Keep editing**
+goes on where you were, and **Discard changes** closes the window with
+nothing changed.
+
 Without a mouse: the arrow keys move the box (hold Shift for bigger
 steps), the Tab key goes to each corner and edge in turn, and under
-**Exact size** you can type numbers.
+**Exact position and size** you can type numbers.
 
 Afterwards the **Thumbnail** box under your photos shows what you chose.
 **Edit thumbnail** opens the window again, and **Remove thumbnail** goes
-back to the Cover photo.
+back to the Cover photo. If you remove it by mistake, press **Put it
+back** in the message that appears.
 
 **Leave this photo out of the piece's photos** is for a photo you took
 only to make the thumbnail from. Visitors then see the thumbnail in the
@@ -372,14 +379,24 @@ Open **Site settings**.
 it; **See it on the site** under each opens a sample home page in that
 look, in a new tab, so you can compare them first.
 
+To try a look on your real site before you choose it, press **open your
+site** above the looks, then press the coloured dot at the foot of any
+page and pick a look. That changes the look for you alone, in that
+browser. Visitors see nothing different until you choose a new default
+here and press **Save changes**.
+
+The links at the top of Site settings take you straight to each part of
+the page. The first row is saved with **Save changes**; **Collections**
+and **Subjects**, in the second row, are saved the moment you change them.
+
 Below that, **Words on the home page** holds the **Headline** visitors
 read first, and **A few words under the headline**. Leave the headline
 empty to use the one that comes with the look.
 
 ![The headline](images/site-settings-words.png)
 
-Nothing on this page changes your site until you press **Save** at the
-bottom.
+Nothing on this page changes your site until you press **Save changes** at
+the bottom.
 
 Further down the same page, **Shop** is where the shop is turned on and
 off ([chapter 13](selling.md#turning-the-shop-on-and-off)).

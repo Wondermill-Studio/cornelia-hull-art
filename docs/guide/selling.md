@@ -71,12 +71,12 @@ Under **Is the shop open?** the studio says what each choice does:
 2. Press **On**. The studio reminds you: "When you save, your prices
    appear on the site at once and visitors can buy and pay. Check your
    prices, your shipping rate and the three pages below first."
-3. Press **Save** at the bottom of the page. Nothing changes on your site
+3. Press **Save changes** at the bottom of the page. Nothing changes on your site
    until you do.
 
 **To turn it off**
 
-Press **Off**, then **Save**. The studio tells you what will happen: "When
+Press **Off**, then **Save changes**. The studio tells you what will happen: "When
 you save, every price and the cart disappear from the site at once. Orders
 already made are kept, and a buyer who is at the payment page can still
 finish paying."

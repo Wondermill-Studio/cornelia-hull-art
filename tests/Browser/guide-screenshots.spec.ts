@@ -687,7 +687,7 @@ test.describe('the studio', () => {
         await context.setOffline(true);
         await sentence.fill('A heron standing in the shallows at first light.');
         await expect(saveState(page)).toContainText(
-            'Not saved yet Trying again…',
+            'Not saved yet. Trying again…',
         );
         await shot(page, 'save-not-saved', { of: actionBar(page) });
         await context.setOffline(false);
@@ -1077,7 +1077,9 @@ test.describe('the shop', () => {
                 .selectOption({ label: title });
         }
 
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await page
+            .getByRole('button', { name: 'Save changes', exact: true })
+            .click();
         await expect(
             page.locator('[data-slot="save-state"]').first(),
         ).toHaveAttribute('data-status', 'saved', { timeout: 20_000 });

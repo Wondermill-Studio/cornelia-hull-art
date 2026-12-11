@@ -410,7 +410,7 @@ its settings say.
 **S9. Turning the shop off.**
 
 - Does she remember where the switch is, or look in the guide?
-- Does she press **Save**?
+- Does she press **Save changes**?
 - Does she read what happens to orders already made?
 - Does she check the public site?
 

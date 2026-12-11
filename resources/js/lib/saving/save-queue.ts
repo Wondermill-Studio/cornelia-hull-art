@@ -44,6 +44,10 @@ import { checkSession, newSaveId, sendJson } from './transport';
  *   last heard of, so the server refuses it as a conflict rather than
  *   writing over it. The given-up request is never sent again, so nothing
  *   is applied twice.
+ * - A save answered with a refusal the contract does not name (429, 413, a
+ *   request filter's 400 or 406…) was not applied and is not sent again as
+ *   it was (`failed`): only when she changes something or asks ("Try now",
+ *   "Save changes"). A draft would otherwise ask again at once, for ever.
  * - Server messages about one row of a list (`photos.2.alt_text`) are kept
  *   with that row, by its `id` (or a new row's `key`), and shown at the
  *   place it has now, so a reorder never moves them to another row.
@@ -397,7 +401,7 @@ export class RecordSaveQueue<V extends Values> {
      * it is her asking for it to be tried again: sent as a new save.
      */
     save = (): Promise<boolean> => {
-        if (this.problem === 'stuck') {
+        if (this.problem === 'stuck' || this.problem === 'failed') {
             this.problem = null;
             this.abandoned = null;
         }
@@ -463,12 +467,9 @@ export class RecordSaveQueue<V extends Values> {
             return;
         }
 
-        if (this.problem === 'failed') {
-            this.problem = null;
-        }
-
-        // She asks for the given-up change to be tried again: as a new save.
-        if (this.problem === 'stuck') {
+        // She asks for the given-up or refused change to be tried again:
+        // as a new save.
+        if (this.problem === 'stuck' || this.problem === 'failed') {
             this.problem = null;
             this.abandoned = null;
         }
@@ -661,8 +662,9 @@ export class RecordSaveQueue<V extends Values> {
             return;
         }
 
-        // Given up after repeated server errors: not sent again as it was,
-        // only once she changes something (or presses Try now).
+        // Given up after repeated server errors, or refused outright: not
+        // sent again as it was, only once she changes something (or
+        // presses Try now).
         if (this.abandoned && sameValues(this.local, this.abandoned)) {
             this.settleWaiters(false);
             this.publish();
@@ -888,7 +890,18 @@ export class RecordSaveQueue<V extends Values> {
 
             case 'refused':
             case 'token-expired':
+                // An answer the contract does not name (too many requests,
+                // too large, a filter in front of the site…). It was not
+                // applied, and the same values would be refused the same
+                // way: they are not sent again by themselves. Without
+                // this a draft, which saves itself, asked again at once,
+                // without end.
                 this.problem = 'failed';
+
+                if (request.kind === 'save' && request.payload) {
+                    this.abandoned = request.payload;
+                }
+
                 actionResult = { ok: false, reason: 'failed' };
                 break;
         }
@@ -1224,7 +1237,10 @@ export class RecordSaveQueue<V extends Values> {
             case 'not-found':
                 return ['failed', `This ${noun} is no longer in the studio.`];
             case 'failed':
-                return ['failed', undefined];
+                return [
+                    'failed',
+                    'It is sent again when you change something, or with “Try now”.',
+                ];
             case null:
                 break;
         }

@@ -344,6 +344,83 @@ test.describe('a draft saves itself', () => {
         expect(stored.last_save_id).toBe(sent[5].saveId);
     });
 
+    test('a save the server refuses outright is sent once, said plainly, and goes again only when she asks or changes something', async ({
+        page,
+        request,
+    }, testInfo) => {
+        const created = await createPage(request, {
+            title: uniqueTitle(testInfo, 'Refused'),
+        });
+        const sent: { saveId: string; intro: unknown }[] = [];
+        let refusing = true;
+
+        page.on('request', (sentRequest) => {
+            if (isSave(created.id, sentRequest.method(), sentRequest.url())) {
+                sent.push(sentBody(sentRequest));
+            }
+        });
+        // "Too many requests": an answer the save contract does not name.
+        await page.route(saveUrlPattern(created.id), async (route) => {
+            if (refusing) {
+                await route.fulfill({
+                    status: 429,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ message: 'Too Many Attempts.' }),
+                });
+
+                return;
+            }
+
+            await route.continue();
+        });
+
+        await openEditor(page, created.id);
+        await introField(page).fill('The change the server refuses');
+
+        await expect(saveState(page)).toHaveAttribute('data-status', 'failed');
+        expect(sent).toHaveLength(1);
+
+        // Not sent again by itself. (Before, a draft asked again at once,
+        // for as long as the page stayed open.)
+        await sleep(4_000);
+        expect(sent).toHaveLength(1);
+        await expect(saveState(page)).toContainText(
+            'It is sent again when you change something, or with “Try now”.',
+        );
+        // What she typed stays, here and in this browser's recovery data.
+        await expect(introField(page)).toHaveValue(
+            'The change the server refuses',
+        );
+        expect(await recoveryKeys(page)).toHaveLength(1);
+
+        // She asks: once more, as a new save, and once only.
+        await page.getByRole('button', { name: 'Try now' }).click();
+        await expect.poll(() => sent.length).toBe(2);
+        expect(sent[1].saveId).not.toBe(sent[0].saveId);
+        await expect(saveState(page)).toHaveAttribute('data-status', 'failed');
+        await sleep(2_000);
+        expect(sent).toHaveLength(2);
+
+        // A change is sent by itself, as it always is; refused again, it
+        // waits again.
+        await introField(page).fill('Changed, and still refused');
+        await expect.poll(() => sent.length).toBe(3);
+        await expect(saveState(page)).toHaveAttribute('data-status', 'failed');
+        await sleep(2_000);
+        expect(sent).toHaveLength(3);
+
+        // The server takes saves again; her next change is saved.
+        refusing = false;
+        await introField(page).fill('A later change');
+        await expect(saveState(page)).toHaveAttribute('data-status', 'saved', {
+            timeout: 20_000,
+        });
+        expect(sent).toHaveLength(4);
+        expect((await storedPage(request, created.id)).intro).toBe(
+            'A later change',
+        );
+    });
+
     test('a validation error shows beside the field, keeps what she typed, and the valid field is still saved', async ({
         page,
         request,

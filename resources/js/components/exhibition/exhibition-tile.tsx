@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
     TilePhotoDots,
     TilePhotoFrame,
+    useDragIsNotAClick,
     useTilePhotos,
 } from '@/components/exhibition/tile-photos';
 import type { TileFirstPhoto } from '@/components/exhibition/tile-photos';
@@ -92,6 +93,19 @@ export function ExhibitionTile({
     const cycle = useTilePhotos(image, photos);
     const cycles = cycle.count > 1;
     const shape = resolveMask(mask, image.mask);
+    // Where a list asks that nothing be picked up, a drag across the one
+    // picture must not end as a click either (the frame's rule, below).
+    const dragNotClick = useDragIsNotAClick();
+    const guarded = draggableImage === false && !cycles && Boolean(href);
+
+    const picture = (
+        <ArtworkThumbnail
+            thumbnail={image}
+            mask={shape ?? false}
+            loading={loading}
+            draggable={draggableImage === false ? false : undefined}
+        />
+    );
 
     const tile = (
         <figure
@@ -103,13 +117,13 @@ export function ExhibitionTile({
         >
             {cycles ? (
                 <TilePhotoFrame cycle={cycle} mask={shape} loading={loading} />
+            ) : guarded ? (
+                // A box of no size of its own: it only hears the pointer.
+                <div className="contents" {...dragNotClick.picture}>
+                    {picture}
+                </div>
             ) : (
-                <ArtworkThumbnail
-                    thumbnail={image}
-                    mask={shape ?? false}
-                    loading={loading}
-                    draggable={draggableImage === false ? false : undefined}
-                />
+                picture
             )}
             <figcaption className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-0.5">
@@ -138,6 +152,7 @@ export function ExhibitionTile({
                 href={href}
                 draggable={draggableImage === false ? false : undefined}
                 className={cn('group block rounded-tile', focusRing, className)}
+                {...(guarded ? dragNotClick.link : undefined)}
             >
                 {tile}
             </SiteLink>

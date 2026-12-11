@@ -439,7 +439,9 @@ them):
 
 The 10 pixels that make a movement a drag, and the 100 ms a pointer may
 rest before it is let go and still count as flicked, are the gesture's
-own and stay in the component.
+own and stay in the component. A gallery tile with one photograph uses the
+same 10 pixels: a sideways drag across its picture is not a click there
+either, though nothing moves (`useDragIsNotAClick`).
 
 `animate` is part of the animation features loaded after the page
 (`motionAnimate()` from `@/motion` gives it, or nothing until it has

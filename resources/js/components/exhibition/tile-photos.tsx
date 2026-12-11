@@ -153,6 +153,79 @@ export type TilePhotoCycle = {
     };
 };
 
+/**
+ * For a tile with one photograph, the frame's rule that a drag is never a
+ * click: a pointer that went down on the picture and travelled sideways
+ * further than `dragDistance` (and more sideways than up or down) does not
+ * follow the tile's link when it is let go, as on a tile with several. It
+ * draws nothing and says nothing. Spread `link` on the link and `picture`
+ * on an element round the picture.
+ *
+ * A click made by the keyboard has no pointer behind it (`detail` 0) and
+ * always follows; so does a click whose pointer never moved that far.
+ */
+export function useDragIsNotAClick(): {
+    link: {
+        onPointerMove: (event: PointerEvent) => void;
+        onClickCapture: (event: MouseEvent) => void;
+    };
+    picture: { onPointerDown: (event: PointerEvent) => void };
+} {
+    const held = useRef<{ id: number; x: number; y: number } | null>(null);
+    const dragged = useRef(false);
+
+    return useMemo(
+        () => ({
+            picture: {
+                onPointerDown: (event) => {
+                    dragged.current = false;
+                    held.current =
+                        event.isPrimary &&
+                        (event.pointerType !== 'mouse' || event.button === 0)
+                            ? {
+                                  id: event.pointerId,
+                                  x: event.clientX,
+                                  y: event.clientY,
+                              }
+                            : null;
+                },
+            },
+            link: {
+                onPointerMove: (event) => {
+                    const from = held.current;
+
+                    if (!from || from.id !== event.pointerId) {
+                        return;
+                    }
+
+                    const across = Math.abs(event.clientX - from.x);
+                    const down = Math.abs(event.clientY - from.y);
+
+                    if (down > dragDistance && down >= across) {
+                        // Up or down: scrolling, or nothing of ours.
+                        held.current = null;
+                    } else if (across > dragDistance && across > down) {
+                        dragged.current = true;
+                        held.current = null;
+                    }
+                },
+                onClickCapture: (event) => {
+                    const wasDragged = dragged.current;
+
+                    dragged.current = false;
+                    held.current = null;
+
+                    if (wasDragged && event.detail !== 0) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                },
+            },
+        }),
+        [],
+    );
+}
+
 function reducedMotion(): boolean {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

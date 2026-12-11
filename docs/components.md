@@ -495,6 +495,12 @@ server sends them none).
   of its tiles with one photograph (`draggableImage={false}` on
   `ArtworkCard`); cards elsewhere, the artwork page and every other
   picture are as the browser has them.
+- **A drag is not a click, with one photograph too.** On a tile that asks
+  not to be picked up and has one photograph, a pointer that goes down on
+  the picture and travels sideways more than the same 10 pixels does not
+  follow the link when it is let go (`useDragIsNotAClick`). Nothing is
+  drawn and nothing said; any other click, a tap and the keyboard open
+  the piece as ever.
 - **The dots** are `.photo-dots` and `.photo-dot` in `app.css`: 6 pixels to
   see, inside a button of 24 by 24; the chosen one has a 1 pixel ring 2
   pixels off. They are black in every theme because the owner asked for

@@ -498,6 +498,69 @@ test('dragging sideways with the mouse goes round the photographs and is not a c
     expect(problems).toEqual([]);
 });
 
+test('a sideways drag across a tile with one photograph is not a click either; a click and the keyboard still open the piece', async ({
+    page,
+}) => {
+    const problems = watchForProblems(page);
+    await open(page);
+
+    const tile = page
+        .locator('main ul[aria-label^="Pieces"] > li')
+        .filter({ hasText: 'Sand Dollar Sea' });
+    const link = tile.getByRole('link');
+    const picture = link.locator('img');
+    await expect(picture).toHaveCount(1);
+    await expect(tile.getByRole('group')).toHaveCount(0);
+    await tile.scrollIntoViewIfNeeded();
+    const address = page.url();
+    const stayed = async () => {
+        // Long enough for a visit to have begun.
+        await page.waitForTimeout(300);
+        expect(page.url()).toBe(address);
+    };
+
+    // Sideways, further than the ten pixels that make a drag: the piece
+    // does not open, as on a tile with several photographs.
+    await dragAcross(page, picture, 0.7, 0.3);
+    await stayed();
+    // Also when it is taken back to where it began.
+    await dragAcross(page, picture, 0.5, 0.2, 0.5);
+    await stayed();
+
+    // A drag let go outside the tile costs the next press nothing: the
+    // keyboard opens the piece.
+    const box = (await picture.boundingBox())!;
+    await dragTo(page, picture, 0.6, 0.3);
+    await page.mouse.move(2, box.y + box.height / 2);
+    await page.mouse.up();
+    await stayed();
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/artwork\/sand-dollar-sea/);
+    await page.goBack();
+    await settle(page);
+    await whole(page);
+    await tile.scrollIntoViewIfNeeded();
+
+    // A press that moves a few pixels is still a click.
+    const now = (await picture.boundingBox())!;
+    await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(
+        now.x + now.width / 2 + 5,
+        now.y + now.height / 2 + 2,
+        { steps: 3 },
+    );
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/artwork\/sand-dollar-sea/);
+    await whole(page);
+    await expect(
+        page.getByRole('heading', { level: 1, name: 'Sand Dollar Sea' }),
+    ).toBeVisible();
+
+    expect(problems).toEqual([]);
+});
+
 test('a finger drawn sideways changes the photograph; up and down it scrolls the page; a tap opens the piece', async ({
     page,
     browserName,

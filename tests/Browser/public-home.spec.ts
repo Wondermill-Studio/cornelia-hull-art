@@ -250,11 +250,16 @@ test('the title, the line above it and the navigation cannot be selected by acci
     await page.goto('/');
     await settle(page);
 
+    // WebKit knows the property only by its prefixed name.
+    const userSelect = (element: Element) => {
+        const style = getComputedStyle(element) as CSSStyleDeclaration & {
+            webkitUserSelect?: string;
+        };
+
+        return style.userSelect || style.webkitUserSelect || '';
+    };
     const selectable = (selector: string) =>
-        page
-            .locator(selector)
-            .first()
-            .evaluate((element) => getComputedStyle(element).userSelect);
+        page.locator(selector).first().evaluate(userSelect);
 
     // The line above the title, in her words; drawn in capitals by its style.
     const eyebrow = page.getByText(
@@ -262,9 +267,14 @@ test('the title, the line above it and the navigation cannot be selected by acci
         { exact: true },
     );
     await expect(eyebrow).toBeVisible();
+    // The two values themselves: a whole computed style comes back from
+    // each browser in a shape of its own.
     expect(
-        await eyebrow.evaluate((element) => getComputedStyle(element)),
-    ).toMatchObject({ textTransform: 'uppercase', userSelect: 'none' });
+        await eyebrow.evaluate(
+            (element) => getComputedStyle(element).textTransform,
+        ),
+    ).toBe('uppercase');
+    expect(await eyebrow.evaluate(userSelect)).toBe('none');
     expect(await selectable('h1')).toBe('none');
 
     // Dragging across the title selects nothing.
@@ -288,11 +298,7 @@ test('the title, the line above it and the navigation cannot be selected by acci
             .getByRole('dialog')
             .getByRole('link', { name: 'Gallery' });
         await expect(link).toBeVisible();
-        expect(
-            await link.evaluate(
-                (element) => getComputedStyle(element).userSelect,
-            ),
-        ).toBe('none');
+        expect(await link.evaluate(userSelect)).toBe('none');
         await link.focus();
         await expect(link).toBeFocused();
     } else {
@@ -300,11 +306,7 @@ test('the title, the line above it and the navigation cannot be selected by acci
             .getByRole('banner')
             .getByRole('navigation', { name: 'Main' })
             .getByRole('link', { name: 'Gallery' });
-        expect(
-            await link.evaluate(
-                (element) => getComputedStyle(element).userSelect,
-            ),
-        ).toBe('none');
+        expect(await link.evaluate(userSelect)).toBe('none');
         await link.focus();
         await expect(link).toBeFocused();
         await expect(link).toHaveAttribute('href', '/gallery');

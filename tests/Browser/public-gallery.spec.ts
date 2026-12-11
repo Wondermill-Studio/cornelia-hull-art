@@ -42,10 +42,15 @@ test('the filters are menus of links, worked by keyboard, and say what is shown'
     // The shop is off: nothing can be bought, so no purchasing filter.
     await expect(filters.getByRole('button')).toHaveCount(2);
     await expect(clear).toHaveCount(0);
+    // To a hundredth of a pixel: Firefox reports 44 as 43.99998.
     for (const button of [collection, subject]) {
         const box = await button.boundingBox();
-        expect(box?.width).toBeGreaterThanOrEqual(44);
-        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(
+            Math.round((box?.width ?? 0) * 100) / 100,
+        ).toBeGreaterThanOrEqual(44);
+        expect(
+            Math.round((box?.height ?? 0) * 100) / 100,
+        ).toBeGreaterThanOrEqual(44);
     }
     const everything = await total(status);
     expect(everything).toBeGreaterThan(24);

@@ -776,6 +776,11 @@ test('a dot or a key sweeps its photograph in by the motion tokens, and a sweep 
             new Promise<{ between: boolean; side: string | null; ms: number }>(
                 (done) => {
                     const began = performance.now();
+                    // When the photograph coming in was first seen: the
+                    // sweep is timed from there, not from the press, so
+                    // that neither the press nor the photograph's arrival
+                    // is counted as part of it.
+                    let appeared = began;
                     let between = false;
                     let side: string | null = null;
                     let started = false;
@@ -789,6 +794,10 @@ test('a dot or a key sweeps its photograph in by the motion tokens, and a sweep 
                         );
 
                         if (layer) {
+                            if (!started) {
+                                appeared = performance.now();
+                            }
+
                             started = true;
                             side = layer.dataset.photoReveal ?? null;
                             between ||= crossed > 0.05 && crossed < 0.95;
@@ -801,7 +810,7 @@ test('a dot or a key sweeps its photograph in by the motion tokens, and a sweep 
                             done({
                                 between,
                                 side,
-                                ms: performance.now() - began,
+                                ms: performance.now() - appeared,
                             });
                         } else {
                             requestAnimationFrame(look);

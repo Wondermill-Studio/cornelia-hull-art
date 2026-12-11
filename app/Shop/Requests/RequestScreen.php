@@ -245,7 +245,7 @@ final class RequestScreen
             $text('style') !== null ? ['label' => 'Style', 'value' => (string) $text('style')] : null,
             ['label' => 'How many', 'value' => (string) $request->quantity],
             $each !== null ? ['label' => 'The series’ price for one, when they asked', 'value' => Money::cents($each)->formatExact()] : null,
-            $text('lead_time') !== null ? ['label' => 'Lead time, when they asked', 'value' => (string) $text('lead_time')] : null,
+            $text('lead_time') !== null ? ['label' => 'How long it takes, when they asked', 'value' => (string) $text('lead_time')] : null,
         ]));
     }
 

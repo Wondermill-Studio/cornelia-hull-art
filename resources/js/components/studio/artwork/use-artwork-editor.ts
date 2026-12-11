@@ -459,7 +459,7 @@ export function useArtworkEditor(piece: PieceProps) {
     const putOnSite = async ({ quiet = false }: { quiet?: boolean } = {}) => {
         const ok = await run(
             publish.url(piece.id),
-            "The piece can't go on the site yet.",
+            'The piece can’t go on the site yet.',
         );
         setPublishRefused(!ok);
 

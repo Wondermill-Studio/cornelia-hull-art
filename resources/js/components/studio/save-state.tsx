@@ -15,7 +15,7 @@ export const saveStatusLabels: Record<SaveStatus, string> = {
     saved: 'Saved',
     saving: 'Saving…',
     unsaved: 'Not saved yet',
-    failed: "Couldn't save",
+    failed: 'Couldn’t save',
 };
 
 const icons: Record<SaveStatus, LucideIcon> = {

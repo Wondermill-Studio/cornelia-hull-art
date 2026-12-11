@@ -206,7 +206,7 @@ final class SeriesForm extends RecordForm
             'title.string' => 'The title must be words.',
             'title.max' => 'Keep the title to :max characters or fewer.',
             'summary.string' => 'The short description must be words.',
-            'summary.max' => 'Keep the short description to :max characters or fewer.',
+            'summary.max' => 'Keep the sentence about it to :max characters or fewer.',
             'description.string' => 'The description must be words.',
             'description.max' => 'The description is too long to save. Keep it to '.number_format(self::DESCRIPTION_MAX).' characters or fewer.',
             'order_mode.required' => 'Choose how a piece from this series is bought.',

@@ -462,7 +462,7 @@ export default function SiteSettings({
 
             <DecisionDialog
                 open={leaving !== null}
-                title="Your changes aren't saved yet."
+                title="Your changes aren’t saved yet."
                 description="If you leave now, they will be lost. Your site stays as it is."
                 choices={[
                     {

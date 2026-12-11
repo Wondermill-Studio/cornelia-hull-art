@@ -125,7 +125,7 @@ class SiteSettingsScreenTest extends TestCase
             'no theme' => ['theme', '', 'Choose one of the looks.'],
             'long headline' => ['home_headline', str_repeat('x', 101), 'The headline can be up to 100 characters.'],
             'long text' => ['home_text', str_repeat('x', 601), 'The words under the headline can be up to 600 characters.'],
-            'not an email' => ['contact_email', 'not-an-email', "That doesn't look like an email address. It should look like name@example.com."],
+            'not an email' => ['contact_email', 'not-an-email', 'That doesn’t look like an email address. It should look like name@example.com.'],
             'long email' => ['contact_email', str_repeat('a', 250).'@example.com', 'That email address is too long.'],
         ];
 

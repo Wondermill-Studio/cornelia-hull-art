@@ -1306,7 +1306,7 @@ export class RecordSaveQueue<V extends Values> {
             case 'invalid':
                 return ['failed', 'Check the highlighted field.'];
             case 'forbidden':
-                return ['failed', `You can't change this ${noun}.`];
+                return ['failed', `You can’t change this ${noun}.`];
             case 'not-found':
                 return ['failed', `This ${noun} is no longer in the studio.`];
             case 'failed':
@@ -1332,7 +1332,7 @@ export class RecordSaveQueue<V extends Values> {
             ? ['saving', undefined]
             : [
                   'unsaved',
-                  "Your changes aren't on the site until you save them.",
+                  'Your changes aren’t on the site until you save them.',
               ];
     }
 }

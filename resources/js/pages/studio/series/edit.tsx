@@ -230,7 +230,7 @@ export default function EditSeries({
                             href={publicHref}
                             className="rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                         >
-                            See it on the site
+                            View on site
                         </a>
                     )}
                 </p>
@@ -696,7 +696,7 @@ export default function EditSeries({
                                 disabled={saver.dirty || editor.working}
                                 onClick={() => setConfirming('take-off')}
                             >
-                                Take off the site
+                                Take off the site…
                             </Button>
                             <Button
                                 type="button"
@@ -707,7 +707,7 @@ export default function EditSeries({
                                 onClick={() => setConfirming('hide')}
                             >
                                 <EyeOff aria-hidden="true" />
-                                Hide it
+                                Hide it…
                             </Button>
                         </>
                     )}
@@ -720,7 +720,7 @@ export default function EditSeries({
                         onClick={() => setConfirming('trash')}
                     >
                         <Trash2 aria-hidden="true" />
-                        Move to trash
+                        Move to trash…
                     </Button>
                 </div>
             </section>

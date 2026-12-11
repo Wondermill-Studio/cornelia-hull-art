@@ -77,8 +77,8 @@ final class OrderScreen
             'id' => $order->id,
             'number' => $order->number,
             'at' => $order->created_at?->toIso8601String(),
-            'status' => ['key' => $status->value, 'label' => $status->label(), 'next' => $status->next($order)],
-            'payment' => self::paymentInWords($order, $refunded),
+            'status' => ['key' => $status->value, 'label' => $status->label(), 'next' => $status->nextOnItsPage($order)],
+            'payment' => self::paymentInWords($order, $refunded, $status),
             'sending' => self::sendingInWords($order),
             'lines' => array_values($order->items->map(fn (OrderItem $item): array => [
                 'id' => $item->id,
@@ -183,12 +183,14 @@ final class OrderScreen
             && $unsettled->closes_at->lessThanOrEqualTo(now()->subMinutes((int) config('shop.checkout.close_margin_minutes')));
     }
 
-    private static function paymentInWords(Order $order, int $refundedCents): string
+    private static function paymentInWords(Order $order, int $refundedCents, OrderStatus $status): string
     {
         $total = Money::cents($order->total_cents)->formatExact();
 
         return match ($order->payment_state) {
-            PaymentState::Waiting => 'Not paid yet.',
+            // An order that needs a person may have been paid at the
+            // provider without the site knowing: it says only what it has.
+            PaymentState::Waiting => $status === OrderStatus::Attention ? 'Not marked as paid.' : 'Not paid yet.',
             PaymentState::Paid => 'Paid: '.$total.'.',
             PaymentState::PartlyRefunded => 'Paid: '.$total.'. Refunded so far: '.Money::cents($refundedCents)->formatExact().'.',
             PaymentState::Refunded => 'Paid, and refunded in full ('.$total.').',
@@ -204,12 +206,13 @@ final class OrderScreen
 
         $toSend = $order->items->filter(fn (OrderItem $item): bool => ! $item->isDeclined());
         $sent = $toSend->filter(fn (OrderItem $item): bool => $item->sending_state === SendingState::Sent)->count();
+        $someDeclined = $toSend->count() < $order->items->count();
 
         return match (true) {
             $toSend->isEmpty() => 'Nothing to send: nothing in the order will be sent.',
-            $sent === $toSend->count() => 'Everything has been sent.',
+            $sent === $toSend->count() => $someDeclined ? 'Everything else has been sent.' : 'Everything has been sent.',
             $sent === 0 => 'Nothing has been sent yet.',
-            default => $sent.' of '.$toSend->count().' items have been sent.',
+            default => $sent.' of '.$toSend->count().' items '.($sent === 1 ? 'has' : 'have').' been sent.',
         };
     }
 

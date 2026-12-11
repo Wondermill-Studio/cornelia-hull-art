@@ -258,7 +258,7 @@ class ArtworkSaveTest extends TestCase
             ->postJson("/studio/artwork/{$piece->id}/publish", ['lock_version' => $this->version($piece)])
             ->assertStatus(422)
             ->assertJsonPath('outcome', 'invalid')
-            ->assertJsonPath('message', "The piece can't go on the site yet.")
+            ->assertJsonPath('message', 'The piece can’t go on the site yet.')
             ->assertJsonPath('errors.title.0', 'Give the piece a title.')
             ->assertJsonPath('errors.category_id.0', 'Choose which collection the piece belongs to.')
             ->assertJsonPath('errors', fn (array $errors) => ($errors['photos.0.alt_text'][0] ?? null) === 'Describe what this photo shows, for people who cannot see it.');
@@ -949,9 +949,9 @@ class ArtworkSaveTest extends TestCase
 
         // Anything else is refused, and the stored choice stays.
         $this->saveAs($this->editor, $piece, $this->values($piece, ['sales_method' => 'auction']))
-            ->assertJsonPath('errors', ['sales_method' => ['Choose how the piece is offered.']]);
+            ->assertJsonPath('errors', ['sales_method' => ['Choose whether the original is for sale.']]);
         $this->saveAs($this->editor, $piece, $this->values($piece, ['sales_method' => ['fixed_price']]))
-            ->assertJsonPath('errors.sales_method.0', 'Choose how the piece is offered.');
+            ->assertJsonPath('errors.sales_method.0', 'Choose whether the original is for sale.');
 
         $without = $this->values($piece);
         unset($without['sales_method']);

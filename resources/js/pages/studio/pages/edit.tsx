@@ -237,7 +237,7 @@ export default function EditPage({ page, limits }: Props) {
         if (
             await run(
                 publish.url(page.id),
-                "The page can't go on the site yet.",
+                'The page can’t go on the site yet.',
             )
         ) {
             const name = (saver.record.values.title || '').trim() || 'The page';
@@ -382,7 +382,7 @@ export default function EditPage({ page, limits }: Props) {
                                 disabled={working || saver.dirty}
                                 onClick={() => setConfirming('take-off')}
                             >
-                                Take off the site
+                                Take off the site…
                             </Button>
                         )}
                     </div>
@@ -465,7 +465,7 @@ export default function EditPage({ page, limits }: Props) {
                             <Field
                                 id={FIELD_IDS.meta_description}
                                 label="Description for search engines"
-                                hint={`One short sentence that search engines may show under the page's name, up to ${limits.metaDescription} characters. You can leave it empty.`}
+                                hint={`One short sentence that search engines may show under the page’s name, up to ${limits.metaDescription} characters. You can leave it empty.`}
                                 error={errors.meta_description}
                                 optional
                             >
@@ -601,7 +601,7 @@ export default function EditPage({ page, limits }: Props) {
                             This page stays
                         </h2>
                         <p className="mt-2 text-base text-muted-foreground">
-                            {title} is one of your site's own pages, so it can't
+                            {title} is one of your site’s own pages, so it can’t
                             be moved to the trash. You can change its words at
                             any time.
                         </p>
@@ -609,7 +609,7 @@ export default function EditPage({ page, limits }: Props) {
                 ) : (
                     <>
                         <h2 id="page-remove" className="text-xl font-semibold">
-                            Don't need this page?
+                            Don’t need this page?
                         </h2>
                         <p
                             id="page-remove-hint"
@@ -629,7 +629,7 @@ export default function EditPage({ page, limits }: Props) {
                             onClick={() => setConfirming('trash')}
                         >
                             <Trash2 aria-hidden="true" />
-                            Move to trash
+                            Move to trash…
                         </Button>
                     </>
                 )}

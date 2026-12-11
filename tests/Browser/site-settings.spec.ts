@@ -294,9 +294,9 @@ test.describe('the look, the words and the email', () => {
         await save(page).click();
 
         await expect(
-            page.getByText("That doesn't look like an email address."),
+            page.getByText('That doesn’t look like an email address.'),
         ).toBeVisible();
-        await expect(saveState(page)).toContainText("Couldn't save");
+        await expect(saveState(page)).toContainText('Couldn’t save');
         await expect(email).toHaveAttribute('aria-invalid', 'true');
         await expect(email).toBeFocused();
         await expect(words).toHaveValue('A few\nwords.');
@@ -864,7 +864,7 @@ test.describe('leaving with changes that are not saved', () => {
             .first()
             .click();
         const question = page.getByRole('alertdialog', {
-            name: "Your changes aren't saved yet.",
+            name: 'Your changes aren’t saved yet.',
         });
         await expect(question).toBeVisible();
         await expect(question).toContainText('Your site stays as it is.');
@@ -914,7 +914,7 @@ test.describe('leaving with changes that are not saved', () => {
         // As the save-queue's own test does: a step back inside the page.
         await page.evaluate(() => window.history.back());
         const question = page.getByRole('alertdialog', {
-            name: "Your changes aren't saved yet.",
+            name: 'Your changes aren’t saved yet.',
         });
         await expect(question).toBeVisible();
         await expect(page).toHaveURL(/\/studio\/site-settings$/);

@@ -71,7 +71,7 @@ class UpdateSiteSettingsRequest extends FormRequest
             'theme.in' => 'Choose one of the looks.',
             'home_headline.max' => 'The headline can be up to :max characters.',
             'home_text.max' => 'The words under the headline can be up to :max characters.',
-            'contact_email.email' => 'That doesn\'t look like an email address. It should look like name@example.com.',
+            'contact_email.email' => 'That doesn’t look like an email address. It should look like name@example.com.',
             'contact_email.max' => 'That email address is too long.',
             'shop_enabled.boolean' => 'The shop is either on or off.',
             'commissions_enabled.boolean' => 'Commission requests are either taken or not.',

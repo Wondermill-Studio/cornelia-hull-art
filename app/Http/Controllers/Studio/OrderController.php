@@ -278,7 +278,7 @@ class OrderController extends Controller
         $after = OrderStatus::of($order);
 
         if ($after !== $before) {
-            return self::answer($order, 'Checked with the payment provider. The order has changed: it is now “'.$after->label().'”. '.$after->next($order));
+            return self::answer($order, 'Checked with the payment provider. The order has changed: it is now “'.$after->label().'”. '.$after->nextOnItsPage($order));
         }
 
         if ($report->unsettled !== []) {

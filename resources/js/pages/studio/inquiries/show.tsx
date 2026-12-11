@@ -18,7 +18,7 @@ const linkClass =
 
 /**
  * One visitor's message, in full, with who sent it and which piece it is
- * about. She answers from her own email ("Answer by email" opens it with
+ * about. She answers from her own email ("Reply by email" opens it with
  * the address filled in), then marks the message as answered here; that
  * can be taken back. Everything the visitor typed is shown as plain text.
  */
@@ -148,7 +148,7 @@ export default function InquiryShow({ inquiry }: Props) {
                     <Button asChild size="lg" variant="outline">
                         <a href={mailto}>
                             <Mail aria-hidden="true" />
-                            Answer by email
+                            Reply by email
                         </a>
                     </Button>
                     {/* For when her email is a web page, or the link

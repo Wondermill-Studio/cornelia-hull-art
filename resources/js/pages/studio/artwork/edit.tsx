@@ -290,7 +290,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                                 disabled={saver.dirty || editor.working}
                                 onClick={() => setConfirming('take-off')}
                             >
-                                Take off the site
+                                Take off the site…
                             </Button>
                             <Button
                                 type="button"
@@ -301,7 +301,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                                 onClick={() => setConfirming('hide')}
                             >
                                 <EyeOff aria-hidden="true" />
-                                Hide it
+                                Hide it…
                             </Button>
                         </>
                     )}
@@ -314,7 +314,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                         onClick={() => setConfirming('trash')}
                     >
                         <Trash2 aria-hidden="true" />
-                        Move to trash
+                        Move to trash…
                     </Button>
                 </div>
             </section>

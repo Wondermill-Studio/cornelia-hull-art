@@ -145,7 +145,7 @@ test.describe('a page asks before it leaves the site', () => {
         await expect(view).toHaveAttribute('href', `/${created.slug}`);
         await expect(view).toHaveAttribute('target', '_blank');
 
-        await button(page, 'Take off the site').click();
+        await button(page, 'Take off the site…').click();
         const dialog = page.getByRole('alertdialog', {
             name: 'Take this page off the site?',
         });
@@ -159,7 +159,7 @@ test.describe('a page asks before it leaves the site', () => {
             'published',
         );
 
-        await button(page, 'Take off the site').click();
+        await button(page, 'Take off the site…').click();
         await dialog.getByRole('button', { name: 'Take off the site' }).click();
         await expect(dialog).toBeHidden();
         await expect(
@@ -180,7 +180,7 @@ test.describe('a page asks before it leaves the site', () => {
         });
         await page.goto(pageUrl(created.id));
 
-        await button(page, 'Move to trash').click();
+        await button(page, 'Move to trash…').click();
         const dialog = page.getByRole('alertdialog', {
             name: 'Move this page to the trash?',
         });
@@ -190,7 +190,7 @@ test.describe('a page asks before it leaves the site', () => {
         await expect(page).toHaveURL(new RegExp(`${pageUrl(created.id)}$`));
         expect((await storedPage(request, created.id)).deleted_at).toBeNull();
 
-        await button(page, 'Move to trash').click();
+        await button(page, 'Move to trash…').click();
         await dialog.getByRole('button', { name: 'Move to trash' }).click();
         await expect(page).toHaveURL(/\/studio\/pages$/);
         expect(
@@ -391,7 +391,7 @@ test.describe('on a phone the bar at the foot takes only the room it needs', () 
         expect(left.height).toBeGreaterThanOrEqual(44);
         // The two sentences of the state are two sentences.
         await expect(saveState(page)).toHaveText(
-            "Not saved yet. Your changes aren't on the site until you save them.",
+            'Not saved yet. Your changes aren’t on the site until you save them.',
         );
         // Shorter than the three rows it was (13rem was kept clear for it),
         // and clear of where messages now sit above it (11rem, app.css).

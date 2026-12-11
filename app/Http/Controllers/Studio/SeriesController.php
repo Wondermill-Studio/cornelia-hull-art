@@ -144,7 +144,7 @@ class SeriesController extends Controller
             fn (Series $series, int $version) => $series->publish(ifVersion: $version),
             requires: ValidationLevel::Publish,
             action: ActivityAction::Published,
-            refusal: "The series can't go on the site yet.",
+            refusal: 'The series can’t go on the site yet.',
         );
     }
 

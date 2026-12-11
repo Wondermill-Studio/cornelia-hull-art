@@ -309,7 +309,7 @@ test.describe('saving a piece', () => {
         await page.reload();
 
         const offer = page.getByRole('alertdialog', {
-            name: /^You have changes from \d{1,2}:\d{2} (am|pm) that weren't saved\.$/,
+            name: /^You have changes from \d{1,2}:\d{2} (am|pm) that weren’t saved\.$/,
         });
         await expect(offer).toBeVisible();
         await expect(
@@ -357,7 +357,7 @@ test.describe('saving a piece', () => {
         await titleField(page).fill('A title waiting for Save');
         await expect(saveState(page)).toHaveAttribute('data-status', 'unsaved');
         await expect(saveState(page)).toContainText(
-            "Your changes aren't on the site until you save them.",
+            'Your changes aren’t on the site until you save them.',
         );
 
         // Save changes with the connection cut: not saved, and said so.
@@ -378,7 +378,7 @@ test.describe('saving a piece', () => {
         await page.unroute(saveUrlPattern(piece.id));
 
         const offer = page.getByRole('alertdialog', {
-            name: /^You have changes from .+ that weren't saved\.$/,
+            name: /^You have changes from .+ that weren’t saved\.$/,
         });
         await expect(offer).toBeVisible();
         await expect(titleField(page)).toHaveValue(piece.title);

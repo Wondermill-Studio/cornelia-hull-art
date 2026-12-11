@@ -239,7 +239,7 @@ class PagesTest extends TestCase
 
         $this->postJson("/studio/pages/{$page->id}/publish", ['lock_version' => $page->fresh()?->lock_version])
             ->assertStatus(422)
-            ->assertJsonPath('message', "The page can't go on the site yet.")
+            ->assertJsonPath('message', 'The page can’t go on the site yet.')
             ->assertJsonPath('errors.body.0', 'Write something in the main text before the page goes on the site.');
 
         $this->assertSame(PageStatus::Draft, $page->fresh()?->status);

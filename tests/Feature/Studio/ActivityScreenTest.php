@@ -92,7 +92,7 @@ class ActivityScreenTest extends TestCase
 
         $this->get('/studio/activity')->assertInertia(fn (Assert $page) => $page
             ->where('entries.0.who', ['name' => 'Sam Gone', 'note' => 'This person can no longer sign in'])
-            ->where('entries.1.who', ['name' => 'The system', 'note' => null])
+            ->where('entries.1.who', ['name' => 'The site', 'note' => null])
         );
     }
 

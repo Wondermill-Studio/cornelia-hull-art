@@ -36,7 +36,7 @@ export const NOT_CONFIRMED =
 
 /** The same, for an action with nothing typed: a button that does a thing. */
 export const ACTION_NOT_CONFIRMED =
-    'We could not confirm that was done. Look at the list, and try again if it has not changed.';
+    'The studio could not confirm that was done. Look at the list, and try again if it has not changed.';
 
 export function submission(): Submission {
     const id = newSaveId();

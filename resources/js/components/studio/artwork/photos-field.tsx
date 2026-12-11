@@ -406,9 +406,9 @@ export function PhotosField({
                     aria-labelledby="photos-waiting"
                     className="rounded-xl border border-border p-5"
                 >
-                    <h4 id="photos-waiting" className="text-lg font-semibold">
+                    <h3 id="photos-waiting" className="text-lg font-semibold">
                         Photos added earlier, not saved yet
-                    </h4>
+                    </h3>
                     <p className="mt-1 text-base text-muted-foreground">
                         These were added to the {noun} but never saved, so they
                         are not on the site. Use them, or remove them.
@@ -613,7 +613,7 @@ function PhotoTile({
             </div>
 
             <div className="grid min-w-0 content-start gap-4">
-                <h4
+                <h3
                     id={`photo-${item.id}-heading`}
                     tabIndex={-1}
                     className="rounded-sm text-lg font-semibold break-words outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
@@ -625,7 +625,7 @@ function PhotoTile({
                             · {item.label}
                         </span>
                     )}
-                </h4>
+                </h3>
 
                 {otherError && (
                     <p className="text-base font-medium text-destructive-foreground">

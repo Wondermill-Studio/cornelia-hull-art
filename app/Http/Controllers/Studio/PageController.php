@@ -133,7 +133,7 @@ class PageController extends Controller
             fn (Page $page, int $version) => $page->publish($version),
             requires: ValidationLevel::Publish,
             action: ActivityAction::Published,
-            refusal: "The page can't go on the site yet.",
+            refusal: 'The page can’t go on the site yet.',
         );
     }
 

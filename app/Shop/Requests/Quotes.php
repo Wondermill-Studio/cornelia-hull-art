@@ -74,7 +74,7 @@ use Throwable;
  * stop at any step leaves either the old state or the new, never a new
  * link without its email. It is what send() itself uses, what a second
  * press of "Send to the buyer" does, what the minute's run does
- * (App\Shop\OwedEmails), and what "Send the invitation again" does in the
+ * (App\Shop\OwedEmails), and what "Send the quote’s email again" does in the
  * studio after an invitation that could not be sent.
  *
  * **Running out.** A quote past its date cannot be opened to pay

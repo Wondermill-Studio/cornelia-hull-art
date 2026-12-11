@@ -61,7 +61,7 @@ enum OrderStatus: string
             self::PartlyRefunded => 'Partly refunded',
             self::Refunded => 'Refunded',
             self::Cancelled => 'Cancelled',
-            self::NotCompleted => 'Not completed',
+            self::NotCompleted => 'Never paid',
         };
     }
 
@@ -156,6 +156,17 @@ enum OrderStatus: string
     }
 
     public const MAKE_THEN_SEND = 'Make what is made to order, then pack the order and send it, and mark it as sent.';
+
+    /**
+     * What to do next, in a sentence, on the order's own page: the list's
+     * sentence, except where that one says to open the order.
+     */
+    public function nextOnItsPage(Order $order): string
+    {
+        return $this === self::Attention
+            ? 'Read what happened below, and follow its steps.'
+            : $this->next($order);
+    }
 
     /**
      * What to do next, in a sentence.

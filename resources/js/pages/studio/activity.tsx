@@ -120,7 +120,7 @@ export default function Activity({
                                         value="system"
                                         className="text-base"
                                     >
-                                        The system
+                                        The site
                                     </SelectItem>
                                 )}
                             </SelectContent>

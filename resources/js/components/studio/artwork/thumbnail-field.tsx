@@ -329,12 +329,12 @@ function ThumbnailPanel({
             className="grid gap-4 rounded-xl border border-border p-5 outline-none"
         >
             <div className="grid gap-1">
-                <h4
+                <h3
                     id="artwork-thumbnail-heading"
                     className="text-lg font-semibold"
                 >
                     Thumbnail
-                </h4>
+                </h3>
                 <p className="max-w-prose text-base text-muted-foreground">
                     The small picture that stands for this piece in the gallery
                     and on the home page. Without one, the first photo is shown

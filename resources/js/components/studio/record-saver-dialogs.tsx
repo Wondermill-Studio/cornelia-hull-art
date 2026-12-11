@@ -49,7 +49,7 @@ export function RecordSaverDialogs<V extends Values>({
                 open={offer !== null}
                 title={
                     offer
-                        ? `You have changes from ${whenChanged(offer.changedAt)} that weren't saved.`
+                        ? `You have changes from ${whenChanged(offer.changedAt)} that weren’t saved.`
                         : ''
                 }
                 description={
@@ -145,7 +145,7 @@ function leaveWords(
             };
         default:
             return {
-                title: "Your latest changes aren't saved yet.",
+                title: 'Your latest changes aren’t saved yet.',
                 description: `They are kept in this browser, and you will be offered them when you open this ${noun} again.`,
                 leave: 'Leave anyway',
             };

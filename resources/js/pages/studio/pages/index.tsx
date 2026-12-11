@@ -61,7 +61,7 @@ export default function PagesIndex({ pages, trashCount }: Props) {
                 <EmptyState
                     icon={FileText}
                     title="No pages yet"
-                    description="The site's pages will be listed here."
+                    description="The site’s pages will be listed here."
                 />
             ) : (
                 <ItemList label="Pages">

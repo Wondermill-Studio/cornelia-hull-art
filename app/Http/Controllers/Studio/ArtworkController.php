@@ -180,7 +180,7 @@ class ArtworkController extends Controller
             fn (Artwork $artwork, int $version) => $artwork->publish(ifVersion: $version),
             requires: ValidationLevel::Publish,
             action: ActivityAction::Published,
-            refusal: "The piece can't go on the site yet.",
+            refusal: 'The piece can’t go on the site yet.',
         );
     }
 

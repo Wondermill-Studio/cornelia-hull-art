@@ -286,16 +286,13 @@ export function ShopSection({
                     className="text-base text-muted-foreground"
                 >
                     While this is on, your site has a Made to order page with
-                    every series you have put on the site, and the menu leads to
-                    it. If no series is on the site, the menu has no link, and
-                    someone who comes to the page by its address is told that
+                    every series you have put on the site. If none is on the
+                    site, the menu has no link to it, and the page says that
                     nothing is being made to order just now. While this is off,
-                    that page and every series’ page are not on your site, and
-                    nothing from a series can be ordered or asked for. Your
+                    that page and every series’ page are not on your site; your
                     series stay as they are in the studio, and orders and quotes
                     you already have are not changed. This does not depend on
-                    the shop being open: with the shop off, series are shown
-                    without prices.
+                    the shop being open.
                 </p>
                 {errors.made_to_order_enabled && (
                     <p className="text-base font-medium text-destructive-foreground">

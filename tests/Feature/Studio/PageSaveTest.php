@@ -330,7 +330,7 @@ class PageSaveTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonPath('outcome', 'invalid')
-            ->assertJsonPath('message', "The page can't go on the site yet.")
+            ->assertJsonPath('message', 'The page can’t go on the site yet.')
             ->assertJsonPath('errors.title.0', 'Give the page a title.');
 
         $page->refresh();

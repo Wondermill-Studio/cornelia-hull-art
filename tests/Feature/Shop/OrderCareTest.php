@@ -180,7 +180,7 @@ class OrderCareTest extends TestCase
         $this->assertFalse($page['can']['cancel']);
 
         $order->resolveAttention($this->administrator(), 'Refunded in full at the provider; wrote to the buyer.');
-        $this->assertSame('Not completed', $this->studioOrder($order->refresh())['status']['label']);
+        $this->assertSame('Never paid', $this->studioOrder($order->refresh())['status']['label']);
     }
 
     /**

@@ -525,7 +525,7 @@ test.describe('a draft saves itself', () => {
             /Give the page a title\./,
         );
         await expect(
-            page.getByText("The page can't go on the site yet."),
+            page.getByText('The page can’t go on the site yet.'),
         ).toBeVisible();
         expect((await storedPage(request, created.id)).status).toBe('draft');
     });
@@ -643,7 +643,7 @@ test.describe('recovery data', () => {
         await page.reload();
 
         const offer = page.getByRole('alertdialog', {
-            name: /^You have changes from \d{1,2}:\d{2} (am|pm) that weren't saved\.$/,
+            name: /^You have changes from \d{1,2}:\d{2} (am|pm) that weren’t saved\.$/,
         });
         await expect(offer).toBeVisible();
         await expect(
@@ -803,7 +803,7 @@ test.describe('recovery data', () => {
             .click();
         const leave = page.getByRole('alertdialog');
         await expect(leave).toContainText(
-            "Your latest changes aren't saved yet.",
+            'Your latest changes aren’t saved yet.',
         );
         await leave.getByRole('button', { name: 'Leave anyway' }).click();
         await expect(page).toHaveURL(/\/studio\/pages$/);
@@ -892,7 +892,7 @@ test.describe('a page on the site waits for Save', () => {
 
         await expect(saveState(page)).toHaveAttribute('data-status', 'unsaved');
         await expect(saveState(page)).toContainText(
-            "Your changes aren't on the site until you save them.",
+            'Your changes aren’t on the site until you save them.',
         );
         await sleep(1_500);
         expect(saves).toBe(0);

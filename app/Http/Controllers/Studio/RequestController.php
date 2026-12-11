@@ -205,7 +205,7 @@ class RequestController extends Controller
     }
 
     /**
-     * "Send the invitation again": for a quote that can be paid and whose
+     * "Send the quote’s email again": for a quote that can be paid and whose
      * invitation never went or could not be sent. A new link is made (the
      * old one reached nobody) and emailed. A quote whose invitation did
      * go is left alone, so the link in the buyer's inbox stays good.
@@ -219,14 +219,14 @@ class RequestController extends Controller
         $email = (string) $request->email;
 
         if ($invited === null) {
-            return self::answer($request, 'Nothing was sent: there is no open quote here whose invitation is still to be sent. Look below to see where the request stands.', 'warning');
+            return self::answer($request, 'Nothing was sent: there is no open quote here whose email is still to be sent. Look below to see where the request stands.', 'warning');
         }
 
         return match ($invited['email']) {
-            OrderEmails::SENT => self::answer($request, 'The invitation has been sent to '.$email.', with a new link to pay.'),
+            OrderEmails::SENT => self::answer($request, 'The quote’s email has been sent to '.$email.', with a new link to pay.'),
             OrderEmails::WITHHELD => self::answer(
                 $request,
-                'The invitation was not emailed. '.MailNotSent::words($email).' Copy the link below and send it to the buyer yourself. It is shown only this once.',
+                'The quote’s email was not sent. '.MailNotSent::words($email).' Copy the link below and send it to the buyer yourself. It is shown only this once.',
                 'warning',
                 ShopAddresses::quote($invited['token']),
             ),

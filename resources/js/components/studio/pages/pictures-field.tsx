@@ -132,7 +132,7 @@ function AddPictureForm({
 /**
  * Under the main text: each picture it places, whole, with what it shows,
  * Replace and Remove; the files on their way; pictures the text does not
- * place; and the removed ones, each with Put back.
+ * place; and the removed ones, each with Restore.
  */
 export function PicturesField({
     saver,
@@ -170,7 +170,7 @@ export function PicturesField({
         const next = rest[Math.min(index, rest.length - 1)];
         pictures.takeOut(picture.id);
         setAnnouncement(
-            `Picture ${index + 1} removed from the text. It is under Removed pictures, where Put back returns it.`,
+            `Picture ${index + 1} removed from the text. It is under Removed pictures, where Restore returns it.`,
         );
         focusLater(next ? `picture-${next.id}-remove` : null);
     };
@@ -314,7 +314,7 @@ export function PicturesField({
                     photos={pictures.removed}
                     onRestore={putBack}
                     noun="picture"
-                    restoreLabel="Put back"
+                    restoreLabel="Restore"
                     nameOf={(photo) => photo.alt_text || photo.original_name}
                     description={
                         onSite

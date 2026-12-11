@@ -52,7 +52,7 @@ const linkClass =
     'rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
 
 const NOT_CONFIRMED =
-    'We could not confirm that was done. Look at the order below, and try again if it has not changed.';
+    'The studio could not confirm that was done. Look at the order below, and try again if it has not changed.';
 
 function Section({
     id,

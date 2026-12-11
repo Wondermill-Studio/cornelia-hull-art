@@ -355,7 +355,7 @@ class StudioOrdersTest extends TestCase
         $page = $this->studioOrder($order);
         $this->assertSame('To send', $page['status']['label']);
         $this->assertSame('Part of it has been sent. Send the rest, then mark it as sent.', $page['status']['next']);
-        $this->assertSame('1 of 2 items have been sent.', $page['sending']);
+        $this->assertSame('1 of 2 items has been sent.', $page['sending']);
         $this->assertSame(['To send', 'Sent'], array_map(fn (array $line): string => $line['state']['label'], $page['lines']));
         $this->assertStringContainsString('Part of your order '.$order->number.' has been sent', (string) (new OrderSent($first))->toMail($order)->subject);
         $this->assertSame('paid', $this->get('/order/'.$order->public_token)->viewData('page')['props']['order']['state'], 'not "sent" until all of it is');
@@ -526,7 +526,7 @@ class StudioOrdersTest extends TestCase
 
         $this->assertStringContainsString('nothing to cancel', $answer['message'] ?? '');
         $this->assertNull($order->refresh()->cancelled_at);
-        $this->assertSame('Not completed', $this->studioOrder($order)['status']['label']);
+        $this->assertSame('Never paid', $this->studioOrder($order)['status']['label']);
     }
 
     public function test_an_order_whose_page_was_never_offered_can_be_ended_with_a_reason_and_her_word(): void
@@ -633,7 +633,9 @@ class StudioOrdersTest extends TestCase
             $page = $this->studioOrder($order->refresh());
 
             $this->assertSame('Needs your attention', $page['status']['label']);
-            $this->assertSame('Open it to see what happened and what to do.', $page['status']['next']);
+            $this->assertSame('Read what happened below, and follow its steps.', $page['status']['next']);
+            // The provider may have taken money the site has not recorded.
+            $this->assertSame($order->payment_state->wasPaid(), $page['payment'] !== 'Not marked as paid.');
             $guide = $page['attention'];
             $this->assertNotNull($guide);
 
@@ -745,6 +747,11 @@ class StudioOrdersTest extends TestCase
         $this->assertSame('$90.00', $page['totals']['owed']);
         $this->assertFalse($page['lines'][1]['canSend']);
         $this->assertTrue($page['lines'][1]['canUndecline']);
+
+        // Once the rest has gone, the line beside "Refund $90.00" does not
+        // say that everything went.
+        $original->forceFill(['sending_state' => SendingState::Sent])->save();
+        $this->assertSame('Everything else has been sent.', $this->studioOrder($order->refresh(), $cornelia)['sending']);
 
         // It cannot go in a parcel.
         $this->post('/studio/orders/'.$order->id.'/sent', ['items' => [$print->id], 'tell_buyer' => false])->assertSessionHasErrors('items');

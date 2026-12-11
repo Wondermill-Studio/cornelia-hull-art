@@ -168,7 +168,7 @@ test.describe('in the studio', () => {
         const missing = page.locator('[data-slot="missing-list"]');
         await expect(missing).toHaveAttribute('role', 'alert');
         await expect(missing).toContainText(
-            "The series can't go on the site yet.",
+            'The series can’t go on the site yet.',
         );
         await expect(missing).toContainText('Give a price');
         await expect(page.locator('[data-slot="series-message"]')).toHaveCount(

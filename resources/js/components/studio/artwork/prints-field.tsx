@@ -131,7 +131,7 @@ export function PrintsField({
             className="grid gap-4 outline-none"
         >
             <div>
-                <h4 className="text-lg font-semibold">Prints</h4>
+                <h3 className="text-lg font-semibold">Prints</h3>
                 <p className="text-base text-muted-foreground">
                     {prints.length === 0
                         ? 'You don’t offer prints of this piece.'

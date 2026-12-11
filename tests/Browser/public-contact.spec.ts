@@ -258,7 +258,7 @@ test.describe('in the studio', () => {
             page.getByRole('link', { name: piece.title }),
         ).toHaveAttribute('href', /\/studio\/artwork\/\d+/);
         await expect(
-            page.getByRole('link', { name: 'Answer by email' }),
+            page.getByRole('link', { name: 'Reply by email' }),
         ).toHaveAttribute(
             'href',
             new RegExp(`^mailto:${encodeURIComponent(who.email)}\\?subject=`),

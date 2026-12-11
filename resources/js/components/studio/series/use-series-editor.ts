@@ -330,7 +330,7 @@ export function useSeriesEditor(series: SeriesProps) {
     const putOnSite = async () => {
         const ok = await run(
             publish.url(series.id),
-            "The series can't go on the site yet.",
+            'The series can’t go on the site yet.',
         );
         setPublishRefused(!ok);
 

@@ -87,7 +87,7 @@ test('a refused save keeps its message and her typing while another request of h
         .click();
 
     await expect(
-        page.getByText("That doesn't look like an email address."),
+        page.getByText('That doesn’t look like an email address.'),
     ).toBeVisible();
     expect(saveAnswered).toBe(true);
     await expect(contactEmail(page)).toHaveValue(NOT_AN_ADDRESS);
@@ -96,7 +96,7 @@ test('a refused save keeps its message and her typing while another request of h
         0,
     );
     await expect(page.locator('[data-slot="save-state"]')).toContainText(
-        "Couldn't save",
+        'Couldn’t save',
     );
     expect(problems).toEqual([]);
 });
@@ -148,7 +148,7 @@ test('an answer that does not confirm the save never replaces her typing', async
         0,
     );
     await expect(page.locator('[data-slot="save-state"]')).toContainText(
-        "Couldn't save",
+        'Couldn’t save',
     );
     expect(problems).toEqual([]);
 });

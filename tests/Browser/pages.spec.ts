@@ -461,7 +461,7 @@ test.describe('the main text on the site waits for Save', () => {
         await page.getByRole('button', { name: 'Put on the site' }).click();
 
         const alert = page.getByRole('alert').filter({
-            hasText: "The page can't go on the site yet.",
+            hasText: 'The page can’t go on the site yet.',
         });
         await expect(alert).toBeVisible();
         await expect(alert).toBeFocused();
@@ -620,7 +620,7 @@ test.describe('the list of pages', () => {
         ).toHaveCount(0);
         await expect(
             page.getByText(
-                "About is one of your site's own pages, so it can't be moved to the trash.",
+                'About is one of your site’s own pages, so it can’t be moved to the trash.',
             ),
         ).toBeVisible();
     });

@@ -342,7 +342,7 @@ test('a picture removed from the text waits under Removed pictures and can be pu
         }),
     ).toBeFocused();
     await expect(said).toHaveText(
-        'Picture 1 removed from the text. It is under Removed pictures, where Put back returns it.',
+        'Picture 1 removed from the text. It is under Removed pictures, where Restore returns it.',
     );
     await expect(
         mainText(page).locator('[data-slot="rich-text-picture"]'),
@@ -354,7 +354,7 @@ test('a picture removed from the text waits under Removed pictures and can be pu
     expect(row.photos[0].removed).toBe(true);
 
     await page.getByRole('button', { name: 'Removed pictures (1)' }).click();
-    await page.getByRole('button', { name: 'Put back A circle' }).click();
+    await page.getByRole('button', { name: 'Restore A circle' }).click();
     await expect(pictureRows(page)).toHaveCount(1);
     await expect(page.locator(':focus')).toHaveAttribute(
         'id',

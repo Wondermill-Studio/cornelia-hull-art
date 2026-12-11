@@ -60,7 +60,7 @@ use Illuminate\Validation\Rule;
  * | availability   | not_for_sale, available or sold (on_hold only if the shop set it)                       |
  * | price          | what she typed: "120", "1,200.50", "$85"; empty is none. Stored in whole cents          |
  * | is_featured    | true or false                                                                           |
- * | photos         | its photographs in order, the first the cover: `{id, label, alt_text, replaces}`        |
+ * | photos         | its photographs in order, the first the cover: `{id, label, caption, alt_text, replaces}`        |
  * | removed_photos | photographs she removed, by number                                                      |
  * | thumbnail      | null, or her authored thumbnail: `{photo_id, crop: {x, y, width, height}, preset, mask, hides_source}` |
  * | prints         | print options in order: `{id (null for a new one), label, price, stock ("" unlimited)}` |
@@ -231,6 +231,7 @@ final class ArtworkForm extends RecordForm
             'photos.*' => ['array'],
             'photos.*.id' => ['required', 'integer', 'distinct', $photo],
             'photos.*.label' => ['nullable', 'string', 'max:'.(int) config('photos.label_max', 100)],
+            'photos.*.caption' => ['nullable', 'string', 'max:'.(int) config('photos.caption_max', 200)],
             'photos.*.alt_text' => [$publish ? 'required' : 'nullable', 'string', 'max:'.(int) config('photos.alt_text_max', 1000)],
             'photos.*.replaces' => ['nullable', 'integer', $photo],
             'removed_photos' => ['array', 'max:200'],
@@ -355,6 +356,8 @@ final class ArtworkForm extends RecordForm
             'photos.*.id.distinct' => 'This photo is in the list twice. Reload the page.',
             'photos.*.label.string' => 'The label must be words.',
             'photos.*.label.max' => 'Keep the label to :max characters or fewer.',
+            'photos.*.caption.string' => 'The caption must be words.',
+            'photos.*.caption.max' => 'Keep the caption to :max characters or fewer.',
             'photos.*.alt_text.required' => 'Describe what this photo shows, for people who cannot see it.',
             'photos.*.alt_text.string' => 'The description of the photo must be words.',
             'photos.*.alt_text.max' => 'Keep the description of the photo to :max characters or fewer.',
@@ -469,6 +472,7 @@ final class ArtworkForm extends RecordForm
                 ->map(fn (Photograph $photo) => [
                     'id' => $photo->id,
                     'label' => $photo->label ?? '',
+                    'caption' => $photo->caption ?? '',
                     'alt_text' => $photo->alt_text ?? '',
                     'replaces' => null,
                 ])->values()->all(),

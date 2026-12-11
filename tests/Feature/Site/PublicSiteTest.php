@@ -180,7 +180,9 @@ class PublicSiteTest extends TestCase
 
         $this->get('/')->assertInertia(fn (Assert $page) => $page
             ->where('turnItOver.title', 'Two sides')
+            // The site's own names for the two faces, not her labels.
             ->where('turnItOver.front.label', 'Front')
+            ->where('turnItOver.reverse.label', 'Reverse')
             ->where('turnItOver.href', '/artwork/'.$piece->slug)
         );
     }
@@ -491,7 +493,9 @@ class PublicSiteTest extends TestCase
         $this->get('/artwork/'.$piece->slug)->assertInertia(fn (Assert $page) => $page
             ->where('piece.views.0.width', 300)
             ->where('piece.views.0.height', 200)
-            ->where('piece.views.0.alt', 'Small, Front')
+            // Without a description the picture is named by the piece
+            // alone: her working label is not put in its place (D-241).
+            ->where('piece.views.0.alt', 'Small')
             // All three sizes are the photograph itself: offered once.
             ->where('piece.views.0.srcSet', fn (string $set) => substr_count($set, ' 300w') === 1 && ! str_contains($set, ','))
         );

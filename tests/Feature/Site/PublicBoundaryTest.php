@@ -430,14 +430,15 @@ class PublicBoundaryTest extends TestCase
 
         $this->get('/gallery')->assertInertia(fn ($page) => $page
             ->has('pieces', 1)
-            ->where('pieces.0.image.label', 'Front')
+            ->where('pieces.0.image', fn ($image) => $this->labelsOf([collect($image)->all()]) === ['Front'])
             ->where('pieces.0.image.src', fn (string $src) => str_contains($src, '/storage/photos/'.$live[0]->public_token.'/'))
             ->has('pieces.0.photos', 1)
             ->where('pieces.0.photos.0', function ($photo) use ($live): bool {
                 $photo = collect($photo)->all();
-                $this->assertSame(['alt', 'height', 'label', 'src', 'srcSet', 'width'], collect(array_keys($photo))->sort()->values()->all());
+                // Not her label for it ("Reverse"), and no caption: she wrote none.
+                $this->assertSame(['alt', 'height', 'src', 'srcSet', 'width'], collect(array_keys($photo))->sort()->values()->all());
                 $this->assertSame('The back of the heron', $photo['alt']);
-                $this->assertSame('Reverse', $photo['label']);
+                $this->assertSame(['Reverse'], $this->labelsOf([$photo]));
                 $this->assertSame([1200, 1800], [$photo['width'], $photo['height']]);
                 $this->assertStringContainsString('/storage/photos/'.$live[1]->public_token.'/', $photo['src']);
                 $this->assertSame(3, substr_count($photo['srcSet'], '/storage/photos/'.$live[1]->public_token.'/'));
@@ -461,8 +462,7 @@ class PublicBoundaryTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('site/artwork')
                 ->has('piece.views', 2)
-                ->where('piece.views.0.label', 'Front')
-                ->where('piece.views.1.label', 'Reverse')
+                ->where('piece.views', fn ($views) => $this->labelsOf(collect($views)->map(fn ($view) => collect($view)->all())->all()) === ['Front', 'Reverse'])
                 ->where('piece.original', ['state' => 'available'])
                 ->missing('piece.printFlag')
                 ->missing('piece.prints.0.price')
@@ -480,7 +480,7 @@ class PublicBoundaryTest extends TestCase
 
         $shown = $this->get('/made-to-order/'.$this->series->slug.'?style=pig')->assertOk()->viewData('page')['props']['series'];
         $this->assertSame(['Pig'], array_column($shown['styles'], 'label'));
-        $this->assertSame(['Pig'], array_column($shown['views'], 'label'), 'only the photograph that can be shown');
+        $this->assertSame(['Pig'], $this->labelsOf($shown['views']), 'only the photograph that can be shown');
         $this->assertSame('pig', $shown['style']);
         $this->assertArrayNotHasKey('price', $shown);
         $this->assertArrayNotHasKey('cart', $shown);

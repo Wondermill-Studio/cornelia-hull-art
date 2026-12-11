@@ -17,12 +17,12 @@ final class TilePhoto extends View
         public readonly int $width,
         public readonly int $height,
         public readonly string $alt,
-        /** The view's name, such as "Reverse", when she gave one. */
-        public readonly ?string $label = null,
+        /** Her caption for it, when she wrote one; never her working label (D-241). */
+        public readonly ?string $caption = null,
     ) {}
 
     public static function of(ImageView $image): self
     {
-        return new self($image->src, $image->srcSet, $image->width, $image->height, $image->alt, $image->label);
+        return new self($image->src, $image->srcSet, $image->width, $image->height, $image->alt, $image->caption);
     }
 }

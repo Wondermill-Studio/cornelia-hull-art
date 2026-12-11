@@ -100,15 +100,17 @@ class PieceMediaTest extends TestCase
 
         $card = $presenter->card($three, photos: true);
         $this->assertNotNull($card);
-        $this->assertSame('Front', $card->image->label);
+        $this->assertSame(['Front'], $this->labelsOf([$card->image->toArray()]));
         $this->assertContainsOnlyInstancesOf(TilePhoto::class, (array) $card->photos);
 
         $photos = $card->toArray()['photos'];
         $this->assertCount(2, $photos);
-        $this->assertSame(['src', 'srcSet', 'width', 'height', 'alt', 'label'], array_keys($photos[0]));
-        $this->assertSame('Three sides, View 2', $photos[0]['alt']);
-        $this->assertSame('View 2', $photos[0]['label']);
-        // No label: left out, and the words she wrote describe it.
+        // Her label for it ("View 2") is not sent, nor used to describe
+        // it: with no description it is named by the piece (D-241).
+        $this->assertSame(['src', 'srcSet', 'width', 'height', 'alt'], array_keys($photos[0]));
+        $this->assertSame('Three sides', $photos[0]['alt']);
+        $this->assertSame(['View 2', null], $this->labelsOf($photos));
+        // The words she wrote describe it.
         $this->assertSame(['src', 'srcSet', 'width', 'height', 'alt'], array_keys($photos[1]));
         $this->assertSame('Seen from above', $photos[1]['alt']);
         // The same picture is not both the tile's first and one of the others.
@@ -127,8 +129,8 @@ class PieceMediaTest extends TestCase
                 $bySlug = collect($pieces)->keyBy('title');
                 $this->assertArrayNotHasKey('photos', $bySlug['One side']);
                 $this->assertCount(1, $bySlug['Two sides']['photos']);
-                $this->assertSame('View 2', $bySlug['Two sides']['photos'][0]['label']);
-                $this->assertSame('Front', $bySlug['Two sides']['image']['label']);
+                $this->assertSame(['View 2'], $this->labelsOf($bySlug['Two sides']['photos']));
+                $this->assertSame(['Front'], $this->labelsOf([$bySlug['Two sides']['image']]));
 
                 return true;
             })

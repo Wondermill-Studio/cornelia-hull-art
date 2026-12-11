@@ -237,6 +237,7 @@ final class BrowserFixturesController
                 'photos' => Photograph::withTrashed()->where('artwork_id', $piece->id)->orderBy('position')->orderBy('id')->get()
                     ->map(fn (Photograph $photo) => [
                         'label' => $photo->label,
+                        'caption' => $photo->caption,
                         'state' => $photo->state->value,
                         'removed' => $photo->trashed(),
                         'largest' => collect((array) $photo->sizes)->sortByDesc('width')->first(),
@@ -319,7 +320,8 @@ final class BrowserFixturesController
     /**
      * A made-to-order series on the site, with real photographs. Styles:
      * [label, what it adds in cents]; photos: [label, the styles it
-     * shows]. `direct` false makes one that is asked for first. Not one
+     * shows, and a caption if the test gives one: the label is never shown
+     * on the site (D-241)]. `direct` false makes one that is asked for first. Not one
      * of `demo:series`' samples: each test of the shop makes its own.
      */
     public function createShopSeries(Request $request): JsonResponse
@@ -335,7 +337,7 @@ final class BrowserFixturesController
             'styles' => collect($request->array('styles'))
                 ->map(fn ($style) => [(string) ($style['label'] ?? 'Style'), (int) ($style['adds'] ?? 0)])->values()->all(),
             'photos' => collect($request->array('photos'))
-                ->map(fn ($photo, $at) => [(string) ($photo['label'] ?? 'View'), $at % 2 === 0 ? 900 : 1200, $at % 2 === 0 ? 1200 : 800, array_values(array_map(strval(...), (array) ($photo['shows'] ?? [])))])
+                ->map(fn ($photo, $at) => [(string) ($photo['label'] ?? 'View'), $at % 2 === 0 ? 900 : 1200, $at % 2 === 0 ? 1200 : 800, array_values(array_map(strval(...), (array) ($photo['shows'] ?? []))), isset($photo['caption']) ? (string) $photo['caption'] : null])
                 ->values()->all() ?: [['Front', 900, 1200, []]],
         ]);
 
@@ -543,6 +545,7 @@ final class BrowserFixturesController
                 'state' => $photo->state->value,
                 'position' => $photo->position,
                 'label' => $photo->label,
+                'caption' => $photo->caption,
                 'alt_text' => $photo->alt_text,
                 'sizes_state' => $photo->sizes_state->value,
                 'removed' => $photo->trashed(),

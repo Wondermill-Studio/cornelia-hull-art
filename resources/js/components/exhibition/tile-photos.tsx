@@ -55,12 +55,12 @@ import type { ArtworkImageData, TilePhoto } from '@/types';
  */
 
 /**
- * The tile's first picture; `label` names the view when she gave one, and
- * `mask` is the picture's own when it has one (in the gallery, the mask of
+ * The tile's first picture; `caption` is her caption for it when she wrote
+ * one (never her working label, which stays in the studio), and `mask` is the picture's own when it has one (in the gallery, the mask of
  * her authored thumbnail).
  */
 export type TileFirstPhoto = ArtworkImageData & {
-    label?: string;
+    caption?: string;
     mask?: ThumbnailMask | null;
     authored?: boolean;
 };
@@ -80,7 +80,7 @@ type Slide = {
     src: string;
     srcSet?: string;
     alt: string;
-    label?: string;
+    caption?: string;
 };
 
 /** The way round: 1 to the next (it comes from the right), -1 to the previous. */
@@ -1117,14 +1117,14 @@ export function TilePhotoDots({ cycle, title, className }: TilePhotoDotsProps) {
             }}
         >
             {dots.map((index) => {
-                const label = slides[index].label;
+                const caption = slides[index].caption;
 
                 return (
                     <button
                         key={index}
                         type="button"
                         className="photo-dot"
-                        aria-label={`Photo ${index + 1} of ${count}${label ? `, ${label}` : ''}`}
+                        aria-label={`Photo ${index + 1} of ${count}${caption ? `, ${caption}` : ''}`}
                         aria-current={index === chosen ? 'true' : undefined}
                         tabIndex={index === chosen ? 0 : -1}
                         onClick={() => cycle.choose(index)}

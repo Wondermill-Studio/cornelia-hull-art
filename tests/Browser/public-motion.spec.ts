@@ -392,13 +392,13 @@ test('after arriving from the gallery, the views and zoom work by keyboard', asy
     await page.keyboard.press('ArrowRight');
     await expect(radios.nth(1)).toBeFocused();
     await expect(radios.nth(1)).toHaveAttribute('aria-checked', 'true');
-    await expect(caption).toContainText('Reverse · view 2 of 3');
+    await expect(caption).toContainText('The reeds on the back · view 2 of 3');
 
     const zoom = page.getByRole('link', { name: /Zoom in/ });
     await zoom.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', {
-        name: /Heron at First Light, Reverse/,
+        name: /Heron at First Light, The reeds on the back/,
     });
     await expect(dialog).toBeVisible();
     // Focus is inside the dialog while it is open.

@@ -294,10 +294,15 @@ test.describe('a visitor', () => {
             name: 'Photographs of this series',
         });
         await expect(views.getByRole('radio')).toHaveText([
-            'Sheep alone',
-            'Both together',
-            'Pig alone',
+            'View 1: Sheep alone',
+            'View 2: Both together',
+            'View 3: Pig alone',
         ]);
+        // Those are the captions written for visitors. The studio's own
+        // labels for the same photographs are nowhere on the page.
+        for (const label of ['pig crop', 'sheep crop', 'pair, retake']) {
+            await expect(page.locator('body')).not.toContainText(label);
+        }
         await views.getByRole('radio', { name: 'Pig alone' }).click();
         await expect(mainPicture(page)).toHaveAttribute('alt', /pig alone$/);
         await expectFits(page);

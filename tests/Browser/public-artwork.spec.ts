@@ -27,12 +27,24 @@ test('the views are chosen by their labels, by keyboard', async ({ page }) => {
 
     const views = page.getByRole('radiogroup', { name: 'Views of this piece' });
     const radios = views.getByRole('radio');
-    await expect(radios).toHaveText(['Front', 'Reverse', 'Detail']);
+    // Her working labels for these photographs ("Front", "Reverse",
+    // "Detail") stay in the studio. A view is named by its place; the
+    // second has a caption she wrote for visitors, read out with it.
+    await expect(radios).toHaveText([
+        'View 1',
+        'View 2: The reeds on the back',
+        'View 3',
+    ]);
+    await expect(radios.nth(1)).toHaveAccessibleName(
+        'View 2: The reeds on the back',
+    );
+    await expect(page.locator('main')).not.toContainText('Reverse');
 
     const viewer = page.locator('main article figure').first();
     const main = viewer.locator('img');
     const caption = viewer.locator('figcaption');
-    await expect(caption).toContainText('Front · view 1 of 3');
+    // Without a caption the line says only which view this is, once.
+    await expect(caption.locator('span').first()).toHaveText('View 1 of 3');
     const frontSrc = await main.getAttribute('src');
 
     // Tab reaches the chosen view; the arrows, Home and End choose.
@@ -40,16 +52,18 @@ test('the views are chosen by their labels, by keyboard', async ({ page }) => {
     await page.keyboard.press('ArrowRight');
     await expect(radios.nth(1)).toBeFocused();
     await expect(radios.nth(1)).toHaveAttribute('aria-checked', 'true');
-    await expect(caption).toContainText('Reverse · view 2 of 3');
+    await expect(caption.locator('span').first()).toHaveText(
+        'The reeds on the back · view 2 of 3',
+    );
     await expect(main).not.toHaveAttribute('src', frontSrc ?? '');
     await expect(main).toHaveAttribute('alt', /reverse/i);
 
     await page.keyboard.press('End');
-    await expect(caption).toContainText('Detail · view 3 of 3');
+    await expect(caption.locator('span').first()).toHaveText('View 3 of 3');
     await page.keyboard.press('ArrowRight');
-    await expect(caption).toContainText('Front · view 1 of 3');
+    await expect(caption.locator('span').first()).toHaveText('View 1 of 3');
     await page.keyboard.press('ArrowLeft');
-    await expect(caption).toContainText('Detail');
+    await expect(caption).toContainText('View 3 of 3');
     await page.keyboard.press('Home');
     await expect(radios.first()).toHaveAttribute('aria-checked', 'true');
 
@@ -72,10 +86,12 @@ test('zoom shows the largest size at its own size, and closes with Escape', asyn
         'href',
         /\/storage\/photos\/[0-9a-f]+\/full\.webp$/,
     );
+    // Named by the piece and which view it is: this one has no caption.
+    await expect(zoom).toHaveAccessibleName('Zoom in: view 1 of 3');
     await zoom.click();
 
     const dialog = page.getByRole('dialog', {
-        name: /Heron at First Light, Front/,
+        name: 'Heron at First Light, view 1 of 3',
     });
     await expect(dialog).toBeVisible();
     const picture = dialog.getByRole('img');
@@ -159,7 +175,7 @@ for (const size of [
         await page.getByRole('link', { name: /Zoom in/ }).click();
 
         const dialog = page.getByRole('dialog', {
-            name: /Heron at First Light, Front/,
+            name: 'Heron at First Light, view 1 of 3',
         });
         const region = dialog.getByRole('region');
         const place = () =>
@@ -393,7 +409,7 @@ test('a staged or removed photograph is never offered as a view', async ({
     page,
 }) => {
     await page.goto('/artwork/sleeping-fox');
-    await expect(page.getByRole('radio')).toHaveText(['Front', 'Reverse']);
+    await expect(page.getByRole('radio')).toHaveText(['View 1', 'View 2']);
 
     await page.goto('/artwork/lighthouse-path');
     await expect(page.getByRole('radiogroup')).toHaveCount(0);

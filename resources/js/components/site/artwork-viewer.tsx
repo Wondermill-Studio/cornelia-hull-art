@@ -22,15 +22,28 @@ type ArtworkViewerProps = {
     className?: string;
 };
 
-/** The name of a view: her label, or its place in the order. */
-function viewName(view: PublicImage, index: number): string {
-    return view.label ?? `View ${index + 1}`;
+/**
+ * The line under the picture: the caption she wrote for visitors, and
+ * which view of how many when there is more than one. A photograph
+ * without a caption says only its place ("View 2 of 4"), and a piece's
+ * only photograph says nothing. Her working labels stay in the studio
+ * and are never sent here (D-241).
+ */
+function captionLine(view: PublicImage, index: number, count: number): string {
+    if (count < 2) {
+        return view.caption ?? '';
+    }
+
+    return view.caption
+        ? `${view.caption} · view ${index + 1} of ${count}`
+        : `View ${index + 1} of ${count}`;
 }
 
 /**
  * The artwork page's picture: one view of the piece, whole and as large as
  * fits (never larger than the photograph itself), a choice of views by
- * their labels, and "Zoom in" to the largest size.
+ * their place ("View 2", with its caption read out too when it has one),
+ * and "Zoom in" to the largest size.
  *
  * The views are a radio group: Tab reaches the chosen one, the arrow keys,
  * Home and End choose another. "Zoom in" is a link to the largest file,
@@ -61,7 +74,13 @@ export function ArtworkViewer({
         return null;
     }
 
-    const name = viewName(view, chosen);
+    // What the shown view is called beside the piece's title: her caption,
+    // or which view of how many it is; nothing for a piece's only
+    // photograph when it has no caption.
+    const name =
+        view.caption ??
+        (views.length > 1 ? `view ${chosen + 1} of ${views.length}` : null);
+    const titled = name ? `${title}, ${name}` : title;
     const full = view.fullSrc ?? view.src;
 
     // The full-size picture opens on its middle, not its top left corner,
@@ -131,9 +150,7 @@ export function ArtworkViewer({
                 </div>
                 <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <span className="text-small text-muted-foreground">
-                        {views.length > 1
-                            ? `${name} · view ${chosen + 1} of ${views.length}`
-                            : name}
+                        {captionLine(view, chosen, views.length)}
                     </span>
                     <a
                         ref={zoomLink}
@@ -159,7 +176,8 @@ export function ArtworkViewer({
                         )}
                     >
                         <Maximize2 aria-hidden="true" className="size-4" />
-                        Zoom in<span className="sr-only">: {name}</span>
+                        Zoom in
+                        {name && <span className="sr-only">: {name}</span>}
                     </a>
                 </figcaption>
             </figure>
@@ -206,7 +224,12 @@ export function ArtworkViewer({
                                     />
                                 </span>
                                 <span className="w-full truncate text-center">
-                                    {viewName(option, index)}
+                                    View {index + 1}
+                                    {option.caption && (
+                                        <span className="sr-only">
+                                            : {option.caption}
+                                        </span>
+                                    )}
                                 </span>
                             </button>
                         );
@@ -228,7 +251,7 @@ export function ArtworkViewer({
                     >
                         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 sm:px-6">
                             <DialogPrimitive.Title className="min-w-0 font-heading text-h4">
-                                {title}, {name}
+                                {titled}
                             </DialogPrimitive.Title>
                             <DialogPrimitive.Close
                                 className={cn(
@@ -249,7 +272,7 @@ export function ArtworkViewer({
                                 centreZoom(region);
                             }}
                             tabIndex={0}
-                            aria-label={`${title}, ${name}, full size. Scroll to see all of it.`}
+                            aria-label={`${titled}, full size. Scroll to see all of it.`}
                             role="region"
                             className={cn(
                                 'flex flex-1 overflow-auto p-4 outline-none sm:p-6',

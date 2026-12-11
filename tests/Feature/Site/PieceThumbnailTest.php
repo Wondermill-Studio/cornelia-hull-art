@@ -227,11 +227,11 @@ class PieceThumbnailTest extends TestCase
         $card = (array) app(PublicPresenter::class)->card($piece, photos: true)?->toArray();
 
         $this->assertSame(['slug', 'href', 'title', 'image', 'photos'], array_values(array_diff(array_keys($card), ['medium', 'year', 'summary', 'original', 'print'])));
-        $this->assertSame(['src', 'srcSet', 'width', 'height', 'alt', 'label', 'fullSrc'], array_keys($card['image']));
+        $this->assertSame(['src', 'srcSet', 'width', 'height', 'alt', 'fullSrc'], array_keys($card['image']));
         // The first photograph, whole, at its own proportions.
-        $this->assertSame('Tall', $card['image']['label']);
+        $this->assertSame(['Tall'], $this->labelsOf([$card['image']]));
         $this->assertSame([1000, 1500], [$card['image']['width'], $card['image']['height']]);
-        $this->assertSame(['src', 'srcSet', 'width', 'height', 'alt', 'label'], array_keys($card['photos'][0]));
+        $this->assertSame(['src', 'srcSet', 'width', 'height', 'alt'], array_keys($card['photos'][0]));
         $this->assertCount(2, $card['photos']);
     }
 
@@ -248,7 +248,7 @@ class PieceThumbnailTest extends TestCase
                 $this->assertStringContainsString($token, $heron['image']['src']);
                 $this->assertTrue($heron['image']['authored']);
                 $this->assertSame(['type' => 'ellipse'], $heron['image']['mask']);
-                $this->assertSame(['View 2'], array_column($heron['photos'], 'label'));
+                $this->assertSame(['View 2'], $this->labelsOf($heron['photos']));
                 $this->assertArrayNotHasKey('authored', collect($pieces)->firstWhere('title', 'Otter')['image']);
 
                 return true;
@@ -260,7 +260,7 @@ class PieceThumbnailTest extends TestCase
             // the picture shown large is a whole photograph, and not the one she left out.
             ->where('featured.pieces.0.image.authored', true)
             ->missing('featured.pieces.0.picture.authored')
-            ->where('featured.pieces.0.picture.label', 'View 2')
+            ->where('featured.pieces.0.picture', fn ($picture) => $this->labelsOf([collect($picture)->all()]) === ['View 2'])
             ->where('collections.0.image.authored', true)
             ->where('collections.0.image.mask.type', 'ellipse')
         );
@@ -277,7 +277,7 @@ class PieceThumbnailTest extends TestCase
         $this->assertStringNotContainsString($token, (string) $response->getContent());
         $response->assertInertia(fn (Assert $page) => $page
             ->has('piece.views', 1)
-            ->where('piece.views.0.label', 'View 2')
+            ->where('piece.views.0', fn ($view) => $this->labelsOf([collect($view)->all()]) === ['View 2'])
             ->missing('piece.views.0.authored')
         );
     }

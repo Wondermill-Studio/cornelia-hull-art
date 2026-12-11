@@ -67,6 +67,27 @@ trait MakesPublicPieces
     }
 
     /**
+     * Her working labels of the photographs these public pictures are of,
+     * in order. A label is never sent to a public page (D-241), so each is
+     * found on the server by the folder in its picture's address.
+     *
+     * @param  iterable<array-key, array<string, mixed>>  $images  public pictures: each has `src`
+     * @return list<string|null>
+     */
+    protected function labelsOf(iterable $images): array
+    {
+        $labels = [];
+
+        foreach ($images as $image) {
+            preg_match('#/photos/([^/]+)/#', (string) parse_url((string) $image['src'], PHP_URL_PATH), $found);
+            $label = Photograph::withTrashed()->where('public_token', $found[1] ?? '')->value('label');
+            $labels[] = is_string($label) ? $label : null;
+        }
+
+        return $labels;
+    }
+
+    /**
      * A piece on the site with one ready photograph (or the ones given).
      *
      * @param  array<string, mixed>  $attributes

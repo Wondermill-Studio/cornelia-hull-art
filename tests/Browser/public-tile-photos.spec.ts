@@ -226,11 +226,16 @@ test('only a piece with several photographs has dots, small ones with room to pr
     const two = tileOf(page, teapot);
 
     await expect(four.dots.getByRole('button')).toHaveCount(4);
-    await expect(four.dot(1)).toHaveAccessibleName('Photo 1 of 4, Front');
-    await expect(four.dot(2)).toHaveAccessibleName('Photo 2 of 4, Reverse');
-    await expect(four.dot(4)).toHaveAccessibleName('Photo 4 of 4, Detail');
+    // Her working labels (Front, Reverse, Top, Detail) are not said: a dot
+    // is numbered, and adds the caption she wrote for visitors, which only
+    // the fourth has.
+    await expect(four.dot(1)).toHaveAccessibleName('Photo 1 of 4');
+    await expect(four.dot(2)).toHaveAccessibleName('Photo 2 of 4');
+    await expect(four.dot(4)).toHaveAccessibleName(
+        'Photo 4 of 4, A closer look at the feathers',
+    );
     await expectShown(four, 1);
-    // No names given: the dots are numbered only.
+    // No labels and no captions: numbered only, the same.
     await expect(two.dots.getByRole('button')).toHaveCount(2);
     await expect(two.dot(2)).toHaveAccessibleName('Photo 2 of 2');
     // One photograph: no dots.
@@ -314,7 +319,7 @@ test('a staged photograph is not among a tile’s photographs', async ({
 
     const fox = tileOf(page, 'Sleeping Fox');
     await expect(fox.dots.getByRole('button')).toHaveCount(2);
-    await expect(fox.dot(2)).toHaveAccessibleName('Photo 2 of 2, Reverse');
+    await expect(fox.dot(2)).toHaveAccessibleName('Photo 2 of 2');
 });
 
 test('no other photograph is fetched until a visitor shows interest; a dot shows its photograph in the same frame without leaving the gallery', async ({

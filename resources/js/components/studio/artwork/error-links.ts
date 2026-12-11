@@ -30,7 +30,9 @@ export function errorLinks(
                 targetId =
                     parts[2] === 'label'
                         ? `photo-${item.id}-label`
-                        : `photo-${item.id}-alt`;
+                        : parts[2] === 'caption'
+                          ? `photo-${item.id}-caption`
+                          : `photo-${item.id}-alt`;
             }
         }
 

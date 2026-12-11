@@ -15,7 +15,10 @@ export type StoredPhoto = {
     id: number;
     state: 'live' | 'staged';
     position: number;
+    /** Her working word for it; never on the public site. */
     label: string | null;
+    /** What visitors are shown beside it, if she wrote anything. */
+    caption: string | null;
     alt_text: string | null;
     sizes_state: string;
     removed: boolean;

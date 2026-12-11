@@ -58,7 +58,7 @@ export type PhotosEditor = Pick<
 
 export type PhotoLimits = Pick<
     ArtworkLimits,
-    'photoLabel' | 'altText' | 'photoBytes'
+    'photoLabel' | 'photoCaption' | 'altText' | 'photoBytes'
 >;
 
 // The shared parts, where the artwork editor has always found them.
@@ -527,6 +527,7 @@ function PhotoTile({
     const name = `Photo ${index + 1}`;
     const staged = detail?.standing === 'staged' || item.replaces !== null;
     const labelError = saver.errors[`photos.${index}.label`];
+    const captionError = saver.errors[`photos.${index}.caption`];
     const altError = saver.errors[`photos.${index}.alt_text`];
     const otherError =
         saver.errors[`photos.${index}.id`] ??
@@ -634,8 +635,8 @@ function PhotoTile({
 
                 <Field
                     id={`photo-${item.id}-label`}
-                    label="Label"
-                    hint="Which view this is, such as Front, Reverse or Detail."
+                    label="Label, for you only"
+                    hint="A working name to tell your photos apart, such as Front, Reverse or Detail. Visitors never see it."
                     error={labelError}
                     optional
                 >
@@ -659,6 +660,28 @@ function PhotoTile({
                         <option key={suggestion} value={suggestion} />
                     ))}
                 </datalist>
+
+                <Field
+                    id={`photo-${item.id}-caption`}
+                    label="Caption on the site"
+                    hint="Visitors see these words beside the photo. Leave it empty for no caption."
+                    error={captionError}
+                    optional
+                >
+                    <Input
+                        value={item.caption}
+                        maxLength={limits.photoCaption}
+                        autoComplete="off"
+                        className="h-11"
+                        onChange={(event) =>
+                            editor.setPhotoText(
+                                item.id,
+                                'caption',
+                                event.target.value,
+                            )
+                        }
+                    />
+                </Field>
 
                 <Field
                     id={`photo-${item.id}-alt`}

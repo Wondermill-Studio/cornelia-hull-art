@@ -121,6 +121,7 @@ class SeriesController extends Controller
 
     public function save(Request $request, Series $series): JsonResponse
     {
+                'photoCaption' => (int) config('photos.caption_max', 200),
         return $this->saver->save($request, $series, $this->form);
     }
 

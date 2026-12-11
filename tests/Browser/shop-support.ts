@@ -117,7 +117,8 @@ export async function makeSeries(
         notes?: boolean;
         lead_time?: string;
         styles?: { label: string; adds?: number }[];
-        photos?: { label: string; shows?: string[] }[];
+        /** `label` is the studio's working word; only `caption` is shown on the site. */
+        photos?: { label: string; caption?: string; shows?: string[] }[];
     } = {},
 ): Promise<ShopSeries> {
     const response = await request.post('/e2e/fixtures/shop/series', {
@@ -144,9 +145,13 @@ export function animals(
         price: 8500,
         styles: [{ label: 'Pig' }, { label: 'Sheep', adds: 1000 }],
         photos: [
-            { label: 'Pig alone', shows: ['Pig'] },
-            { label: 'Sheep alone', shows: ['Sheep'] },
-            { label: 'Both together', shows: ['Pig', 'Sheep'] },
+            { label: 'pig crop', caption: 'Pig alone', shows: ['Pig'] },
+            { label: 'sheep crop', caption: 'Sheep alone', shows: ['Sheep'] },
+            {
+                label: 'pair, retake',
+                caption: 'Both together',
+                shows: ['Pig', 'Sheep'],
+            },
         ],
         ...options,
     });

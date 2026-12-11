@@ -6,7 +6,10 @@ import type { ThumbnailMask } from '@/lib/thumbnail/mask';
 /** One photograph in the order she arranged (App\Saving\ArtworkForm). */
 export type PhotoItem = {
     id: number;
+    /** Her working word for it; seen only in the studio (D-241). */
     label: string;
+    /** What visitors are shown beside it; empty for none. */
+    caption: string;
     alt_text: string;
     /** The photograph this one takes the place of (Replace), until saved. */
     replaces: number | null;
@@ -153,6 +156,7 @@ export type ArtworkLimits = {
     prints: number;
     printLabel: number;
     photoLabel: number;
+    photoCaption: number;
     altText: number;
     photoBytes: number;
 };

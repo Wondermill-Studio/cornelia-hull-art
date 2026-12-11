@@ -333,6 +333,7 @@ class ArtworkController extends Controller
                 'prints' => ArtworkForm::PRINTS_MAX,
                 'printLabel' => ArtworkForm::PRINT_LABEL_MAX,
                 'photoLabel' => (int) config('photos.label_max', 100),
+                'photoCaption' => (int) config('photos.caption_max', 200),
                 'altText' => (int) config('photos.alt_text_max', 1000),
                 'photoBytes' => (int) config('photos.upload.max_bytes'),
             ],

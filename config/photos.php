@@ -148,5 +148,7 @@ return [
     'label_suggestions' => ['Front', 'Reverse', 'Detail', 'Side', 'Top', 'Scale', 'Framed'],
 
     'label_max' => 100,
+    // A photograph's public caption (D-241); the column holds 200.
+    'caption_max' => 200,
     'alt_text_max' => 1000,
 ];

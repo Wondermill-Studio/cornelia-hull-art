@@ -9,7 +9,6 @@ use App\Site\GalleryFilters;
 use App\Site\PublicCatalog;
 use App\Site\PublicPage;
 use App\Site\PublicPresenter;
-use App\Site\Views\ImageView;
 use App\Support\SiteSettings;
 use App\Support\Themes;
 use Illuminate\Http\Request;
@@ -121,22 +120,22 @@ final class HomeController extends Controller
             return null;
         }
 
-        $images = $presenter->images($piece);
-        $isReverse = fn (ImageView $image) => mb_strtolower((string) $image->label) === 'reverse';
-        $reverse = array_values(array_filter($images, $isReverse))[0] ?? null;
-        $others = array_values(array_filter($images, fn (ImageView $image) => ! $isReverse($image)));
-        $front = array_values(array_filter($others, fn (ImageView $image) => mb_strtolower((string) $image->label) === 'front'))[0] ?? $others[0] ?? null;
+        $faces = $presenter->faces($piece);
 
-        if ($reverse === null || $front === null) {
+        if ($faces === null) {
             return null;
         }
 
+        // The two faces are named by the site, "Front" and "Reverse": they
+        // are the names of a choice, not captions. Which photograph is
+        // which was told from her working labels on the server
+        // (PublicPresenter::faces()); those are never sent (D-241).
         return array_filter([
             'title' => $piece->title,
             'href' => PublicPresenter::pieceHref($piece->slug),
             'summary' => self::summaryOf($piece),
-            'front' => [...$front->toArray(), 'label' => $front->label ?? 'Front'],
-            'reverse' => $reverse->toArray(),
+            'front' => [...$faces['front']->toArray(), 'label' => 'Front'],
+            'reverse' => [...$faces['reverse']->toArray(), 'label' => 'Reverse'],
         ], fn ($value) => $value !== null);
     }
 

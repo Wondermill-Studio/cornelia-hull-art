@@ -1008,3 +1008,96 @@ site code changed; no polyfill and no dependency was added.
   not focus a button, so focus has nowhere to return after a
   mouse-opened dialog there (believed, not tried; keyboard use is
   unaffected).
+
+### C3, final verification (11 December)
+
+The whole of `make ci`, `make e2e` and `make e2e-browsers` on the
+finished tree. Each failure was traced to its cause before anything was
+changed; no assertion was weakened, and no test was skipped for an
+engine.
+
+**Whole `make e2e` runs, in order.**
+
+1. 941 passed, 22 failed, the shop projects not run. Four tests had held
+   only in focused runs (`3068871`): the footer spec, because fifteen and
+   more pages published by Studio tests each put a link in the public
+   footer, which made a plain footer taller than the spec's fixed
+   heights (the spec now answers its pages with a site's handful of
+   links); the Studio list test, because there are now more than thirty
+   drafts and the seeded one was on the second page; the tile test,
+   because the gallery asked for its next batch by itself before the
+   fourth photograph was shown.
+2. 961 passed, 2 failed: the AU-42 comparison page's test compared its
+   two panels before the second had come to rest. It now compares them
+   once both have (64 of 64 on repeat).
+3. 1,095 passed, 3 failed, in the shop projects (`250907d`, `80d9d88`):
+    - The gallery on a phone did not load its next batch: the test jumped
+      to the document's end, past "More pieces", because the footer with
+      the test pages' links is taller than the window. The site asks for
+      the next batch only when that link is in or below the window, as
+      AU-35 and A1's rule require; the baseline behaves the same. The
+      test now goes to the link. For a visitor this arises only where the
+      footer is taller than the window and the link is passed in one
+      jump; it loads as soon as the link is back in view.
+    - A buyer's confirmation was not sent for later orders because the
+      three shop projects together pay for more than the application's
+      40 order emails a day, past which a confirmation is held back by
+      design. The limit is raised for the test instance only
+      (`.env.e2e`); the application's default is unchanged.
+4. **1,098 passed, none failed.**
+5. On the final tree (`63c501d`), with `make ci` and `make e2e-browsers`
+   below: 1,097 passed, 1 failed. Made to order switched off and on
+   (`shop.teardown.ts`): the test leaves each page as soon as it has
+   settled, and the home page asked for its larger picture 39 ms after
+   the visit to `/made-to-order` had begun, so the browser cancelled it
+   (from the trace). That is the page being left, the case the shop's
+   tests already allow for pictures (`watchShop()`); the test now
+   allows it too, by the same rule, and any other cancelled picture
+   still counts. Both of the project's tests then passed in three
+   separate runs.
+
+**Final tree:** `make ci` passed (2,228 PHP tests, 51,136 assertions);
+`make e2e-browsers` passed Firefox whole (291) and WebKit apart from the
+documented upload limitation (448 passed, 1 failed: `artwork.spec.ts`,
+the wizard). A whole `make e2e` with the teardown change was not run
+again; the change touches that one test's watcher only.
+
+**Firefox and WebKit** (`3e0ad38`, `ffc16d6`, `2842785`): Firefox 289 and
+WebKit 440 passed at first, with 2 and 9 failures.
+
+- **A defect, in every engine, found by Firefox:** a sideways drag across
+  a one-photograph tile, let go outside it, left the tile believing it had
+  been dragged, so the next press on its name, or Enter, did not open the
+  piece (AU-21's rule). The tile now forgets a drag at the next key or
+  press. Firefox showed it because a keyboard's click there has a
+  `detail` of one. The new test step was not run against the old code by
+  the steward.
+- **Tests written to Chromium's behaviour**, made engine-neutral: where
+  text may be selected is read up the tree (Firefox and WebKit report an
+  inherited `none` as `auto`); a plain footer is told by having nothing
+  over its words but its floor, not by a height (WebKit's phone is 393
+  wide, Chromium's 412, the fonts differ); the home page's pictures are
+  brought into view before they are asked whether they loaded.
+- **Headless WebKit in the test container draws three or four frames a
+  second while busy.** The photograph's sweep still runs its length
+  (recorded frame by frame: 0.08, then 0.95 over about 700 ms), but the
+  test that looked once a frame saw only its start and end, and the
+  accessibility check read the Studio's filter menu at the start of its
+  fade (1.01:1, though the picture taken just after shows dark words).
+  The sweep test watches every amount written; the check waits for the
+  menu's fade to finish.
+- The documented WebKit upload limitation (`artwork.spec.ts`, the wizard)
+  appeared once more, as recorded in `docs/browser-testing.md`.
+
+**Seen once and left:** in one whole run, a small picture on a series'
+page was cancelled while loading (`shop-made-to-order.spec.ts`, phone):
+choosing a style reorders the views, their pictures are asked for again,
+and a second visit to the same address followed while one was still on
+its way. The markup is as it was at the baseline; it passed in four
+other whole runs; a visitor sees nothing, the picture being on the
+screen already. The test's strict rule on cancelled requests is kept.
+Also seen once, in a run of another package: two Studio tests on the
+phone project timed out at five seconds; not seen again.
+
+**Guide pictures:** forty-five retaken (`63c501d`), synthetic pieces
+only.

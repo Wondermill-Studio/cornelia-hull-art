@@ -292,7 +292,12 @@ rule below exists because breaking it caused a real failure.
   `animals()` in `shop-support.ts` (`POST /e2e/fixtures/shop/series`:
   generated photographs, styles, and which photographs show which
   style). Made to order with the shop off is looked at in
-  `shop.teardown.ts`, after the shop is closed, for the same reason. The
+  `shop.teardown.ts`, after the shop is closed, for the same reason.
+  "Offer made to order" (Site settings) is switched off and on again
+  there too, last of all: off takes every series off the site, which no
+  shop test expects, and nothing else is running by then. The list with
+  no series on the site is looked at in `public-empty.spec.ts`, before
+  any series exists. The
   studio's series editor is driven in `shop-made-to-order.spec.ts` too,
   since putting its series on the site changes the menu. A refused note
   is tried with `xxx`, an entry of `config/shop.php`'s `notes.refused`.

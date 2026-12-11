@@ -410,7 +410,11 @@ Nothing on this page changes your site until you press **Save changes** at
 the bottom.
 
 Further down the same page, **Shop** is where the shop is turned on and
-off ([chapter 13](selling.md#turning-the-shop-on-and-off)).
+off ([chapter 13](selling.md#turning-the-shop-on-and-off)), where made to
+order is offered or not
+([chapter 15](made-to-order.md#turning-made-to-order-off-and-on-again)),
+and where commission requests are taken or not
+([chapter 16](requests-and-commissions.md#taking-commission-requests)).
 
 ## 11. What the save messages mean
 

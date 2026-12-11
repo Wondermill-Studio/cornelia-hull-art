@@ -619,6 +619,13 @@ would go blank. The test definitions changed and never run are listed in
 [project-status.md](project-status.md). **Needs the owner's word.**
 Report: `source-architecture` 12.
 
+> **Since (10 December 2026).** The owner gave his word and the checks
+> were run: see "Baseline verification" in
+> [project-status.md](project-status.md). They found one real layout
+> defect and several outdated test definitions, all corrected, and
+> nothing in the three newest components. The `slides[shown]` guard was
+> not added; it remains a proposal.
+
 **AU-17 — Catalog content before the site is public.** _Observed; the
 steward opened one page._ Photograph labels are shown publicly as
 captions, and many are working words: "Alternate view" on 24 photographs,

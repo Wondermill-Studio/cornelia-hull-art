@@ -132,6 +132,19 @@ into `docs/` and commit it. Do not commit the output folders.
   storage on first use.
 - A full run uses a few hundred megabytes of memory per worker. If the
   machine struggles, pass `ARGS="--workers=2"`.
+- A test has 60 seconds (`playwright.config.ts`, `D-236`); a few long
+  ones give themselves more. With eight workers the processor, not
+  memory, is what runs short: a whole run takes 16 to 27 minutes on the
+  owner's machine depending on what else it is doing.
+- **No request to the instance should take long.** `e2e-app` is PHP's
+  built-in server with four workers. A connection belongs to the worker
+  that accepted it, and a worker answers one request at a time, so a
+  browser connection opened to a worker and not yet used waits for
+  whatever that worker is doing. One request of 80 to 110 seconds (all
+  the sample pieces at once) made a test beside it spend its whole budget
+  on one page load, twice in six runs. The samples are now made four per
+  request (`public-samples.ts`). Keep any new fixture to a few seconds a
+  request.
 
 ## Viewports
 
@@ -379,6 +392,11 @@ nothing is installed. It is never part of `make e2e` or of CI.
       Whether WebKit or Playwright's hold loses the file is not known. To
       be tried in real Safari: start a large photo, press "All pieces",
       choose to stay, and see that the photo arrives.
+      Seen again on 10 December 2026 in a test that is not skipped, the
+      one that begins "the wizard: a double click starts one piece" in
+      `artwork.spec.ts`, which also holds an upload while a leave is
+      refused: once in two WebKit runs the released photo never arrived.
+      Left running, so the next occurrence is seen.
     - The two tests that rely on a trusted device are skipped in WebKit:
       its cookie is `Secure`, and WebKit keeps such a cookie only over
       HTTPS, where Chromium and Firefox also keep it for

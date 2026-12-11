@@ -26,16 +26,16 @@ branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                                                                                                                                                                                                                                                                               |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Foundation         | Done and merged                                                                                                                                                                                                                                                                                     |
-| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                                                                                                                                                                                               |
-| 3. Studio and catalog | In progress; see below                                                                                                                                                                                                                                                                              |
-| 4. Public site        | In progress; see below                                                                                                                                                                                                                                                                              |
-| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                                                                                                      |
-| Design refinement     | Five painterly themes, navigation and signature approved by eye; the work packages of the next pass built on `design-refinement-themes` (`D-214` to `D-232`); everything from package 5 on has had **no automated check of any kind**; waiting for the owner's visual review and his word to verify |
-| 6. Launch             | Not started                                                                                                                                                                                                                                                                                         |
-| After launch          | Not started                                                                                                                                                                                                                                                                                         |
+| Phase                 | State                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation         | Done and merged                                                                                                                                                                                                                                                                                                                                       |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                                                                                                                                                                                                                                                 |
+| 3. Studio and catalog | In progress; see below                                                                                                                                                                                                                                                                                                                                |
+| 4. Public site        | In progress; see below                                                                                                                                                                                                                                                                                                                                |
+| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                                                                                                                                                        |
+| Design refinement     | Five painterly themes, navigation and signature approved by eye; the work packages of the next pass built on `design-refinement-themes` (`D-214` to `D-232`); the whole branch **verified on 10 December** (`make ci`, `make e2e`, Firefox and WebKit; see below); the design audit delivered and waiting for the owner's review, nothing of it built |
+| 6. Launch             | Not started                                                                                                                                                                                                                                                                                                                                           |
+| After launch          | Not started                                                                                                                                                                                                                                                                                                                                           |
 
 ## What stands in the way (7 December)
 
@@ -121,12 +121,136 @@ stored piece was changed. No thumbnail has been authored on a real piece.
   tile's other photographs too; whether the studio's filter buttons need
   visible labels for Cornelia.
 
+## Baseline verification of `design-refinement-themes` (10 December)
+
+Authorised by the owner on 10 December, lifting the ban on automated
+checks for this purpose: establish a verified baseline of the branch as it
+stands (everything up to the audit's commit `789fb74`) before any audit
+recommendation is chosen. Verification and regression repair only: **no
+recommendation of the audit was built**, and nothing was pushed.
+
+### Result
+
+| Check                                                            | Result on the finished tree                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make ci`: build, `vp check`, `tsc`, Pint, PHPStan, PHP tests    | Pass. Build; 344 files formatted, 293 lint-clean; `tsc`; Pint; PHPStan no errors; 2177 PHP tests passed (50,353 assertions)                                                                                                                                                             |
+| `make e2e`: the whole browser suite in Chromium, 1270 tests      | Pass on `d7a9f9f`: 810 passed, 460 skipped by design, none failed (27 minutes on a busy machine). Also all green earlier in the day on `9e2dc54` (17 minutes)                                                                                                                           |
+| `make e2e-gate`                                                  | Not run on its own: its tests are part of the whole suite                                                                                                                                                                                                                               |
+| `make e2e-browsers`: the focused selection in Firefox and WebKit | On `c746807`. Firefox: 183 passed, 60 skipped, none failed. WebKit: 301 passed, 62 skipped, 1 failed (the held upload, below). After the last changes to shared test code, the specs touched and the sample set-up again on `d7a9f9f`: Firefox 38 passed, WebKit 53 passed, none failed |
+| `make guide-screenshots`, `make screenshots`                     | Not run: the first rewrites the committed pictures of the guide. Its spec's selectors were changed with package 5 and have never been run                                                                                                                                               |
+
+Eight whole runs of the Chromium suite were needed. Two were green; in
+the other six, between one and four tests failed, different ones each
+time. Every failure was traced to a cause before anything was changed.
+
+### What failed, and what was done
+
+| Failure                                                                                                                                        | What it was                                                                                                                                                                                                                                                                                                                                 | Commit                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `vp check`: 11 files not formatted                                                                                                             | Formatting. The refinement commits and the audit documents were written by hand under the ban. The formatter changed wrapping, class order and table padding only                                                                                                                                                                           | `2679d89`                                  |
+| PHPStan: `PublicPage.php:89` calls `featured(1)`                                                                                               | **Implementation defect**, harmless in use: `D-228` took the parameter away and one caller kept its argument, which PHP ignores                                                                                                                                                                                                             | `be63f95`                                  |
+| `StudioRouteAccessTest`, three tests                                                                                                           | Test definition: the two thumbnail routes of `D-216` were missing from the test's table of route parameters                                                                                                                                                                                                                                 | `be63f95`                                  |
+| `PublicSiteTest`: featured picture 3000 wide expected, 2400 given                                                                              | Outdated expectation: the featured stage is given the largest public size, never the photograph as uploaded                                                                                                                                                                                                                                 | `be63f95`                                  |
+| `artwork-thumbnail.spec.ts:436`: no authored thumbnail in Home's featured section                                                              | Outdated expectation: since `D-228` the authored thumbnail is in the picker's chips only, and the stage shows the whole photograph. The test now checks exactly that                                                                                                                                                                        | `6ecc1d0`                                  |
+| `shop-studio.spec.ts:28`, phone: the artwork editor scrolls sideways by 118 pixels                                                             | **Implementation defect**, a real one. On a 412 pixel screen a published piece with unsaved changes shows the "View on site" note of `D-222`, and the page header's action could not shrink below the note's width. The action is now held to the header's width; seen afterwards at 412 pixels, the note wraps                             | `f566b82`                                  |
+| `shop-made-to-order.spec.ts:538`, `shop-motion.spec.ts:157` (twice), phone                                                                     | Test targeting: the test clicked the middle of a series tile's link, which on a two-column phone tile is the row of photograph dots (the design of `D-223`). It now clicks the title                                                                                                                                                        | `f566b82`                                  |
+| `artwork-filters.spec.ts:35`: two cancelled thumbnail requests; `artwork-thumbnail.spec.ts:436`: a 403 for another piece's photograph          | Test isolation. The first: the test's own next page load cancelled thumbnails still arriving, and the watcher forgave only fonts. The second: a photograph of another test's piece, withdrawn by that test between this page's render and the picture's request. This piece's own photographs are still required to arrive                  | `9e2dc54`                                  |
+| Firefox `public-gallery.spec.ts:25` and `public-home.spec.ts:247`; WebKit `public-home.spec.ts:247` and `public-tile-photos.spec.ts:753`       | Test definitions that read differently in another engine: 44 pixels reported as 43.99998; a whole computed style compared where two properties were meant; `user-select` under its prefixed name; a sweep timed from before the press instead of from its first frame. The limits themselves are unchanged                                  | `c746807`                                  |
+| `account-security.spec.ts:376`, phone, twice: one page load took the whole 30 seconds                                                          | Test infrastructure (`D-236`). PHP's built-in server ties a connection to one of four workers; the request that made all sixty samples kept a worker for 80 to 110 seconds, and a browser connection opened to it beforehand waited. Shown on the instance with idle connections: 4 of 16 waited. The samples are now made four per request | `445675d`                                  |
+| `public-tile-photos.spec.ts:420`, `pages.spec.ts:185`, `public-motion.spec.ts:598`, `autosave.spec.ts:1109`, `public-theme-picker.spec.ts:389` | Time, not behaviour: long tests that take 20 to 28 of Playwright's 30 seconds with eight workers and ran past it with no assertion failing. A probe of the drag found no long script task: the time is painting in a browser with no graphics card. A test now has 60 seconds (`D-236`); three have 90                                      | `6ecc1d0`, `32a6600`, `445675d`, `d7a9f9f` |
+| `artwork-filters.spec.ts:35`: "Drafts" chosen by keyboard, "All" applied                                                                       | Test race: arrow keys pressed before the opened menu had taken the focus; one was lost. The test now waits for the menu's focus. Nobody presses an arrow within a frame of opening a menu                                                                                                                                                   | `d7a9f9f`                                  |
+
+No assertion was removed or loosened to get a pass. Where an expectation
+changed it was replaced by what the approved design now does (`D-228`),
+and the two forgiven request failures are named exactly: resources of the
+test's own page left behind by its own next page load, and photographs
+that are not this test's.
+
+### The footer theme picker
+
+The failure reported before this work was `public-theme-picker.spec.ts`
+expecting the old row of five dots to the right of a single line of footer
+links. That was **an invalid test assumption, not a layout defect**: the
+test was rewritten with `D-225`'s single dot ("level with the last line of
+links, however many lines they take") and passes in every whole run. The
+footer was also measured on the test instance with sixteen links: at 1440,
+1024 and 768 pixels the dot is level with the last line of links (3, 4 and
+6 lines) and to the right of them; at 412 and 360 it is centred below
+them; the open pill stays inside the window and nothing scrolls sideways
+at any of the five widths.
+
+### Development data
+
+- **Not touched by the checks.** The development database and storage
+  were fingerprinted before the first run and after the last (row count
+  and checksum of every table but sessions, cache and jobs; file count
+  and bytes of the public and private storage). Storage is identical (826
+  public files). Of 44 tables, 31 are identical, among them photographs,
+  series, pages, settings and people.
+- **Thirteen tables changed, and not by a test.** Orders, shipments,
+  payments, reservations, the activity log and three rows of artworks
+  changed. The Studio's own activity log accounts for every change: in a
+  signed-in Studio session from desktop Chrome on Windows, at 17:10 to
+  17:23 and at 19:52 local time, order 2 was marked sent, two orders were
+  placed (one cancelled by its buyer, one sent), and two untitled pieces
+  were moved to the trash. The tests cannot sign in to the development
+  Studio (it needs the second factor) and never address the development
+  site. This is taken to be the owner's own use of the site that
+  afternoon; that is an inference, for him to confirm.
+- **Isolation, read in the code and configuration:** the PHP tests use
+  the database `cornelia_test` and `tests/TestCase.php` refuses any
+  database whose name does not end in `_test`; the browser instance reads
+  `.env.e2e` (database `cornelia_e2e_test`, a database user with rights on
+  that database only, its own storage volume) and
+  `BrowserTestingInstance` refuses the same way.
+
+### What remains
+
+- **WebKit, `artwork.spec.ts:333` (the wizard's held upload):** failed
+  once in two WebKit runs: the photograph released after a refused leave
+  never arrived. It is the case
+  [browser-testing.md](browser-testing.md#firefox-and-webkit) already
+  records as unexplained in Playwright's WebKit, in a second test. Not
+  changed. To be tried in real Safari.
+- **WebKit, `public-theme-picker.spec.ts:389`:** the logo button was
+  still disabled after 3 seconds once; passed three times of three when
+  repeated. Counted as a slow run of a GPU-less engine, on that evidence
+  only.
+- **The machine.** The same suite took 16 to 17 minutes in the first five
+  runs and 27 in the last, with tasks waiting for a processor a third of
+  the time (pressure sampled during the run; memory was not short). Why
+  the machine was slower is not known. The 60 second budget is what makes
+  the suite indifferent to it; on a still slower machine use
+  `ARGS="--workers=4"`.
+- **Other keyboard steps like the one corrected:** `public-gallery.spec.ts:74`
+  and `shop-buy.spec.ts:622` press an arrow soon after a menu opens and
+  check the focus afterwards. Neither has failed. Left alone.
+- **Not verified:** real Safari, real Firefox, a real phone or tablet, a
+  screen reader, the real payment page, the guide's screenshots. The
+  React hydration warning about ids under reduced motion, seen before
+  this work, was not looked into and no test reports it.
+
+### Where this meets the audit
+
+- `AU-16` (check the unverified commits): done; its suggested guard was
+  not added.
+- `AU-44` (the phone caption of a made-to-order tile is as tall as its
+  picture) is why the centre of that tile is a dot. Only the test was
+  changed.
+- `AU-66` (the cost of blur): the slow painting of drags and sweeps in a
+  browser without a graphics card is consistent with it and proves
+  nothing about real devices.
+- The sideways scroll in the artwork editor is not in the audit. It was a
+  regression against the Studio's own rule and was repaired.
+
 ## Design refinement — featured picker, exhibition components, made to order (`D-229` to `D-232`)
 
-On `design-refinement-themes`, after `c5b5f43`. The owner's brief of 11
-December. The ban on every test, lint, format, static-analysis and
-type-check command still holds: **nothing below has been checked by a
-tool.**
+On `design-refinement-themes`, after `c5b5f43`. The owner's brief of 10
+December. Built while every test, lint, format, static-analysis and
+type-check command was forbidden; **checked since, in the
+[baseline verification](#baseline-verification-of-design-refinement-themes-10-december)
+above.** The notes below are as they stood when the work was handed
+over.
 
 | Commit    | What                                                          |
 | --------- | ------------------------------------------------------------- |
@@ -144,8 +268,9 @@ tool.**
   emulated in the page's data. The steward looked at five screenshots.
 - **Not seen:** birch-shore, rose-dawn and meadow-stone for the new
   parts; the shop off; Firefox and Safari; a real phone.
-- **Test definitions changed and not run:** `site-home`, `public-home`,
-  `shop-made-to-order` specs; `MadeToOrderTest`.
+- **Test definitions changed and not run then:** `site-home`,
+  `public-home`, `shop-made-to-order` specs; `MadeToOrderTest`. All run
+  in the baseline verification.
 - **The design skill:** Anthropic's `frontend-design` skill was read from
   its public repository and followed for this work, within the approved
   design; it is not installed anywhere.
@@ -168,9 +293,9 @@ both evaluated and neither built.
   against screenshots or source. The public site was seen read-only on
   the development site; the Studio and the flows that write on the
   browser-testing instance, whose compiled scripts predate `a094f40`.
-- **Not run:** any test, the linter, the formatter, the type-checker, a
-  build, CI, or an accessibility scanner. Contrast figures are spot
-  calculations. The ratings are judgements, not measurements.
+- **Not run for the audit:** any test, the linter, the formatter, the
+  type-checker, a build, CI, or an accessibility scanner. Contrast figures
+  are spot calculations. The ratings are judgements, not measurements.
 - **Not seen:** a real phone or tablet, Safari, Firefox, a screen
   reader's speech, the development Studio (it needs the owner's second
   factor), the real payment page. The audit's section 9 has the full list.
@@ -181,9 +306,16 @@ both evaluated and neither built.
   can each retry without pause on a failure (`AU-03`); the answer to an
   action on an order or request can appear off-screen (`AU-04`); the
   header navigation wraps at 768 pixels (`AU-12`).
-- **Still true:** commits `a094f40` to `959d413` have never been through
-  the project's checks. The audit recommends running them before any
-  batch is built (`AU-16`); that needs the owner's word.
+- **`AU-16` is done as far as the checks go:** the owner gave his word
+  on 10 December and commits `a094f40` to `959d413` have been through the
+  project's checks (the baseline verification above). The guard on
+  `slides[shown]` that `AU-16` also suggests was not added: no check
+  showed the fault, and it stays a proposal.
+- **Revised by the owner on 10 December:** adaptive footer scenery
+  (`AU-41`, `D-233`) is to be explored as an optional capability of the
+  shared exhibition composition, from displayed item counts, thresholds
+  and responsive CSS, not from measured page heights; he will drop it if
+  it proves disproportionate. Not designed, not built.
 - **Evidence:** the eight reports, their scripts and screenshots are in
   the owner's checkout only, under `storage/app/design-audit/2026-12/`
   (git-ignored, about 890 MB). They show artwork and must not be
@@ -202,9 +334,12 @@ both evaluated and neither built.
 On `design-refinement-themes`, after `093642a`. The owner's brief of 10
 December asked for three more packages and one correction, and forbade
 every test, lint, format, static-analysis and type-check command until he
-says otherwise. **Nothing below has been checked by a tool.** The code was
-written and formatted by hand; the only feedback was the development site
-in a headless browser and its console.
+says otherwise. The code was written and formatted by hand; the only
+feedback was the development site in a headless browser and its console.
+**Checked since, in the
+[baseline verification](#baseline-verification-of-design-refinement-themes-10-december)
+above.** The notes below are as they stood when the work was handed
+over.
 
 | Commit    | Package                                                                   |
 | --------- | ------------------------------------------------------------------------- |
@@ -238,7 +373,8 @@ No migration and no change to stored data.
 - **Seen and not looked into:** a React hydration warning about ids under
   reduced motion on `/contact` and `/gallery`, believed older than this
   work.
-- **To run when the owner approves:** `make ci`, then `make e2e`.
+- **Run on 10 December with the owner's approval:** `make ci`, then
+  `make e2e`; see the baseline verification.
 
 ## Design refinement — five painterly themes (`D-208`, `D-209`)
 

@@ -192,6 +192,67 @@ test('more pieces load near the end of the page, and by "More pieces"', async ({
 // pixels: in a tall window the footer used to come into view and be pushed
 // out again at every batch (AU-35). One batch only, and no sooner in a
 // short window than before.
+test('the next batch is asked for sooner in a tall window, and only once', async ({
+    page,
+}) => {
+    const asked: string[] = [];
+    page.on('request', (request) => {
+        const address = new URL(request.url());
+
+        if (
+            address.pathname === '/gallery' &&
+            address.searchParams.has('page')
+        ) {
+            asked.push(address.search);
+        }
+    });
+
+    /** Scrolls until "More pieces" is this far below the foot of the window. */
+    const leaveBelow = (distance: number) =>
+        page.evaluate((distance) => {
+            const link = Array.from(document.querySelectorAll('main a')).find(
+                (one) => one.textContent?.trim() === 'More pieces',
+            );
+
+            if (!link) {
+                throw new Error('No "More pieces" link.');
+            }
+
+            const top = link.getBoundingClientRect().top + window.scrollY;
+            window.scrollTo(
+                0,
+                Math.max(0, top - window.innerHeight - distance),
+            );
+        }, distance);
+
+    const cards = page.locator('main a[href^="/artwork/"]');
+
+    // A short window: a window and a half is 750 pixels. A link 1,100
+    // below the window is left alone; one 700 below is not.
+    await page.setViewportSize({ width: 1366, height: 500 });
+    await page.goto('/gallery');
+    await settle(page);
+    await expect(cards).toHaveCount(24);
+    await leaveBelow(1100);
+    await page.waitForTimeout(600);
+    expect(asked).toEqual([]);
+    await leaveBelow(700);
+    await expect.poll(() => cards.count()).toBeGreaterThan(40);
+    expect(asked).toEqual(['?page=2']);
+
+    // A tall window: 1,500 pixels ahead is within its reach (it was not
+    // within 600), and the batch that arrives does not call for another.
+    asked.length = 0;
+    await page.setViewportSize({ width: 1366, height: 1200 });
+    await page.goto('/gallery');
+    await settle(page);
+    await expect(cards.first()).toBeVisible();
+    await leaveBelow(1500);
+    await expect.poll(() => cards.count()).toBeGreaterThan(40);
+    await page.waitForTimeout(600);
+    expect(asked).toEqual(['?page=2']);
+});
+
 test('a batch that does not come is asked for once, said beside "More pieces", and tried again when she chooses', async ({
     page,
 }) => {

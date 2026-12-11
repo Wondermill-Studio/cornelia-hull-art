@@ -68,6 +68,20 @@ function pageHref(url: string, page: number): string {
 }
 
 /**
+ * How far below the window "More pieces" may be when the next batch is
+ * asked for: a window and a half, so that at a brisk scroll the pieces
+ * are there before the end of the list is (in a tall window a fixed 600
+ * pixels let the footer come into view and be pushed out again at every
+ * batch). Never less than 600 pixels, and never more than 1800: a batch
+ * adds more than that to the page, so one batch arriving cannot call for
+ * the next by itself. Read when the watch on the link is set up, which is
+ * again after every batch; nothing listens for the window changing size.
+ */
+function lookAhead(): number {
+    return Math.min(1800, Math.max(600, Math.round(window.innerHeight * 1.5)));
+}
+
+/**
  * The gallery: three compact filters beside the title (collection,
  * subject, and what can be bought), each an icon that opens a menu of
  * links with real addresses (FilterMenu), and a masonry grid of every
@@ -225,7 +239,7 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
                     onNearEnd();
                 }
             },
-            { rootMargin: '0px 0px 600px 0px' },
+            { rootMargin: `0px 0px ${lookAhead()}px 0px` },
         );
 
         observer.observe(target);

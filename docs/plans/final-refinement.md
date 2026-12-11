@@ -294,3 +294,32 @@ what was decided on the way, and what was dropped or left.
   wait-aware notice; cancelling from the cart now needs "Yes, cancel it";
   the print-quantity refusal and the note's status are read at their own
   places. New: `shop-cart-edits.spec.ts` and five PHP tests.
+
+### B2, Studio orders and requests (`8cfe1ba`, `39d07fc`)
+
+- **AU-04, done.** On the Studio's order and request pages the answer to
+  an action is drawn in the part of the page whose button was pressed,
+  takes keyboard focus, and scrolls only if it is not already wholly in
+  view. Where the form she pressed in has gone, the answer lands in what
+  took its place. A refused field takes focus instead. The shared part is
+  `hooks/use-action-answer.ts`.
+- **AU-05, done.** A quiet "Total the buyer pays" under Price and
+  Shipping; the send dialog reads back the title and "price + shipping =
+  total". An amount the server would refuse gives no total and the dialog
+  says so. No value threshold.
+- **AU-11, done.** "This will not be sent" and "Put this back on sale"
+  name the exact item ("(Print, A4)") in the question, the answer and the
+  history, and the amount to refund, worked out on the server.
+- **AU-53 (b), done.** While an unpaid order's amount or currency does not
+  add up, "Cancel this order…" is replaced by a sentence saying why. The
+  server's refusal is unchanged. Other attention reasons still offer
+  Cancel, because it can succeed there.
+- Checked: 105 PHP tests in six files; `shop-orders` and `shop-requests`
+  on the desktop and phone shop projects (28 passed; one intermittent
+  failure in a B1 test, since corrected); looked at in the Studio's light
+  appearance at 1366×768 and on a phone. Not seen rendered: the
+  "already covered by a refund" variants, the Studio's dark appearance.
+- Test definitions changed with the behaviour: three `StudioOrdersTest`
+  sentences that now name the item and the amount.
+- For later: the guide's pictures of the order and request pages predate
+  these changes (C3).

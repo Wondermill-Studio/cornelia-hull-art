@@ -29,6 +29,42 @@ function bringIntoView(element: HTMLElement, block: ScrollLogicalPosition) {
 }
 
 /**
+ * Runs `then` once `ready()` holds and no dialog is left on the page.
+ *
+ * A confirmation that is still closing holds the keyboard focus until it
+ * has gone, and then gives it back to the button that opened it, a moment
+ * after it leaves the page. Whatever is focused before that loses the
+ * focus again; so the focus is moved only afterwards, and stays where it
+ * was put. Gives up waiting after about two seconds. Returns the undo.
+ */
+function afterDialogs(ready: () => boolean, then: () => void) {
+    let frame = 0;
+    let timer = 0;
+    let waited = 0;
+
+    const look = () => {
+        if (
+            waited++ < 120 &&
+            (!ready() ||
+                document.querySelector('[role="alertdialog"], [role="dialog"]'))
+        ) {
+            frame = requestAnimationFrame(look);
+
+            return;
+        }
+
+        timer = window.setTimeout(then, 0);
+    };
+
+    look();
+
+    return () => {
+        cancelAnimationFrame(frame);
+        window.clearTimeout(timer);
+    };
+}
+
+/**
  * The Studio's answer to an action is shown where she pressed, and seen.
  *
  * A long Studio page (an order, a request) answers every action in a
@@ -50,7 +86,9 @@ function bringIntoView(element: HTMLElement, block: ScrollLogicalPosition) {
  * goes on from it, and is scrolled into view only if it is not already
  * there. After `refused()` the first field the server refused (inside
  * `root`) takes the focus instead; a refusal that belongs to no field is
- * brought into view. Nothing moves under reduced motion except by a jump.
+ * brought into view. Both wait until a closing confirmation has gone and
+ * given the focus back. Nothing moves under reduced motion except by a
+ * jump.
  *
  * Give the answer's element `scroll-mt-24 scroll-mb-6` so it clears the
  * Studio's phone header.
@@ -67,46 +105,19 @@ export function useActionAnswer(available: (place: string) => boolean) {
             return;
         }
 
-        // A confirmation that is still closing gives the focus back to
-        // its button once it has gone, a moment after it leaves the page.
-        // The answer waits for that, so the focus ends on the answer.
-        let frame = 0;
-        let timer = 0;
-        let waited = 0;
+        return afterDialogs(
+            () => ref.current !== null,
+            () => {
+                const answer = ref.current;
 
-        const show = () => {
-            const answer = ref.current;
+                if (answer === null) {
+                    return;
+                }
 
-            if (answer === null) {
-                return;
-            }
-
-            answer.focus({ preventScroll: true });
-            bringIntoView(answer, 'nearest');
-        };
-
-        const whenDialogsAreGone = () => {
-            if (
-                waited++ < 120 &&
-                (ref.current === null ||
-                    document.querySelector(
-                        '[role="alertdialog"], [role="dialog"]',
-                    ))
-            ) {
-                frame = requestAnimationFrame(whenDialogsAreGone);
-
-                return;
-            }
-
-            timer = window.setTimeout(show, 0);
-        };
-
-        whenDialogsAreGone();
-
-        return () => {
-            cancelAnimationFrame(frame);
-            window.clearTimeout(timer);
-        };
+                answer.focus({ preventScroll: true });
+                bringIntoView(answer, 'nearest');
+            },
+        );
     }, [answeredTimes]);
 
     useEffect(() => {
@@ -114,22 +125,32 @@ export function useActionAnswer(available: (place: string) => boolean) {
             return;
         }
 
-        const first = root.current?.querySelector<HTMLElement>(
-            '[aria-invalid="true"], [role="alert"]',
-        );
+        // The same wait as for an answer: a field focused while the
+        // confirmation is still closing loses the focus to the button
+        // that opened it.
+        return afterDialogs(
+            () => true,
+            () => {
+                const first = root.current?.querySelector<HTMLElement>(
+                    '[aria-invalid="true"], [role="alert"]',
+                );
 
-        if (!first) {
-            return;
-        }
+                if (!first) {
+                    return;
+                }
 
-        if (first.matches('[aria-invalid="true"]')) {
-            first.focus({ preventScroll: true });
-        }
+                if (first.matches('[aria-invalid="true"]')) {
+                    first.focus({ preventScroll: true });
+                }
 
-        // The whole field, so its label and the refusal above it show too.
-        bringIntoView(
-            first.closest<HTMLElement>('[data-slot="studio-field"]') ?? first,
-            'center',
+                // The whole field, so its label and the refusal above it
+                // show too.
+                bringIntoView(
+                    first.closest<HTMLElement>('[data-slot="studio-field"]') ??
+                        first,
+                    'center',
+                );
+            },
         );
     }, [refusedTimes]);
 

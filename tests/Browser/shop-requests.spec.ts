@@ -886,10 +886,23 @@ test.describe('as the artist', () => {
         ).toContainText(
             'The price or the shipping is not an amount yet, so there is no total to read back.',
         );
+        // The question is made slow to leave, so the server's answer is
+        // always there first: while it leaves it still holds the focus,
+        // and gives it to "Send to the buyer…" once it has gone. The field
+        // at fault has to have the focus after that, not before.
+        const lingering = await page.addStyleTag({
+            content:
+                '[role="alertdialog"][data-state="closed"] { animation-duration: 1500ms !important; }',
+        });
         await confirm(page, 'Send the quote', /\/quote\/send$/);
 
         // Refused: the field at fault has the focus and is on the screen,
         // with the reason above it. Nothing was sent.
+        await expect(form).toContainText(
+            'Use a point before the cents, such as 12.50.',
+        );
+        await expect(question).toHaveCount(0);
+        await lingering.evaluate((style) => style.remove());
         await expect(price).toBeFocused();
         await expect(price).toBeInViewport({ ratio: 1 });
         await expect(form).toContainText(

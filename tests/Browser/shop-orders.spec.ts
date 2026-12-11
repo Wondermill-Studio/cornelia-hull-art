@@ -359,9 +359,11 @@ test.describe('as the artist', () => {
             // The original and a print of the same piece, in one order.
             await addOriginal(buyer.page, piece);
             await addPrint(buyer.page, title, 'A4');
+            // The print's own answer, not the original's still showing:
+            // the page is left only once the print is in the cart.
             await expect(
                 buyer.page.locator('[data-test="cart-answer"] [role="status"]'),
-            ).toContainText('is in your cart');
+            ).toContainText('A4 print');
             await open(buyer.page, '/cart');
             await checkOut(buyer.page);
             await buyer.page

@@ -366,7 +366,153 @@ test('the two panes draw from and change one crop', async ({
     await panel(page).getByRole('button', { name: 'Remove thumbnail' }).click();
     await waitForSaved(page);
     expect((await storedPiece(request, piece.id)).thumbnail).toBeNull();
+
+    // Removing it says so, and "Put it back" brings the same one back.
+    const removed = page.locator('[data-slot="undo-message"]').filter({
+        hasText: 'The thumbnail was removed.',
+    });
+    await removed.getByRole('button', { name: 'Put it back' }).click();
+    await expect(panel(page)).toContainText('Cut from photo 1.');
+    await waitForSaved(page);
+    const back = (await storedPiece(request, piece.id)).thumbnail;
+    expect(back?.crop).toEqual(opened);
+    expect(back?.mask).toEqual({ type: 'ellipse' });
     expect(problems).toEqual([]);
+});
+
+test('after a change, Escape and the cross ask before anything is discarded', async ({
+    page,
+    request,
+}, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'behaviour, not layout');
+    const piece = await createPiece(request, {
+        title: uniqueTitle(testInfo, 'Asked heron'),
+    });
+    await pieceWithPhotos(page, piece, [631]);
+    const open = page.getByRole('button', {
+        name: 'Use as thumbnail: photo 1',
+    });
+    await open.click();
+    const opened = await cropOf(page);
+
+    // Nothing changed: Escape closes, as it always has.
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+
+    await open.click();
+    await page.getByRole('radio', { name: 'Oval' }).click();
+    await cropBox(page).focus();
+    await page.keyboard.press('ArrowLeft');
+    const changed = await cropOf(page);
+    expect(changed).not.toEqual(opened);
+
+    // Escape: she is asked, with the keyboard on the answer that loses
+    // nothing, and the editor is still there with what she did.
+    const question = page.locator('[data-slot="thumbnail-discard-question"]');
+    await page.keyboard.press('Escape');
+    await expect(question).toContainText(
+        'Discard your changes to the thumbnail?',
+    );
+    await expect(dialog(page)).toBeVisible();
+    await expect(
+        page.getByRole('button', { name: 'Keep editing' }),
+    ).toBeFocused();
+
+    // Escape again keeps editing: no key alone discards anything, and
+    // the keyboard is back on the box she was moving.
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(dialog(page)).toBeVisible();
+    await expect(cropBox(page)).toBeFocused();
+    expect(await cropOf(page)).toEqual(changed);
+    await expect(page.getByRole('radio', { name: 'Oval' })).toBeChecked();
+
+    // The cross asks the same question.
+    await dialog(page).getByRole('button', { name: 'Close' }).click();
+    await expect(question).toBeVisible();
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(question).toHaveCount(0);
+    expect(await cropOf(page)).toEqual(changed);
+
+    // A press outside the editor does nothing at all.
+    await page.mouse.click(4, 4);
+    await expect(dialog(page)).toBeVisible();
+    await expect(question).toHaveCount(0);
+    expect(await cropOf(page)).toEqual(changed);
+
+    // "Discard changes" is the one way out that keeps nothing.
+    await page.keyboard.press('Escape');
+    await question.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(
+        panel(page).locator('[data-slot="thumbnail-none"]'),
+    ).toBeVisible();
+    expect((await storedPiece(request, piece.id)).thumbnail).toBeNull();
+});
+
+test('on a small laptop the shape, the mask and the buttons are in the window, and choosing Oval moves nothing', async ({
+    page,
+    request,
+}, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'one window size');
+    const piece = await createPiece(request, {
+        title: uniqueTitle(testInfo, 'Laptop heron'),
+    });
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await pieceWithPhotos(page, piece, [641]);
+    await page
+        .getByRole('button', { name: 'Use as thumbnail: photo 1' })
+        .click();
+
+    for (const size of [
+        { width: 1366, height: 768 },
+        { width: 1280, height: 720 },
+    ]) {
+        await page.setViewportSize(size);
+
+        // Everything she needs first is there without scrolling.
+        for (const part of [
+            design(page),
+            preview(page),
+            page.getByRole('radio', { name: 'No mask' }),
+            page.getByRole('radio', { name: 'Oval' }),
+            page.getByRole('radio', { name: 'Square', exact: true }),
+            page.getByRole('button', { name: 'Reset' }),
+            page.getByRole('button', { name: 'Cancel' }),
+            page.getByRole('button', { name: 'Use this thumbnail' }),
+        ]) {
+            await expect(part).toBeInViewport({ ratio: 1 });
+        }
+
+        // The photograph is whole, in its own shape: never cropped.
+        const pane = await boxOf(design(page));
+        expect(pane.width / pane.height).toBeCloseTo(
+            PHOTO.width / PHOTO.height,
+            1,
+        );
+        // And still large: 390 pixels of the 768, 342 of the 720 (before,
+        // the buttons under it were out of the window at either size).
+        expect(pane.height).toBeGreaterThan(size.height * 0.45);
+    }
+
+    // Choosing the mask leaves the preview where it is.
+    await page.getByRole('radio', { name: 'No mask' }).click();
+    const before = await boxOf(preview(page));
+    await page.getByRole('radio', { name: 'Oval' }).click();
+    await expect(preview(page)).toHaveCSS('clip-path', /ellipse/);
+    const after = await boxOf(preview(page));
+    expect(after.y).toBe(before.y);
+    await expect(preview(page)).toBeInViewport({ ratio: 1 });
+
+    // The buttons stay put while the body scrolls under them.
+    const foot = page.locator('[data-slot="thumbnail-editor-actions"]');
+    const footBefore = await boxOf(foot);
+    await page.getByRole('button', { name: 'Exact position and size' }).click();
+    await page.getByLabel('From the top').scrollIntoViewIfNeeded();
+    expect((await boxOf(foot)).y).toBe(footBefore.y);
+    await expect(
+        page.getByRole('button', { name: 'Use this thumbnail' }),
+    ).toBeInViewport({ ratio: 1 });
 });
 
 test('a thumbnail can be made with the keyboard and the number fields alone', async ({
@@ -408,7 +554,9 @@ test('a thumbnail can be made with the keyboard and the number fields alone', as
     await page.keyboard.press('ArrowRight');
     expect((await cropOf(page)).x).toBeCloseTo(crop.x - 0.01, 5);
 
-    // Exact pixels: a square 300 wide, from the top left corner.
+    // Exact pixels: a square 300 wide, from the top left corner. The
+    // number fields are under their own heading, opened when wanted.
+    await page.getByRole('button', { name: 'Exact position and size' }).click();
     await page.getByLabel('Width').fill('300');
     await expect(page.getByLabel('Height')).toHaveValue('300');
     await page.getByLabel('From the left').fill('0');

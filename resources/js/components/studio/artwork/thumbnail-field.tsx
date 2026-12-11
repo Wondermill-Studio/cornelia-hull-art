@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { TOUCH } from '@/components/studio/photos/photo-parts';
 import { studioHeaders } from '@/components/studio/photos/use-photo-uploads';
+import { showUndoMessage } from '@/components/studio/undo-message';
 import { Button } from '@/components/ui/button';
 import { cropRatio, largest } from '@/lib/thumbnail/crop';
 import type { Crop } from '@/lib/thumbnail/crop';
@@ -453,7 +454,23 @@ function ThumbnailPanel({
                                 type="button"
                                 variant="outline"
                                 className={TOUCH}
-                                onClick={() => editor.setThumbnail(null)}
+                                onClick={() => {
+                                    // Nothing is deleted by this: it is one
+                                    // value of the form, so it can be put
+                                    // back exactly, and she is offered that.
+                                    const removed = thumbnail;
+                                    editor.setThumbnail(null);
+
+                                    if (removed) {
+                                        showUndoMessage({
+                                            message:
+                                                'The thumbnail was removed.',
+                                            undoLabel: 'Put it back',
+                                            onUndo: () =>
+                                                editor.setThumbnail(removed),
+                                        });
+                                    }
+                                }}
                             >
                                 <Trash2 aria-hidden="true" />
                                 Remove thumbnail

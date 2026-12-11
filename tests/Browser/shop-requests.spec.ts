@@ -191,6 +191,54 @@ async function confirm(page: Page, label: string, path: RegExp): Promise<void> {
     expect(response.status(), `the answer to "${label}"`).toBeLessThan(400);
 }
 
+/**
+ * Presses `label` in the open question while the server's answer to `path`
+ * is held back: the question stays, says it is working and cannot be sent
+ * twice or sent away. Then the answer is let through and the question goes.
+ */
+async function confirmWhileItWaits(
+    page: Page,
+    label: string,
+    path: RegExp,
+    cancelLabel = 'Cancel',
+): Promise<void> {
+    const question = page.getByRole('alertdialog');
+    const yes = question.getByRole('button', { name: label });
+    let letThrough = () => {};
+    const held = new Promise<void>((resolve) => {
+        letThrough = resolve;
+    });
+    await page.route(path, async (route) => {
+        await held;
+        await route.continue();
+    });
+    const answered = page.waitForResponse(
+        (response) =>
+            response.request().method() !== 'GET' &&
+            path.test(new URL(response.url()).pathname),
+        { timeout: 60_000 },
+    );
+
+    await yes.click();
+    await expect(yes).toHaveAttribute('aria-busy', 'true');
+    await expect(yes).toBeDisabled();
+    await expect(
+        question.getByRole('button', { name: cancelLabel }),
+    ).toBeDisabled();
+    // Neither Escape, the cross nor a press beside it takes it away.
+    await page.keyboard.press('Escape');
+    await question.getByRole('button', { name: 'Close' }).click();
+    await page.mouse.click(4, 4);
+    await expect(question).toBeVisible();
+    await expect(yes).toHaveAttribute('aria-busy', 'true');
+
+    letThrough();
+    const response = await answered;
+    expect(response.status(), `the answer to "${label}"`).toBeLessThan(400);
+    await page.unroute(path);
+    await expect(question).toHaveCount(0);
+}
+
 /** Fills the quote's form and presses "Send to the buyer", then confirms. */
 async function sendQuote(
     page: Page,
@@ -886,14 +934,10 @@ test.describe('as the artist', () => {
         ).toContainText(
             'The price or the shipping is not an amount yet, so there is no total to read back.',
         );
-        // The question is made slow to leave, so the server's answer is
-        // always there first: while it leaves it still holds the focus,
-        // and gives it to "Send to the buyer…" once it has gone. The field
-        // at fault has to have the focus after that, not before.
-        const lingering = await page.addStyleTag({
-            content:
-                '[role="alertdialog"][data-state="closed"] { animation-duration: 1500ms !important; }',
-        });
+        // The question waits for the server's answer and leaves after it:
+        // while it leaves it still holds the focus, and gives it to "Send
+        // to the buyer…" once it has gone. The field at fault has to have
+        // the focus after that, not before.
         await confirm(page, 'Send the quote', /\/quote\/send$/);
 
         // Refused: the field at fault has the focus and is on the screen,
@@ -902,7 +946,6 @@ test.describe('as the artist', () => {
             'Use a point before the cents, such as 12.50.',
         );
         await expect(question).toHaveCount(0);
-        await lingering.evaluate((style) => style.remove());
         await expect(price).toBeFocused();
         await expect(price).toBeInViewport({ ratio: 1 });
         await expect(form).toContainText(
@@ -923,7 +966,8 @@ test.describe('as the artist', () => {
         await page.screenshot({
             path: `${SHOTS}/studio-quote-read-back-laptop.png`,
         });
-        await confirm(page, 'Send the quote', /\/quote\/send$/);
+        // While the server is asked, the question stays and says so.
+        await confirmWhileItWaits(page, 'Send the quote', /\/quote\/send$/);
 
         // The answer is in the quote's own part of the page, in view,
         // and what was sent is what was read back.

@@ -134,7 +134,10 @@ export default function RequestShow({ request, limits }: Props) {
 
     /**
      * Every action: sent, answered on this page in the server's words,
-     * at the first of `at` that the page still has.
+     * at the first of `at` that the page still has. What it returns
+     * settles when the server has answered, whatever the answer: a
+     * question that was asked first waits with it (ConfirmDialog), then
+     * goes, and the answer or the refused field takes the focus.
      */
     const act = (
         at: string[],
@@ -145,37 +148,42 @@ export default function RequestShow({ request, limits }: Props) {
     ) => {
         const sent = submission();
 
-        router.visit(url, {
-            method,
-            data: data as never,
-            headers: sent.headers,
-            preserveScroll: true,
-            // What she typed and what was refused stay on the page.
-            preserveState: true,
-            onStart: () => {
-                setBusy(true);
-                setErrors({});
-                setRefusal(null);
-            },
-            onFinish: () => setBusy(false),
-            onError: (found) => {
-                setErrors(found as Errors);
-                answers.refused();
-            },
-            onSuccess: (page) => {
-                answers.answered(at);
+        return new Promise<void>((finished) =>
+            router.visit(url, {
+                method,
+                data: data as never,
+                headers: sent.headers,
+                preserveScroll: true,
+                // What she typed and what was refused stay on the page.
+                preserveState: true,
+                onStart: () => {
+                    setBusy(true);
+                    setErrors({});
+                    setRefusal(null);
+                },
+                onFinish: () => {
+                    setBusy(false);
+                    finished();
+                },
+                onError: (found) => {
+                    setErrors(found as Errors);
+                    answers.refused();
+                },
+                onSuccess: (page) => {
+                    answers.answered(at);
 
-                if (!sent.confirmed()) {
-                    setRefusal(NOT_CONFIRMED);
+                    if (!sent.confirmed()) {
+                        setRefusal(NOT_CONFIRMED);
 
-                    return;
-                }
+                        return;
+                    }
 
-                const now = (page.props as unknown as Props).request;
-                setNote(now.note ?? '');
-                done?.(now);
-            },
-        });
+                    const now = (page.props as unknown as Props).request;
+                    setNote(now.note ?? '');
+                    done?.(now);
+                },
+            }),
+        );
     };
 
     /** After the quote's form was sent somewhere: show what the server now holds. */
@@ -595,7 +603,7 @@ export default function RequestShow({ request, limits }: Props) {
                             className="grid gap-5"
                             onSubmit={(event) => {
                                 event.preventDefault();
-                                act(
+                                void act(
                                     ['quote-form', 'sent-quote', 'quote'],
                                     'put',
                                     saveQuote.url(request.id),
@@ -992,7 +1000,7 @@ export default function RequestShow({ request, limits }: Props) {
                         className="grid gap-4"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            act(
+                            void act(
                                 ['note'],
                                 'put',
                                 saveNoteRoute.url(request.id),

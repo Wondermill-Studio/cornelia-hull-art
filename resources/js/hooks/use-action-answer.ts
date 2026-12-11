@@ -35,7 +35,12 @@ function bringIntoView(element: HTMLElement, block: ScrollLogicalPosition) {
  * has gone, and then gives it back to the button that opened it, a moment
  * after it leaves the page. Whatever is focused before that loses the
  * focus again; so the focus is moved only afterwards, and stays where it
- * was put. Gives up waiting after about two seconds. Returns the undo.
+ * was put.
+ *
+ * The wait begins when the server has answered (`answered()` and
+ * `refused()` are called then), so however long the server took is not
+ * counted: a confirmation that stayed open for the answer has only to
+ * leave. Gives up after about two seconds of frames. Returns the undo.
  */
 function afterDialogs(ready: () => boolean, then: () => void) {
     let frame = 0;

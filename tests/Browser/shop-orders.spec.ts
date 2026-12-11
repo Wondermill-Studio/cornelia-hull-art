@@ -80,6 +80,54 @@ async function findInStudio(page: Page, number: string) {
     return row;
 }
 
+/**
+ * Presses `label` in the open question while the server's answer to `path`
+ * is held back: the question stays, says it is working and cannot be sent
+ * twice or sent away. Then the answer is let through and the question goes.
+ */
+async function confirmWhileItWaits(
+    page: Page,
+    label: string,
+    path: RegExp,
+    cancelLabel = 'Cancel',
+): Promise<void> {
+    const question = page.getByRole('alertdialog');
+    const yes = question.getByRole('button', { name: label });
+    let letThrough = () => {};
+    const held = new Promise<void>((resolve) => {
+        letThrough = resolve;
+    });
+    await page.route(path, async (route) => {
+        await held;
+        await route.continue();
+    });
+    const answered = page.waitForResponse(
+        (response) =>
+            response.request().method() !== 'GET' &&
+            path.test(new URL(response.url()).pathname),
+        { timeout: 60_000 },
+    );
+
+    await yes.click();
+    await expect(yes).toHaveAttribute('aria-busy', 'true');
+    await expect(yes).toBeDisabled();
+    await expect(
+        question.getByRole('button', { name: cancelLabel }),
+    ).toBeDisabled();
+    // Neither Escape, the cross nor a press beside it takes it away.
+    await page.keyboard.press('Escape');
+    await question.getByRole('button', { name: 'Close' }).click();
+    await page.mouse.click(4, 4);
+    await expect(question).toBeVisible();
+    await expect(yes).toHaveAttribute('aria-busy', 'true');
+
+    letThrough();
+    const response = await answered;
+    expect(response.status(), `the answer to "${label}"`).toBeLessThan(400);
+    await page.unroute(path);
+    await expect(question).toHaveCount(0);
+}
+
 test.describe('as the artist', () => {
     test.use({ storageState: signedInAs('administrator') });
 
@@ -394,9 +442,12 @@ test.describe('as the artist', () => {
                 'refund $45.00 for it at the payment provider',
             );
             expect(await accessibilityFindings(page)).toEqual([]);
-            await question
-                .getByRole('button', { name: 'It will not be sent' })
-                .click();
+            // While the server is asked, the question stays and says so.
+            await confirmWhileItWaits(
+                page,
+                'It will not be sent',
+                /\/will-not-be-sent$/,
+            );
             await expectAnswerInView(
                 page,
                 `Marked “${title}” (print, A4) as “will not be sent”. No money has moved: refund $45.00 at the payment provider`,

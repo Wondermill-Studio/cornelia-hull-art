@@ -173,7 +173,10 @@ export default function OrderShow({ order, limits }: Props) {
 
     /**
      * Every action: sent, answered on this page in the server's words,
-     * at the first of `at` that the page still has.
+     * at the first of `at` that the page still has. What it returns
+     * settles when the server has answered, whatever the answer: a
+     * question that was asked first waits with it (ConfirmDialog), then
+     * goes, and the answer or the refused field takes the focus.
      */
     const act = (
         at: string[],
@@ -184,48 +187,53 @@ export default function OrderShow({ order, limits }: Props) {
     ) => {
         const sent = submission();
 
-        router.visit(url, {
-            method,
-            data: data as never,
-            headers: sent.headers,
-            preserveScroll: true,
-            // As router.post() does by itself: what she typed and what
-            // was refused stay on the page.
-            preserveState: true,
-            onStart: () => {
-                setBusy(true);
-                setErrors({});
-                setRefusal(null);
-            },
-            onFinish: () => setBusy(false),
-            onError: (found) => {
-                setErrors(found as Errors);
-                answers.refused();
-            },
-            onSuccess: (page) => {
-                answers.answered(at);
+        return new Promise<void>((finished) =>
+            router.visit(url, {
+                method,
+                data: data as never,
+                headers: sent.headers,
+                preserveScroll: true,
+                // As router.post() does by itself: what she typed and what
+                // was refused stay on the page.
+                preserveState: true,
+                onStart: () => {
+                    setBusy(true);
+                    setErrors({});
+                    setRefusal(null);
+                },
+                onFinish: () => {
+                    setBusy(false);
+                    finished();
+                },
+                onError: (found) => {
+                    setErrors(found as Errors);
+                    answers.refused();
+                },
+                onSuccess: (page) => {
+                    answers.answered(at);
 
-                if (!sent.confirmed()) {
-                    setRefusal(NOT_CONFIRMED);
+                    if (!sent.confirmed()) {
+                        setRefusal(NOT_CONFIRMED);
 
-                    return;
-                }
+                        return;
+                    }
 
-                const now = (page.props as unknown as Props).order;
-                setChosen(
-                    now.lines
-                        .filter((line) => line.canSend)
-                        .map((line) => line.id),
-                );
-                setNote(now.note);
-                done?.();
-            },
-        });
+                    const now = (page.props as unknown as Props).order;
+                    setChosen(
+                        now.lines
+                            .filter((line) => line.canSend)
+                            .map((line) => line.id),
+                    );
+                    setNote(now.note);
+                    done?.();
+                },
+            }),
+        );
     };
 
     const markSent = (event: FormEvent) => {
         event.preventDefault();
-        act(
+        void act(
             ['send', 'parcels'],
             'post',
             send.url(order.id),
@@ -464,7 +472,7 @@ export default function OrderShow({ order, limits }: Props) {
                             className="grid gap-4 border-t border-border pt-4"
                             onSubmit={(event) => {
                                 event.preventDefault();
-                                act(
+                                void act(
                                     [ANSWER_AT_TOP],
                                     'post',
                                     settle.url(order.id),
@@ -1028,7 +1036,7 @@ export default function OrderShow({ order, limits }: Props) {
                                 className="grid gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground"
                                 onSubmit={(event) => {
                                     event.preventDefault();
-                                    act(
+                                    void act(
                                         ['end', 'payment'],
                                         'post',
                                         end.url(order.id),
@@ -1109,10 +1117,15 @@ export default function OrderShow({ order, limits }: Props) {
                         className="grid gap-4"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            act(['note'], 'put', saveNoteRoute.url(order.id), {
-                                note,
-                                was: order.note,
-                            });
+                            void act(
+                                ['note'],
+                                'put',
+                                saveNoteRoute.url(order.id),
+                                {
+                                    note,
+                                    was: order.note,
+                                },
+                            );
                         }}
                     >
                         <Field

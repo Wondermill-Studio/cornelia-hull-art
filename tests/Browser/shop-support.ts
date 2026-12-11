@@ -1,5 +1,10 @@
 import { expect } from '@playwright/test';
-import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
+import type {
+    APIRequestContext,
+    Locator,
+    Page,
+    TestInfo,
+} from '@playwright/test';
 import { whole } from './public-support';
 import { settle, watchForProblems } from './support';
 
@@ -285,6 +290,31 @@ export async function expectPaid(page: Page): Promise<void> {
             name: 'Thank you. Your order is paid.',
         }),
     ).toBeVisible({ timeout: 30_000 });
+}
+
+/**
+ * The studio's answer to the action just pressed (useActionAnswer): one
+ * answer on the page, with these words, wholly inside the window, holding
+ * the keyboard focus, and, when `where` is given, inside that part of the
+ * page: where she pressed, not at the top of a long page.
+ */
+export async function expectAnswerInView(
+    page: Page,
+    words: string | RegExp,
+    where?: Locator,
+): Promise<void> {
+    const answer = page.locator('[data-test="action-answer"]');
+
+    await expect(answer).toHaveCount(1);
+    await expect(answer).toContainText(words, { timeout: 20_000 });
+    await expect(answer).toBeFocused();
+    await expect(answer).toBeInViewport({ ratio: 1 });
+
+    if (where) {
+        await expect(where.locator('[data-test="action-answer"]')).toHaveCount(
+            1,
+        );
+    }
 }
 
 /** No part of the page is wider than the window. */

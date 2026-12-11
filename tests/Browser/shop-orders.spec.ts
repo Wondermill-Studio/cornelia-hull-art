@@ -4,7 +4,9 @@ import { accessibilityFindings } from './a11y-support';
 import { signedInAs, test } from './auth';
 import {
     addOriginal,
+    addPrint,
     checkOut,
+    expectAnswerInView,
     expectNoSidewaysScroll,
     expectPaid,
     makePiece,
@@ -271,6 +273,23 @@ test.describe('as the artist', () => {
             await expect(attention).not.toContainText(
                 /stripe|webhook|gateway/i,
             );
+
+            // Cancelling would only be refused while the payment does not
+            // add up, so the page says why instead of offering it.
+            const payment = page.getByRole('region', { name: 'The payment' });
+            await expect(
+                payment.getByRole('button', { name: 'Cancel this order…' }),
+            ).toHaveCount(0);
+            await expect(
+                payment.locator('[data-test="order-cannot-cancel"]'),
+            ).toContainText(
+                'This order cannot be cancelled here while its payment does not add up',
+            );
+            await expect(
+                payment.getByRole('button', {
+                    name: 'Check this payment again',
+                }),
+            ).toBeVisible();
             await expectNoSidewaysScroll(page);
             expect(await accessibilityFindings(page)).toEqual([]);
 
@@ -282,6 +301,11 @@ test.describe('as the artist', () => {
                 'Write a short note of what you did.',
             );
             await expect(attention).toBeVisible();
+            // The field that was refused has the focus, in view.
+            await expect(attention.getByLabel(/what did you do/)).toBeFocused();
+            await expect(
+                attention.getByLabel(/what did you do/),
+            ).toBeInViewport({ ratio: 1 });
 
             await attention
                 .getByLabel(/what did you do/)
@@ -303,6 +327,213 @@ test.describe('as the artist', () => {
             ).toContainText(
                 'Refunded it in full with the provider and wrote to the buyer.',
             );
+
+            expect(buyer.problems).toEqual([]);
+        } finally {
+            await buyer.context.close();
+        }
+
+        expect(problems).toEqual([]);
+    });
+
+    test('each answer shows where she pressed, and "will not be sent" names the item and the amount', async ({
+        page,
+        browser,
+        request,
+    }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'shop-desktop',
+            'at a laptop screen; the phone has a test of its own',
+        );
+        test.setTimeout(180_000);
+        // A short laptop screen: the order's page is several screens long.
+        await page.setViewportSize({ width: 1366, height: 768 });
+        const problems = watchForProblems(page);
+        const title = titleFor(testInfo, 'Twice Bought Stone');
+        const piece = await makePiece(request, title, 12000, [
+            { label: 'A4', price: 4500, stock: 5 },
+        ]);
+        const buyer = await visitor(browser);
+
+        try {
+            // The original and a print of the same piece, in one order.
+            await addOriginal(buyer.page, piece);
+            await addPrint(buyer.page, title, 'A4');
+            await expect(
+                buyer.page.locator('[data-test="cart-answer"] [role="status"]'),
+            ).toContainText('is in your cart');
+            await open(buyer.page, '/cart');
+            await checkOut(buyer.page);
+            await buyer.page
+                .getByRole('button', { name: 'Pay $180.00 (test)' })
+                .click();
+            await expectPaid(buyer.page);
+            const number = await orderNumber(buyer.page);
+
+            const row = await findInStudio(page, number);
+            await row.getByRole('link').click();
+            await page.waitForURL(/\/studio\/orders\/\d+$/);
+            await settle(page);
+
+            // "This will not be sent" for the print: the question says
+            // which of the two, and how much is then to refund.
+            const print = page
+                .locator('[data-test="order-line"]')
+                .filter({ hasText: 'Print, A4' });
+            await expect(print).toHaveCount(1);
+            await print
+                .getByRole('button', { name: 'This will not be sent…' })
+                .click();
+            const question = page.getByRole('alertdialog');
+            await expect(question).toContainText(
+                `Say that “${title}” (Print, A4) will not be sent?`,
+            );
+            await expect(question).toContainText(
+                'refund $45.00 for it at the payment provider',
+            );
+            expect(await accessibilityFindings(page)).toEqual([]);
+            await question
+                .getByRole('button', { name: 'It will not be sent' })
+                .click();
+            await expectAnswerInView(
+                page,
+                `Marked “${title}” (print, A4) as “will not be sent”. No money has moved: refund $45.00 at the payment provider`,
+                print,
+            );
+            await expect(
+                page.locator('[data-test="order-history"]'),
+            ).toContainText(`said “${title}” (print, A4) will not be sent.`);
+            expect(await accessibilityFindings(page)).toEqual([]);
+            await page.screenshot({
+                path: 'storage/app/design-audit/2026-12/refinement/B2/order-answer-in-place-laptop.png',
+            });
+
+            // The original's question now counts both.
+            const original = page
+                .locator('[data-test="order-line"]')
+                .filter({ hasText: 'Original' });
+            await original
+                .getByRole('button', { name: 'This will not be sent…' })
+                .click();
+            await expect(question).toContainText(
+                `Say that “${title}” (Original) will not be sent?`,
+            );
+            await expect(question).toContainText(
+                'It cost $120.00; counting what else will not be sent and what has been refunded, $165.00 is then still to refund',
+            );
+            await question.getByRole('button', { name: 'Cancel' }).click();
+            await expect(question).toHaveCount(0);
+
+            // "Check this payment again", far down the page.
+            const payment = page.getByRole('region', { name: 'The payment' });
+            await payment
+                .getByRole('button', { name: 'Check this payment again' })
+                .click();
+            await expectAnswerInView(
+                page,
+                'Checked with the payment provider',
+                payment,
+            );
+
+            // The private note.
+            const own = page.getByRole('region', { name: 'Your own note' });
+            await own
+                .getByLabel(/^A note about this order/)
+                .fill('Wrapped in blue paper.');
+            await own.getByRole('button', { name: 'Save the note' }).click();
+            await expectAnswerInView(page, 'The note is saved.', own);
+
+            // "Mark as sent": the form goes once nothing waits, and the
+            // answer is with the parcel that took its place.
+            const sending = page.getByRole('region', { name: 'Mark as sent' });
+            await sending.getByRole('button', { name: 'Mark as sent' }).click();
+            const parcels = page.getByRole('region', {
+                name: 'What has been sent',
+            });
+            await expectAnswerInView(page, 'Marked as sent.', parcels);
+
+            // "Not sent after all": the parcel goes, and the answer is
+            // under the form that came back.
+            await parcels
+                .getByRole('button', { name: 'Not sent after all…' })
+                .click();
+            await question
+                .getByRole('button', { name: 'It was not sent' })
+                .click();
+            await expectAnswerInView(
+                page,
+                'That parcel is no longer marked as sent',
+                page.getByRole('region', { name: 'Mark as sent' }),
+            );
+            await expectNoSidewaysScroll(page);
+
+            expect(buyer.problems).toEqual([]);
+        } finally {
+            await buyer.context.close();
+        }
+
+        expect(problems).toEqual([]);
+    });
+
+    test('on a phone the answer to an action far down the page is on the screen', async ({
+        page,
+        browser,
+        request,
+    }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'shop-mobile',
+            'the phone only; the laptop has a test of its own',
+        );
+        test.setTimeout(150_000);
+        const problems = watchForProblems(page);
+        const piece = await makePiece(
+            request,
+            titleFor(testInfo, 'Pocket Stone'),
+            12000,
+        );
+        const buyer = await visitor(browser);
+
+        try {
+            await toThePaymentPage(buyer.page, piece);
+            await buyer.page
+                .getByRole('button', { name: 'Pay $135.00 (test)' })
+                .click();
+            await expectPaid(buyer.page);
+            const number = await orderNumber(buyer.page);
+
+            const row = await findInStudio(page, number);
+            await row.getByRole('link').click();
+            await page.waitForURL(/\/studio\/orders\/\d+$/);
+            await settle(page);
+
+            const payment = page.getByRole('region', { name: 'The payment' });
+            await payment
+                .getByRole('button', { name: 'Check this payment again' })
+                .click();
+            await expectAnswerInView(
+                page,
+                'Checked with the payment provider',
+                payment,
+            );
+            await page.screenshot({
+                path: 'storage/app/design-audit/2026-12/refinement/B2/order-answer-in-place-phone.png',
+            });
+
+            const line = page.locator('[data-test="order-line"]');
+            await line
+                .getByRole('button', { name: 'This will not be sent…' })
+                .click();
+            await page
+                .getByRole('alertdialog')
+                .getByRole('button', { name: 'It will not be sent' })
+                .click();
+            await expectAnswerInView(
+                page,
+                'No money has moved: refund $120.00 at the payment provider',
+                line,
+            );
+            await expectNoSidewaysScroll(page);
+            expect(await accessibilityFindings(page)).toEqual([]);
 
             expect(buyer.problems).toEqual([]);
         } finally {

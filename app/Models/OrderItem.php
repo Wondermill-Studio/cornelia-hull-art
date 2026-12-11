@@ -172,6 +172,18 @@ class OrderItem extends Model
         };
     }
 
+    /**
+     * The item as a sentence about one item names it, so that an original
+     * and a print of the same piece in one order are never taken for each
+     * other: “Heron at Dusk” (print, A4, 2 copies).
+     */
+    public function named(): string
+    {
+        // Only the first letter is lowered: a print's size ("A4") and a
+        // style's name keep their capitals.
+        return '“'.$this->title.'” ('.lcfirst($this->kindInWords()).($this->quantity > 1 ? ', '.$this->quantity.' copies' : '').')';
+    }
+
     /** An individual commission, as against a piece from a series: the order's own copy says which. */
     public function isCommission(): bool
     {

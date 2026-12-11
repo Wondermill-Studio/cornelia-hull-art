@@ -2,6 +2,7 @@
 
 namespace App\Shop\Orders;
 
+use App\Enums\AttentionReason;
 use App\Enums\PaymentState;
 use App\Enums\SendingState;
 use App\Models\Order;
@@ -121,6 +122,37 @@ enum OrderStatus: string
             ->sum(fn (OrderItem $item): int => $item->lineTotalCents());
 
         return $declined === 0 ? 0 : max(0, $declined - $order->refundedCents());
+    }
+
+    /**
+     * What would be still to refund if this item, too, were said not to
+     * be sent: what "This will not be sent" tells her before she says so.
+     */
+    public static function owedCentsIfDeclined(Order $order, OrderItem $item): int
+    {
+        $declined = (int) $order->items->filter(fn (OrderItem $other): bool => $other->isDeclined() || $other->is($item))
+            ->sum(fn (OrderItem $other): int => $other->lineTotalCents());
+
+        return max(0, $declined - $order->refundedCents());
+    }
+
+    /**
+     * The reasons for which an unpaid order cannot be cancelled by hand:
+     * the payment provider's own record of the order's payment page does
+     * not match the order, so every attempt to close the page ends the
+     * same way (CloseCheckout answers Closing::NeedsAttention) until that
+     * record is put right at the provider. "The payment names another
+     * order" is left out: it is also raised for a payment made somewhere
+     * else, when this order's own page can still be closed.
+     */
+    public const NOT_CANCELLED_WHILE = [AttentionReason::AmountMismatch, AttentionReason::CurrencyMismatch];
+
+    /** Whether "Cancel this order" would be refused for that: said on the page instead of offered. */
+    public static function cancelWaitsForAttention(Order $order): bool
+    {
+        return $order->payment_state === PaymentState::Waiting
+            && $order->needsAttention()
+            && in_array($order->attention_reason, self::NOT_CANCELLED_WHILE, true);
     }
 
     public const MAKE_THEN_SEND = 'Make what is made to order, then pack the order and send it, and mark it as sent.';

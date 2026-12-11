@@ -99,7 +99,13 @@ final class OrderScreen
                     ? route('studio.artwork.edit', $item->artwork->id)
                     : null,
                 'canSend' => $open && ! $item->isDeclined() && $item->sending_state === SendingState::ToSend,
-                'canDecline' => $open && ! $item->isDeclined() && $item->sending_state !== SendingState::Sent,
+                'canDecline' => $canDecline = $open && ! $item->isDeclined() && $item->sending_state !== SendingState::Sent,
+                // What saying so would leave to refund, for the question
+                // to name before she answers it: null when what was
+                // already refunded covers this item too.
+                'owedIfDeclined' => $canDecline && ($after = OrderStatus::owedCentsIfDeclined($order, $item)) > 0
+                    ? Money::cents($after)->formatExact()
+                    : null,
                 'canUndecline' => $open && $item->isDeclined(),
                 'canPutBack' => PutBackOnSale::allows($order, $item),
             ])->all()),
@@ -142,10 +148,16 @@ final class OrderScreen
             ] : null,
             'can' => [
                 'send' => $open && $order->items->contains(fn (OrderItem $item): bool => ! $item->isDeclined() && $item->sending_state === SendingState::ToSend),
-                'cancel' => $order->payment_state === PaymentState::Waiting,
+                'cancel' => $order->payment_state === PaymentState::Waiting && ! OrderStatus::cancelWaitsForAttention($order),
                 'end' => self::canBeEnded($order, $checkouts->all()),
                 'check' => $checkouts->isNotEmpty(),
             ],
+            // Said in place of "Cancel this order" while cancelling would
+            // be refused whatever she did (OrderStatus::NOT_CANCELLED_WHILE).
+            'cannotCancel' => OrderStatus::cancelWaitsForAttention($order)
+                ? 'This order cannot be cancelled here while its payment does not add up: the payment provider’s record has to be put right first. '
+                    .'Follow the steps under “Needs your attention” above. If money was taken and is refunded there, the site closes the order by itself.'
+                : null,
             'technical' => self::technical($order, $checkouts->all()),
         ];
     }

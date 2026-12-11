@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { ANSWER_AT_TOP, useActionAnswer } from '@/hooks/use-action-answer';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { friendlyDate, friendlyDateInSentence } from '@/lib/friendly-date';
 import { submission } from '@/lib/submission';
@@ -101,6 +102,25 @@ function Tick({
     );
 }
 
+/** An item as the "Mark as sent" tick boxes name it: “Heron at Dusk” (Print, A4, 2 copies). */
+function named(line: OrderLine): string {
+    return `“${line.title}” (${line.detail}${line.quantity > 1 ? `, ${line.quantity} copies` : ''})`;
+}
+
+/**
+ * What "This will not be sent" means for the money, with the amount the
+ * server worked out (OrderStatus::owedCentsIfDeclined).
+ */
+function refundWords(line: OrderLine): string {
+    if (line.owedIfDeclined === null) {
+        return `No money moves here. It cost ${line.total}, and what has already been refunded covers that. Write to the buyer yourself.`;
+    }
+
+    return line.owedIfDeclined === line.total
+        ? `No money moves here: refund ${line.total} for it at the payment provider, and write to the buyer yourself.`
+        : `No money moves here. It cost ${line.total}; counting what else will not be sent and what has been refunded, ${line.owedIfDeclined} is then still to refund at the payment provider. Write to the buyer yourself.`;
+}
+
 /**
  * One order, with everything that can be done to it: what was ordered and
  * where each item stands, who bought it and where it goes, "Mark as
@@ -108,6 +128,10 @@ function Tick({
  * order needs a person, the explanation comes first. Nothing here moves
  * money: refunds are made at the payment provider and shown here once the
  * provider confirms them.
+ *
+ * The answer to an action is shown where its button is, not at the top of
+ * a long page (useActionAnswer): each action names the places, nearest
+ * first, and the first one the page still has is used.
  */
 export default function OrderShow({ order, limits }: Props) {
     const answer = usePage().flash?.orderAnswer;
@@ -128,8 +152,31 @@ export default function OrderShow({ order, limits }: Props) {
     const [understood, setUnderstood] = useState(false);
     const [note, setNote] = useState(order.note);
 
-    /** Every action: sent, answered on this page in the server's words. */
+    const paymentShown =
+        order.can.check ||
+        order.can.cancel ||
+        order.can.end ||
+        order.cannotCancel !== null;
+    // Where an answer can be shown on the page as it now stands.
+    const places = new Set<string>([
+        'note',
+        ...order.lines.map((line) => `line:${line.id}`),
+        ...order.shipments.map((parcel) => `parcel:${parcel.id}`),
+        ...(order.can.send ? ['send'] : []),
+        ...(order.shipments.length > 0 ? ['parcels'] : []),
+        ...(order.can.check ? ['check'] : []),
+        ...(order.can.cancel ? ['cancel'] : []),
+        ...(order.can.end ? ['end'] : []),
+        ...(paymentShown ? ['payment'] : []),
+    ]);
+    const answers = useActionAnswer((place) => places.has(place));
+
+    /**
+     * Every action: sent, answered on this page in the server's words,
+     * at the first of `at` that the page still has.
+     */
     const act = (
+        at: string[],
         method: 'post' | 'put' | 'delete',
         url: string,
         data: Record<string, unknown> = {},
@@ -151,8 +198,13 @@ export default function OrderShow({ order, limits }: Props) {
                 setRefusal(null);
             },
             onFinish: () => setBusy(false),
-            onError: (found) => setErrors(found as Errors),
+            onError: (found) => {
+                setErrors(found as Errors);
+                answers.refused();
+            },
             onSuccess: (page) => {
+                answers.answered(at);
+
                 if (!sent.confirmed()) {
                     setRefusal(NOT_CONFIRMED);
 
@@ -174,6 +226,7 @@ export default function OrderShow({ order, limits }: Props) {
     const markSent = (event: FormEvent) => {
         event.preventDefault();
         act(
+            ['send', 'parcels'],
             'post',
             send.url(order.id),
             {
@@ -193,6 +246,44 @@ export default function OrderShow({ order, limits }: Props) {
         ? `mailto:${encodeURIComponent(order.buyer.email)}?subject=${encodeURIComponent(`Your order ${order.number}`)}`
         : null;
 
+    /** What came of the last action, drawn at `place` when that is where it belongs. */
+    const said = (place: string) =>
+        answers.place === place &&
+        (answer || refusal) && (
+            <div
+                ref={answers.ref}
+                tabIndex={-1}
+                data-test="action-answer"
+                data-place={place}
+                className="grid scroll-mt-24 scroll-mb-6 gap-3 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            >
+                {answer && (
+                    <p
+                        role="status"
+                        data-test="order-answer"
+                        data-type={answer.type}
+                        className={cn(
+                            'rounded-xl border-2 bg-card p-4 text-lg text-card-foreground',
+                            answer.type === 'warning'
+                                ? 'border-foreground font-semibold'
+                                : 'border-border',
+                        )}
+                    >
+                        {answer.message}
+                    </p>
+                )}
+
+                {refusal && (
+                    <p
+                        role="alert"
+                        className="text-base font-medium text-destructive-foreground"
+                    >
+                        {refusal}
+                    </p>
+                )}
+            </div>
+        );
+
     const lineActions = (line: OrderLine) => (
         <div className="flex flex-wrap gap-3 [&_[data-slot=button]]:text-base">
             {line.canDecline && (
@@ -206,13 +297,13 @@ export default function OrderShow({ order, limits }: Props) {
                     }
                     title={
                         line.toMake
-                            ? `Say that “${line.title}” will not be made?`
-                            : `Say that “${line.title}” will not be sent?`
+                            ? `Say that ${named(line)} will not be made?`
+                            : `Say that ${named(line)} will not be sent?`
                     }
                     description={
                         line.toMake
-                            ? 'Use this when you will not make this item, for example because of what the buyer asked for in their note. The rest of the order is not affected. No money moves here: refund this item at the payment provider, and write to the buyer yourself. You can take this back until then.'
-                            : 'Use this when you cannot send this item after all. The rest of the order is not affected. No money moves here: refund this item at the payment provider, and write to the buyer yourself. You can take this back until then.'
+                            ? `Use this when you will not make this item, for example because of what the buyer asked for in their note. The rest of the order is not affected. ${refundWords(line)} You can take this back until the refund is made.`
+                            : `Use this when you cannot send this item after all. The rest of the order is not affected. ${refundWords(line)} You can take this back until the refund is made.`
                     }
                     confirmLabel={
                         line.toMake
@@ -221,7 +312,11 @@ export default function OrderShow({ order, limits }: Props) {
                     }
                     processing={busy}
                     onConfirm={() =>
-                        act('post', decline.url([order.id, line.id]))
+                        act(
+                            [`line:${line.id}`],
+                            'post',
+                            decline.url([order.id, line.id]),
+                        )
                     }
                 />
             )}
@@ -232,7 +327,11 @@ export default function OrderShow({ order, limits }: Props) {
                     size="lg"
                     disabled={busy}
                     onClick={() =>
-                        act('post', undecline.url([order.id, line.id]))
+                        act(
+                            [`line:${line.id}`],
+                            'post',
+                            undecline.url([order.id, line.id]),
+                        )
                     }
                 >
                     {line.toMake
@@ -247,12 +346,16 @@ export default function OrderShow({ order, limits }: Props) {
                             Put this back on sale…
                         </Button>
                     }
-                    title={`Put “${line.title}” back on sale?`}
+                    title={`Put ${named(line)} back on sale?`}
                     description="Do this only when the piece is with you and can be sold again: after a refund it stays marked as sold until you say so. It can then be bought by someone else."
                     confirmLabel="Put it back on sale"
                     processing={busy}
                     onConfirm={() =>
-                        act('post', putBack.url([order.id, line.id]))
+                        act(
+                            [`line:${line.id}`],
+                            'post',
+                            putBack.url([order.id, line.id]),
+                        )
                     }
                 />
             )}
@@ -287,7 +390,7 @@ export default function OrderShow({ order, limits }: Props) {
                 action={<OrderStatusLabel status={order.status} />}
             />
 
-            <div className="grid max-w-3xl gap-10">
+            <div ref={answers.root} className="grid max-w-3xl gap-10">
                 <div className="grid gap-3">
                     <p data-test="order-next" className="text-lg font-semibold">
                         {order.status.next}
@@ -311,30 +414,7 @@ export default function OrderShow({ order, limits }: Props) {
                         </p>
                     )}
 
-                    {answer && (
-                        <p
-                            role="status"
-                            data-test="order-answer"
-                            data-type={answer.type}
-                            className={cn(
-                                'rounded-xl border-2 bg-card p-4 text-lg text-card-foreground',
-                                answer.type === 'warning'
-                                    ? 'border-foreground font-semibold'
-                                    : 'border-border',
-                            )}
-                        >
-                            {answer.message}
-                        </p>
-                    )}
-
-                    {refusal && (
-                        <p
-                            role="alert"
-                            className="text-base font-medium text-destructive-foreground"
-                        >
-                            {refusal}
-                        </p>
-                    )}
+                    {said(ANSWER_AT_TOP)}
                 </div>
 
                 {order.attention && (
@@ -385,6 +465,7 @@ export default function OrderShow({ order, limits }: Props) {
                             onSubmit={(event) => {
                                 event.preventDefault();
                                 act(
+                                    [ANSWER_AT_TOP],
                                     'post',
                                     settle.url(order.id),
                                     { done: settledNote },
@@ -509,6 +590,7 @@ export default function OrderShow({ order, limits }: Props) {
                                         line.canUndecline ||
                                         line.canPutBack) &&
                                         lineActions(line)}
+                                    {said(`line:${line.id}`)}
                                 </div>
                             </li>
                         ))}
@@ -664,11 +746,13 @@ export default function OrderShow({ order, limits }: Props) {
                                 </Button>
                             </div>
                         </form>
+                        {said('send')}
                     </Section>
                 )}
 
                 {order.shipments.length > 0 && (
                     <Section id="order-parcels" title="What has been sent">
+                        {said('parcels')}
                         <ul className="grid gap-4">
                             {order.shipments.map((parcel) => (
                                 <li
@@ -730,6 +814,11 @@ export default function OrderShow({ order, limits }: Props) {
                                                 processing={busy}
                                                 onConfirm={() =>
                                                     act(
+                                                        [
+                                                            `parcel:${parcel.id}`,
+                                                            'send',
+                                                            'parcels',
+                                                        ],
                                                         'delete',
                                                         unsend.url([
                                                             order.id,
@@ -740,6 +829,7 @@ export default function OrderShow({ order, limits }: Props) {
                                             />
                                         </div>
                                     )}
+                                    {said(`parcel:${parcel.id}`)}
                                 </li>
                             ))}
                         </ul>
@@ -852,7 +942,7 @@ export default function OrderShow({ order, limits }: Props) {
                     </p>
                 </Section>
 
-                {(order.can.check || order.can.cancel || order.can.end) && (
+                {paymentShown && (
                     <Section id="order-payment" title="The payment">
                         {order.can.check && (
                             <div className="grid gap-2">
@@ -869,14 +959,28 @@ export default function OrderShow({ order, limits }: Props) {
                                         className="text-base"
                                         disabled={busy}
                                         onClick={() =>
-                                            act('post', check.url(order.id))
+                                            act(
+                                                ['check'],
+                                                'post',
+                                                check.url(order.id),
+                                            )
                                         }
                                     >
                                         <RefreshCw aria-hidden="true" />
                                         Check this payment again
                                     </Button>
                                 </div>
+                                {said('check')}
                             </div>
+                        )}
+
+                        {order.cannotCancel && (
+                            <p
+                                data-test="order-cannot-cancel"
+                                className="text-base"
+                            >
+                                {order.cannotCancel}
+                            </p>
                         )}
 
                         {order.can.cancel && (
@@ -906,10 +1010,15 @@ export default function OrderShow({ order, limits }: Props) {
                                         tone="destructive"
                                         processing={busy}
                                         onConfirm={() =>
-                                            act('post', cancel.url(order.id))
+                                            act(
+                                                ['cancel', 'payment'],
+                                                'post',
+                                                cancel.url(order.id),
+                                            )
                                         }
                                     />
                                 </div>
+                                {said('cancel')}
                             </div>
                         )}
 
@@ -919,10 +1028,15 @@ export default function OrderShow({ order, limits }: Props) {
                                 className="grid gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground"
                                 onSubmit={(event) => {
                                     event.preventDefault();
-                                    act('post', end.url(order.id), {
-                                        reason,
-                                        understood,
-                                    });
+                                    act(
+                                        ['end', 'payment'],
+                                        'post',
+                                        end.url(order.id),
+                                        {
+                                            reason,
+                                            understood,
+                                        },
+                                    );
                                 }}
                             >
                                 <h3 className="text-lg font-semibold">
@@ -983,8 +1097,10 @@ export default function OrderShow({ order, limits }: Props) {
                                         End this order
                                     </Button>
                                 </div>
+                                {said('end')}
                             </form>
                         )}
+                        {said('payment')}
                     </Section>
                 )}
 
@@ -993,7 +1109,7 @@ export default function OrderShow({ order, limits }: Props) {
                         className="grid gap-4"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            act('put', saveNoteRoute.url(order.id), {
+                            act(['note'], 'put', saveNoteRoute.url(order.id), {
                                 note,
                                 was: order.note,
                             });
@@ -1028,6 +1144,7 @@ export default function OrderShow({ order, limits }: Props) {
                             </Button>
                         </div>
                     </form>
+                    {said('note')}
                 </Section>
 
                 <Section id="order-history" title="What has happened">

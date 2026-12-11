@@ -222,6 +222,11 @@ export type OrderLine = {
     pieceUrl: string | null;
     canSend: boolean;
     canDecline: boolean;
+    /**
+     * What saying it will not be sent would leave to refund, this item
+     * and any other counted; null when earlier refunds cover it.
+     */
+    owedIfDeclined: string | null;
     canUndecline: boolean;
     canPutBack: boolean;
 };
@@ -276,6 +281,8 @@ export type OrderDetail = {
         at: string | null;
     } | null;
     can: { send: boolean; cancel: boolean; end: boolean; check: boolean };
+    /** Why "Cancel this order" is not offered, when it would only be refused. */
+    cannotCancel: string | null;
     technical: { label: string; value: string }[];
 };
 

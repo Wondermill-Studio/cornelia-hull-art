@@ -108,7 +108,19 @@ test.describe('signed in', () => {
     }) => {
         await page.goto('/studio/artwork?state=draft&purchase=for-sale');
         await page.getByRole('button', { name: /^Collection:/ }).click();
-        await expect(page.getByRole('menu')).toBeVisible();
+        const menu = page.getByRole('menu');
+        await expect(menu).toBeVisible();
+        // Checked once it has finished fading in: part of the way, its
+        // words are as faint as the fade, and headless WebKit in the test
+        // container, drawing a few frames a second, was still at the start
+        // of it when the check read the colours (11 December 2026).
+        await menu.evaluate((element) =>
+            Promise.allSettled(
+                element
+                    .getAnimations({ subtree: true })
+                    .map((animation) => animation.finished),
+            ),
+        );
         await check(page);
     });
 

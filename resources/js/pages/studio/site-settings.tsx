@@ -157,7 +157,8 @@ export default function SiteSettings({
         shopValues.shippingPage !== shop.shippingPage ||
         shopValues.returnsPage !== shop.returnsPage ||
         shopValues.privacyPage !== shop.privacyPage ||
-        shopValues.commissions !== shop.commissions;
+        shopValues.commissions !== shop.commissions ||
+        shopValues.madeToOrder !== shop.madeToOrder;
     const leaving = useUnsavedChangesGuard(dirty);
 
     // When a save is refused, take her to the first thing to put right.
@@ -205,6 +206,7 @@ export default function SiteSettings({
                 returns_policy_page: shopValues.returnsPage,
                 privacy_policy_page: shopValues.privacyPage,
                 commissions_enabled: shopValues.commissions,
+                made_to_order_enabled: shopValues.madeToOrder,
             },
             {
                 errorBag: 'settings',

@@ -97,14 +97,16 @@ class MadeToOrderTest extends TestCase
 
     // The public pages ---------------------------------------------------
 
-    public function test_the_list_and_the_navigation_are_there_only_while_a_series_is_on_the_site(): void
+    public function test_the_list_shows_and_the_navigation_offers_only_series_that_are_on_the_site(): void
     {
-        $this->get('/made-to-order')->assertNotFound();
+        // With none the list is answered and says so (D-234; MadeToOrderSettingTest has the whole of it).
+        $this->assertSame([], $this->get('/made-to-order')->assertOk()->viewData('page')['props']['series']);
         $this->assertNotContains('Made to order', array_column($this->get('/')->viewData('page')['props']['site']['nav'], 'label'));
 
         $draft = $this->publicSeries(['title' => 'Draft Series'], publish: false);
         $this->publicSeries(['title' => 'No Photograph Yet'], photos: 0);
-        $this->get('/made-to-order')->assertNotFound();
+        $this->assertSame([], $this->get('/made-to-order')->assertOk()->viewData('page')['props']['series']);
+        $this->assertNotContains('Made to order', array_column($this->get('/')->viewData('page')['props']['site']['nav'], 'label'));
 
         $second = $this->publicSeries(['title' => 'Second Series', 'sort_order' => 2, 'order_mode' => SeriesOrderMode::ApprovedFirst]);
         $first = $this->publicSeries(['title' => 'First Series', 'sort_order' => 1, 'summary' => 'A sentence about the first.']);

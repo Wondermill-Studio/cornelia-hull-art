@@ -86,7 +86,10 @@ class ShopOffTest extends TestCase
         $piece = $this->sellable();
         $missing = $this->get('/no-such-page')->assertNotFound();
 
-        foreach (['/cart', '/checkout', '/cart/items', '/made-to-order', '/commissions', '/quote', '/order/'.str_repeat('a', 64)] as $address) {
+        // (The made-to-order list is not among them: it is not the shop's,
+        // and with no series on the site it is answered and says so, D-234.
+        // A series that is not there is not found, as ever.)
+        foreach (['/cart', '/checkout', '/cart/items', '/made-to-order/no-such-series', '/commissions', '/quote', '/order/'.str_repeat('a', 64)] as $address) {
             $response = $this->get($address);
 
             $response->assertNotFound();
@@ -106,6 +109,8 @@ class ShopOffTest extends TestCase
         $this->post('/checkout', ['submission' => '0d6f8a5c-1111-4b4b-9c9c-5e1ec7ab1e42'])->assertNotFound();
 
         $this->assertNull(session('shop.cart'), 'nothing was kept');
+
+        $this->assertSame([], $this->get('/made-to-order')->assertOk()->viewData('page')['props']['series']);
     }
 
     public function test_turning_the_shop_on_adds_prices_and_add_to_cart_and_nothing_else(): void

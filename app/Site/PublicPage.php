@@ -29,9 +29,10 @@ use Inertia\Response;
  * piece's own on its page, otherwise the first featured piece's. A site
  * with no public piece has none.
  *
- * Navigation is Home and Gallery, then "Made to order" while at least one
- * series is on the site (whether or not the shop is on: with it off the
- * series are shown without prices or buttons), then "Commissions" while
+ * Navigation is Home and Gallery, then "Made to order" while made to order
+ * is offered (Site settings) and at least one series is on the site
+ * (whether or not the shop is on: with it off the series are shown
+ * without prices or buttons), then "Commissions" while
  * commission requests are taken, then About and Contact
  * when they are on the site, then the cart while the shop is on and
  * something is in it; the footer adds her other
@@ -62,7 +63,7 @@ final class PublicPage
 
     /**
      * @param  array<string, mixed>  $props
-     * @param  string|null  $canonical  The page's own address on the site ("/gallery"); null for a page that has none ("not found"), which is then not to be listed.
+     * @param  string|null  $canonical  The page's own address on the site ("/gallery"); null for a page that has none ("not found") or has nothing on it to list (made to order with no series), which is then not to be listed.
      * @param  Artwork|Series|null  $piece  The public piece or series the page is about: its first photograph is the picture for link previews.
      */
     public function render(string $component, string $title, ?string $description, array $props = [], ?string $canonical = null, Artwork|Series|null $piece = null): Response
@@ -125,7 +126,8 @@ final class PublicPage
         $main = array_values(array_filter([
             new LinkView('Home', route('home', absolute: false)),
             new LinkView('Gallery', route('gallery', absolute: false)),
-            // Only while a series is on the site; shop on or off.
+            // Only while made to order is offered and a series is on the
+            // site (PublicCatalog::hasSeries() is both); shop on or off.
             $this->catalog->hasSeries() ? new LinkView(self::MADE_TO_ORDER, route('made-to-order', absolute: false)) : null,
             // Only while commission requests are taken (Site settings).
             $this->settings->commissionsEnabled() ? new LinkView(self::COMMISSIONS, route('commissions', absolute: false)) : null,

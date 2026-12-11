@@ -11,6 +11,7 @@ use App\Models\Page;
 use App\Models\Photograph;
 use App\Models\Series;
 use App\Models\Subject;
+use App\Support\SiteSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -386,18 +387,27 @@ final class PublicCatalog
      * public (pieces()). A series on the site without one is treated as
      * not public at all.
      *
+     * And none is public while made to order is switched off in Site
+     * settings (D-242): this is the one gate, so the list, a series' page,
+     * its request form, the menu, the sitemap, "Add to cart", the cart
+     * and checkout all follow it, as they follow a series being taken off
+     * the site.
+     *
      * @return Builder<Series>
      */
     public function seriesQuery(): Builder
     {
-        return Series::query()
+        $query = Series::query()
             ->published()
             ->whereHas('photographs', fn (Builder $photos) => self::publicPhotos($photos));
+
+        return app(SiteSettings::class)->madeToOrderEnabled() ? $query : $query->whereRaw('1 = 0');
     }
 
     /**
-     * Whether any series is public: the site's navigation offers "Made to
-     * order" only then.
+     * Whether any series is public (none is while made to order is
+     * switched off): the site's navigation offers "Made to order" only
+     * then.
      */
     public function hasSeries(): bool
     {

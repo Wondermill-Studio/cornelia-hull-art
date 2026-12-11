@@ -12,6 +12,8 @@ export type ShopValues = {
     privacyPage: number | null;
     /** Whether the Commissions page and its request form are on the site. */
     commissions: boolean;
+    /** Whether made to order is offered: its pages are on the site only then. */
+    madeToOrder: boolean;
 };
 
 export type ShopChecks = {
@@ -33,6 +35,7 @@ export const SHOP_FIELD_IDS = {
     returns_policy_page: 'site-returns-page',
     privacy_policy_page: 'site-privacy-page',
     commissions_enabled: 'site-commissions-off',
+    made_to_order_enabled: 'site-made-to-order-off',
 } as const;
 
 const policies: {
@@ -59,8 +62,8 @@ const policies: {
 
 /**
  * The shop's part of Site settings: on or off, the flat shipping rate,
- * which of her pages explain shipping, returns and privacy, and whether
- * commission requests are taken. Saved with the
+ * which of her pages explain shipping, returns and privacy, whether made
+ * to order is offered, and whether commission requests are taken. Saved with the
  * rest of the form by its one Save. The server decides whether the shop
  * may be on (App\Shop\ShopReadiness) and says why not.
  */
@@ -267,6 +270,49 @@ export function ShopSection({
 
             <fieldset
                 data-slot="studio-field"
+                data-invalid={errors.made_to_order_enabled ? true : undefined}
+                aria-describedby="site-made-to-order-hint"
+                className={cn(
+                    'grid gap-2',
+                    errors.made_to_order_enabled &&
+                        'border-l-4 border-destructive pl-4',
+                )}
+            >
+                <legend className="mb-2 text-xl font-semibold">
+                    Offer made to order
+                </legend>
+                <p
+                    id="site-made-to-order-hint"
+                    className="text-base text-muted-foreground"
+                >
+                    While this is on, your site has a Made to order page with
+                    every series you have put on the site, and the menu leads to
+                    it. If no series is on the site, the menu has no link, and
+                    someone who comes to the page by its address is told that
+                    nothing is being made to order just now. While this is off,
+                    that page and every series’ page are not on your site, and
+                    nothing from a series can be ordered or asked for. Your
+                    series stay as they are in the studio, and orders and quotes
+                    you already have are not changed. This does not depend on
+                    the shop being open: with the shop off, series are shown
+                    without prices.
+                </p>
+                {errors.made_to_order_enabled && (
+                    <p className="text-base font-medium text-destructive-foreground">
+                        {errors.made_to_order_enabled}
+                    </p>
+                )}
+                <OffOrOn
+                    name="made_to_order_enabled"
+                    offId={SHOP_FIELD_IDS.made_to_order_enabled}
+                    onId="site-made-to-order-on"
+                    value={values.madeToOrder}
+                    onChange={(state) => onChange('madeToOrder', state)}
+                />
+            </fieldset>
+
+            <fieldset
+                data-slot="studio-field"
                 data-invalid={errors.commissions_enabled ? true : undefined}
                 aria-describedby="site-commissions-hint"
                 className={cn(
@@ -294,38 +340,63 @@ export function ShopSection({
                         {errors.commissions_enabled}
                     </p>
                 )}
-                <div className="grid gap-2 sm:grid-cols-2">
-                    {(
-                        [
-                            [false, 'Off'],
-                            [true, 'On'],
-                        ] as const
-                    ).map(([state, label]) => (
-                        <label
-                            key={label}
-                            className={cn(
-                                'flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-input px-4 py-2 text-base has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
-                                values.commissions === state &&
-                                    'border-primary bg-accent',
-                            )}
-                        >
-                            <input
-                                id={
-                                    state
-                                        ? 'site-commissions-on'
-                                        : SHOP_FIELD_IDS.commissions_enabled
-                                }
-                                type="radio"
-                                name="commissions_enabled"
-                                checked={values.commissions === state}
-                                onChange={() => onChange('commissions', state)}
-                                className="size-5 shrink-0 accent-primary"
-                            />
-                            <span>{label}</span>
-                        </label>
-                    ))}
-                </div>
+                <OffOrOn
+                    name="commissions_enabled"
+                    offId={SHOP_FIELD_IDS.commissions_enabled}
+                    onId="site-commissions-on"
+                    value={values.commissions}
+                    onChange={(state) => onChange('commissions', state)}
+                />
             </fieldset>
         </section>
+    );
+}
+
+/**
+ * The two answers of a setting that is either off or on, as the shop's
+ * own are drawn above: Off first, then On, each a whole row to press.
+ */
+function OffOrOn({
+    name,
+    offId,
+    onId,
+    value,
+    onChange,
+}: {
+    /** The name the server knows the setting by. */
+    name: string;
+    /** The `id` of "Off": where a message about the setting leads. */
+    offId: string;
+    onId: string;
+    value: boolean;
+    onChange: (state: boolean) => void;
+}) {
+    return (
+        <div className="grid gap-2 sm:grid-cols-2">
+            {(
+                [
+                    [false, 'Off'],
+                    [true, 'On'],
+                ] as const
+            ).map(([state, label]) => (
+                <label
+                    key={label}
+                    className={cn(
+                        'flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-input px-4 py-2 text-base has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
+                        value === state && 'border-primary bg-accent',
+                    )}
+                >
+                    <input
+                        id={state ? onId : offId}
+                        type="radio"
+                        name={name}
+                        checked={value === state}
+                        onChange={() => onChange(state)}
+                        className="size-5 shrink-0 accent-primary"
+                    />
+                    <span>{label}</span>
+                </label>
+            ))}
+        </div>
     );
 }

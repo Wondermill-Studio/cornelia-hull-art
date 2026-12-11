@@ -110,6 +110,21 @@ final class SiteSettings
         return $this->get(SettingKey::CommissionsEnabled) === '1';
     }
 
+    /**
+     * Whether made to order is offered at all (D-242). Off, no series is
+     * public whatever is published: the list, each series' page and its
+     * request form are "not found", the menu has no link and nothing from
+     * a series can be put in a cart or checked out, exactly as when a
+     * series is taken off the site (App\Site\PublicCatalog::seriesQuery()).
+     * On with nothing public, the list says so to someone who arrives by
+     * its address. An order or a quote that exists keeps its own copy and
+     * is not touched by this.
+     */
+    public function madeToOrderEnabled(): bool
+    {
+        return $this->get(SettingKey::MadeToOrderEnabled) === '1';
+    }
+
     /** The one flat shipping rate for an order, in whole cents (D-164). */
     public function shippingFlatCents(): int
     {

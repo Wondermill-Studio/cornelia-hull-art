@@ -373,3 +373,109 @@ test('the tagline is one line where it fits and one phrase to a line where it do
         }
     }
 });
+
+// The browser picks a picture's file from `sizes` before anything is laid
+// out, so it has to be the width the picture is really given. The two
+// sections here said 1.2 to 2.9 times too much (AU-33): a phone fetched a
+// file for a tablet. Also in a window wider than every panel.
+for (const size of [
+    null,
+    { width: 1920, height: 1080 },
+    { width: 700, height: 900 },
+]) {
+    test(`the home page's collections and two faces are sized for their places${size ? ` at ${size.width} pixels` : ''}`, async ({
+        page,
+    }) => {
+        if (size) {
+            await page.setViewportSize(size);
+        }
+
+        await page.goto('/');
+        await settle(page);
+        await page
+            .getByRole('heading', { level: 2, name: 'Turn it over' })
+            .scrollIntoViewIfNeeded();
+
+        const loaded = (selector: string) =>
+            expect
+                .poll(() =>
+                    page.evaluate(
+                        (selector) =>
+                            Array.from(
+                                document.querySelectorAll<HTMLImageElement>(
+                                    selector,
+                                ),
+                            )
+                                .filter((image) => image.offsetParent !== null)
+                                .every(
+                                    (image) =>
+                                        image.complete &&
+                                        image.naturalWidth > 0,
+                                ),
+                        selector,
+                    ),
+                )
+                .toBe(true);
+
+        // A collection's picture: whole inside two thirds of its card, so
+        // never wider than that place, and `sizes` names the place.
+        const cards = 'section[aria-labelledby="collections-title"] li img';
+        await loaded(cards);
+        const collections = await page.evaluate(
+            (selector) =>
+                Array.from(
+                    document.querySelectorAll<HTMLImageElement>(selector),
+                    (image) => ({
+                        said: image.naturalWidth,
+                        drawn: image.getBoundingClientRect().width,
+                        place:
+                            (image
+                                .closest('a')
+                                ?.querySelector('svg')
+                                ?.getBoundingClientRect().width ?? 0) * 0.66,
+                        enlarged:
+                            image.getBoundingClientRect().width >
+                            image.naturalWidth + 1,
+                    }),
+                ),
+            cards,
+        );
+        expect(collections.length).toBeGreaterThanOrEqual(1);
+        for (const { said, drawn, place } of collections) {
+            expect(drawn).toBeLessThanOrEqual(place + 1);
+            // Said as the place, or as the picture's own width if it is
+            // smaller than the place.
+            expect(said).toBeLessThanOrEqual(place + 10);
+            expect(said).toBeGreaterThanOrEqual(Math.min(drawn, place) - 10);
+        }
+
+        // Each face fills its figure.
+        const faces = 'section[aria-labelledby="turn-title"] figure img';
+        await loaded(faces);
+        const shown = await page.evaluate(
+            (selector) =>
+                Array.from(
+                    document.querySelectorAll<HTMLImageElement>(selector),
+                )
+                    .filter((image) => image.offsetParent !== null)
+                    .map((image) => ({
+                        said: image.naturalWidth,
+                        drawn: image.getBoundingClientRect().width,
+                        place:
+                            image.closest('figure')?.getBoundingClientRect()
+                                .width ?? 0,
+                    })),
+            faces,
+        );
+        expect(shown.length).toBeGreaterThanOrEqual(1);
+        for (const { said, drawn, place } of shown) {
+            // A photograph smaller than its place is not enlarged; only
+            // one that fills it can be compared.
+            if (drawn > place - 1) {
+                expect(Math.abs(said - place)).toBeLessThanOrEqual(10);
+            } else {
+                expect(said).toBeLessThanOrEqual(place + 10);
+            }
+        }
+    });
+}

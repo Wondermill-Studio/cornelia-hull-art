@@ -15,13 +15,30 @@ type MasonryGridProps = ComponentProps<'ul'> & {
      * columns as it has items so that none stands beside an empty place.
      */
     columns?: 1 | 2 | 3;
+    /**
+     * For items with sentences in them: one column until the grid is
+     * 28rem wide, so a phone shows them one under another. Left out, the
+     * second column comes at 18.75rem (a 360-pixel phone), which suits a
+     * picture and a line of words.
+     */
+    roomy?: boolean;
 };
 
-/** How many columns at which width of the container, by the most allowed. */
+/**
+ * How many columns at which width of the container, by the most allowed:
+ * the second from 18.75rem, the third from 48rem.
+ */
 const columnsUpTo = {
     1: '[--masonry-columns:1]',
-    2: '[--masonry-columns:1] @xs:[--masonry-columns:2]',
-    3: '[--masonry-columns:1] @xs:[--masonry-columns:2] @3xl:[--masonry-columns:3]',
+    2: '[--masonry-columns:1] @[18.75rem]:[--masonry-columns:2]',
+    3: '[--masonry-columns:1] @[18.75rem]:[--masonry-columns:2] @3xl:[--masonry-columns:3]',
+};
+
+/** The same for `roomy` items: the second column from 28rem. */
+const roomyColumnsUpTo = {
+    1: '[--masonry-columns:1]',
+    2: '[--masonry-columns:1] @md:[--masonry-columns:2]',
+    3: '[--masonry-columns:1] @md:[--masonry-columns:2] @3xl:[--masonry-columns:3]',
 };
 
 type Layout = {
@@ -62,8 +79,9 @@ const columnWidth =
     'calc((100% - (var(--masonry-columns) - 1) * var(--masonry-gap)) / var(--masonry-columns))';
 
 /**
- * A masonry of whole items: one column in a very narrow space, two on a
- * phone, three from 48rem of available width (or fewer, with `columns`).
+ * A masonry of whole items: one column in a very narrow space, two from
+ * 18.75rem of available width (a 360-pixel phone; from 28rem with `roomy`),
+ * three from 48rem (or fewer, with `columns`).
  * The columns follow the width of the grid's container, not the window, so
  * the grid fits a panel or a sidebar too.
  *
@@ -80,6 +98,7 @@ const columnWidth =
  */
 export function MasonryGrid({
     columns = 3,
+    roomy = false,
     className,
     children,
     ...props
@@ -158,7 +177,7 @@ export function MasonryGrid({
             <ul
                 ref={list}
                 className={cn(
-                    columnsUpTo[columns],
+                    (roomy ? roomyColumnsUpTo : columnsUpTo)[columns],
                     '[--masonry-gap:--spacing(3.5)] @3xl:[--masonry-gap:--spacing(7)]',
                     'gap-x-(--masonry-gap)',
                     // Until the places are known (in HTML rendered on the

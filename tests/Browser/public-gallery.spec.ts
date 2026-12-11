@@ -188,6 +188,10 @@ test('more pieces load near the end of the page, and by "More pieces"', async ({
     expect(problems).toEqual([]);
 });
 
+// The next batch is asked for a window and a half ahead, not a fixed 600
+// pixels: in a tall window the footer used to come into view and be pushed
+// out again at every batch (AU-35). One batch only, and no sooner in a
+// short window than before.
 test('a batch that does not come is asked for once, said beside "More pieces", and tried again when she chooses', async ({
     page,
 }) => {
@@ -429,6 +433,103 @@ test('the grid tells the browser the width its pictures are really drawn at', as
         expect(Math.abs(said - drawn)).toBeLessThanOrEqual(10);
     }
 });
+
+// A window wider than the panel (88rem, reached at 1552 pixels): the place
+// stops growing there, and `sizes` has to say so. On 10 December 2026 a
+// 1920-pixel window fetched the 1,200-pixel file for a place of 386 (AU-33).
+// On a dense screen the file is still at least as wide as the place in
+// the screen's own pixels, or the widest there is.
+for (const { width, height, dpr } of [
+    { width: 1920, height: 1080, dpr: 1 },
+    { width: 2560, height: 1440, dpr: 1 },
+    { width: 1920, height: 1080, dpr: 2 },
+    { width: 390, height: 844, dpr: 3 },
+]) {
+    test(`the grid's pictures are sized for their place in a ${width}-pixel window at ${dpr}x`, async ({
+        browser,
+    }) => {
+        const context = await browser.newContext({
+            viewport: { width, height },
+            deviceScaleFactor: dpr,
+        });
+        const page = await context.newPage();
+
+        try {
+            await page.goto('/gallery');
+            await settle(page);
+            await expect
+                .poll(() =>
+                    page.evaluate(() =>
+                        Array.from(
+                            document.querySelectorAll<HTMLImageElement>(
+                                'main ul[aria-label^="Pieces"] img',
+                            ),
+                        )
+                            .slice(0, 6)
+                            .every(
+                                (image) =>
+                                    image.complete && image.naturalWidth > 0,
+                            ),
+                    ),
+                )
+                .toBe(true);
+
+            const pictures = await page.evaluate(() =>
+                Array.from(
+                    document.querySelectorAll<HTMLImageElement>(
+                        'main ul[aria-label^="Pieces"] img',
+                    ),
+                )
+                    .filter((image) => image.complete && image.naturalWidth > 0)
+                    .map((image) => {
+                        const files = (image.getAttribute('srcset') ?? '')
+                            .split(',')
+                            .map((entry) => entry.trim().split(/\s+/))
+                            .map(([address, wide]) => ({
+                                address: new URL(address, location.href).href,
+                                wide: Number.parseInt(wide, 10),
+                            }));
+
+                        return {
+                            drawn: image.getBoundingClientRect().width,
+                            said: image.naturalWidth,
+                            chosen:
+                                files.find(
+                                    ({ address }) =>
+                                        address === image.currentSrc,
+                                )?.wide ?? 0,
+                            widest: Math.max(...files.map(({ wide }) => wide)),
+                            narrower: files
+                                .map(({ wide }) => wide)
+                                .filter((wide) => wide > 0),
+                        };
+                    }),
+            );
+            expect(pictures.length).toBeGreaterThanOrEqual(6);
+
+            const column = Math.max(...pictures.map(({ drawn }) => drawn));
+            const filling = pictures.filter(({ drawn }) => drawn > column - 1);
+            expect(filling.length).toBeGreaterThanOrEqual(3);
+
+            for (const { drawn, said, chosen, widest, narrower } of filling) {
+                expect(Math.abs(said - drawn)).toBeLessThanOrEqual(10);
+                // Sharp: as many pixels as the place has on this screen,
+                // unless no file is that wide.
+                expect(chosen).toBeGreaterThanOrEqual(
+                    Math.min(Math.floor(drawn * dpr) - 10 * dpr, widest),
+                );
+                // And not wastefully large: no narrower file would also
+                // have been enough.
+                const enough = narrower
+                    .filter((wide) => wide >= (drawn + 10) * dpr)
+                    .sort((a, b) => a - b)[0];
+                expect(chosen).toBeLessThanOrEqual(enough ?? widest);
+            }
+        } finally {
+            await context.close();
+        }
+    });
+}
 
 test('the grid has no hole where one batch of pieces meets the next', async ({
     page,
@@ -747,6 +848,91 @@ test.describe('the places of the pieces', () => {
             .poll(async () => moved(await tiles(page), first, 1))
             .toEqual([]);
     });
+
+    // AU-44. Two pieces side by side from a 360-pixel phone, where a tile
+    // is still wide enough for its picture and its name; one below that.
+    // Where two share a phone's width the names take a quieter step, and
+    // no name is ever cut short to make them fit.
+    for (const { width, columns, title } of [
+        { width: 320, columns: 1, title: 19 },
+        { width: 360, columns: 2, title: 16 },
+        { width: 375, columns: 2, title: 16 },
+        { width: 390, columns: 2, title: 16 },
+        { width: 414, columns: 2, title: 16 },
+        { width: 768, columns: 2, title: 19 },
+        { width: 1366, columns: 3, title: 19 },
+    ]) {
+        test(`the gallery has ${columns} column${columns === 1 ? '' : 's'} in a ${width}-pixel window, and every name whole`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 844 });
+            await page.goto('/gallery');
+            await settle(page);
+            await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(
+                24,
+            );
+
+            const grid = await page.evaluate(() => {
+                const cards = Array.from(
+                    document.querySelectorAll<HTMLElement>(
+                        'main a[href^="/artwork/"]',
+                    ),
+                );
+                const titles = Array.from(
+                    document.querySelectorAll<HTMLElement>(
+                        'main [data-tile-title]',
+                    ),
+                );
+
+                return {
+                    lefts: new Set(
+                        cards.map((card) =>
+                            Math.round(card.getBoundingClientRect().left),
+                        ),
+                    ).size,
+                    narrowest: Math.min(
+                        ...cards.map(
+                            (card) => card.getBoundingClientRect().width,
+                        ),
+                    ),
+                    names: titles.length,
+                    sizes: Array.from(
+                        new Set(
+                            titles.map((one) =>
+                                Math.round(
+                                    parseFloat(getComputedStyle(one).fontSize),
+                                ),
+                            ),
+                        ),
+                    ),
+                    cut: titles
+                        .filter((one) => {
+                            const style = getComputedStyle(one);
+
+                            return (
+                                one.scrollWidth > one.clientWidth + 1 ||
+                                one.scrollHeight > one.clientHeight + 1 ||
+                                style.textOverflow === 'ellipsis' ||
+                                style.whiteSpace === 'nowrap' ||
+                                style.webkitLineClamp !== 'none'
+                            );
+                        })
+                        .map((one) => one.textContent),
+                    sideways:
+                        document.documentElement.scrollWidth -
+                        document.documentElement.clientWidth,
+                };
+            });
+
+            expect(grid.lefts).toBe(columns);
+            expect(grid.names).toBe(24);
+            expect(grid.sizes).toEqual([title]);
+            expect(grid.cut).toEqual([]);
+            expect(grid.sideways).toBeLessThanOrEqual(0);
+            // A tile never narrower than is comfortable for its picture.
+            expect(grid.narrowest).toBeGreaterThanOrEqual(140);
+        });
+    }
 
     test('the grid: reading order against what the eye sees', async ({
         page,

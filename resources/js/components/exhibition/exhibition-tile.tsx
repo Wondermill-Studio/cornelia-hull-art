@@ -128,6 +128,7 @@ export function ExhibitionTile({
             <figcaption className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-0.5">
                     <span
+                        data-tile-title=""
                         className={cn(
                             'font-heading text-h4',
                             href && 'underline-offset-4 group-hover:underline',

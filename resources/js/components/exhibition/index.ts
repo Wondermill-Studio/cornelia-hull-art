@@ -1,7 +1,11 @@
 // What an exhibition page is built from: the gallery and made to order
 // today. docs/components.md, "Exhibition", says what each is, what a page
 // gives it and what stays the page's own.
-export { ExhibitionGrid, exhibitionTileSizes } from './exhibition-grid';
+export {
+    ExhibitionGrid,
+    exhibitionTileSizes,
+    roomyExhibitionTileSizes,
+} from './exhibition-grid';
 export {
     ExhibitionControls,
     ExhibitionHeader,

@@ -5,7 +5,7 @@ import {
     ExhibitionPage,
     ExhibitionStatus,
     ExhibitionTile,
-    exhibitionTileSizes,
+    roomyExhibitionTileSizes,
 } from '@/components/exhibition';
 import { SeriesPrice } from '@/components/site/series-price';
 import { MoreLink } from '@/components/site/site-link';
@@ -23,9 +23,12 @@ type MadeToOrderProps = PublicPageProps & {
  * beside the page's words (below): for one series, from `lg`, half of what
  * the panel holds; for two, from `xl`, each half of two thirds of it.
  * Narrower, one series has the panel's whole width and two are two
- * columns across it, as the gallery's are. Worked out as exhibitionTileSizes is, from the same
- * paddings (the panel is never wider than 88rem), the 3rem between the
- * words and the tiles, and the grid's gap.
+ * columns across it, except on a phone, where every series has the whole
+ * width (the grid is `roomy`: a series' tile carries a sentence, and two
+ * to a phone's width made ribbons of them). Worked out as
+ * exhibitionTileSizes is, from the same paddings (the panel is never
+ * wider than 88rem), the 3rem between the words and the tiles, and the
+ * grid's gap.
  */
 const fewSizes: Record<1 | 2, string> = {
     1: [
@@ -39,7 +42,7 @@ const fewSizes: Record<1 | 2, string> = {
         '(min-width: 1280px) calc((100vw - 290px) / 3 - 39px)',
         '(min-width: 1024px) calc((100vw - 270px) / 2 - 32px)',
         '(min-width: 640px) calc((100vw - 160px) / 2 - 32px)',
-        '(min-width: 378px) calc((100vw - 72px) / 2 - 24px)',
+        '(min-width: 506px) calc((100vw - 72px) / 2 - 24px)',
         'calc(100vw - 82px)',
     ].join(', '),
 };
@@ -65,7 +68,7 @@ const fewSizes: Record<1 | 2, string> = {
 export default function MadeToOrder({ series }: MadeToOrderProps) {
     // Fewer series than the grid has columns: one, or two.
     const few = series.length === 1 ? 1 : series.length === 2 ? 2 : 0;
-    const sizes = few ? fewSizes[few] : exhibitionTileSizes;
+    const sizes = few ? fewSizes[few] : roomyExhibitionTileSizes;
 
     const header = <ExhibitionHeader title="Made to order" id="page-title" />;
 
@@ -111,6 +114,7 @@ export default function MadeToOrder({ series }: MadeToOrderProps) {
                     <ExhibitionGrid
                         aria-label="Made-to-order series"
                         columns={few || 3}
+                        roomy
                     >
                         {series.map((one, index) => (
                             <div key={one.slug} data-test="series-card">

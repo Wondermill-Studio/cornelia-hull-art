@@ -13,6 +13,58 @@ import { cn } from '@/lib/utils';
 import { PageMotion } from '@/motion';
 import type { FeaturedPiece, PublicImage, PublicPageProps } from '@/types';
 
+/**
+ * The width a collection's picture is drawn at on its pebble, by the width
+ * of the window, for its `sizes`: two thirds (66%) of the card
+ * (CategoryCard's inset), and the card is 300 pixels wide unless its
+ * column is narrower. On a phone the cards are one under another; from
+ * `sm` there are as many columns as collections, up to three, sharing the
+ * window less the section's padding and the gaps. The picture is shown
+ * whole inside that place, so an upright one is narrower still.
+ */
+const collectionSizes: Record<1 | 2 | 3, string> = {
+    1: '198px',
+    2: [
+        '(min-width: 704px) 198px',
+        '(min-width: 640px) calc((100vw - 104px) * 0.33)',
+        '198px',
+    ].join(', '),
+    3: [
+        '(min-width: 1108px) 198px',
+        '(min-width: 1024px) calc((100vw - 208px) * 0.22)',
+        '(min-width: 640px) calc((100vw - 128px) * 0.22)',
+        '198px',
+    ].join(', '),
+};
+
+/**
+ * The same for the two faces of "Turn it over" (TurnItOver): side by side
+ * from 28rem of their own space, the reverse at 82% of the front; one at
+ * a time in less. Their space is the window less the section's and the
+ * panel's padding and border and, from `lg`, seven of the panel's twelve
+ * columns; the panel is never wider than 84rem, which it reaches in a
+ * window of 1536 pixels. Between 1024 and 1124 pixels those seven columns
+ * are under 28rem, so one face shows there.
+ */
+const faceSizes = {
+    front: [
+        '(min-width: 1536px) 332px',
+        '(min-width: 1125px) calc((100vw - 850px) * 7 / 24 + 132px)',
+        '(min-width: 1024px) calc((100vw - 850px) * 7 / 12 + 288px)',
+        '(min-width: 640px) calc((100vw - 186px) / 2)',
+        '(min-width: 522px) calc((100vw - 98px) / 2)',
+        'calc(100vw - 74px)',
+    ].join(', '),
+    reverse: [
+        '(min-width: 1536px) 273px',
+        '(min-width: 1125px) calc(((100vw - 850px) * 7 / 24 + 132px) * 0.82)',
+        '(min-width: 1024px) calc((100vw - 850px) * 7 / 12 + 288px)',
+        '(min-width: 640px) calc((100vw - 186px) * 0.41)',
+        '(min-width: 522px) calc((100vw - 98px) * 0.41)',
+        'calc(100vw - 74px)',
+    ].join(', '),
+};
+
 type HomeProps = PublicPageProps & {
     hero: {
         eyebrow?: string;
@@ -117,7 +169,14 @@ export default function Home({
                                                         ...collection.image,
                                                         alt: '',
                                                     }}
-                                                    sizes="(min-width: 640px) 16rem, 60vw"
+                                                    sizes={
+                                                        collectionSizes[
+                                                            Math.min(
+                                                                collections.length,
+                                                                3,
+                                                            ) as 1 | 2 | 3
+                                                        ]
+                                                    }
                                                 />
                                             ) : undefined
                                         }
@@ -162,14 +221,14 @@ export default function Home({
                                     front={{
                                         image: {
                                             ...turnItOver.front,
-                                            sizes: '(min-width: 1024px) 26vw, 90vw',
+                                            sizes: faceSizes.front,
                                         },
                                         label: turnItOver.front.label,
                                     }}
                                     reverse={{
                                         image: {
                                             ...turnItOver.reverse,
-                                            sizes: '(min-width: 1024px) 22vw, 90vw',
+                                            sizes: faceSizes.reverse,
                                         },
                                         label: turnItOver.reverse.label,
                                     }}

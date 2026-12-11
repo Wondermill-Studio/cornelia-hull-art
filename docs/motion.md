@@ -100,6 +100,7 @@ own stylesheet. Easings must be written as `cubic-bezier()`, durations in
 | `--motion-duration-base`                               | 220ms                            | Dialogs, a picture changing; a page leaving             |
 | `--motion-duration-slow`                               | 420ms                            | A page arriving                                         |
 | `--motion-duration-slower`                             | 640ms                            | Long travel: the gallery rising, scenery settling       |
+| `--motion-duration-theme`                              | 320ms                            | A change of look: the page fading to the new theme      |
 | `--motion-stagger`                                     | 80ms                             | Between parts of a page that arrive in turn             |
 | `--motion-ease-standard`                               | `cubic-bezier(0.4, 0, 0.2, 1)`   | Colour, opacity, changes in place                       |
 | `--motion-ease-enter`                                  | `cubic-bezier(0.2, 0.7, 0.2, 1)` | Arriving (from the approved boards)                     |
@@ -127,6 +128,34 @@ shorter, as asked ("relatively brief"); the easings are the boards'.
 `@/motion` gives the same values as numbers. They are not written a second
 time in TypeScript: where a token cannot be read, the fallback is "nothing
 moves", not a copy of the design's values.
+
+### The navigation's own timings
+
+One component keeps timings that are not tokens, on purpose: the public
+header's navigation (`SiteNav`). Its glow, bloom and charcoal rail were
+tuned together by eye and approved as they are (`D-212`), and their values
+fit none of the four durations nor the default spring. They are listed
+here so that they are written down once; every easing is a token's.
+
+| What                                               | Value                                | Where                                                                  |
+| -------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| The rail's spring, worked out by hand each frame   | stiffness 220, damping 24            | `SPRING_STIFFNESS`, `SPRING_DAMPING` in `components/site/site-nav.tsx` |
+| The rail showing and going                         | opacity 220ms                        | `.site-nav__hover-rail`                                                |
+| The glow fading where it stands                    | opacity 320ms                        | `.site-nav__active-aura`                                               |
+| The glow gliding to the page just opened           | place and width 380ms, opacity 260ms | `.site-nav__active-aura--glide`                                        |
+| The bloom on arrival, of the glow and of the words | 720ms                                | `.site-nav__bloom-pulse`, `.site-nav__link--arrived`                   |
+| A link's words                                     | shadow 320ms, opacity 220ms          | `.site-nav__link`                                                      |
+| The small glow behind the current link             | 360ms arriving, 320ms leaving        | `.site-nav__link--current::before`, `.site-nav__link::before`          |
+
+The rules are in `resources/css/app.css`. Change a value there (or in
+`site-nav.tsx`) and here together. Under reduced motion none of it moves.
+
+The whole page fading from one look to the next, when a visitor changes
+the theme, is not the navigation's: it is the browser's View Transition
+API (`document.startViewTransition`, where the browser has it; without it
+the look simply changes), timed by `--motion-duration-theme` above.
+`tests/Browser/site-theme-fade.spec.ts` reads the time the browser
+actually gives the old and the new page: 320 ms each.
 
 ## Presets
 

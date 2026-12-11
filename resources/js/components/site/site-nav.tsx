@@ -78,7 +78,11 @@ export function navRowFrom(links: SiteNavLink[]): NavRowFrom {
 
 const AURA_PAD_X = 20;
 const RAIL_PAD_X = 3;
-// Silky, responsive spring for fluid gliding between nav items.
+// The rail's own spring: softer than the motion tokens' default (260 and
+// 30), and worked out by hand each frame (below), so that the rail keeps
+// its speed as it flows from link to link. One of the navigation's own
+// timings, a recorded exception to "a timing comes from a token"
+// (docs/motion.md, "The navigation's own timings").
 const SPRING_STIFFNESS = 220;
 const SPRING_DAMPING = 24;
 

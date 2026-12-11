@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { settle, themes, watchForProblems } from './support';
 
 /**
@@ -756,5 +757,87 @@ test.describe('public theme picker, home-logo cycling, and refined nav', () => {
         expect(contact!.filter).toBe('none');
 
         expect(problems).toEqual([]);
+    });
+});
+
+test.describe('a look that cannot be loaded', () => {
+    const chooseBlueHour = async (page: Page) => {
+        const footer = page.getByRole('contentinfo');
+        await footer.scrollIntoViewIfNeeded();
+        await footer.getByRole('button', { name: /^Site theme: / }).click();
+        await footer
+            .getByRole('group', { name: 'Site theme' })
+            .getByRole('button', { name: 'Blue Hour & Deep Pines' })
+            .click();
+    };
+
+    test.beforeEach(async ({ page }) => {
+        await page.route(/\/themes\/[^/]+\/manifest/, (route) =>
+            route.abort('internetdisconnected'),
+        );
+    });
+
+    test('with something typed on the page: nothing is loaded afresh, the words stay, and a notice says so', async ({
+        page,
+    }) => {
+        await page.goto('/contact');
+        await settle(page);
+        await page.evaluate(() => {
+            (window as unknown as { kept?: boolean }).kept = true;
+        });
+
+        const before = await page.locator('html').getAttribute('data-theme');
+        const message = page.getByLabel('Your message');
+        await message.fill('Half a letter, not yet sent.');
+
+        await chooseBlueHour(page);
+
+        await expect(page.locator('[data-test="visit-problem"]')).toBeVisible();
+        await expect(
+            page.locator('[data-test="visit-problem"]'),
+        ).toHaveAttribute('data-problem', 'look');
+        await expect(page.locator('[data-test="visit-problem"]')).toContainText(
+            'That look could not be loaded just now.',
+        );
+        await expect(page.locator('[data-test="visit-problem"]')).toContainText(
+            'Nothing on this page has changed.',
+        );
+        // (Before, the page was loaded afresh and the letter was gone.)
+        await page.waitForTimeout(1_000);
+        expect(
+            await page.evaluate(
+                () => (window as unknown as { kept?: boolean }).kept === true,
+            ),
+        ).toBe(true);
+        await expect(message).toHaveValue('Half a letter, not yet sent.');
+        await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            before ?? '',
+        );
+    });
+
+    test('with nothing typed: the page is loaded afresh in the chosen look, as before', async ({
+        page,
+    }) => {
+        await page.goto('/contact');
+        await settle(page);
+        await page.evaluate(() => {
+            (window as unknown as { kept?: boolean }).kept = true;
+        });
+
+        await chooseBlueHour(page);
+
+        await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            'blue-hour',
+        );
+        expect(
+            await page.evaluate(
+                () => (window as unknown as { kept?: boolean }).kept === true,
+            ),
+        ).toBe(false);
+        await expect(page.locator('[data-test="visit-problem"]')).toHaveCount(
+            0,
+        );
     });
 });

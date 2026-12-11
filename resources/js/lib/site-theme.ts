@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { reportProblem } from '@/lib/visit-problems';
 import type { SiteTheme, SiteThemeOption, ThemeScheme } from '@/types';
 
 /** Cookie name matching App\Support\Themes::COOKIE (unencrypted, same-site). */
@@ -277,6 +278,44 @@ function applyDocumentTheme(
     }
 }
 
+/**
+ * Whether the page holds something a visitor wrote: a field of the page
+ * (not of the header or footer) with words in it. A page load would throw
+ * it away. A field the page filled in itself counts too: it cannot be told
+ * from her own typing, and holding back a reload costs nothing.
+ */
+function pageHoldsTyping(): boolean {
+    const fields = document.querySelectorAll<
+        HTMLInputElement | HTMLTextAreaElement
+    >('main textarea, main input');
+    const typed = new Set([
+        'text',
+        'email',
+        'tel',
+        'url',
+        'search',
+        'number',
+        'password',
+    ]);
+
+    for (const field of fields) {
+        if (
+            (field instanceof HTMLTextAreaElement || typed.has(field.type)) &&
+            !field.disabled &&
+            !field.readOnly &&
+            field.value.trim() !== ''
+        ) {
+            return true;
+        }
+    }
+
+    return (
+        document.querySelector(
+            'main [contenteditable]:not([contenteditable="false"]):not(:empty)',
+        ) !== null
+    );
+}
+
 function startHomeLogoCooldown(durationMs: number): void {
     if (typeof window === 'undefined') {
         return;
@@ -406,7 +445,8 @@ type SelectThemeOptions = {
  * Remember the visitor's chosen theme in the `site_theme` cookie and switch
  * smoothly in place (preloading CSS, fonts and scenery, then cross-fading via
  * the View Transition API when available) without reloading or losing scroll.
- * Falls back to a clean reload if the manifest cannot be fetched.
+ * Falls back to a clean reload if the manifest cannot be fetched, unless the
+ * page holds something typed: then nothing changes and a notice says so.
  */
 export function selectSiteTheme(
     slug: string,
@@ -483,7 +523,17 @@ export function selectSiteTheme(
                 commit();
             }
         } catch {
-            // Network or manifest failure: fall back to a server reload.
+            // Network or manifest failure. A page with something typed
+            // into it is left exactly as it is, in the look it has, and
+            // says so: loading the page afresh would throw her words away
+            // (the design audit's AU-64). She can choose the look again.
+            if (pageHoldsTyping()) {
+                reportProblem('look');
+
+                return;
+            }
+
+            // Otherwise fall back to a server reload.
             writeThemeCookie(slug);
 
             const url = new URL(window.location.href);

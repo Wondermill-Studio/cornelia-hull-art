@@ -175,7 +175,9 @@ The site writes to the buyer by itself, once for each of these:
 | You cancel an order that was not paid | That it was cancelled and nothing was charged. Only when the site knows their address.                           |
 
 If the buyer replies to one of these emails, the reply comes to your email
-address for messages.
+address for messages. Without one, the emails do not ask them to reply:
+they point to your Contact page if it is on the site, and otherwise say
+nothing about writing back.
 
 **What has happened**, on the order, says for each email whether it went:
 for example "The buyer was emailed the order confirmation." On a practice

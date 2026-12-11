@@ -9,6 +9,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\HtmlString;
 
 /**
  * To the buyer, once her order is paid: what she ordered, what she paid,
@@ -87,7 +88,10 @@ final class OrderConfirmed extends Notification implements ShouldQueue, TiedToIt
         }
 
         return OrderMail::repliesToTheStudio($mail)
-            ->line(MailText::line('If anything is not right, reply to this email.'))
+            ->when(WritingBack::line(
+                'If anything is not right, reply to this email.',
+                'If anything is not right, write to Cornelia through the website: :url',
+            ), fn (MailMessage $mail, HtmlString $line): MailMessage => $mail->line($line))
             ->salutation(MailText::signOff());
     }
 }

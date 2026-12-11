@@ -228,7 +228,7 @@ test.describe('a draft saves itself', () => {
 
         await expect(saveState(page)).toHaveAttribute('data-status', 'unsaved');
         await expect(saveState(page)).toContainText(
-            'Not saved yet Trying again…',
+            'Not saved yet. Trying again…',
         );
         await expect(
             page.getByRole('button', { name: 'Try now' }),

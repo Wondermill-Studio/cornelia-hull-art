@@ -252,7 +252,7 @@ test.describe('saving a piece', () => {
         await titleField(page).fill('Typed while offline');
         await expect(saveState(page)).toHaveAttribute('data-status', 'unsaved');
         await expect(saveState(page)).toContainText(
-            'Not saved yet Trying again…',
+            'Not saved yet. Trying again…',
         );
         await expect(
             page.getByRole('button', { name: 'Try now' }),
@@ -368,7 +368,7 @@ test.describe('saving a piece', () => {
         );
         await page.getByRole('button', { name: 'Save changes' }).click();
         await expect(saveState(page)).toContainText(
-            'Not saved yet Trying again…',
+            'Not saved yet. Trying again…',
         );
         await expect.poll(saves.count).toBeGreaterThan(0);
         await expect(titleField(page)).toHaveValue('A title waiting for Save');

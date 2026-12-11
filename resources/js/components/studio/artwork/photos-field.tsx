@@ -3,6 +3,7 @@ import {
     ArrowUp,
     CircleAlert,
     ImagePlus,
+    LoaderCircle,
     Replace,
     Trash2,
     Upload,
@@ -70,6 +71,54 @@ function hasFiles(event: DragEvent): boolean {
     return Array.from(event.dataTransfer.types).includes('Files');
 }
 
+/** In place of an announcement: say how the photos on their way are getting on. */
+const BATCH = '\u0000batch';
+
+/**
+ * The line in the box she chooses photos in: "Sending 2 of 5…" while any
+ * are on their way, then how many arrived in the list below, and whether
+ * any did not.
+ */
+function batchLine(
+    batch: { total: number; had: number } | null,
+    inFlight: number,
+    stopped: number,
+    count: number,
+): string {
+    if (batch === null) {
+        return '';
+    }
+
+    if (inFlight > 0) {
+        const at = Math.min(batch.total, batch.total - inFlight + 1);
+
+        return batch.total === 1
+            ? 'Sending your photo…'
+            : `Sending ${at} of ${batch.total}…`;
+    }
+
+    const added = Math.max(0, Math.min(batch.total, count - batch.had));
+    const parts: string[] = [];
+
+    if (added > 0) {
+        parts.push(
+            added === 1
+                ? '1 photo added below.'
+                : `${added} photos added below.`,
+        );
+    }
+
+    if (stopped > 0) {
+        parts.push(
+            stopped === 1
+                ? '1 photo was not added. It is below, with what you can do.'
+                : `${stopped} photos were not added. They are below, with what you can do.`,
+        );
+    }
+
+    return parts.join(' ');
+}
+
 /**
  * The photos of a piece (plan section 6): add several at once by choosing or
  * dropping them, each sent on its own with its progress; label, describe,
@@ -105,11 +154,35 @@ export function PhotosField({
     const listId = useId();
     const error = saver.errors.photos ?? saver.errors.removed_photos;
 
+    // How the photos she has just chosen are getting on, said in the box
+    // she chose them in (she is looking there, and the list they arrive in
+    // may be below the window): how many were chosen, and how many photos
+    // the list had before them. Nothing here scrolls the page.
+    const [batch, setBatch] = useState<{ total: number; had: number } | null>(
+        null,
+    );
+    const adding = editor.uploads.filter((task) => task.replaces === null);
+    const inFlight = adding.filter(
+        (task) => task.status === 'waiting' || task.status === 'sending',
+    ).length;
+    const stopped = adding.length - inFlight;
+
     const choose = (files: FileList | null) => {
         if (files && files.length > 0) {
+            const chosen = files.length;
+            // More chosen while some are still on their way join the count.
+            setBatch((current) =>
+                current && inFlight > 0
+                    ? { ...current, total: current.total + chosen }
+                    : { total: chosen, had: values.photos.length },
+            );
+            // The field's one live region says it too (below).
+            setAnnouncement(BATCH);
             editor.addFiles(Array.from(files));
         }
     };
+
+    const progress = batchLine(batch, inFlight, stopped, values.photos.length);
 
     const move = (item: PhotoItem, to: number) => {
         editor.movePhoto(item.id, to);
@@ -215,6 +288,24 @@ export function PhotosField({
                     {Math.round(limits.photoBytes / 1_000_000)} MB each. You can
                     choose several at once.
                 </p>
+                {/* For the eye. A screen reader hears it from the field's
+                    one live region, at the start and at the end. */}
+                <p
+                    data-slot="photo-batch-progress"
+                    data-busy={inFlight > 0 || undefined}
+                    className={cn(
+                        'flex items-center gap-2 text-base font-medium',
+                        progress === '' && 'hidden',
+                    )}
+                >
+                    {inFlight > 0 && (
+                        <LoaderCircle
+                            aria-hidden="true"
+                            className="size-5 shrink-0 motion-safe:animate-spin"
+                        />
+                    )}
+                    {progress}
+                </p>
                 <input
                     ref={chooser}
                     type="file"
@@ -297,8 +388,17 @@ export function PhotosField({
                 )
             )}
 
+            {/* The one live region of the field: what a move, a removal
+                or a restore did, and photos on their way (once when they
+                start and once when they have arrived, not at every one). */}
             <p aria-live="polite" className="sr-only">
-                {announcement}
+                {announcement === BATCH
+                    ? inFlight > 0 && batch
+                        ? batch.total === 1
+                            ? 'Sending your photo…'
+                            : `Sending ${batch.total} photos…`
+                        : progress
+                    : announcement}
             </p>
 
             {editor.waiting.length > 0 && (

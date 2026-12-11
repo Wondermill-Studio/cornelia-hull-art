@@ -5,6 +5,8 @@ import {
     createPiece,
     describePhotos,
     drawnImage,
+    holdUploads,
+    photoTiles,
     editUrl as pieceUrl,
     waitUntilPrepared,
 } from './artwork-support';
@@ -21,10 +23,12 @@ import { makeSeries } from './shop-support';
 
 /**
  * The editors of a piece, a page and a made-to-order series behave alike
- * where they should (the design audit's AU-08, AU-09 and AU-51): a refusal
- * goes when what it was about has been put right; an action that takes
- * something off the site asks first; and a refused "Put on the site" is
- * answered in one list.
+ * where they should (the design audit's AU-08, AU-09, AU-26, AU-27 and
+ * AU-51): a refusal goes when what it was about has been put right; an
+ * action that takes something off the site asks first; a refused "Put on
+ * the site" is answered in one list; photos on their way are counted where
+ * she chose them; and on a phone the bar at the foot takes only the room
+ * it needs.
  *
  * Each test makes its own record. Nothing here uses real artwork.
  */
@@ -295,5 +299,114 @@ test.describe('a refused “Put on the site” is answered in one list', () => {
         const after = await box.getByRole('link').allInnerTexts();
         expect(after.slice(0, before.length)).toEqual(before);
         expect(new Set(after).size).toBe(after.length);
+    });
+});
+
+test.describe('photos on their way are counted where she chose them', () => {
+    test('the box says how many are being sent, then how many arrived, and the page does not move', async ({
+        page,
+        request,
+    }, testInfo) => {
+        test.skip(testInfo.project.name !== 'desktop', 'behaviour, not layout');
+        const piece = await createPiece(request, {
+            title: uniqueTitle(testInfo, 'Counted'),
+        });
+        await page.goto(pieceUrl(piece.id));
+        await expect(
+            page.getByRole('heading', { level: 2, name: 'Photos' }),
+        ).toBeVisible();
+        const uploads = await holdUploads(page);
+        const zone = page.locator('[data-slot="photo-drop-zone"]');
+        const line = zone.locator('[data-slot="photo-batch-progress"]');
+        await expect(line).toBeHidden();
+        // The field has one live region, and it says this too: once when
+        // they start, once when they have arrived.
+        const said = page.locator('[data-field="photos"] [aria-live="polite"]');
+        await expect(said).toHaveCount(1);
+
+        const files = [
+            await drawnImage(page, { seed: 701 }),
+            await drawnImage(page, { seed: 702 }),
+            await drawnImage(page, { seed: 703 }),
+        ];
+        await zone.scrollIntoViewIfNeeded();
+        const scrolled = await page.evaluate(() => window.scrollY);
+        await chooser(page).setInputFiles(files);
+
+        await expect(line).toHaveText(/^Sending \d of 3…$/);
+        await expect(line).toBeVisible();
+        await expect(line).toBeInViewport();
+        await expect(said).toHaveText('Sending 3 photos…');
+        await expect.poll(() => uploads.held()).toBeGreaterThan(0);
+        expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+
+        uploads.release();
+        await expect(line).toHaveText('3 photos added below.', {
+            timeout: 30_000,
+        });
+        await expect(said).toHaveText('3 photos added below.');
+        await expect(photoTiles(page)).toHaveCount(3);
+        expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    });
+});
+
+test.describe('on a phone the bar at the foot takes only the room it needs', () => {
+    test('the state alone while nothing is unsaved; the two buttons side by side when there is', async ({
+        page,
+        request,
+    }, testInfo) => {
+        test.skip(testInfo.project.name !== 'mobile', 'the phone layout');
+        const created = await createPage(request, {
+            title: uniqueTitle(testInfo, 'Phone bar'),
+            status: 'published',
+        });
+        await page.goto(pageUrl(created.id));
+
+        const bar = page.locator('[data-slot="action-bar"]');
+        const save = button(page, 'Save changes');
+        const discard = button(page, 'Discard changes');
+
+        // Nothing to save: the state, and no dead buttons.
+        await expect(saveState(page)).toHaveText('Saved');
+        await expect(save).toBeHidden();
+        await expect(discard).toBeHidden();
+        const quiet = (await bar.boundingBox())!;
+        expect(quiet.height).toBeLessThanOrEqual(72);
+
+        // A change: both buttons, on one row, sharing the width.
+        await titleField(page).fill(`${created.title} changed`);
+        await expect(save).toBeVisible();
+        await expect(discard).toBeVisible();
+        await expect(save).toBeEnabled();
+        await expect(discard).toBeEnabled();
+        const [left, right, whole] = [
+            (await discard.boundingBox())!,
+            (await save.boundingBox())!,
+            (await bar.boundingBox())!,
+        ];
+        expect(left.y).toBe(right.y);
+        expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+        expect(left.width).toBeGreaterThan(whole.width * 0.4);
+        expect(right.width).toBeGreaterThan(whole.width * 0.4);
+        expect(left.height).toBeGreaterThanOrEqual(44);
+        // The two sentences of the state are two sentences.
+        await expect(saveState(page)).toHaveText(
+            "Not saved yet. Your changes aren't on the site until you save them.",
+        );
+        // Shorter than the three rows it was (13rem was kept clear for it),
+        // and clear of where messages now sit above it (11rem, app.css).
+        expect(whole.height).toBeLessThanOrEqual(160);
+        expect(
+            await page.evaluate(
+                () =>
+                    document.documentElement.scrollWidth <=
+                    document.documentElement.clientWidth,
+            ),
+        ).toBe(true);
+
+        // Saved again: the buttons go, the state stays.
+        await save.click();
+        await expect(saveState(page)).toHaveAttribute('data-status', 'saved');
+        await expect(save).toBeHidden();
     });
 });

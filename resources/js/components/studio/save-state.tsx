@@ -25,6 +25,17 @@ const icons: Record<SaveStatus, LucideIcon> = {
     failed: CircleAlert,
 };
 
+/**
+ * What goes between the state and its detail. A detail that is a sentence
+ * of its own ("Check the highlighted field.") follows a full stop; one that
+ * carries the state on ("at 3:42 pm") follows a space.
+ */
+function joiner(label: string, detail: string): string {
+    const sentence = /^[A-Z“"]/.test(detail);
+
+    return sentence && !/[.…!?]$/.test(label) ? '. ' : ' ';
+}
+
 export type SaveStateProps = {
     status: SaveStatus;
     /** A few more words after the state, e.g. "Trying again…" or "at 3:42 pm". */
@@ -85,7 +96,12 @@ export function SaveState({
                 />
                 <span>
                     {saveStatusLabels[status]}
-                    {detail && <span className="font-normal"> {detail}</span>}
+                    {detail && (
+                        <span className="font-normal">
+                            {joiner(saveStatusLabels[status], detail)}
+                            {detail}
+                        </span>
+                    )}
                 </span>
             </p>
 

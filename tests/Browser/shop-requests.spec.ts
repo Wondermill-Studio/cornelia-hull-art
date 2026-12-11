@@ -216,6 +216,57 @@ async function sendQuote(
     await settle(page);
 }
 
+/**
+ * An order's page that waits for its payment asks the site about it by
+ * itself, after 2, 3, 4, 6 and more seconds: a POST to its "check"
+ * address, answered with the page again. Leaving for the payment page
+ * while one of those is on its way cancels it, and watchShop() counts a
+ * cancelled request, as it should. So a test that stays on that page for
+ * a while and then leaves it watches the page's looks from before it
+ * arrives, and leaves just after one has come back, when the next is
+ * seconds away.
+ */
+function watchLooks(page: Page): { justBack: () => Promise<void> } {
+    const own = /^\/order\/[A-Za-z0-9]{64}(\/check)?$/;
+    const underWay = new Set<unknown>();
+    let back = 0;
+    let waiting: (() => void)[] = [];
+
+    page.on('request', (request) => {
+        if (
+            request.resourceType() !== 'document' &&
+            own.test(new URL(request.url()).pathname)
+        ) {
+            underWay.add(request);
+        }
+    });
+
+    // The question, then the page it is answered with: a look is back
+    // when neither is under way any more.
+    const ended = (request: unknown) => {
+        if (underWay.delete(request) && underWay.size === 0) {
+            back += 1;
+            const told = waiting;
+            waiting = [];
+            told.forEach((tell) => tell());
+        }
+    };
+    page.on('requestfinished', ended);
+    page.on('requestfailed', ended);
+
+    return {
+        /**
+         * Comes back the moment the page's next look has, and not before
+         * its second: after that one the page waits four seconds or more.
+         */
+        justBack: async () => {
+            do {
+                await new Promise<void>((resolve) => waiting.push(resolve));
+            } while (back < 2);
+        },
+    };
+}
+
 const SECRET = /^\/(request|quote)\/[A-Za-z0-9]{64}$/;
 
 /** Waits until the page is at a request's or a quote's own address. */
@@ -503,6 +554,7 @@ test.describe('as the artist', () => {
             // It began from a quote, not a cart: it speaks of the quote
             // and how to get back to it, and offers no cart (design
             // audit AU-29).
+            const looks = watchLooks(asker.page);
             await asker.page
                 .getByRole('button', { name: 'Leave without paying' })
                 .click();
@@ -527,9 +579,14 @@ test.describe('as the artist', () => {
             await expectFits(asker.page);
             expect(await accessibilityFindings(asker.page)).toEqual([]);
             await shot(asker.page, 'order-from-quote-waiting', project);
-            await asker.page
-                .getByRole('button', { name: 'Go to the payment page' })
-                .click();
+            // On to the payment page between two of the page's own looks,
+            // so that none is cut off on its way (watchLooks()).
+            const toPayment = asker.page.getByRole('button', {
+                name: 'Go to the payment page',
+            });
+            await expect(toPayment).toBeEnabled();
+            await looks.justBack();
+            await toPayment.click();
             await asker.page.waitForURL(/\/fake-gateway\/pay\//);
             await settle(asker.page);
 
@@ -558,27 +615,37 @@ test.describe('as the artist', () => {
             await expect(
                 asker.page.locator('[data-test="order-quote"]'),
             ).toHaveCount(0);
+            const paidPage = await asker.page
+                .locator('main article')
+                .innerText();
+            const number = /Order (\d{4}-\d{4})/.exec(paidPage)?.[1] as string;
+            expect(number).toBeTruthy();
+            const buyer = /Email address given: (\S+@\S+)/.exec(
+                paidPage,
+            )?.[1] as string;
+            expect(buyer).toBeTruthy();
+
             // That a confirmation was emailed is said once the site has
             // recorded sending it, which the queue does a moment after
-            // the payment: so when she looks at the page again.
-            await expect(async () => {
-                await asker.page.reload();
-                await settle(asker.page);
-                await expect(
-                    asker.page.locator('[data-test="order-confirmation-sent"]'),
-                ).toHaveText(
-                    'A confirmation was emailed to that address. If you cannot find it, look in your spam folder.',
-                    { timeout: 2_000 },
-                );
-            }).toPass({ timeout: 45_000 });
+            // the payment: so when she looks at the page again. The
+            // email itself is waited for first (it is recorded before it
+            // leaves, and its subject has the order's number), and then
+            // the page is loaded again, once.
+            await latestEmailTo(
+                buyer,
+                new RegExp(`^Your order ${number} from `),
+            );
+            await asker.page.reload();
+            await settle(asker.page);
             await whole(asker.page);
+            await expect(
+                asker.page.locator('[data-test="order-confirmation-sent"]'),
+            ).toHaveText(
+                'A confirmation was emailed to that address. If you cannot find it, look in your spam folder.',
+            );
             await expectFits(asker.page);
             expect(await accessibilityFindings(asker.page)).toEqual([]);
             await shot(asker.page, 'order-from-quote', project);
-            const number = /Order (\d{4}-\d{4})/.exec(
-                await asker.page.locator('main article').innerText(),
-            )?.[1] as string;
-            expect(number).toBeTruthy();
 
             // The studio sees that it was paid, and the order leads back.
             await page.reload();

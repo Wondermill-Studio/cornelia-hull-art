@@ -520,3 +520,57 @@ what was decided on the way, and what was dropped or left.
 - Not verified: the single-tile drag with a real finger; the series page's
   measure has no browser test (the samples have no series); browsers
   without subgrid or `:has()`.
+
+### A1 afterwards (`274e3b5`)
+
+The Studio's problem notice, first placed at the top of the window,
+covered the "All pieces" link in an existing test and so in life. It now
+sits at the foot on both sites, lifted clear of an editor's save bar,
+above toasts and under an open dialog. The wizard's failed start says
+nothing on the page itself, so the notice was kept, not removed. Its
+second sentence became "Anything you typed is still here", true also where
+nothing was typed. No "dismiss the notice" step was added to any test.
+
+### B5, the featured panel comparison (`79a3893`) — AU-42, for the owner's eye
+
+**Nothing on the site uses the alternative.** The home page is unchanged.
+
+- The comparison is a development-only page,
+  `/styleguide/featured-comparison` (404 in production, by test). A strip
+  at its head switches the set of pieces (all upright, all lying, mixed,
+  mixed with a panorama) and what is shown (A as today, B, or both);
+  `?theme=` works as on the other styleguide pages. Placeholder pieces
+  only.
+- B is a `narrow="adaptive"` variant of the real `FeaturedPieces`, default
+  `fixed`, passed only by the comparison page. Below 1024 px: the picker
+  under "Featured", then the picture, then the shown piece's words; the
+  stage follows the shown piece, never flatter than 4:3 nor taller than
+  today's, with one 420 ms eased change of height. From 1024 px B's boxes
+  equal A's (measured).
+- Measured at 360, 390, 430, 768 and 834 px (the full table is beside the
+  screenshots in `storage/app/design-audit/2026-12/refinement/B5/au42/`):
+
+    |                                         | A, today          | B, picker above                                   |
+    | --------------------------------------- | ----------------- | ------------------------------------------------- |
+    | Picker and picture together, phones     | 682 to 934 px     | 235 to 565 px                                     |
+    | Cases taller than the screen            | 12 of 40          | none                                              |
+    | Empty stage above and below the picture | up to 183 px each | none down to 4:3; bands remain for a 3:1 panorama |
+    | Picker moves on a change                | no                | no                                                |
+    | Words move on a change                  | no                | up to 219 px                                      |
+    | What follows the panel moves            | no                | up to 430 px                                      |
+
+- The steward's reading against the owner's seven criteria: B is clearly
+  better for seeing picker and photograph together and for empty space;
+  equal for the steadiness of the controls and under reduced motion (the
+  height changes in one step); **worse for movement** (the words and
+  everything below the panel move) and less calm in animation (a tall
+  picture is briefly clipped by the moving edge while the pictures
+  cross-fade). Reading order on a phone is better in B, but the picker
+  then comes before the "Featured" label in the page, and at desktop
+  width B's Tab order differs from A's though the two look the same: an
+  adopted version would have to settle both.
+- If the experiment is dropped, these go together: the `narrow` prop,
+  `styleguide-featured.tsx`, its controller action and route, its two
+  tests, `painting-panorama.svg`, and the notes in `docs/components.md`
+  and `docs/development.md`.
+- Not seen on a real phone, in Safari or Firefox, or with a screen reader.

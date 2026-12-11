@@ -120,13 +120,13 @@ safeguards rides along with any of these.
 | AU-33        | Adopt, ultrawide included, with quality kept for dense displays                                                                                | B4      | done                                        |
 | AU-34        | Adopt after checking real consumers                                                                                                            | A5      | done                                        |
 | AU-35        | Adopt, without uncontrolled or aggressive prefetching                                                                                          | B4      | done                                        |
-| AU-39        | Adopt the meaningful corrections. "Featured on homepage" and the voice stay                                                                    | C1      | planned                                     |
+| AU-39        | Adopt the meaningful corrections. "Featured on homepage" and the voice stay                                                                    | C1      | done; four wording questions left open      |
 | AU-52        | Adopt: restrained email branding and reply-address safeguards. No decorative complexity, no new dependency                                     | A5      | done                                        |
-| AU-55        | No broad rewrite. Only real ambiguity about who is responsible and what state a customer is in                                                 | C1      | planned                                     |
+| AU-55        | No broad rewrite. Only real ambiguity about who is responsible and what state a customer is in                                                 | C1      | done                                        |
 | AU-57        | Remove proven dead code selectively, after confirming it is no consumer, documented extension point or purposeful infrastructure               | A5      | done                                        |
 | AU-58        | Consolidate where it serves approved work. No refactoring for its own sake                                                                     | A5      | done                                        |
 | AU-59        | Consolidate or document the timing values. No visible change                                                                                   | A5      | done                                        |
-| AU-60, AU-61 | Documents, heading structure and mechanical wording brought in step with the final implementation                                              | C1      | planned                                     |
+| AU-60, AU-61 | Documents, heading structure and mechanical wording brought in step with the final implementation                                              | C1      | done                                        |
 | —            | A focused assessment of the frontend's dependence on modern browser features, with native progressive enhancement and fallbacks: see section 5 | C2      | planned                                     |
 
 ### G. Deferred by the owner
@@ -898,3 +898,59 @@ prioritisation might treat the default-priority preload more kindly;
 - Not verified: Firefox and WebKit; that no utility class was used only
   by the removed files (waits for the production build in the final
   checks).
+
+### C1, words and documents (`b5173be`, `ff5dbb0`, `4ce3fff`) — AU-39, 55, 60, 61
+
+A corrections pass, not a rewrite. A sentence changed only where it was
+wrong, named one thing two ways, or was mechanically off.
+
+- **AU-39, corrected:** the quote's email is no longer called an
+  "invitation" ("Send the quote's email again"); the order status under
+  the "Never paid" tab is "Never paid", not "Not completed"; an order
+  that needs attention says on its own page "Read what happened below,
+  and follow its steps." (the list keeps "Open it…"); "Not marked as
+  paid." where the provider took money and the order is unpaid;
+  "Everything else has been sent." when an item was declined; "Go to the
+  payment page", "Reply by email", "Change theme", "View on site", "The
+  site" (for "The system") each said one way; a page's removed pictures
+  say "Restore"; buttons that ask before acting end in "…" ("Take off
+  the site…", "Move to trash…", "Hide it…"); three validation sentences
+  no longer name columns; the drop zone and the refusal give one figure
+  for a photograph's size; several smaller doubled names.
+- **AU-39, not adopted:** "Featured on homepage" (kept, as the owner
+  said); "the buyer" beside "the person who asked", and the typeface
+  names in a look's description (both wait on questions the owner has
+  not answered); collections' "Save"; "Invitation expired"; the cart's
+  "Update" (B1 rebuilt that editing). "Bring back" stays for collections
+  and subjects, because the server's sentences and the activity log say
+  it.
+- **AU-55:** the Studio's three "We could not confirm…" are "The studio
+  could not confirm that was done." The public "we", "Send us a message"
+  and the sign-in's "we" are left: no broad rewrite, and who answers is
+  the owner's open question.
+- **AU-60:** `docs/theming.md`, `docs/adding-pages.md`,
+  `docs/development.md`, four guide chapters and several code comments
+  say what the site now does (five looks, a theme change in place, the
+  type scale to `h5`, reduced motion in the Studio, the "Discard this
+  draft…" dialog, "Never paid").
+- **AU-61:** typographic apostrophes in fourteen interface strings, the
+  photographs' language file and four server sentences; "Loading the
+  editor…"; the editors' photograph, thumbnail and prints headings are
+  `h3`, where they skipped to `h4`; heading structure read on 22 screens:
+  one `h1` and no skipped level, except the development comparison page,
+  which now has a hidden `h1`.
+- **The made-to-order hint** in Site settings went from six sentences to
+  four, keeping its three facts.
+- Checked: 711 PHP tests; five focused browser runs (140, 108, 26, 28 and
+  20 passed; two failures on the way were test sentences still with a
+  straight apostrophe, corrected). Test definitions changed only to
+  follow a changed sentence; two assertions were added.
+- Not verified: the two new order sentences were asserted in PHP, not
+  opened in a browser; the heading check did not reach a cart with
+  something in it, a buyer's order page, a Studio order or request page,
+  the plain error pages or the empty made-to-order list (read in source).
+- **Open wording decisions for the owner, none built:** "the buyer" or
+  "the person who asked" for someone who has asked and not paid; who
+  answers messages and troubled orders (which settles the public "we");
+  typeface names in the looks' descriptions; "reply to this email" in
+  buyers' emails when the site has no contact address.

@@ -13,6 +13,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
 import { ConfirmDialog, Field, PageHeader } from '@/components/studio';
 import { OrderStatusLabel } from '@/components/studio/orders/order-status';
+import { Section } from '@/components/studio/section';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -53,27 +54,6 @@ const linkClass =
 
 const NOT_CONFIRMED =
     'The studio could not confirm that was done. Look at the order below, and try again if it has not changed.';
-
-function Section({
-    id,
-    title,
-    children,
-    className,
-}: {
-    id: string;
-    title: string;
-    children: ReactNode;
-    className?: string;
-}) {
-    return (
-        <section aria-labelledby={id} className={cn('grid gap-4', className)}>
-            <h2 id={id} className="text-2xl font-semibold">
-                {title}
-            </h2>
-            {children}
-        </section>
-    );
-}
 
 /** A tick box with its words, big enough to press. */
 function Tick({

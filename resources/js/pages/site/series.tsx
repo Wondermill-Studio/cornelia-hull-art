@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useId, useRef, useState } from 'react';
 import { RichTextContent } from '@/components/rich-text/rich-text-content';
 import { pressName } from '@/components/site/add-to-cart';
+import { Breadcrumb } from '@/components/site/breadcrumb';
 import { BusyLabel } from '@/components/site/busy-label';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
 import { pageMeasure } from '@/components/site/page-measure';
@@ -77,33 +78,11 @@ export default function Series({
     return (
         <>
             <PageMotion order={1} enter={quietly}>
-                <nav
-                    aria-label="Breadcrumb"
-                    className={cn(
-                        pageMeasure,
-                        'px-5 pt-6 text-small text-muted-foreground sm:px-10 lg:px-20',
-                    )}
-                >
-                    <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {breadcrumbs.map((crumb) => (
-                            <li
-                                key={crumb.href}
-                                className="flex items-center gap-2"
-                            >
-                                <SiteLink
-                                    href={crumb.href}
-                                    className={linkStyle}
-                                >
-                                    {crumb.label}
-                                </SiteLink>
-                                <span aria-hidden="true">/</span>
-                            </li>
-                        ))}
-                        <li aria-current="page" className="text-foreground">
-                            {series.title}
-                        </li>
-                    </ol>
-                </nav>
+                <Breadcrumb
+                    crumbs={breadcrumbs}
+                    current={series.title}
+                    className={cn(pageMeasure, 'px-5 pt-6 sm:px-10 lg:px-20')}
+                />
             </PageMotion>
 
             <article

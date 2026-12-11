@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useId, useState } from 'react';
+import { PageFrame, PageTitle } from '@/components/site/page-frame';
 import { Panel } from '@/components/site/panel';
 import { focusRing, SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
@@ -99,13 +100,10 @@ export default function FakeGateway({
     };
 
     return (
-        <article
-            aria-labelledby="page-title"
-            className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pt-12 pb-20 sm:px-10 lg:pt-20"
-        >
-            <h1 id="page-title" className="text-h2 text-balance">
+        <PageFrame>
+            <PageTitle className="text-h2">
                 TEST PAYMENT PAGE — no money moves
-            </h1>
+            </PageTitle>
             <p className="text-body text-muted-foreground">
                 This page stands in for the payment provider while the shop is
                 being built and tested. Nothing typed here is a real payment and
@@ -313,7 +311,7 @@ export default function FakeGateway({
                     </SiteLink>
                 </div>
             )}
-        </article>
+        </PageFrame>
     );
 }
 

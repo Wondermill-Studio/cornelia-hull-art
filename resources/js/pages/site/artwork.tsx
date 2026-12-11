@@ -3,6 +3,7 @@ import { RichTextContent } from '@/components/rich-text/rich-text-content';
 import { AddToCart } from '@/components/site/add-to-cart';
 import { ArtworkCard } from '@/components/site/artwork-card';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
+import { Breadcrumb } from '@/components/site/breadcrumb';
 import { pageMeasure } from '@/components/site/page-measure';
 import { CommerceFlags } from '@/components/site/commerce-flags';
 import { Eyebrow } from '@/components/site/eyebrow';
@@ -96,33 +97,11 @@ export default function Artwork({
     return (
         <>
             <PageMotion order={1} enter={quietly}>
-                <nav
-                    aria-label="Breadcrumb"
-                    className={cn(
-                        pageMeasure,
-                        'px-5 pt-6 text-small text-muted-foreground sm:px-10 lg:px-20',
-                    )}
-                >
-                    <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {breadcrumbs.map((crumb) => (
-                            <li
-                                key={crumb.href}
-                                className="flex items-center gap-2"
-                            >
-                                <SiteLink
-                                    href={crumb.href}
-                                    className={linkStyle}
-                                >
-                                    {crumb.label}
-                                </SiteLink>
-                                <span aria-hidden="true">/</span>
-                            </li>
-                        ))}
-                        <li aria-current="page" className="text-foreground">
-                            {piece.title}
-                        </li>
-                    </ol>
-                </nav>
+                <Breadcrumb
+                    crumbs={breadcrumbs}
+                    current={piece.title}
+                    className={cn(pageMeasure, 'px-5 pt-6 sm:px-10 lg:px-20')}
+                />
             </PageMotion>
 
             <article

@@ -1,9 +1,9 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Copy, Mail, Save, Send } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ConfirmDialog, Field, PageHeader } from '@/components/studio';
 import { RequestStatusLabel } from '@/components/studio/requests/request-status';
+import { Section } from '@/components/studio/section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -48,27 +48,6 @@ const linkClass =
 
 const NOT_CONFIRMED =
     'The studio could not confirm that was done. Look at the request below, and try again if it has not changed.';
-
-function Section({
-    id,
-    title,
-    children,
-    className,
-}: {
-    id: string;
-    title: string;
-    children: ReactNode;
-    className?: string;
-}) {
-    return (
-        <section aria-labelledby={id} className={cn('grid gap-4', className)}>
-            <h2 id={id} className="text-2xl font-semibold">
-                {title}
-            </h2>
-            {children}
-        </section>
-    );
-}
 
 /**
  * One request, with everything that can be done to it: what was asked,

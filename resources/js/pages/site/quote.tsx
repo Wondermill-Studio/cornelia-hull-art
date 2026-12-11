@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { BusyLabel } from '@/components/site/busy-label';
 import { InlineConfirm } from '@/components/site/inline-confirm';
+import { PageFrame, PageTitle } from '@/components/site/page-frame';
 import { Panel } from '@/components/site/panel';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
@@ -119,15 +120,9 @@ export default function Quote({
     };
 
     return (
-        <article
-            aria-labelledby="page-title"
-            data-state={state}
-            className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pt-12 pb-20 sm:px-10 lg:pt-20"
-        >
+        <PageFrame data-state={state}>
             <div className="flex flex-col gap-3">
-                <h1 id="page-title" className="text-h1 text-balance">
-                    {say.title}
-                </h1>
+                <PageTitle>{say.title}</PageTitle>
                 <p role="status" className="text-lead text-muted-foreground">
                     {say.text}
                     {state === 'ran-out' && ranOutOn
@@ -337,7 +332,7 @@ export default function Quote({
                     Go to the gallery
                 </MoreLink>
             </div>
-        </article>
+        </PageFrame>
     );
 }
 

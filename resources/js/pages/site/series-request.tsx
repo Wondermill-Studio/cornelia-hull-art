@@ -2,7 +2,9 @@ import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArtworkImage } from '@/components/site/artwork-image';
+import { Breadcrumb } from '@/components/site/breadcrumb';
 import { FormField } from '@/components/site/form-field';
+import { PageFrame, PageTitle } from '@/components/site/page-frame';
 import {
     controlClass,
     FormAlert,
@@ -78,39 +80,10 @@ export default function SeriesRequest({
     form,
 }: SeriesRequestProps) {
     return (
-        <article
-            aria-labelledby="page-title"
-            className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pt-8 pb-20 sm:px-10 lg:pt-12"
-        >
-            <nav
-                aria-label="Breadcrumb"
-                className="text-small text-muted-foreground"
-            >
-                <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {breadcrumbs.map((crumb) => (
-                        <li
-                            key={crumb.href}
-                            className="flex items-center gap-2"
-                        >
-                            <SiteLink
-                                href={crumb.href}
-                                className={cn(
-                                    'underline-offset-4 hover:underline',
-                                    focusRing,
-                                )}
-                            >
-                                {crumb.label}
-                            </SiteLink>
-                            <span aria-hidden="true">/</span>
-                        </li>
-                    ))}
-                    <li aria-current="page">Ask for one</li>
-                </ol>
-            </nav>
+        <PageFrame className="pt-8 lg:pt-12">
+            <Breadcrumb crumbs={breadcrumbs} current="Ask for one" quiet />
 
-            <h1 id="page-title" className="text-h1 text-balance">
-                Ask for a piece from {series.title}
-            </h1>
+            <PageTitle>Ask for a piece from {series.title}</PageTitle>
 
             <div
                 data-test="asked-series"
@@ -157,7 +130,7 @@ export default function SeriesRequest({
             ) : (
                 <RequestForm series={series} styles={styles} form={form} />
             )}
-        </article>
+        </PageFrame>
     );
 }
 

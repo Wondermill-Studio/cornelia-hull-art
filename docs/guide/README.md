@@ -80,6 +80,11 @@ again. That is normal, and nothing you typed is lost.
 - **Needs your attention** lists the pieces you have started and not yet
   put on the site. Press one to carry on with it. Orders and requests are
   not listed here: look under **Orders** and **Requests** for those.
+  If your site takes orders or requests and has no email address for
+  messages, that is said here first: without one you are not emailed when
+  an order is paid or a request arrives, and a buyer who replies to one of
+  the site's emails may reach nobody. Press it to go to **Site settings**
+  and enter one under **Contact email**.
 - **What would you like to do?** has the three things you will do most:
   **Add a piece**, **Edit my About page** and **Find a piece**.
 - The menu on the left is always there: **Home**, **Artwork** (all your

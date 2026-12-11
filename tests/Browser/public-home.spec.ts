@@ -250,13 +250,32 @@ test('the title, the line above it and the navigation cannot be selected by acci
     await page.goto('/');
     await settle(page);
 
-    // WebKit knows the property only by its prefixed name.
+    // Whether text can be selected is the nearest word on it going up:
+    // `auto`, which every element has unless told otherwise, takes a
+    // parent's `none`. Chromium says so in the element's own computed
+    // style; Firefox and WebKit say `auto` there and leave it to be worked
+    // out, and the tagline's phrases stand inside the element that says
+    // `none` (PhraseLine). WebKit also knows the property by its prefixed
+    // name.
     const userSelect = (element: Element) => {
-        const style = getComputedStyle(element) as CSSStyleDeclaration & {
-            webkitUserSelect?: string;
-        };
+        for (
+            let one: Element | null = element;
+            one !== null;
+            one = one.parentElement
+        ) {
+            const style = getComputedStyle(one) as CSSStyleDeclaration & {
+                webkitUserSelect?: string;
+            };
+            const said = [style.userSelect, style.webkitUserSelect].find(
+                (value) => value && value !== 'auto',
+            );
 
-        return style.userSelect || style.webkitUserSelect || '';
+            if (said) {
+                return said;
+            }
+        }
+
+        return 'auto';
     };
     const selectable = (selector: string) =>
         page.locator(selector).first().evaluate(userSelect);
@@ -277,15 +296,19 @@ test('the title, the line above it and the navigation cannot be selected by acci
     expect(await eyebrow.evaluate(userSelect)).toBe('none');
     expect(await selectable('h1')).toBe('none');
 
-    // Dragging across the title selects nothing.
-    const box = (await page.locator('h1').boundingBox())!;
-    await page.mouse.move(box.x + 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, {
-        steps: 5,
-    });
-    await page.mouse.up();
-    expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
+    // Dragging across the line or the title selects nothing.
+    for (const over of [eyebrow, page.locator('h1')]) {
+        const box = (await over.boundingBox())!;
+        await page.mouse.move(box.x + 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, {
+            steps: 5,
+        });
+        await page.mouse.up();
+        expect(await page.evaluate(() => String(window.getSelection()))).toBe(
+            '',
+        );
+    }
 
     // The navigation: not selectable, and still links a keyboard reaches.
     expect(
@@ -396,8 +419,16 @@ for (const size of [
             .getByRole('heading', { level: 2, name: 'Turn it over' })
             .scrollIntoViewIfNeeded();
 
-        const loaded = (selector: string) =>
-            expect
+        // Each brought into view first: a picture is fetched only as it
+        // nears the window, and how near is each browser's own choice.
+        const loaded = async (selector: string) => {
+            for (const image of await page.locator(selector).all()) {
+                if (await image.isVisible()) {
+                    await image.scrollIntoViewIfNeeded();
+                }
+            }
+
+            await expect
                 .poll(() =>
                     page.evaluate(
                         (selector) =>
@@ -416,6 +447,7 @@ for (const size of [
                     ),
                 )
                 .toBe(true);
+        };
 
         // A collection's picture: whole inside two thirds of its card, so
         // never wider than that place, and `sizes` names the place.

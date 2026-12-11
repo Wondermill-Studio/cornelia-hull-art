@@ -425,6 +425,35 @@ nothing is installed. It is never part of `make e2e` or of CI.
       its cookie is `Secure`, and WebKit keeps such a cookie only over
       HTTPS, where Chromium and Firefox also keep it for
       `http://localhost`. To be checked in real Safari on staging.
+- Found by the final refinement's run on 11 December 2026, and settled
+  without skipping anything:
+    - **A defect, in every engine; seen first in Firefox.** A sideways
+      drag across a one-photograph tile let go outside the tile left the
+      tile believing it had been dragged, so the next press on its name,
+      or Enter, did not open the piece. Firefox showed it because a
+      keyboard's click there has `detail` 1 (0 in Chromium and WebKit),
+      so the rule meant to let the keyboard through did not. The tile now
+      forgets a drag at the next key or press (`useDragIsNotAClick`); the
+      test presses the name after such a drag.
+    - **Where text may be selected** is inherited: an element says `auto`
+      and takes its parent's `none`. Chromium reports the inherited
+      value in the element's own computed style; Firefox and WebKit report
+      `auto`. The home page's test reads up the tree, and drags across the
+      line above the title as well as the title, which selects nothing in
+      all three.
+    - **Heights in pixels differ by engine and window.** WebKit's phone is
+      393 pixels wide, Chromium's 412, and the fonts differ, so the same
+      four footer links make a different number of rows. The footer test
+      tells a plain footer by its having nothing over its words but its
+      low floor, not by a height.
+    - **A picture is fetched as it nears the window**, and how near is the
+      engine's choice: the test of the home page's picture sizes brings
+      each picture into view before asking whether it has loaded.
+    - **Headless WebKit in the test container may draw three or four
+      frames a second while it is busy.** The photograph's sweep still
+      runs its length (its amount went 0.08, 0.95 over about 700 ms), but
+      a test that looked once a frame could see only its start and end.
+      The sweep test now watches every amount the tile writes.
 - A failure here is one of three things: a defect in the application in
   that engine (repair or record it), a test written to Chromium's
   behaviour (make it engine-neutral, or skip it for that engine with the

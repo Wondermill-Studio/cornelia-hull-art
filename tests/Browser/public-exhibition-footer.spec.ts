@@ -124,6 +124,10 @@ type Foot = {
     sparse: string | null;
     changed: boolean;
     height: number;
+    /** The least height its style gives it, in pixels. */
+    floor: number;
+    /** The room its words take, with the space kept above and below them. */
+    words: number;
     /** The opacity of the footer's painting. */
     painting: number;
     /** Whether the footer's height would change gradually. */
@@ -141,6 +145,11 @@ function foot(page: Page): Promise<Foot> {
             throw new Error('There is no footer with scenery.');
         }
 
+        const style = getComputedStyle(footer);
+        const words = footer.querySelector<HTMLElement>(
+            ':scope > :not(.scenery-stage)',
+        );
+
         return {
             sparse:
                 document
@@ -149,9 +158,14 @@ function foot(page: Page): Promise<Foot> {
             changed:
                 document.querySelector('[data-exhibition-changed]') !== null,
             height: footer.getBoundingClientRect().height,
+            floor: parseFloat(style.minHeight) || 0,
+            words:
+                (words?.getBoundingClientRect().height ?? 0) +
+                parseFloat(style.paddingTop) +
+                parseFloat(style.paddingBottom),
             painting: Number(getComputedStyle(stage).opacity),
-            gradual: getComputedStyle(footer)
-                .transitionDuration.split(',')
+            gradual: style.transitionDuration
+                .split(',')
                 .some((one) => parseFloat(one) > 0),
         };
     });
@@ -222,9 +236,22 @@ function width(page: Page): 'phone' | 'tablet' | 'desktop' {
     return wide < 640 ? 'phone' : wide < 1024 ? 'tablet' : 'desktop';
 }
 
-/** The plain footer is as tall as its words; the painted one much taller. */
-const PLAIN = 220;
+/**
+ * The plain footer is as tall as its words, over a low floor; the painted
+ * one much taller. How tall the words are is the window's and the
+ * browser's affair: four links are one row on a desktop, two on a phone
+ * 412 pixels wide and three on one of 393 (the phone WebKit is given), so
+ * a plain footer is told by having nothing over its words but that floor,
+ * not by a height in pixels.
+ */
+const FLOOR = 150;
 const PAINTED = 300;
+
+function isPlain(now: Foot): boolean {
+    return (
+        now.floor <= FLOOR && now.height <= Math.max(now.floor, now.words) + 1
+    );
+}
 
 test('the footer keeps its painting under a full gallery and on other pages', async ({
     page,
@@ -303,7 +330,7 @@ for (const { count, sparse } of [
         expect(now.painting).toBe(plain ? 0 : 1);
 
         if (plain) {
-            expect(now.height).toBeLessThan(PLAIN);
+            expect(isPlain(now), JSON.stringify(now)).toBe(true);
         } else {
             expect(now.height).toBeGreaterThanOrEqual(PAINTED);
         }
@@ -361,8 +388,8 @@ test('the footer follows the filters: plain with a handful, its painting back wi
         .poll(async () => (await foot(page)).painting, { timeout: 3_000 })
         .toBe(0);
     await expect
-        .poll(async () => (await foot(page)).height, { timeout: 3_000 })
-        .toBeLessThan(PLAIN);
+        .poll(async () => isPlain(await foot(page)), { timeout: 3_000 })
+        .toBe(true);
     // The same footer, not another put in its place.
     expect(await link?.evaluate((node) => node.isConnected)).toBe(true);
     await expectUsable(page);
@@ -424,5 +451,5 @@ test('with reduced motion the footer changes at once', async ({ page }) => {
     expect(now.sparse).toBe('phone tablet desktop');
     expect(now.gradual).toBe(false);
     expect(now.painting).toBe(0);
-    expect(now.height).toBeLessThan(PLAIN);
+    expect(isPlain(now), JSON.stringify(now)).toBe(true);
 });

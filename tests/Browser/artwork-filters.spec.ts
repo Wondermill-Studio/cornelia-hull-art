@@ -78,7 +78,10 @@ test('the list is narrowed by status, collection and purchasing together, with t
         /^Trash\s*0$/,
     ]);
 
-    // By keyboard: arrow to Drafts and choose it.
+    // By keyboard: arrow to Drafts and choose it. The open menu takes the
+    // focus a moment after it is drawn; an arrow pressed before that is
+    // lost, and Enter then chooses "All".
+    await expect(menu).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');

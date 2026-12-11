@@ -243,7 +243,7 @@ test.describe('a page asks before it leaves the site', () => {
             .toBe('');
 
         await button(page, 'Put on the site').click();
-        const headline = page.getByText("The page can't go on the site yet.");
+        const headline = page.getByText('The page can’t go on the site yet.');
         await expect(headline).toBeVisible();
 
         await titleField(page).fill('A title after all');
@@ -287,7 +287,7 @@ test.describe('a refused “Put on the site” is answered in one list', () => {
         // lines in the same order, and no second message under it.
         await expect(box).toHaveAttribute('role', 'alert');
         await expect(box).toBeFocused();
-        await expect(box).toContainText("The piece can't go on the site yet.");
+        await expect(box).toContainText('The piece can’t go on the site yet.');
         await expect(box).toBeInViewport();
         await expect(page.locator('[data-slot="artwork-message"]')).toHaveCount(
             0,

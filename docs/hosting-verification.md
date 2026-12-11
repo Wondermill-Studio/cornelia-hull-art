@@ -406,7 +406,7 @@ what the application itself sees on staging before the form is relied on.
   seventh unpaid order in the shop would be refused whoever started it,
   and one buyer leaving a piece unpaid would make every other buyer wait
   ten minutes for it;
-- how often "Go on to payment", "Pay for this" and "Cancel this order"
+- how often "Go to the payment page", "Pay for this" and "Cancel this order"
   may be pressed in a minute (12, 12 and 10 from one address);
 - the request forms, which have the Contact form's numbers.
 

@@ -133,7 +133,7 @@ final class QuoteController extends Controller
     }
 
     /**
-     * "Pay for this", and "Go on to payment" for a payment already
+     * "Pay for this", and "Go to the payment page" for a payment already
      * started. How often is the route's to limit.
      */
     public function pay(string $token, StartCheckout $checkout, Quotes $quotes): Response

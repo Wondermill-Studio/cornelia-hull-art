@@ -127,7 +127,8 @@ export function SiteHeader({
                         data-brand-switcher=""
                         disabled={brandDisabled}
                         onClick={onBrandClickAtHome}
-                        title={brandDisabled ? undefined : 'Switch theme'}
+                        aria-label={`${siteName}. Change theme`}
+                        title={brandDisabled ? undefined : 'Change theme'}
                         className={cn(
                             brandClass,
                             brandDisabled ? 'cursor-default' : 'cursor-pointer',

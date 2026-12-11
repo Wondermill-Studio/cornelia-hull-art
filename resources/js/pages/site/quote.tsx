@@ -280,7 +280,7 @@ export default function Quote({
                                 busy={pending === 'pay'}
                                 working="Opening…"
                             >
-                                Go on to payment
+                                Go to the payment page
                             </BusyLabel>
                         </Button>
                     </div>

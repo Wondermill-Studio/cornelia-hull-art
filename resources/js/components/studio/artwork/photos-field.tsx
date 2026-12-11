@@ -285,8 +285,8 @@ export function PhotosField({
                 </Button>
                 <p className="max-w-prose text-base text-muted-foreground">
                     JPEG, PNG or WebP photos, up to{' '}
-                    {Math.round(limits.photoBytes / 1_000_000)} MB each. You can
-                    choose several at once.
+                    {Math.round(limits.photoBytes / (1024 * 1024))} MB each. You
+                    can choose several at once.
                 </p>
                 {/* For the eye. A screen reader hears it from the field's
                     one live region, at the start and at the end. */}

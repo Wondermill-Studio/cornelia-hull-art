@@ -96,7 +96,7 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(4)->by('order-cancel|order|'.hash('sha256', (string) $request->route('token'))),
         ]);
 
-        // "Go on to payment" on a buyer's own order page: like "Pay for
+        // "Go to the payment page" on a buyer's own order page: like "Pay for
         // this" on a quote's, each press may ask the payment provider
         // for a page.
         RateLimiter::for('order-pay', fn (Request $request): array => [

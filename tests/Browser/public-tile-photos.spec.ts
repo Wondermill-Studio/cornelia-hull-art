@@ -1211,8 +1211,19 @@ test('a tile given fewer photographs than the one it shows goes back to its firs
     expect(held?.photos).toHaveLength(3);
 
     // The next batch brings the same piece again with two of its
-    // photographs taken off the site meanwhile.
+    // photographs taken off the site meanwhile. The gallery asks for it
+    // by itself as she nears the end of what it has, which in a run of
+    // every test (more pieces, a longer first batch) can be as soon as
+    // the tile is brought into view: it is held until she is looking at
+    // the fourth photograph.
+    let asked = false;
+    let bring: () => void = () => {};
+    const looking = new Promise<void>((resolve) => {
+        bring = resolve;
+    });
     await page.route(/\/gallery\?page=2$/, async (route) => {
+        asked = true;
+        await looking;
         const response = await route.fetch();
         const answer = await response.json();
         answer.props.pieces.unshift({
@@ -1234,7 +1245,19 @@ test('a tile given fewer photographs than the one it shows goes back to its firs
     await (isMobile ? fourth.tap() : fourth.click());
     await expect(frame).toHaveAttribute('data-photo-shown', '4');
 
-    await page.getByRole('link', { name: 'More pieces' }).click();
+    // The batch comes: already asked for, or by "More pieces".
+    if (!asked) {
+        await page
+            .getByRole('link', { name: 'More pieces' })
+            .click({ timeout: 5_000 })
+            .catch((error: unknown) => {
+                if (!asked) {
+                    throw error;
+                }
+            });
+    }
+
+    bring();
     await expect
         .poll(() => page.locator('main a[href^="/artwork/"]').count())
         .toBeGreaterThan(40);

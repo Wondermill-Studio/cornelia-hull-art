@@ -111,15 +111,21 @@ test.describe('on a desktop', () => {
                 );
             }
 
-            for (const slot of ['featured-picker', 'featured-stage']) {
-                expect(await placeOf(panel(page, 'b'), slot), slot).toEqual(
-                    await placeOf(panel(page, 'a'), slot),
-                );
-            }
+            // Once both have come to rest: the words arrive with a small
+            // rise, and the second panel was pressed after the first.
+            await expect(async () => {
+                for (const slot of ['featured-picker', 'featured-stage']) {
+                    expect(await placeOf(panel(page, 'b'), slot), slot).toEqual(
+                        await placeOf(panel(page, 'a'), slot),
+                    );
+                }
 
-            expect(
-                await placeOf(panel(page, 'b'), 'featured-words', true),
-            ).toEqual(await placeOf(panel(page, 'a'), 'featured-words', true));
+                expect(
+                    await placeOf(panel(page, 'b'), 'featured-words', true),
+                ).toEqual(
+                    await placeOf(panel(page, 'a'), 'featured-words', true),
+                );
+            }).toPass({ timeout: 5_000 });
         }
     });
 });

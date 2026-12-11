@@ -14,15 +14,22 @@ import { settle } from './support';
  * can be relied on (other tests add pieces meanwhile), so the gallery is
  * answered with its first few pieces, in the page it is first given and
  * in the visits after it, as public-gallery.spec.ts gives it none.
+ *
+ * Other tests put pages on the site meanwhile too, and each has a link in
+ * the footer: in a run of everything there are fifteen and more, in rows
+ * that make any footer tall. So every page here is answered with the
+ * first few of its footer's links, as a site has.
  */
 
 /** How many pieces the gallery is answered with; `null` for all it has. */
 type Answer = { count: number | null };
 
-function trimmed<T extends { props: Record<string, unknown> }>(
-    held: T,
-    count: number,
-): T {
+type Held = { props: Record<string, unknown> };
+
+/** As many links as a footer has on a site, not in a run of every test. */
+const FOOTER_LINKS = 4;
+
+function trimmed<T extends Held>(held: T, count: number): T {
     const pieces = held.props.pieces;
 
     if (!Array.isArray(pieces)) {
@@ -40,50 +47,74 @@ function trimmed<T extends { props: Record<string, unknown> }>(
     return held;
 }
 
-async function answerGallery(page: Page): Promise<Answer> {
+function fewerLinks<T extends Held>(held: T): T {
+    const site = held.props.site as { footer?: unknown } | undefined;
+
+    if (site && Array.isArray(site.footer)) {
+        site.footer = site.footer.slice(0, FOOTER_LINKS);
+    }
+
+    return held;
+}
+
+async function answerPages(page: Page): Promise<Answer> {
     const answer: Answer = { count: null };
 
-    await page.route(
-        (url) => url.pathname === '/gallery',
-        async (route) => {
-            const { count } = answer;
-            const visit = route.request().headers()['x-inertia'] !== undefined;
+    await page.route('**/*', async (route) => {
+        const request = route.request();
+        const visit = request.headers()['x-inertia'] !== undefined;
 
-            if (
-                count === null ||
-                (!visit && route.request().resourceType() !== 'document')
-            ) {
-                await route.continue();
+        if (
+            request.method() !== 'GET' ||
+            (!visit && request.resourceType() !== 'document')
+        ) {
+            await route.continue();
 
-                return;
-            }
+            return;
+        }
 
-            const response = await route.fetch();
+        const count =
+            new URL(request.url()).pathname === '/gallery'
+                ? answer.count
+                : null;
+        const less = <T extends Held>(held: T): T =>
+            fewerLinks(count === null ? held : trimmed(held, count));
+        const response = await route.fetch();
+        const type = response.headers()['content-type'] ?? '';
 
-            if (visit) {
-                await route.fulfill({
-                    response,
-                    json: trimmed(await response.json(), count),
-                });
+        if (visit && type.includes('json')) {
+            await route.fulfill({
+                response,
+                json: less(await response.json()),
+            });
 
-                return;
-            }
+            return;
+        }
 
+        if (!visit && type.includes('html')) {
             const html = await response.text();
-            const less = html.replace(
+            const changed = html.replace(
                 /(<script[^>]*data-page[^>]*>)([\s\S]*?)(<\/script>)/,
                 (_whole, open: string, data: string, close: string) =>
                     open +
-                    JSON.stringify(trimmed(JSON.parse(data), count)).replace(
+                    JSON.stringify(less(JSON.parse(data))).replace(
                         /</g,
                         '\\u003c',
                     ) +
                     close,
             );
-            expect(less).not.toBe(html);
-            await route.fulfill({ response, body: less });
-        },
-    );
+
+            if (count !== null) {
+                expect(changed).not.toBe(html);
+            }
+
+            await route.fulfill({ response, body: changed });
+
+            return;
+        }
+
+        await route.fulfill({ response });
+    });
 
     return answer;
 }
@@ -198,6 +229,7 @@ const PAINTED = 300;
 test('the footer keeps its painting under a full gallery and on other pages', async ({
     page,
 }) => {
+    await answerPages(page);
     await page.goto('/gallery');
     await settle(page);
     const gallery = await foot(page);
@@ -232,7 +264,7 @@ for (const { count, sparse } of [
     test(`a gallery of ${count} arrives with its footer already in place: ${sparse === null ? 'painted' : `plain on a ${sparse.replaceAll(' ', ', ')}`}`, async ({
         page,
     }) => {
-        const answer = await answerGallery(page);
+        const answer = await answerPages(page);
         answer.count = count;
 
         // The footer's height in every frame from its first: it arrives
@@ -305,7 +337,7 @@ for (const { count, sparse } of [
 test('the footer follows the filters: plain with a handful, its painting back with more, gradually and without losing its links', async ({
     page,
 }) => {
-    const answer = await answerGallery(page);
+    const answer = await answerPages(page);
 
     await page.goto('/gallery');
     await settle(page);
@@ -380,7 +412,7 @@ test('the footer follows the filters: plain with a handful, its painting back wi
 
 test('with reduced motion the footer changes at once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const answer = await answerGallery(page);
+    const answer = await answerPages(page);
 
     await page.goto('/gallery');
     await settle(page);

@@ -706,7 +706,10 @@ test('in forced colours the swatches keep their colours, the chosen one is marke
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(themed(home, 'morning-mist'));
 
-    await page.getByRole('button', { name: /Change theme/ }).click();
+    await page
+        .getByRole('contentinfo')
+        .getByRole('button', { name: /^Site theme: / })
+        .click();
     const dots = page
         .getByRole('group', { name: 'Site theme' })
         .locator('.site-theme-dot');

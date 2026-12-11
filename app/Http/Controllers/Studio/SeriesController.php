@@ -121,6 +121,7 @@ class SeriesController extends Controller
                 'styles' => SeriesForm::STYLES_MAX,
                 'styleLabel' => SeriesForm::STYLE_LABEL_MAX,
                 'photoLabel' => (int) config('photos.label_max', 100),
+                'photoCaption' => (int) config('photos.caption_max', 200),
                 'altText' => (int) config('photos.alt_text_max', 1000),
                 'photoBytes' => (int) config('photos.upload.max_bytes'),
             ],
@@ -131,7 +132,6 @@ class SeriesController extends Controller
 
     public function save(Request $request, Series $series): JsonResponse
     {
-                'photoCaption' => (int) config('photos.caption_max', 200),
         return $this->saver->save($request, $series, $this->form);
     }
 

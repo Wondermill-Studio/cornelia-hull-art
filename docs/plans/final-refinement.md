@@ -123,8 +123,8 @@ safeguards rides along with any of these.
 | AU-39        | Adopt the meaningful corrections. "Featured on homepage" and the voice stay                                                                    | C1      | planned                                     |
 | AU-52        | Adopt: restrained email branding and reply-address safeguards. No decorative complexity, no new dependency                                     | A5      | done                                        |
 | AU-55        | No broad rewrite. Only real ambiguity about who is responsible and what state a customer is in                                                 | C1      | planned                                     |
-| AU-57        | Remove proven dead code selectively, after confirming it is no consumer, documented extension point or purposeful infrastructure               | A5      | planned                                     |
-| AU-58        | Consolidate where it serves approved work. No refactoring for its own sake                                                                     | A5      | planned                                     |
+| AU-57        | Remove proven dead code selectively, after confirming it is no consumer, documented extension point or purposeful infrastructure               | A5      | done                                        |
+| AU-58        | Consolidate where it serves approved work. No refactoring for its own sake                                                                     | A5      | done                                        |
 | AU-59        | Consolidate or document the timing values. No visible change                                                                                   | A5      | done                                        |
 | AU-60, AU-61 | Documents, heading structure and mechanical wording brought in step with the final implementation                                              | C1      | planned                                     |
 | —            | A focused assessment of the frontend's dependence on modern browser features, with native progressive enhancement and fallbacks: see section 5 | C2      | planned                                     |
@@ -855,3 +855,46 @@ prioritisation might treat the default-priority preload more kindly;
 - Not verified: tablet width and the other three themes for the empty
   state; the accessibility specs were not run over the new switch (it
   reuses the commissions switch's markup); no guide picture yet.
+
+### A5b, dead code and shared parts (`0faf06f`, `fc9b0e9`) — AU-57, AU-58
+
+- **AU-57, done.** The import scan was done again on the tree as it now
+  is and matched the audit's list. Removed, each with no importer (static
+  or dynamic) and no mention in PHP, Blade, tests or documents as
+  something to build on: two never-imported components
+  (`alert-error`, `heading`); five kit parts (`avatar`, `breadcrumb`,
+  `icon`, `navigation-menu`, `skeleton`); `use-current-url`; the two
+  starter-kit auth layouts and the logo icon only they used; the unused
+  hook in `use-two-factor-auth` (its one used constant moved to
+  `lib/one-time-code.ts`); the `components/site` barrel (the components
+  document now says to import each part from its own file); the scenery's
+  `'gallery'` variant and its eight selectors; the chart tokens. No page
+  was removed: every page is still rendered by name from PHP.
+- **Kept, and why:** `components/ui/alert.tsx` (a general kit part the
+  audit did not name, now without a user); the sidebar tokens; the
+  `@source` line for pagination views (only a production build can show
+  no class is lost); the styleguide pages, the AU-42 comparison page and
+  `FeaturedPieces`' `narrow` prop (purposeful). The packages
+  `@radix-ui/react-avatar` and `@radix-ui/react-navigation-menu` now have
+  no importer; taking them out is a dependency change and is left as a
+  recommendation.
+- **AU-58, done, within the owner's limit.** `PageFrame` and `PageTitle`
+  for the nine public pages that wrote the same frame word for word;
+  `Breadcrumb` for the three written out (the series request form's
+  quieter colours kept by a prop); the Studio's `Section` shared by the
+  order and request screens. Not done: the not-found page (a different
+  frame), the Studio's three other `Section` variants, the collections
+  and subjects twins, and the audit's scenery custom properties (approved
+  scenery, not asked for).
+- **No visible change, measured:** boxes, attributes, class sets and 35
+  computed styles of the frame, heading, breadcrumb and sections on 40
+  page states at 1366 and 390 px, before and after: 38 identical; the
+  two that differ are the Studio order screen, by an order number and by
+  emails recorded later in the run, as a control run of unchanged code
+  also shows.
+- Checked: type-check and lint clean; eleven public and Studio specs on
+  three projects (225 passed); six shop specs on two (74 passed). No test
+  file edited.
+- Not verified: Firefox and WebKit; that no utility class was used only
+  by the removed files (waits for the production build in the final
+  checks).

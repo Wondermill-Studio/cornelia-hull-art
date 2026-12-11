@@ -390,6 +390,56 @@ function isOnTop(element: Locator): Promise<boolean> {
     });
 }
 
+test.describe('as an administrator', () => {
+    test.use({ storageState: signedInAs('administrator') });
+
+    test('a name and role that take two lines still leave the whole menu in view at 1366 by 768', async ({
+        page,
+    }, testInfo) => {
+        test.skip(testInfo.project.name !== 'desktop', 'the laptop layout');
+
+        await page.setViewportSize(LAPTOP);
+        await page.goto('/studio');
+        await settle(page);
+
+        const menu = page.getByRole('navigation', { name: 'Studio' });
+
+        // The case this is about: the role is on a line of its own under
+        // the name.
+        const lines = await menu
+            .locator('[data-test="signed-in-person"]')
+            .evaluate((block) => {
+                const [name, role] = [...block.querySelectorAll('p')].map(
+                    (line) => line.getBoundingClientRect(),
+                );
+
+                return { nameFoot: name.bottom, roleTop: role.top };
+            });
+        expect(lines.roleTop).toBeGreaterThanOrEqual(lines.nameFoot);
+
+        // Every row is whole, and the menu has nothing to scroll for.
+        for (const name of ['Home', 'Activity', 'My account']) {
+            await expect(
+                menu.getByRole('link', { name, exact: true }),
+                name,
+            ).toBeInViewport({ ratio: 1 });
+        }
+
+        await expect(
+            menu.getByRole('button', { name: 'Sign out' }),
+        ).toBeInViewport({ ratio: 1 });
+
+        const hidden = await menu
+            .getByRole('link', { name: 'Activity' })
+            .evaluate((link) => {
+                const scroller = link.closest('ul')!.parentElement!;
+
+                return scroller.scrollHeight - scroller.clientHeight;
+            });
+        expect(hidden).toBeLessThanOrEqual(0);
+    });
+});
+
 test.describe('the sign-in page', () => {
     test('is one landmark, and Tab goes down it in the order it is read', async ({
         page,

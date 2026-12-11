@@ -8,6 +8,7 @@ import {
 } from '@/components/page-problem';
 import { StudioNav } from '@/components/studio/studio-nav';
 import { StudioProblemNotice } from '@/components/studio/studio-problem-notice';
+import { Toaster } from '@/components/ui/sonner';
 import { clearRecoveryForUser } from '@/lib/saving/recovery';
 import { logout } from '@/routes';
 import { Button } from '@/components/ui/button';
@@ -76,10 +77,10 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
                 (her account, the site, signing out) stays in view
                 (StudioNav). */}
             <div className="hidden w-28 shrink-0 border-r border-border bg-sidebar md:block lg:w-64">
-                <div className="sticky top-0 flex h-svh flex-col p-2 lg:p-4">
+                <div className="sticky top-0 flex h-svh flex-col p-2 lg:p-4 studio-short:py-2">
                     {/* In a short window the two lines stand side by
                         side, to leave the menu its room. */}
-                    <p className="mb-4 hidden px-3 pt-1 lg:block studio-short:mb-2 studio-short:flex studio-short:flex-wrap studio-short:items-baseline studio-short:gap-x-2">
+                    <p className="mb-4 hidden px-3 pt-1 lg:block studio-short:mb-1 studio-short:flex studio-short:flex-wrap studio-short:items-baseline studio-short:gap-x-2">
                         <span className="block text-lg font-semibold">
                             {name}
                         </span>
@@ -173,6 +174,10 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
                 </main>
             </div>
             <StudioProblemNotice />
+            {/* The studio's short messages ("Saved", an undo). Here and in
+                the other studio and sign-in frames, never on the public
+                site, which has none to show (components/ui/sonner.tsx). */}
+            <Toaster />
         </div>
     );
 }

@@ -196,7 +196,7 @@ function Group({
             className={cn(
                 'flex flex-col gap-1 studio-short:gap-0.5',
                 divided &&
-                    'mt-3 border-t border-border pt-3 studio-short:mt-2 studio-short:pt-2',
+                    'mt-3 border-t border-border pt-3 studio-short:mt-1 studio-short:pt-1',
                 className,
             )}
         >
@@ -253,7 +253,7 @@ export function StudioNav({ layout }: { layout: StudioNavLayout }) {
 
             <div
                 className={cn(
-                    'pt-6 studio-short:pt-2',
+                    'pt-6 studio-short:pt-1',
                     pinned ? 'shrink-0' : 'mt-auto',
                 )}
             >
@@ -261,8 +261,11 @@ export function StudioNav({ layout }: { layout: StudioNavLayout }) {
                     data-test="signed-in-person"
                     className={cn(
                         'border-t border-border px-3 pt-4 pb-2',
-                        // Name and role on one line in a short window.
-                        'studio-short:flex studio-short:flex-wrap studio-short:items-baseline studio-short:gap-x-2 studio-short:pt-3 studio-short:pb-1',
+                        // In a short window, name and role on one line where
+                        // they fit; a long name with a long role takes two,
+                        // and the spacing around is close enough that the
+                        // whole menu still shows at 1366 by 768.
+                        'studio-short:flex studio-short:flex-wrap studio-short:items-baseline studio-short:gap-x-2 studio-short:pt-2 studio-short:pb-1',
                         layout === 'responsive' && 'max-lg:hidden',
                     )}
                 >

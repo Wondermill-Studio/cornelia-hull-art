@@ -92,6 +92,14 @@ function pageHref(url: string, page: number): string {
  */
 export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
     const [loading, setLoading] = useState(false);
+    // The address of a batch that could not be fetched. While it is the
+    // next one, nothing more loads by itself: "More pieces" is the way to
+    // try again. Asking again at once, as often as the link is in view,
+    // would turn a short outage into a stream of requests.
+    const [failedHref, setFailedHref] = useState<string | null>(null);
+    // The same, known at once: the observer below can still report the
+    // link in view after the failure and before this page is drawn again.
+    const failedAt = useRef<string | null>(null);
     const more = useRef<HTMLAnchorElement>(null);
     const list = useRef<HTMLDivElement>(null);
     const shown = pieces.length;
@@ -104,7 +112,11 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
     // The page before the first batch shown, if she did not start at the
     // beginning (pagination.previousHref is the one before the last batch).
     const { url } = useOwnPage();
-    const earlierHref = firstPage > 1 ? pageHref(url, firstPage - 1) : null;
+    // Only above pieces: with none shown there is no batch before them
+    // (a filter nothing matches, on whatever page of it).
+    const earlierHref =
+        shown > 0 && firstPage > 1 ? pageHref(url, firstPage - 1) : null;
+    const failed = nextHref !== null && failedHref === nextHref;
 
     // Where to put the focus when the batch on its way arrives: the first
     // new piece, when "More pieces" was chosen by keyboard (or pressed while
@@ -120,6 +132,12 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
             return;
         }
 
+        // By itself (she scrolled near the end), a batch that failed is
+        // not asked for again; chosen by her, it is.
+        if (!focusNew && failedAt.current === nextHref) {
+            return;
+        }
+
         if (focusNew) {
             focusAfter.current = shown;
         }
@@ -132,7 +150,21 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
         }
 
         inFlight.current = true;
+        failedAt.current = null;
         setLoading(true);
+        setFailedHref(null);
+
+        // Said here, beside the link, not by the site's notice (which is
+        // for a page she asked for): returning false keeps the failure to
+        // this page.
+        const failedToLoad = () => {
+            focusAfter.current = null;
+            failedAt.current = nextHref;
+            setFailedHref(nextHref);
+
+            return false;
+        };
+
         router.visit(nextHref, {
             only: ['pieces', 'pagination'],
             preserveScroll: true,
@@ -142,6 +174,8 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
             // meanwhile from arriving nor is applied once she has left
             // (Inertia cancels it when the page changes).
             async: true,
+            onHttpException: failedToLoad,
+            onNetworkError: failedToLoad,
             onFinish: () => {
                 inFlight.current = false;
                 setLoading(false);
@@ -178,6 +212,7 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
         if (
             !target ||
             !nextHref ||
+            failed ||
             leaving ||
             !('IntersectionObserver' in window)
         ) {
@@ -196,7 +231,7 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
         observer.observe(target);
 
         return () => observer.disconnect();
-    }, [nextHref, loading, leaving]);
+    }, [nextHref, loading, failed, leaving]);
 
     const status =
         pagination.total === 0
@@ -311,7 +346,17 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
             )}
 
             {nextHref && (
-                <div className="flex justify-center pt-2">
+                <div className="flex flex-col items-center gap-3 pt-2">
+                    {failed && (
+                        <p
+                            role="alert"
+                            data-test="gallery-more-failed"
+                            className="max-w-xl text-center text-small text-muted-foreground"
+                        >
+                            The next pieces could not be loaded. Choose “More
+                            pieces” to try again.
+                        </p>
+                    )}
                     <SiteLink
                         native
                         ref={more}

@@ -188,6 +188,127 @@ test('more pieces load near the end of the page, and by "More pieces"', async ({
     expect(problems).toEqual([]);
 });
 
+test('a batch that does not come is asked for once, said beside "More pieces", and tried again when she chooses', async ({
+    page,
+}) => {
+    let failing = true;
+    let asked = 0;
+
+    await page.route(/\/gallery\?page=2$/, async (route) => {
+        if (failing) {
+            asked += 1;
+            await route.fulfill({
+                status: 500,
+                contentType: 'text/html',
+                body: '<!DOCTYPE html><title>Server Error</title>',
+            });
+
+            return;
+        }
+
+        await route.continue();
+    });
+
+    await page.goto('/gallery');
+    await settle(page);
+    await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(24);
+
+    const more = page.getByRole('link', { name: 'More pieces' });
+    await more.scrollIntoViewIfNeeded();
+
+    // Asked for once, with the link still in view. (Before, it was asked
+    // for again every time the last answer came back: without end.)
+    await expect.poll(() => asked).toBe(1);
+    await page.waitForTimeout(3_000);
+    await expect(more).toBeInViewport();
+    expect(asked).toBe(1);
+
+    const failed = page.locator('[data-test="gallery-more-failed"]');
+    await expect(failed).toBeVisible();
+    await expect(failed).toHaveText(
+        'The next pieces could not be loaded. Choose “More pieces” to try again.',
+    );
+    await expect(failed).toHaveAttribute('role', 'alert');
+    // Said here, not by the notice for a page she asked for; and the
+    // pieces already shown are untouched.
+    await expect(page.locator('[data-test="visit-problem"]')).toHaveCount(0);
+    await expect(page.locator('dialog, body > iframe')).toHaveCount(0);
+    await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(24);
+    await expect(more).toHaveAttribute('href', '/gallery?page=2');
+
+    // Chosen again while it still fails: once more, and no more.
+    await more.click();
+    await expect.poll(() => asked).toBe(2);
+    await expect(
+        page.locator('[data-test="gallery-more-failed"]'),
+    ).toBeVisible();
+    await page.waitForTimeout(1_500);
+    expect(asked).toBe(2);
+
+    // And when it works, the pieces arrive and the words go.
+    failing = false;
+    await more.click();
+    await expect
+        .poll(() => page.locator('main a[href^="/artwork/"]').count())
+        .toBeGreaterThan(40);
+    await expect(page.locator('[data-test="gallery-more-failed"]')).toHaveCount(
+        0,
+    );
+});
+
+test('a choice nothing matches offers no "Earlier pieces"', async ({
+    page,
+}) => {
+    // The sample pieces leave no pair of choices without a piece, so
+    // the page is given none: as when the last matching piece has
+    // gone and someone follows a kept address.
+    await page.route(
+        (url) => url.pathname === '/gallery',
+        async (route) => {
+            if (route.request().resourceType() !== 'document') {
+                await route.continue();
+
+                return;
+            }
+
+            const response = await route.fetch();
+            const html = await response.text();
+            const emptied = html.replace(
+                /(<script[^>]*data-page[^>]*>)([\s\S]*?)(<\/script>)/,
+                (_whole, open: string, data: string, close: string) => {
+                    const held = JSON.parse(data);
+                    held.props.pieces = [];
+                    held.props.pagination = {
+                        ...held.props.pagination,
+                        total: 0,
+                        nextHref: null,
+                        previousHref: null,
+                    };
+
+                    return (
+                        open +
+                        JSON.stringify(held).replace(/</g, '\\u003c') +
+                        close
+                    );
+                },
+            );
+            expect(emptied).not.toBe(html);
+            await route.fulfill({ response, body: emptied });
+        },
+    );
+
+    await page.goto('/gallery?collection=stones&subject=wildlife');
+    await settle(page);
+
+    await expect(page.getByText('No pieces match this choice.')).toBeVisible();
+    await expect(
+        page.getByRole('link', { name: 'Clear filters' }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('link', { name: /Earlier pieces/ }),
+    ).toHaveCount(0);
+});
+
 test('a later page is an address of its own, with a way back', async ({
     page,
 }) => {

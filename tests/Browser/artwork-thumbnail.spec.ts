@@ -525,11 +525,33 @@ test('a piece on the site changes only at Save, and visitors see the thumbnail w
     expect(await tile.locator(`img[src*="${second}"]`).count()).toBe(0);
     expect(await accessibilityFindings(site)).toEqual([]);
 
-    // The home page: the featured pieces show it too.
+    // The home page (D-228): a featured piece is shown large by its cover
+    // photograph, whole. Her thumbnail is only the small picture the piece
+    // is chosen by, so it is there when there is more than one featured
+    // piece to choose from, and nowhere on the stage.
     await site.goto('/');
-    const onHome = site.locator(`main img[src*="${made.public_token}"]`);
-    await expect(onHome.first()).toBeVisible();
-    await expect(onHome.first()).toHaveCSS('clip-path', /ellipse/);
+    const featured = site.locator('[data-slot="featured-pieces"]');
+    const chip = featured
+        .getByRole('group', { name: 'Featured pieces' })
+        .getByRole('button', { name: new RegExp(`^${title}, \\d+ of \\d+$`) });
+
+    if ((await chip.count()) > 0) {
+        const chosenBy = chip.locator(`img[src*="${made.public_token}"]`);
+        await expect(chosenBy).toBeVisible();
+        await expect(chosenBy).toHaveCSS('clip-path', /ellipse/);
+        await chip.click();
+    }
+
+    const shownLarge = featured.locator(
+        `[data-slot="featured-stage"] a img[src*="${first}"]`,
+    );
+    await expect(shownLarge).toBeVisible();
+    await expect(shownLarge).toHaveCSS('clip-path', 'none');
+    await expect(
+        featured.locator(
+            `[data-slot="featured-stage"] img[src*="${made.public_token}"]`,
+        ),
+    ).toHaveCount(0);
 
     // The piece's own page: whole photographs only, without the one left out.
     await site.goto(`/artwork/${stored.slug}`);

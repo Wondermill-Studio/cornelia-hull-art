@@ -420,6 +420,12 @@ test('no other photograph is fetched until a visitor shows interest; a dot shows
 test('dragging sideways with the mouse goes round the photographs and is not a click; a click still opens the piece', async ({
     page,
 }) => {
+    // Eleven drags, each drawn step by step and left to rest. Where the
+    // browser paints without a graphics card every step of a drag costs a
+    // repaint of the frame, more the larger the window: about 23 seconds on
+    // the desktop project by itself and 35 beside seven other workers.
+    test.setTimeout(90_000);
+
     const problems = watchForProblems(page);
     await open(page);
 

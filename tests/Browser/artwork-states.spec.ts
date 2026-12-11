@@ -661,10 +661,10 @@ test.describe('replacing a photograph and adding one twice', () => {
         // The site shows the caption, and still not the label.
         await site.reload();
         await expect(line).toHaveText('Seen from the left · view 1 of 2');
-        await expect(site.getByRole('radio')).toHaveText([
+        await expect(site.getByRole('radio')).toHaveText(['View 1', 'View 2']);
+        await expect(site.getByRole('radio').first()).toHaveAccessibleName(
             'View 1: Seen from the left',
-            'View 2',
-        ]);
+        );
         await expect(site.locator('body')).not.toContainText('crop 2');
         await site.close();
         expect(problems).toEqual([]);

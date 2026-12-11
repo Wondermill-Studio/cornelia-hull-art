@@ -294,10 +294,19 @@ test.describe('a visitor', () => {
             name: 'Photographs of this series',
         });
         await expect(views.getByRole('radio')).toHaveText([
-            'View 1: Sheep alone',
-            'View 2: Both together',
-            'View 3: Pig alone',
+            'View 1',
+            'View 2',
+            'View 3',
         ]);
+        for (const [at, caption] of [
+            'Sheep alone',
+            'Both together',
+            'Pig alone',
+        ].entries()) {
+            await expect(views.getByRole('radio').nth(at)).toHaveAccessibleName(
+                `View ${at + 1}: ${caption}`,
+            );
+        }
         // Those are the captions written for visitors. The studio's own
         // labels for the same photographs are nowhere on the page.
         for (const label of ['pig crop', 'sheep crop', 'pair, retake']) {

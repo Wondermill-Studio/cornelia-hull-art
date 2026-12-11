@@ -170,6 +170,8 @@ export function ArtworkViewer({
                             centredAt.current = null;
                             setZoomed(true);
                         }}
+                        // Read out with what is shown, when that has a name.
+                        aria-label={name ? `Zoom in: ${name}` : undefined}
                         className={cn(
                             'inline-flex min-h-11 items-center gap-2 text-small font-semibold text-link underline-offset-4 hover:underline',
                             focusRing,
@@ -177,7 +179,6 @@ export function ArtworkViewer({
                     >
                         <Maximize2 aria-hidden="true" className="size-4" />
                         Zoom in
-                        {name && <span className="sr-only">: {name}</span>}
                     </a>
                 </figcaption>
             </figure>
@@ -201,6 +202,13 @@ export function ArtworkViewer({
                                 }}
                                 type="button"
                                 role="radio"
+                                // Named by its place; her caption, when
+                                // it has one, is read out after it.
+                                aria-label={
+                                    option.caption
+                                        ? `View ${index + 1}: ${option.caption}`
+                                        : undefined
+                                }
                                 aria-checked={checked}
                                 tabIndex={checked ? 0 : -1}
                                 onClick={() => choose(index)}
@@ -225,11 +233,6 @@ export function ArtworkViewer({
                                 </span>
                                 <span className="w-full truncate text-center">
                                     View {index + 1}
-                                    {option.caption && (
-                                        <span className="sr-only">
-                                            : {option.caption}
-                                        </span>
-                                    )}
                                 </span>
                             </button>
                         );

@@ -14,7 +14,9 @@ import {
  * that is not on the site.
  */
 
-test('the views are chosen by their labels, by keyboard', async ({ page }) => {
+test('the views are chosen by keyboard and named by their place; a caption is shown and read out, her labels never', async ({
+    page,
+}) => {
     const problems = watchForProblems(page);
 
     await page.goto('/artwork/heron-at-first-light');
@@ -30,11 +32,7 @@ test('the views are chosen by their labels, by keyboard', async ({ page }) => {
     // Her working labels for these photographs ("Front", "Reverse",
     // "Detail") stay in the studio. A view is named by its place; the
     // second has a caption she wrote for visitors, read out with it.
-    await expect(radios).toHaveText([
-        'View 1',
-        'View 2: The reeds on the back',
-        'View 3',
-    ]);
+    await expect(radios).toHaveText(['View 1', 'View 2', 'View 3']);
     await expect(radios.nth(1)).toHaveAccessibleName(
         'View 2: The reeds on the back',
     );

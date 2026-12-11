@@ -187,6 +187,10 @@ test.describe('the persistence round trip', () => {
         { tag: '@gate' },
         async ({ page, request }, testInfo) => {
             desktopOnly(testInfo.project.name);
+            // About two hundred steps, most of them typing: 22 to 28
+            // seconds beside seven other workers, which is too near the
+            // 30 a test is given. It once ran to 34 with nothing wrong.
+            test.setTimeout(90_000);
             const problems = watchForProblems(page);
             const created = await createPage(request, {
                 title: uniqueTitle(testInfo, 'Round trip'),

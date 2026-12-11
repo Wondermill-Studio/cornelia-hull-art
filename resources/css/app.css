@@ -22,6 +22,40 @@
  */
 @custom-variant studio-short (@media (width >= 64rem) and (height <= 50rem));
 
+/*
+ * A sparse exhibition (ExhibitionPage's `data-exhibition-sparse`): a page
+ * with the theme's scenery at its head and no more than a row of things
+ * under it, so short that the footer's painting would sit straight under
+ * the header's. The mark names the widths at which what is shown is a row
+ * or less (`phone`, `tablet`, `desktop`); the footer, which stays in place
+ * from page to page, reads it from here and puts its painting away
+ * (SiteFooter). `changed-exhibition` is an exhibition shown again with
+ * other things in it (a filter), not one arriving with its page: only
+ * then does the footer move gradually. A browser without `:has()` keeps
+ * the painting.
+ */
+@custom-variant sparse-exhibition {
+    @media (width < 40rem) {
+        :root:has([data-exhibition-sparse~='phone']) & {
+            @slot;
+        }
+    }
+
+    @media (width >= 40rem) and (width < 64rem) {
+        :root:has([data-exhibition-sparse~='tablet']) & {
+            @slot;
+        }
+    }
+
+    @media (width >= 64rem) {
+        :root:has([data-exhibition-sparse~='desktop']) & {
+            @slot;
+        }
+    }
+}
+
+@custom-variant changed-exhibition (:root:has([data-exhibition-changed]) &);
+
 @theme {
     --font-sans:
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
@@ -154,6 +188,10 @@
     --text-h4: 1.1875rem;
     --text-h4--line-height: 1.3;
     --text-h4--font-weight: var(--heading-weight);
+    /* A tile's title where two tiles share a phone's width (ExhibitionGrid). */
+    --text-h5: 1rem;
+    --text-h5--line-height: 1.3;
+    --text-h5--font-weight: var(--heading-weight);
     --text-lead: clamp(1.375rem, 1.125rem + 0.8vw, 1.75rem);
     --text-lead--line-height: 1.5;
     --text-body: 1.125rem;
@@ -255,6 +293,8 @@
     --motion-duration-slow: 420ms;
     /* Long travel: the gallery rising, scenery settling. */
     --motion-duration-slower: 640ms;
+    /* A change of look: the whole page fading from one theme to the next. */
+    --motion-duration-theme: 320ms;
     /* Between the parts of a page that arrive one after another. */
     --motion-stagger: 80ms;
     /* Colour, opacity and small changes in place. */
@@ -365,7 +405,8 @@
      * A control that takes the keyboard focus is scrolled clear of what the
      * studio keeps over the page (WCAG 2.2, 2.4.11): the top bar below the
      * laptop layout, and the bar an editor keeps at the foot of the window
-     * (ActionBar), which is taller where its buttons wrap on a phone.
+     * (ActionBar), which is taller on a phone while there is something to
+     * save: its state above, its buttons side by side under it.
      */
     @media (width < 64rem) {
         html:not([data-theme]) {
@@ -379,7 +420,7 @@
 
     @media (width < 40rem) {
         html:not([data-theme]):has([data-slot='action-bar']) {
-            scroll-padding-bottom: 13rem;
+            scroll-padding-bottom: 11rem;
         }
     }
 
@@ -395,7 +436,7 @@
 
     @media (width < 40rem) {
         html:not([data-theme]):has([data-slot='action-bar']) {
-            --toast-lift: 13rem;
+            --toast-lift: 11rem;
         }
     }
 
@@ -820,6 +861,36 @@
     }
 
     /*
+     * A line of phrases with a mark between them (PhraseLine): the hero's
+     * tagline. --phrase-fit is how wide the whole line is taken to be, in
+     * ems, and 100cqw the room its container has. With room, each phrase
+     * is as wide as its words and the marks show; without, each phrase
+     * takes a line of its own and the marks close up to nothing. Both
+     * follow from the one comparison, multiplied until it is all or
+     * nothing, so the three phrases always change together.
+     */
+    .phrase-line {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .phrase-line__phrase {
+        flex: none;
+        width: max-content;
+        min-width: clamp(0px, calc((var(--phrase-fit) - 100cqw) * 9999), 100%);
+        max-width: 100%;
+    }
+
+    .phrase-line__mark {
+        display: inline-block;
+        overflow: hidden;
+        max-width: clamp(0px, calc((100cqw - var(--phrase-fit)) * 9999), 4em);
+        vertical-align: bottom;
+        white-space: pre;
+    }
+
+    /*
      * Artist signature mark (SiteHeader): uses the transparent brushstroke
      * signature as an alpha mask filled with the active theme's --foreground
      * ink token. Placing filter: var(--scenery-logo-shadow) on the wrapper
@@ -859,39 +930,11 @@
     }
 
     /*
-     * A line of phrases with a mark between them (PhraseLine): the hero's
-     * tagline. --phrase-fit is how wide the whole line is taken to be, in
-     * ems, and 100cqw the room its container has. With room, each phrase
-     * is as wide as its words and the marks show; without, each phrase
-     * takes a line of its own and the marks close up to nothing. Both
-     * follow from the one comparison, multiplied until it is all or
-     * nothing, so the three phrases always change together.
-     */
-    .phrase-line {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-    }
-
-    .phrase-line__phrase {
-        flex: none;
-        width: max-content;
-        min-width: clamp(0px, calc((var(--phrase-fit) - 100cqw) * 9999), 100%);
-        max-width: 100%;
-    }
-
-    .phrase-line__mark {
-        display: inline-block;
-        overflow: hidden;
-        max-width: clamp(0px, calc((100cqw - var(--phrase-fit)) * 9999), 4em);
-        vertical-align: bottom;
-        white-space: pre;
-    }
-
-    /*
      * Desktop main navigation (SiteNav): gentle ambient glow for the active
      * page, brief bloom on arrival, and a sliding underline rail for hover and
-     * keyboard focus. Pure theme tokens only.
+     * keyboard focus. Pure theme tokens only. Its durations are its own,
+     * on purpose, and are listed in docs/motion.md ("The navigation's own
+     * timings"); the easings are the tokens'.
      */
     .site-nav__active-aura {
         position: absolute;
@@ -917,6 +960,8 @@
             opacity 260ms var(--motion-ease-standard);
     }
 
+    /* The dark theme's glow is held a little under its first strength,
+       so that the current page's name keeps 4.5:1 against it. */
     [data-scheme='dark'] .site-nav__active-aura {
         background: radial-gradient(
             ellipse 68% 64% at 50% 52%,
@@ -1108,7 +1153,7 @@
 /* Smooth cross-fade for in-place zero-reload public theme switching (D-212). */
 html[data-theme-transition]::view-transition-old(root),
 html[data-theme-transition]::view-transition-new(root) {
-    animation-duration: 320ms;
+    animation-duration: var(--motion-duration-theme);
     animation-timing-function: var(--motion-ease-standard);
 }
 

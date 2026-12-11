@@ -183,18 +183,19 @@ everything.
 
 ### Where things are
 
-| Address                    | What                                                     |
-| -------------------------- | -------------------------------------------------------- |
-| `/login`                   | Sign in                                                  |
-| `/studio`                  | Studio home                                              |
-| `/studio/made-to-order`    | Made-to-order series: styles, photos, how each is bought |
-| `/studio/pages`            | Pages: edit About and Contact, add, publish, trash       |
-| `/studio/site-settings`    | The look of the site, home page words, subjects          |
-| `/studio/people`           | Invite, roles, turn accounts off, reset a second step    |
-| `/studio/activity`         | Who changed what                                         |
-| `/studio/account/profile`  | My account: name, email address, password, second step   |
-| `/studio/reference`        | The studio's form parts, for reference                   |
-| `/styleguide/home?theme=…` | A sample home page in each look (not in production)      |
+| Address                           | What                                                                                                           |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `/login`                          | Sign in                                                                                                        |
+| `/studio`                         | Studio home                                                                                                    |
+| `/studio/made-to-order`           | Made-to-order series: styles, photos, how each is bought                                                       |
+| `/studio/pages`                   | Pages: edit About and Contact, add, publish, trash                                                             |
+| `/studio/site-settings`           | The look of the site, home page words, subjects                                                                |
+| `/studio/people`                  | Invite, roles, turn accounts off, reset a second step                                                          |
+| `/studio/activity`                | Who changed what                                                                                               |
+| `/studio/account/profile`         | My account: name, email address, password, second step                                                         |
+| `/studio/reference`               | The studio's form parts, for reference                                                                         |
+| `/styleguide/home?theme=…`        | A sample home page in each look (not in production)                                                            |
+| `/styleguide/featured-comparison` | An experiment (`AU-42`): the featured panel on a phone, as it is and with the picker above (not in production) |
 
 All under <http://corneliahull.localhost:8000>.
 

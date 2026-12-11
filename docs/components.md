@@ -406,6 +406,17 @@ itself.
   goes "View the piece", the picker, the picture. Narrower, the picture is
   drawn above the words (CSS `order`) but still comes after the picker for
   the keyboard and a screen reader.
+- **An experiment, not in use (`D-240`, the design audit's `AU-42`).**
+  The component has a `narrow` prop. `fixed`, its default, is everything
+  described here. `adaptive` exists only for the comparison page
+  `/styleguide/featured-comparison` (not served in production), where the
+  owner judges another arrangement below `lg`: the picker under
+  "Featured" and first in the page, then the picture on a stage as tall
+  as the shown piece needs, then that piece's words alone. Nothing on the
+  site passes it. When he has decided, the prop, the page
+  (`pages/site/styleguide-featured.tsx`), its route and test and
+  `public/placeholders/painting-panorama.svg` are adopted properly or
+  removed together.
 - **Which pieces** is the server's decision, `PublicCatalog::featured()`:
   the public pieces marked "Featured on homepage" in the studio, in the
   default order (`D-083`), at most `PublicCatalog::FEATURED_LIMIT` (6).

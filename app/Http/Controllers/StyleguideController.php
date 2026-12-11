@@ -40,6 +40,21 @@ class StyleguideController extends Controller
     }
 
     /**
+     * EXPERIMENT (the design audit's AU-42, `D-240`): the home page's
+     * featured panel on a phone and a tablet as it is today, beside an
+     * arrangement with the picker above the picture, with placeholder
+     * pieces of several shapes. For the owner's eye; nothing on the site
+     * uses the second arrangement. To be removed, or adopted properly,
+     * once he has decided.
+     */
+    public function featuredComparison(): Response
+    {
+        abort_if(app()->isProduction(), 404);
+
+        return Inertia::render('site/styleguide-featured');
+    }
+
+    /**
      * Sample public pages for the browser tests of page transitions
      * (docs/motion.md, tests/Browser/public-motion.spec.ts): pages in the
      * public layout that do what no real page does yet.

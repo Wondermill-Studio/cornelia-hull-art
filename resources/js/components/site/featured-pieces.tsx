@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
 import { ArtworkThumbnail } from '@/components/site/artwork-thumbnail';
 import type { ThumbnailData } from '@/components/site/artwork-thumbnail';
 import { CommerceFlags } from '@/components/site/commerce-flags';
@@ -36,6 +36,21 @@ type FeaturedPiecesProps = {
     eyebrow?: string;
     /** The id of that name, which labels the section. */
     id?: string;
+    /**
+     * EXPERIMENT (the design audit's AU-42, `D-240`): how the section is
+     * arranged below `lg`. `fixed`, the default and the only arrangement
+     * the site itself uses, is the approved one described below.
+     * `adaptive` is shown only on the comparison page
+     * (/styleguide/featured-comparison, not in production) for the owner
+     * to judge: the picker stands directly under the section's name, above
+     * the picture; only the shown piece's words take room; and the stage
+     * is as tall as the shown piece needs, between three quarters of its
+     * width and the fixed arrangement's height, easing from one height to
+     * the next (`slow`; at once under reduced motion). From `lg` it looks
+     * exactly as `fixed` does; the picker comes first in the page there
+     * too, so that what is read and what is seen agree on a phone.
+     */
+    narrow?: 'fixed' | 'adaptive';
     className?: string;
 };
 
@@ -98,8 +113,10 @@ export function FeaturedPieces({
     pieces,
     eyebrow = 'Featured',
     id = 'featured-title',
+    narrow = 'fixed',
     className,
 }: FeaturedPiecesProps) {
+    const adaptive = narrow === 'adaptive';
     const count = pieces.length;
     /** The piece the picker marks: at once. */
     const [chosen, setChosen] = useState(0);
@@ -243,6 +260,79 @@ export function FeaturedPieces({
         show.leaving !== null && show.leaving !== shown
             ? pieces[show.leaving]
             : undefined;
+    // EXPERIMENT (`narrow="adaptive"`): the stage's own proportions for
+    // one piece below `lg`: the piece's, but never flatter than 4:3 (a
+    // floor of three quarters of the stage's width) and never taller than
+    // the fixed stage.
+    const ownStage = ({ picture }: FeaturedPieceData) =>
+        Math.max(tallest, Math.min(picture.width / picture.height, 4 / 3));
+    // The picture's width there, which does not depend on the stage's
+    // height at the moment: it keeps its size while the stage eases.
+    const narrowWidth = (piece: FeaturedPieceData) => {
+        const { width, height } = piece.picture;
+        const ratio = width / height;
+
+        return adaptive
+            ? `min(100cqw, calc(100cqw * ${ratio / ownStage(piece)}), calc(min(${stageMaxHeight}, ${highest}px) * ${ratio}), ${width}px)`
+            : undefined;
+    };
+
+    /*
+     * The picker closes the words' column, level with the foot of the
+     * stage; on a phone it closes the section, under the words. After the
+     * words in the page, as it is seen. (EXPERIMENT, `narrow="adaptive"`:
+     * second on a phone, under the section's name, and first in the page.)
+     */
+    const picker = count > 1 && (
+        <div
+            role="group"
+            aria-label="Featured pieces"
+            data-slot="featured-picker"
+            className={
+                adaptive
+                    ? 'order-2 -mx-1 flex flex-wrap gap-1 pb-1 lg:order-none lg:col-span-5 lg:col-start-1 lg:row-start-2'
+                    : 'order-last -mx-1 flex flex-wrap gap-1 pb-1 lg:order-none lg:col-span-5 lg:col-start-1 lg:row-start-2'
+            }
+            onKeyDown={onKeyDown}
+        >
+            {pieces.map((piece, index) => (
+                <button
+                    key={piece.slug}
+                    ref={(element) => {
+                        buttons.current[index] = element;
+                    }}
+                    type="button"
+                    aria-label={`${piece.title}, ${index + 1} of ${count}`}
+                    aria-current={index === marked ? 'true' : undefined}
+                    tabIndex={index === marked ? 0 : -1}
+                    onClick={() => choose(index)}
+                    onPointerEnter={() => void fetchPicture(piece)}
+                    onFocus={() => void fetchPicture(piece)}
+                    className={cn(
+                        'group/pick relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-tile opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-[current=true]:cursor-default aria-[current=true]:opacity-100 xl:size-14',
+                        focusRing,
+                        'outline-offset-0',
+                    )}
+                >
+                    <span className="flex size-9 items-center justify-center xl:size-12">
+                        <ArtworkThumbnail
+                            fit="contain"
+                            thumbnail={{
+                                ...piece.image,
+                                alt: '',
+                            }}
+                            sizes="(min-width: 1280px) 3rem, 2.25rem"
+                            draggable={false}
+                        />
+                    </span>
+                    <span
+                        aria-hidden="true"
+                        className="absolute inset-x-1.5 -bottom-1 h-0.5 rounded-full bg-foreground opacity-0 transition-opacity group-aria-[current=true]/pick:opacity-100"
+                    />
+                </button>
+            ))}
+        </div>
+    );
 
     return (
         <Panel asChild className={cn('mx-auto max-w-[84rem]', className)}>
@@ -251,6 +341,8 @@ export function FeaturedPieces({
                 data-slot="featured-pieces"
                 className="grid gap-8 lg:grid-cols-12 lg:grid-rows-[1fr_auto] lg:gap-x-8 xl:gap-x-10"
             >
+                {adaptive && picker}
+
                 <div
                     className={cn(
                         'contents lg:col-span-5 lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:gap-4',
@@ -269,7 +361,13 @@ export function FeaturedPieces({
                      * piece's alone to be seen, read or reached: the place
                      * is as tall as the longest, whichever is shown.
                      */}
-                    <div className="order-3 grid lg:order-none">
+                    <div
+                        className={
+                            adaptive
+                                ? 'order-4 grid lg:order-none'
+                                : 'order-3 grid lg:order-none'
+                        }
+                    >
                         {pieces.map((piece, index) => (
                             <div
                                 key={piece.slug}
@@ -278,6 +376,9 @@ export function FeaturedPieces({
                                 className={cn(
                                     'col-start-1 row-start-1 flex flex-col gap-4',
                                     index !== shown && 'invisible',
+                                    index !== shown &&
+                                        adaptive &&
+                                        'max-lg:hidden',
                                     index === shown &&
                                         show.changed &&
                                         `animate-in fade-in-0 slide-in-from-bottom-[length:var(--motion-distance-sm)] ${timing}`,
@@ -314,59 +415,7 @@ export function FeaturedPieces({
                     )}
                 </div>
 
-                {/*
-                 * The picker closes the words' column, level with the foot
-                 * of the stage; on a phone it closes the section, under
-                 * the words. After the words in the page, as it is seen.
-                 */}
-                {count > 1 && (
-                    <div
-                        role="group"
-                        aria-label="Featured pieces"
-                        data-slot="featured-picker"
-                        className="order-last -mx-1 flex flex-wrap gap-1 pb-1 lg:order-none lg:col-span-5 lg:col-start-1 lg:row-start-2"
-                        onKeyDown={onKeyDown}
-                    >
-                        {pieces.map((piece, index) => (
-                            <button
-                                key={piece.slug}
-                                ref={(element) => {
-                                    buttons.current[index] = element;
-                                }}
-                                type="button"
-                                aria-label={`${piece.title}, ${index + 1} of ${count}`}
-                                aria-current={
-                                    index === marked ? 'true' : undefined
-                                }
-                                tabIndex={index === marked ? 0 : -1}
-                                onClick={() => choose(index)}
-                                onPointerEnter={() => void fetchPicture(piece)}
-                                onFocus={() => void fetchPicture(piece)}
-                                className={cn(
-                                    'group/pick relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-tile opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-[current=true]:cursor-default aria-[current=true]:opacity-100 xl:size-14',
-                                    focusRing,
-                                    'outline-offset-0',
-                                )}
-                            >
-                                <span className="flex size-9 items-center justify-center xl:size-12">
-                                    <ArtworkThumbnail
-                                        fit="contain"
-                                        thumbnail={{
-                                            ...piece.image,
-                                            alt: '',
-                                        }}
-                                        sizes="(min-width: 1280px) 3rem, 2.25rem"
-                                        draggable={false}
-                                    />
-                                </span>
-                                <span
-                                    aria-hidden="true"
-                                    className="absolute inset-x-1.5 -bottom-1 h-0.5 rounded-full bg-foreground opacity-0 transition-opacity group-aria-[current=true]/pick:opacity-100"
-                                />
-                            </button>
-                        ))}
-                    </div>
-                )}
+                {!adaptive && picker}
 
                 {/*
                  * The stage measures itself (a size container), so each
@@ -375,12 +424,27 @@ export function FeaturedPieces({
                  */}
                 <div
                     data-slot="featured-stage"
-                    className="relative order-2 w-full lg:order-none lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1 lg:self-center"
-                    style={{
-                        aspectRatio: String(tallest),
-                        maxHeight: `min(${stageMaxHeight}, ${highest}px)`,
-                        containerType: 'size',
-                    }}
+                    className={
+                        adaptive
+                            ? 'relative order-3 aspect-(--featured-stage-narrow) w-full max-lg:overflow-clip motion-safe:max-lg:transition-[aspect-ratio] motion-safe:max-lg:duration-slow motion-safe:max-lg:ease-standard lg:order-none lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1 lg:aspect-(--featured-stage) lg:self-center'
+                            : 'relative order-2 w-full lg:order-none lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1 lg:self-center'
+                    }
+                    style={
+                        adaptive
+                            ? ({
+                                  '--featured-stage': String(tallest),
+                                  '--featured-stage-narrow': String(
+                                      ownStage(pieces[shown]),
+                                  ),
+                                  maxHeight: `min(${stageMaxHeight}, ${highest}px)`,
+                                  containerType: 'size',
+                              } as CSSProperties)
+                            : {
+                                  aspectRatio: String(tallest),
+                                  maxHeight: `min(${stageMaxHeight}, ${highest}px)`,
+                                  containerType: 'size',
+                              }
+                    }
                 >
                     {leaving && (
                         <div
@@ -399,6 +463,7 @@ export function FeaturedPieces({
                         >
                             <StagePicture
                                 picture={{ ...leaving.picture, alt: '' }}
+                                narrowWidth={narrowWidth(leaving)}
                             />
                         </div>
                     )}
@@ -413,7 +478,10 @@ export function FeaturedPieces({
                             href={pieces[shown].href}
                             className={cn('block rounded-tile', focusRing)}
                         >
-                            <StagePicture picture={pieces[shown].picture} />
+                            <StagePicture
+                                picture={pieces[shown].picture}
+                                narrowWidth={narrowWidth(pieces[shown])}
+                            />
                         </SiteLink>
                     </div>
                 </div>
@@ -426,7 +494,16 @@ export function FeaturedPieces({
  * One picture on the stage: as wide as the stage, or as its height allows
  * at the picture's proportions, or as the picture is, whichever is least.
  */
-function StagePicture({ picture }: { picture: ArtworkImageData }) {
+function StagePicture({
+    picture,
+    narrowWidth,
+}: {
+    picture: ArtworkImageData;
+    /** EXPERIMENT (`narrow="adaptive"`): the width below `lg`. */
+    narrowWidth?: string;
+}) {
+    const width = `min(100cqw, calc(100cqh * ${picture.width / picture.height}), ${picture.width}px)`;
+
     return (
         <img
             src={picture.src}
@@ -437,10 +514,19 @@ function StagePicture({ picture }: { picture: ArtworkImageData }) {
             alt={picture.alt}
             loading="eager"
             decoding="async"
-            className="block h-auto"
-            style={{
-                width: `min(100cqw, calc(100cqh * ${picture.width / picture.height}), ${picture.width}px)`,
-            }}
+            className={cn(
+                'block h-auto',
+                narrowWidth !== undefined &&
+                    'w-(--featured-picture-narrow) lg:w-(--featured-picture)',
+            )}
+            style={
+                narrowWidth !== undefined
+                    ? ({
+                          '--featured-picture': width,
+                          '--featured-picture-narrow': narrowWidth,
+                      } as CSSProperties)
+                    : { width }
+            }
         />
     );
 }

@@ -153,6 +153,27 @@ the notice stays out of it: the gallery's "More pieces" (a batch that
 does not come is asked for once, said beside the link, and tried again
 when she chooses), and the editors' save queue.
 
+Two hooks the studio's screens share for where the keyboard focus goes
+after she has done something:
+
+- `useReturnFocus()` (`hooks/use-return-focus.ts`): gives the focus back
+  when a dialog opened by state, which has no trigger of its own, closes:
+  to the control that opened it, or, when that has gone, to the first
+  control of the nearest part of the page that is still there. `remember`
+  goes on the dialog's `onOpenAutoFocus` and `giveBack` on its
+  `onCloseAutoFocus`.
+- `useActionAnswer(available)` (`hooks/use-action-answer.ts`): shows the
+  studio's answer to an action where she pressed. Each action names the
+  places its answer may be drawn, nearest first; `answered([...])` draws it
+  at the first the page still has, gives it the focus and scrolls it into
+  view only if it is not there already, and `refused()` gives the focus to
+  the first field the server refused instead.
+
+The short messages themselves ("Saved", an undo) are drawn by `Toaster`
+(`components/ui/sonner.tsx`), which the studio's frame, the account
+set-up frame and the sign-in frame each mount once. The public site
+mounts none: no public page has a message of that kind to show.
+
 The styleguide renders `SiteLayout` directly:
 
 ```tsx

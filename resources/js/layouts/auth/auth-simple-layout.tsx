@@ -4,6 +4,7 @@ import {
     StudioPageProblem,
 } from '@/components/page-problem';
 import { StudioProblemNotice } from '@/components/studio/studio-problem-notice';
+import { Toaster } from '@/components/ui/sonner';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
@@ -51,6 +52,11 @@ export default function AuthSimpleLayout({
                 </div>
             </main>
             <StudioProblemNotice />
+            {/* Out of the flow, so it takes no place among the centred
+                parts while it has nothing to say. */}
+            <div className="absolute">
+                <Toaster />
+            </div>
         </div>
     );
 }

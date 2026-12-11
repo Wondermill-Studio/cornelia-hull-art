@@ -6,6 +6,7 @@ import {
 } from '@/components/page-problem';
 import { Button } from '@/components/ui/button';
 import { StudioProblemNotice } from '@/components/studio/studio-problem-notice';
+import { Toaster } from '@/components/ui/sonner';
 import { logout } from '@/routes';
 
 /**
@@ -42,6 +43,7 @@ export default function SecureAccountLayout({
                 </PageErrorBoundary>
             </main>
             <StudioProblemNotice />
+            <Toaster />
         </div>
     );
 }

@@ -6,7 +6,6 @@ import {
     sitePageNotLoaded,
     StudioPageNotLoaded,
 } from '@/components/page-problem';
-import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AuthLayout from '@/layouts/auth-layout';
@@ -92,10 +91,7 @@ void createInertiaApp({
             // Around everything: a failure outside every page still ends
             // in words, not a blank window.
             <AppErrorBoundary>
-                <TooltipProvider delayDuration={0}>
-                    {app}
-                    <Toaster />
-                </TooltipProvider>
+                <TooltipProvider delayDuration={0}>{app}</TooltipProvider>
             </AppErrorBoundary>
         );
     },

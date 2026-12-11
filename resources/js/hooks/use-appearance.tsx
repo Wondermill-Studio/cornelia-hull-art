@@ -80,7 +80,14 @@ export function initializeTheme(): void {
         return;
     }
 
-    if (!localStorage.getItem('appearance')) {
+    // The studio's light or dark is remembered from a first visit to the
+    // studio or a sign-in page. A public page takes its light or dark
+    // from the site theme and never reads this, so a visitor to the
+    // public site is given nothing to keep (no cookie, nothing stored).
+    if (
+        !document.documentElement.hasAttribute('data-theme') &&
+        !localStorage.getItem('appearance')
+    ) {
         localStorage.setItem('appearance', 'system');
         setCookie('appearance', 'system');
     }

@@ -454,7 +454,21 @@ test('a piece on the site changes only at Save, and visitors see the thumbnail w
         tokenOf(photo.public_thumbnail),
     );
     const site = await context.newPage();
-    const siteProblems = watchForProblems(site);
+    // The gallery and "More from" show other tests' pieces too, and a test
+    // running beside this one may take a photograph of its own off the site
+    // between a page being made and its pictures being asked for: that
+    // photograph is then refused (403). Only for other pieces' photographs:
+    // one of this piece's being refused is still a problem.
+    const siteProblems = watchForProblems(site, {
+        expected: [
+            {
+                status: 403,
+                path: new RegExp(
+                    `^/storage/photos/(?!${first}|${second}|${third})[0-9a-f]+/`,
+                ),
+            },
+        ],
+    });
     const tile = site
         .locator('main ul[aria-label^="Pieces"] > li')
         .filter({ hasText: title });

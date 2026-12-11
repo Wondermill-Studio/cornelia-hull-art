@@ -37,7 +37,12 @@ test('the list is narrowed by status, collection and purchasing together, with t
     request,
 }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'behaviour, not layout');
-    const problems = watchForProblems(page);
+    // Moving a piece to the trash lands on the whole list, every other
+    // test's pieces included, and the test goes straight on to another
+    // address: the list's small pictures still on their way are cancelled
+    // by that page load, as a font is. A picture cancelled with no page
+    // load to explain it, or refused, is still a problem.
+    const problems = watchForProblems(page, { leftBehind: ['font', 'image'] });
     const word = uniqueTitle(testInfo, 'Filtered');
     const plain = await createPiece(request, { title: `${word} plain` });
     const selling = await createPiece(request, { title: `${word} selling` });

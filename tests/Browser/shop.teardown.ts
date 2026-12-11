@@ -192,6 +192,18 @@ teardown(
                     .getByRole('link', { name: 'Made to order' }),
             ).toBeVisible();
 
+            // A visitor has one of the series in her cart (the shop open
+            // for it, and closed again at the end).
+            await openShop(request);
+            await page.goto(`${address}?style=sheep`);
+            await settle(page);
+            await page
+                .getByRole('button', { name: `Add ${series.title} to cart` })
+                .click();
+            await expect(
+                page.locator('[data-test="cart-answer"]').getByRole('status'),
+            ).toContainText('in your cart');
+
             // Off: no link anywhere, and neither page is on the site.
             await offer('Off');
 
@@ -214,6 +226,28 @@ teardown(
                 );
                 await expect(toTheList).toHaveCount(0);
             }
+
+            // What was in her cart already stays there, says why it cannot
+            // be ordered, and goes when she removes it (D-253): nothing
+            // from it is checked out.
+            await page.goto('/cart');
+            await settle(page);
+            const line = page.locator('[data-test="cart-line"]');
+            await expect(line).toHaveCount(1);
+            await expect(
+                line.locator('[data-test="cart-line-problem"]'),
+            ).toHaveText(
+                'Something in your cart is no longer offered on the site, so it cannot be ordered. Please remove it to go on.',
+            );
+            await expect(line).not.toContainText(series.title);
+            await expect(
+                page.getByRole('button', { name: 'Check out' }),
+            ).toBeDisabled();
+            await line.getByRole('button', { name: /^Remove/ }).click();
+            await expect(line).toHaveCount(0);
+            await expect(page.locator('main')).toContainText(
+                'Your cart is empty.',
+            );
 
             // The studio's own list is as it was, and says plainly that
             // visitors see none of it.
@@ -254,6 +288,7 @@ teardown(
             expect(problems).toEqual([]);
             expect(studioProblems).toEqual([]);
         } finally {
+            await closeShop(request);
             await studio.close();
         }
     },

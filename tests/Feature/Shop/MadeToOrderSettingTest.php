@@ -267,6 +267,23 @@ class MadeToOrderSettingTest extends TestCase
         $this->assertSame(StartStatus::PayAt, $this->pressPay([LineRequest::fromSeries($series->id, null, 1, 8500)])->status);
     }
 
+    public function test_off_a_line_already_in_a_cart_says_why_and_can_be_removed(): void
+    {
+        $series = $this->publicSeries(['title' => 'Felted Animals']);
+        $this->addFromSeries($series)->assertSessionHasNoErrors();
+        $this->offer(false);
+
+        $line = $this->cartPage()['lines'][0];
+        $this->assertSame('Something in your cart is no longer offered on the site, so it cannot be ordered. Please remove it to go on.', $line['problem']);
+        $this->assertIsString($line['removeHref']);
+
+        // Removed while off, as any line is: the cart is empty and nothing
+        // else was touched.
+        $this->delete($line['removeHref'])->assertRedirect('/cart');
+        $this->assertSame([], $this->cartPage()['lines']);
+        $this->assertSame(0, Order::query()->count());
+    }
+
     public function test_off_an_order_and_a_quote_that_exist_are_not_touched(): void
     {
         $series = $this->publicSeries(['title' => 'Felted Animals']);

@@ -172,11 +172,14 @@ for (const reduced of [false, true]) {
         expect((await whole(page)).frames[0].identity).toBe(
             'site/made-to-order',
         );
+        // Pressed on the tile's title: on a phone the middle of the tile
+        // is its row of dots, which change the photograph instead.
         await page
             .locator('[data-test="series-card"]')
             .filter({ hasText: title })
             .getByRole('link')
             .first()
+            .getByText(title)
             .click();
         await expect(page).toHaveURL(
             new RegExp(`/made-to-order/${series.slug}$`),

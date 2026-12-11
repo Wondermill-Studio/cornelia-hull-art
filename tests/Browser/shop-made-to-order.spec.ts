@@ -616,8 +616,10 @@ test.describe('a visitor', () => {
         expect(await accessibilityFindings(page)).toEqual([]);
 
         // The tile leads to the series, where a style still brings its own
-        // photographs first.
-        await card.getByRole('link').first().click();
+        // photographs first. Pressed on its title: on a phone the words
+        // are as tall as the picture, so the middle of the tile is the
+        // row of dots, which change the photograph and are not the link.
+        await card.getByRole('link').first().getByText(title).click();
         await page.waitForURL(new RegExp(`/made-to-order/${series.slug}$`));
         await whole(page);
         await chooseStyle(page, 'Sheep');

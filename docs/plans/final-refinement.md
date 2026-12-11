@@ -799,3 +799,59 @@ prioritisation might treat the default-priority preload more kindly;
   `eb6d6b9` the branch does not parse either, because one package
   committed a file whole while another's edits were in it. The tip is
   sound; those commits are not points to build from.
+
+### B4b, the Made to order setting (`8c6ea24`, `983cb04`, `61f6fb2`) — AU-43
+
+- **The setting.** `made_to_order_enabled`, on by default, in the existing
+  settings table: no migration, nothing applied to the development
+  database. In Site settings, "Offer made to order" sits just above "Take
+  commission requests" and is saved with "Save changes"; the change is
+  written to the activity log.
+- **On, with a series on the site:** as before: list, menu and footer
+  link, sitemap entries.
+- **On, with none on the site:** the list answers with its title and
+  introduction, then "Nothing is being made to order just now." and "Go
+  to the gallery"; a second link is "Ask for a commission" while
+  commissions are on, otherwise "Write to Cornelia" if the contact page
+  is published, otherwise none. No menu or footer link; not in the
+  sitemap; `noindex`; no canonical address. The footer puts its painting
+  away (AU-41), since nothing is shown.
+- **Off:** the list, every series' page and the series request form (to
+  read and to send) answer the site's themed not-found, the same as any
+  address that does not exist. No link, nothing in the sitemap. The
+  Studio's Made to order section stays fully usable and says that
+  visitors see none of it.
+- **What "off" is, in the code:** one gate, in
+  `PublicCatalog::seriesQuery()`: while off, no series is public, exactly
+  as if each had been taken off the site. Nothing in the cart, checkout,
+  order or payment code changed. It follows that a made-to-order line
+  already in a visitor's cart when she switches off shows as no longer
+  available, as it would if she unpublished that series, and works again
+  if she switches back on; an order already at payment keeps its own
+  copy; a quote already sent can still be paid (tested). Letting a line
+  already in a cart still be bought while off would need a second read
+  path through the cart and checkout, a change to transactional code:
+  not built, and the owner's to ask for.
+- **`ExhibitionEmpty`** (a sentence and up to two links, the words the
+  page's) has two users: this list, and the gallery of a site with no
+  piece at all, whose "There is nothing in the gallery yet." is now the
+  same lead-size sentence. A filtered gallery keeps its status line.
+- **Also:** Site settings' jump links leave one pixel above their target;
+  with the taller page a heading was clipped by a quarter of a pixel and
+  an existing test failed on it. The cause was fixed, not the assertion.
+- Checked: 742 PHP tests (the four affected files again on the final
+  code, 44); `public-empty` and `site-settings` (29); the shop teardown's
+  off and on round trip (2); four shop specs (11); gallery and footer
+  specs (54). Looked at: the empty list at 390 and 1366 in two themes
+  with one link and with two; the empty gallery; the switch and the
+  Studio's list while off, desktop and phone.
+- Test definitions changed with the approved behaviour (`D-234`,
+  `D-242`): the list with nothing public was "not found" in two
+  `MadeToOrderTest` assertions and one `ShopOffTest` address and is now
+  an empty answer; `ShopSettingsTest`'s exact shape gains `madeToOrder`.
+  `shop.teardown.ts` now signs in through the shared helper and runs its
+  two tests one after the other (test infrastructure, in the spirit of
+  `D-236`).
+- Not verified: tablet width and the other three themes for the empty
+  state; the accessibility specs were not run over the new switch (it
+  reuses the commissions switch's markup); no guide picture yet.

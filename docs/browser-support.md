@@ -300,8 +300,28 @@ running Inertia's rendering process beside the instance's application,
 and one test that opens a public page with reduced motion and expects no
 console message (`watchForProblems` already collects them). That is a
 change to the test infrastructure and to how long every run takes to
-start; it is left for the owner to weigh, and belongs with the decision
-on how production renders (the staging plan).
+start.
+
+**Recommended, not built (the owner's closeout, 11 December 2026).** If
+production renders on the server, guard it with a small gate of its own,
+run on its own and not part of `make e2e`, so that no ordinary run starts
+more slowly:
+
+- a make target (for instance `make e2e-ssr`) that builds the server
+  bundle (`npm run build:ssr`), starts Inertia's rendering process in the
+  test instance, and runs only specs named `ssr-*.spec.ts`;
+- one spec that opens the home page, the gallery, a piece, made to order
+  and the contact page, with and without reduced motion and in two
+  themes, and expects: the page's HTML to arrive already rendered; no
+  hydration message on the console; and every `aria-labelledby`,
+  `aria-describedby` and `aria-controls` to name an element that exists
+  after hydration (identifiers made by React's `useId` must agree between
+  server and browser);
+- run before a release and whenever the rendering set-up changes, and in
+  CI if the hosting plan keeps server rendering.
+
+How production renders, and therefore whether this gate is wanted and
+where it runs, is decided with the hosting verification.
 
 ### "The scroll stays where it was" in the theme picker's test
 

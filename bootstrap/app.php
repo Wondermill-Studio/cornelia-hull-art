@@ -7,6 +7,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Http\Middleware\StartSession;
+use App\Http\ProblemPages;
 use App\Http\Responses\PasswordResetFailure;
 use App\Site\ThemedNotFound;
 use App\Support\Themes;
@@ -19,6 +20,7 @@ use Illuminate\Session\Middleware\StartSession as LaravelStartSession;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -118,4 +120,13 @@ return Application::configure(basePath: dirname(__DIR__))
                 'message' => 'You have been signed out.',
             ], 401);
         });
+
+        // What a person sees when a request is refused or fails: a page in
+        // the studio's or the sign-in frame where there is one, and a
+        // fresh form token with "this page had been open too long", so
+        // that sending again works (App\Http\ProblemPages; the plain pages
+        // are resources/views/errors).
+        $exceptions->respond(
+            fn (Response $response, Throwable $exception, Request $request) => ProblemPages::respond($response, $exception, $request),
+        );
     })->create();

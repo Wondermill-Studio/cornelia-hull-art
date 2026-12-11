@@ -326,12 +326,23 @@ The only one is the sample page that makes the mistake on purpose.
 sections are outside those folders and read the current page.
 
 **A leaving page that fails is taken away, alone.** Each frame catches a
-failure in its page while that page is leaving (an error boundary,
-`LeavingPageBoundary`): the page is removed at once, React reports the
-error in the console, and the page arriving, the header and the footer
-are untouched. Without it one such failure emptied the whole document. A
-failure in the page of the address is passed on unchanged: there is no
-error page, and this layer does not invent one.
+failure in its page (an error boundary, `PageBoundary`). While the page
+is leaving, it is removed at once, React reports the error in the
+console, and the page arriving, the header and the footer are untouched.
+Without it one such failure emptied the whole document.
+
+**A page of the address that fails is replaced inside its frame.** The
+same boundary then shows what the layout gave `PageTransition` as
+`fallback`: for public pages a sentence and the ways on
+(`SitePageProblem`, [components.md](components.md)), so the header and
+footer stay (`D-163`). The fallback sits in the page's own frame: it
+leaves with the page's transition when the visitor goes on. When new
+data arrives for the page it is built afresh, once: also when it was that
+data which made it fail, since what a page kept from before no longer
+fitting what arrived is the likeliest cause. If it fails again the
+fallback stays. What it says
+is the layout's to decide, not this layer's; without a `fallback` the
+failure is passed on unchanged.
 
 **A leaving page must start no visit.** It is `inert`, so a visitor
 cannot press anything in it, but its scripts still run: an observer, a

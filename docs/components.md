@@ -122,6 +122,36 @@ and `transition` (how the page arrives and leaves). Marking the parts of
 a page that move (`PageMotion`, `PageScenery`) is described in
 [motion.md](motion.md).
 
+### When something fails
+
+Nobody is shown the framework's own error window or a blank page
+(`D-163`). Three layers, each using only the tokens and parts already
+here; the public ones are modelled on the "not found" page.
+
+| Part                                                        | When                                                                                                                                                                                                                                | What it does                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SiteProblemNotice`, `StudioProblemNotice`                  | A visit inside the page gets no page back: the server failed, the site is away, the connection dropped, the form's token grew old, too many tries, a refusal. `lib/visit-problems.ts` listens to Inertia and chooses the words.     | A notice over the page (`role="alert"`): at the foot of the window on the public site, at the top in the studio and on the sign-in pages. The page underneath and everything typed into it stay. A page that was asked for gets "Try again"; something that was sent is never sent again by the notice. It goes when she starts something else or closes it. |
+| `SitePageProblem`, `StudioPageProblem`, `PageErrorBoundary` | A page fails while being drawn, or its script cannot be fetched (`app.tsx` gives the page a stand-in).                                                                                                                              | A sentence and the ways on, inside `<main>`: the header and footer, or the studio's menu, stay. "Load this page again" is a fresh page load, which she chooses. Public pages get theirs through the page transition (`fallback`, [motion.md](motion.md)); the studio's and the sign-in frame wrap the page in `PageErrorBoundary`.                           |
+| `AppErrorBoundary`                                          | Something outside every page fails (a layout).                                                                                                                                                                                      | A plain page in the colours already on the document, with "Load the page again" and "Home".                                                                                                                                                                                                                                                                  |
+| `studio/unavailable`, `auth/unavailable` (pages)            | A studio address that is refused (403), missing (404) or asked for too often (429), when someone asks to open it. `App\Http\ProblemPages` chooses: the studio's frame for a person the studio would let in, else the sign-in frame. | The words for the status and the way back. Only for reading requests: anything sent is answered as before, and the notice above says it.                                                                                                                                                                                                                     |
+| `resources/views/errors/*.blade.php`                        | Nothing of the application can be counted on: a server error (500), maintenance (503), and refusals outside the site's pages.                                                                                                       | Plain pages with no script, session or database, in the look the visitor's cookie names (else the configured default): the site's name, a sentence, "Try again" for a page that was being read, "Home".                                                                                                                                                      |
+
+The words say whether something went through. "That may not have gone
+through" is for an answer that never came or a server failure, where it
+is not known; "that was not sent" and "nothing was changed" are for
+refusals, where it is. After a form's token has grown old the refusal
+brings a fresh one, so pressing the same button again works. (A current
+browser says where its requests come from and is let through without the
+token, so this is for the others.) In the studio a form sent after she
+was signed out is answered "signed out", not with the sign-in page, which
+would take the place of her page: the notice says so and offers "Sign in
+again" in a new tab, so the page and her typing stay.
+
+Where the failure belongs to one part of a page, that part says it and
+the notice stays out of it: the gallery's "More pieces" (a batch that
+does not come is asked for once, said beside the link, and tried again
+when she chooses), and the editors' save queue.
+
 The styleguide renders `SiteLayout` directly:
 
 ```tsx

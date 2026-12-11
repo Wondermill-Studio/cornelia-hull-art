@@ -2,7 +2,12 @@ import { router, usePage } from '@inertiajs/react';
 import { Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import {
+    PageErrorBoundary,
+    StudioPageProblem,
+} from '@/components/page-problem';
 import { StudioNav } from '@/components/studio/studio-nav';
+import { StudioProblemNotice } from '@/components/studio/studio-problem-notice';
 import { clearRecoveryForUser } from '@/lib/saving/recovery';
 import { logout } from '@/routes';
 import { Button } from '@/components/ui/button';
@@ -27,9 +32,15 @@ import {
  * The neutral studio palette with her own light/dark choice, never the
  * public theme (D-008). Pages go in `<main id="main">`, which the skip link
  * targets.
+ *
+ * A page that fails while being drawn is replaced, inside <main>, by a
+ * sentence and the ways on, so the menu stays (D-163); a page that cannot
+ * be opened or a form that cannot be sent is said in a notice over the
+ * page, which stays as it is (components/studio/studio-problem-notice.tsx).
  */
 export default function StudioLayout({ children }: { children: ReactNode }) {
-    const { auth, name, mailToListedOnly } = usePage().props;
+    const page = usePage();
+    const { auth, name, mailToListedOnly } = page.props;
     const [menuOpen, setMenuOpen] = useState(false);
 
     // Close the phone menu once a link in it has been followed.
@@ -138,9 +149,15 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
                     tabIndex={-1}
                     className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-10 outline-none sm:px-6 lg:px-10 lg:pt-10"
                 >
-                    {children}
+                    <PageErrorBoundary
+                        resetKey={page}
+                        fallback={<StudioPageProblem />}
+                    >
+                        {children}
+                    </PageErrorBoundary>
                 </main>
             </div>
+            <StudioProblemNotice />
         </div>
     );
 }

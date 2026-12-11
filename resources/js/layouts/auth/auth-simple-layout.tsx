@@ -1,17 +1,25 @@
 import { Link, usePage } from '@inertiajs/react';
+import {
+    PageErrorBoundary,
+    StudioPageProblem,
+} from '@/components/page-problem';
+import { StudioProblemNotice } from '@/components/studio/studio-problem-notice';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
 /**
  * The frame of the sign-in pages: the site's name in words (a link to the
  * site), the page's heading and, when there is one, a sentence under it.
+ * A page that fails while being drawn, and a form that cannot be sent, are
+ * answered as in the studio's frame (layouts/studio-layout.tsx).
  */
 export default function AuthSimpleLayout({
     children,
     title,
     description,
 }: AuthLayoutProps) {
-    const { name } = usePage().props;
+    const page = usePage();
+    const { name } = page.props;
 
     return (
         <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6 text-foreground md:p-10">
@@ -34,9 +42,15 @@ export default function AuthSimpleLayout({
                             )}
                         </div>
                     </div>
-                    {children}
+                    <PageErrorBoundary
+                        resetKey={page}
+                        fallback={<StudioPageProblem plain />}
+                    >
+                        {children}
+                    </PageErrorBoundary>
                 </div>
             </div>
+            <StudioProblemNotice />
         </div>
     );
 }

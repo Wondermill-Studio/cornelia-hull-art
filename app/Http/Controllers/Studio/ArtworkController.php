@@ -87,6 +87,9 @@ class ArtworkController extends Controller
             // Whether there is any piece at all, the trash included: an
             // empty studio is told apart from a list filtered to nothing.
             'hasPieces' => Artwork::withTrashed()->exists(),
+            // Everything in the Trash, whatever the filters: the link
+            // under the list says how much is there.
+            'trashCount' => Artwork::onlyTrashed()->count(),
         ]);
     }
 

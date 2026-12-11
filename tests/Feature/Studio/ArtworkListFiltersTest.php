@@ -142,6 +142,12 @@ class ArtworkListFiltersTest extends TestCase
         $this->get('/studio/artwork?state=trash')->assertInertia(fn (Assert $page) => $page
             ->where('pieces.0.trashed', true)
             ->where('filters.state', 'trash'));
+
+        // The link under the list counts everything in the trash,
+        // whatever the list is narrowed to.
+        $this->get('/studio/artwork?collection='.$this->stones->slug.'&search=fox')->assertInertia(fn (Assert $page) => $page
+            ->where('counts.trash', 0)
+            ->where('trashCount', 1));
     }
 
     public function test_what_names_nothing_is_the_filter_left_out(): void

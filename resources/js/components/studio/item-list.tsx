@@ -72,7 +72,11 @@ export function ItemListRow({
                 href && 'focus-within:bg-accent hover:bg-accent',
             )}
         >
-            <div className="min-w-0">
+            {/* The words take what room the row has and wrap inside it,
+                so what stands on the right (a status, a button) keeps
+                one place down the whole list. Only where the row is too
+                narrow for both does it move underneath. */}
+            <div className="min-w-0 flex-[1_1_8rem]">
                 {href ? (
                     <Link
                         href={href}

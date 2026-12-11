@@ -312,9 +312,10 @@ bottom of the page. The studio checks with you first:
 
 ![Move this piece to the trash?](images/move-to-trash.png)
 
-To get it back, open **Artwork**, press the first of the small round
-buttons above the list (**Status**), choose **Trash**, and press
-**Restore** beside the piece. It comes back just as it was.
+To get it back, open **Artwork** and press **Trash** under the list (it
+says how many pieces are in it), then press **Restore** beside the piece.
+It comes back just as it was. The same Trash is the last choice behind
+the first of the small round buttons above the list (**Status**).
 
 ![The trash, with Restore](images/trash.png)
 

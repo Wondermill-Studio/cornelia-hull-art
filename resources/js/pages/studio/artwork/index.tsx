@@ -58,6 +58,8 @@ type Props = {
     choices: { collections: Choice[]; subjects: Choice[]; purchase: Choice[] };
     /** Whether the studio has any piece at all, the trash included. */
     hasPieces: boolean;
+    /** How many pieces are in the Trash, whatever the filters. */
+    trashCount: number;
 };
 
 const STATES: { state: State; label: string }[] = [
@@ -116,6 +118,7 @@ export default function ArtworkIndex({
     counts,
     choices,
     hasPieces,
+    trashCount,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [restoring, setRestoring] = useState<number | null>(null);
@@ -425,6 +428,25 @@ export default function ArtworkIndex({
                         </nav>
                     )}
                 </>
+            )}
+
+            {/* The Trash by name, as under Pages and Made to order: in
+                the Status menu alone it is one entry behind an icon. */}
+            {hasPieces && !inTrash && (
+                <p className="mt-4">
+                    <Link
+                        href={listUrl({ ...NO_FILTERS, state: 'trash' })}
+                        data-test="artwork-trash-link"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-sm text-base font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                    >
+                        <Trash2 aria-hidden="true" className="size-5" />
+                        {trashCount === 0
+                            ? 'Trash (empty)'
+                            : trashCount === 1
+                              ? 'Trash (1 piece)'
+                              : `Trash (${trashCount} pieces)`}
+                    </Link>
+                </p>
             )}
         </>
     );

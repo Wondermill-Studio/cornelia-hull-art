@@ -496,9 +496,9 @@ used by the home page and by the sample at `/styleguide/home`. It shows
 one featured piece at a time; a visitor chooses which. Nothing rotates by
 itself.
 
-- **Composition:** the words on the left and the picture on the right
-  (the picture above the words on a phone), and the picker in the
-  section's lower left corner. The words are, from the top: "Featured" (the section's name),
+- **Composition:** from `lg`, the words on the left and the picture on
+  the right, and the picker in the section's lower left corner; narrower,
+  the picker above the picture and the words under it (below). The words are, from the top: "Featured" (the section's name),
   the chosen piece's title (the `h2`), its description, what can be bought
   of it (`CommerceFlags`, as in the gallery) and "View the piece". The
   picture is a link to the piece too.
@@ -511,31 +511,27 @@ itself.
       grid's gap, so they cannot meet. If the longest description makes the
       column taller than the stage (a narrow window), the stage is centred
       beside it.
-    - Narrower than `lg` there is one column: "Featured", the picture, the
-      piece's words, then the picker at the lower left of the panel. The
-      room a shorter description leaves is between the words and the
-      picker, as it is from `lg`, and the picture's stage never moves.
+    - Narrower than `lg` there is one column (the owner's choice, `AU-42`,
+      `D-259`): "Featured", the picker, the picture, then the shown piece's
+      words, so that the picker and the picture are seen together. The
+      stage takes the shown piece's own proportions, never flatter than
+      4:3 nor taller than the desktop stage would be, and only the shown
+      piece's words take room: the section is as tall as that piece needs,
+      and the picker, above it all, never moves.
     - The words' column is five twelfths (it was four) so that a description
       is set at some 27 to 63 characters a line between 1024 pixels and the
       widest; the description is never wider than `max-w-prose`.
     - With one piece there is no picker, and the words are centred beside
       the picture as they were.
-- **Order in the page** is the order seen from `lg`: the section's name,
-  the shown piece's words and link, the picker, the picture. Tab therefore
-  goes "View the piece", the picker, the picture. Narrower, the picture is
-  drawn above the words (CSS `order`) but still comes after the picker for
-  the keyboard and a screen reader.
-- **An experiment, not in use (`D-240`, the design audit's `AU-42`).**
-  The component has a `narrow` prop. `fixed`, its default, is everything
-  described here. `adaptive` exists only for the comparison page
-  `/styleguide/featured-comparison` (not served in production), where the
-  owner judges another arrangement below `lg`: the picker under
-  "Featured" and first in the page, then the picture on a stage as tall
-  as the shown piece needs, then that piece's words alone. Nothing on the
-  site passes it. When he has decided, the prop, the page
-  (`pages/site/styleguide-featured.tsx`), its route and test and
-  `public/placeholders/painting-panorama.svg` are adopted properly or
-  removed together.
+- **Order in the page is the order seen, at either width.** From `lg`:
+  the section's name, the shown piece's words and link, the picker, the
+  picture; Tab goes "View the piece", the picker, the picture. Narrower:
+  the name, the picker, the picture, the words; Tab goes the picker, the
+  picture, "View the piece". No CSS `order` is used. The words come before
+  the picker in one and after the picture in the other, so they are
+  written twice: every piece's words in the desktop column
+  (`max-lg:hidden`) and the shown piece's under the picture
+  (`lg:hidden`). The copy not displayed is neither read nor reached.
 - **Which pieces** is the server's decision, `PublicCatalog::featured()`:
   the public pieces marked "Featured on homepage" in the studio, in the
   default order (`D-083`), at most `PublicCatalog::FEATURED_LIMIT` (6).
@@ -559,24 +555,41 @@ itself.
   and End to the ends, and focus follows. After a change a polite live
   region says "Showing Title, 2 of 4"; focus is never moved for the
   visitor.
-- **Nothing jumps.** The picture's stage is as tall as the tallest of the
-  featured pieces needs at the current width, and never more than 34rem,
-  72% of the screen's height, or the pictures' own height; each picture is
-  drawn whole inside it, centred, never enlarged (the stage is a size
-  container and the picture is sized in `cqw` and `cqh`). Every piece's
-  words are laid out in the same grid cell, the shown piece's alone
-  visible (the others `visibility: hidden`, so out of reading and tab
-  order), so the cell is as tall as the longest. The section therefore
-  keeps one size whichever piece is shown, on a phone too; the price is
-  some empty room around a wide picture among tall ones.
+- **From `lg` nothing jumps.** The picture's stage is as tall as the
+  tallest of the featured pieces needs at the current width, and never
+  more than 34rem, 72% of the screen's height, or the pictures' own
+  height; each picture is drawn whole inside it, centred, never enlarged
+  (the stage is a size container and the picture is sized in `cqw` and
+  `cqh`). Every piece's words are laid out in the same grid cell, the
+  shown piece's alone visible (the others `visibility: hidden`, so out of
+  reading and tab order), so the cell is as tall as the longest. The
+  section keeps one size whichever piece is shown.
 - **Loading.** Only the first piece's picture is in the page at first.
   The next one is fetched when the browser is idle, any other when its
   button is pointed at or focused. A chosen piece replaces the one on
   show, words and picture in the same frame, once its picture is decoded.
 - **Motion:** the picture fades in while the one before fades out, and
   the words fade in rising `--motion-distance-sm` (`base`, `standard`);
-  CSS only, so nothing under reduced motion, where the one before is not
-  kept either ([motion.md](motion.md)).
+  nothing under reduced motion, where the one before is not kept either
+  ([motion.md](motion.md)).
+- **Narrower, a change of height is put in order** so that no picture is
+  ever cut by a moving edge and nothing jumps. The picture and the words
+  under it are one box (`featured-view`). When a piece is chosen it is put
+  in the page and its height read before the first frame; then:
+    - **taller:** the old words go and the box eases to its new height
+      (`slow`); the pictures cross-fade meanwhile if the new one already
+      fits in the box as it was, else once the box has grown; then the
+      words rise (`base`);
+    - **shorter:** the pictures cross-fade first, the old one kept in the
+      place it had; then the box eases up (`slow`) as the words rise;
+    - **as tall:** as from `lg`.
+      What follows the section moves with the box's edge. The height is
+      Motion's `animate` (`motionAnimate`, timed by `readMotionTokens`), the
+      fades the CSS ones above with a delay; while the box eases it clips, and
+      only what is not yet shown ever overflows it. A choice made in the
+      middle starts from the height of that moment, and the picture still
+      seen stays the one going. Under reduced motion, or before the animation
+      code has arrived, the section takes its new height at once.
 - Not built: rotation by a timer, swiping across the picture, an order of
   its own for the featured pieces.
 

@@ -103,8 +103,6 @@ Route::middleware('themed')->group(function () {
 
     Route::get('styleguide', [StyleguideController::class, 'index'])->name('styleguide');
     Route::get('styleguide/home', [StyleguideController::class, 'home'])->name('styleguide.home');
-    // An experiment for the owner's eye (AU-42); not in production.
-    Route::get('styleguide/featured-comparison', [StyleguideController::class, 'featuredComparison'])->name('styleguide.featured-comparison');
     Route::get('styleguide/page-motion/steps/{step}', [StyleguideController::class, 'pageMotionStep'])
         ->whereIn('step', ['1', '2', '3'])
         ->name('styleguide.page-motion.step');

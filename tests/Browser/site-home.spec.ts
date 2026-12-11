@@ -272,7 +272,9 @@ test.describe('with reduced motion', () => {
 /**
  * The featured pieces (FeaturedPieces): the sample page has five, of
  * different shapes, with descriptions of different lengths or none and
- * some with something to buy.
+ * some with something to buy. The shown piece's words are written twice,
+ * one copy for the desktop arrangement and one for narrower screens; only
+ * one is displayed at a time.
  */
 function featuredParts(page: Page) {
     const section = page.locator('[data-slot="featured-pieces"]');
@@ -283,10 +285,48 @@ function featuredParts(page: Page) {
         buttons: section
             .getByRole('group', { name: 'Featured pieces' })
             .getByRole('button'),
-        words: section.locator('[data-slot="featured-words"][data-shown]'),
+        words: section
+            .locator('[data-slot="featured-words"][data-shown]')
+            .filter({ visible: true }),
         stage: section.locator('[data-slot="featured-stage"]'),
         picture: section.locator('[data-slot="featured-stage"] a img'),
     };
+}
+
+/** Below `lg` the section follows the piece on show (AU-42, `D-259`). */
+function isNarrow(page: Page): boolean {
+    return (page.viewportSize()?.width ?? 0) < 1024;
+}
+
+/**
+ * Until a change of piece has come to rest: no picture left fading out,
+ * and the view (narrower) at its own height again.
+ */
+async function featuredAtRest(page: Page): Promise<void> {
+    const section = page.locator('[data-slot="featured-pieces"]');
+
+    await expect(
+        section.locator('[data-slot="featured-stage"] > div'),
+    ).toHaveCount(1);
+    await expect
+        .poll(() =>
+            section
+                .locator('[data-slot="featured-view"]')
+                .evaluate((view: HTMLElement) => view.style.height),
+        )
+        .toBe('');
+    await expect
+        .poll(() =>
+            section.evaluate(
+                (element) =>
+                    element
+                        .getAnimations({ subtree: true })
+                        .filter(
+                            (animation) => animation.playState === 'running',
+                        ).length,
+            ),
+        )
+        .toBe(0);
 }
 
 test('the featured pieces are shown one at a time, and the picker changes picture, title, link and what can be bought together', async ({
@@ -348,38 +388,56 @@ test('the featured pieces are shown one at a time, and the picker changes pictur
     const before = await sizeOf();
     const address = page.url();
 
-    // The picker is in the section's lower left corner, under the words:
-    // beside the picture where the words are beside it, and under both
-    // where the picture comes first and the words follow it.
+    // On a desktop the picker is in the section's lower left corner,
+    // under the words, beside the picture. Narrower, it is under the
+    // section's name, above the picture, and the words follow the picture
+    // (AU-42).
+    const narrow = isNarrow(page);
     const placed = async () =>
         section.evaluate((element) => {
+            const shown = (selector: string) =>
+                Array.from(element.querySelectorAll(selector)).find(
+                    (one) =>
+                        getComputedStyle(one).display !== 'none' &&
+                        (one as HTMLElement).offsetParent !== null,
+                )!;
             const box = (selector: string) =>
-                element.querySelector(selector)!.getBoundingClientRect();
+                shown(selector).getBoundingClientRect();
             const all = element.getBoundingClientRect();
             const pickerBox = box('[data-slot="featured-picker"]');
             const wordsBox = box('[data-slot="featured-words"][data-shown]');
             const stageBox = box('[data-slot="featured-stage"]');
+            const nameBox = box('#featured-title');
             const beside = stageBox.left >= wordsBox.right;
 
-            return {
-                left: Math.abs(pickerBox.left - wordsBox.left) <= 5,
-                lowerHalf: pickerBox.top > all.top + all.height / 2,
-                underTheWords: pickerBox.top >= wordsBox.bottom,
-                clearOfThePicture: beside
-                    ? pickerBox.right <= stageBox.left
-                    : pickerBox.top >= stageBox.bottom,
-                wordsBesideOrUnderThePicture:
-                    beside || wordsBox.top >= stageBox.bottom,
-            };
+            return beside
+                ? {
+                      left: Math.abs(pickerBox.left - wordsBox.left) <= 5,
+                      lowerHalf: pickerBox.top > all.top + all.height / 2,
+                      underTheWords: pickerBox.top >= wordsBox.bottom,
+                      clearOfThePicture: pickerBox.right <= stageBox.left,
+                  }
+                : {
+                      underTheName: pickerBox.top >= nameBox.bottom,
+                      abovePicture: pickerBox.bottom <= stageBox.top,
+                      wordsUnderPicture: wordsBox.top >= stageBox.bottom,
+                      left: Math.abs(pickerBox.left - wordsBox.left) <= 5,
+                  };
         });
-    const inItsCorner = {
-        left: true,
-        lowerHalf: true,
-        underTheWords: true,
-        clearOfThePicture: true,
-        wordsBesideOrUnderThePicture: true,
-    };
-    expect(await placed()).toEqual(inItsCorner);
+    const inItsPlace = narrow
+        ? {
+              underTheName: true,
+              abovePicture: true,
+              wordsUnderPicture: true,
+              left: true,
+          }
+        : {
+              left: true,
+              lowerHalf: true,
+              underTheWords: true,
+              clearOfThePicture: true,
+          };
+    expect(await placed()).toEqual(inItsPlace);
 
     await buttons.nth(1).click();
 
@@ -406,18 +464,26 @@ test('the featured pieces are shown one at a time, and the picker changes pictur
     // Local to the page: no visit, no change of address.
     expect(page.url()).toBe(address);
 
-    // Each in turn: the section and the stage keep one size and the
-    // picker its place, clear of the words however long they are, and the
-    // picture is whole, inside the stage and never enlarged.
+    // Each in turn: on a desktop the section and the stage keep one size;
+    // at every width the picker keeps its place, clear of the words
+    // however long they are, and the picture is whole, inside the stage
+    // and never enlarged.
+    const pickerPlace = async () => (await sizeOf()).slice(4);
     for (let index = 0; index < 5; index++) {
         await buttons.nth(index).click();
         await expect(buttons.nth(index)).toHaveAttribute(
             'aria-current',
             'true',
         );
-        await expect(stage.locator('> div')).toHaveCount(1);
-        expect(await sizeOf()).toEqual(before);
-        expect(await placed()).toEqual(inItsCorner);
+        await featuredAtRest(page);
+
+        if (narrow) {
+            expect(await pickerPlace()).toEqual(before.slice(4));
+        } else {
+            expect(await sizeOf()).toEqual(before);
+        }
+
+        expect(await placed()).toEqual(inItsPlace);
 
         const fit = await picture.evaluate((image: HTMLImageElement) => {
             const box = image.getBoundingClientRect();
@@ -487,9 +553,11 @@ test('the featured picker is one stop for the keyboard, and the arrows go round'
     await page.keyboard.press('Home');
     await expect(buttons.first()).toBeFocused();
 
-    // One stop: the others are reached by the arrows. It comes after the
-    // piece's words, as it is seen: Tab goes on to the picture, and back
-    // from the picker is the way to the piece.
+    // One stop: the others are reached by the arrows. The order is the
+    // order seen. On a desktop the picker comes after the piece's words:
+    // Tab goes on to the picture, and back from the picker is the way to
+    // the piece. Narrower it comes first, above the picture, and the way
+    // to the piece is after the picture.
     expect(
         await buttons.evaluateAll((elements) =>
             elements.map((element) => (element as HTMLElement).tabIndex),
@@ -499,12 +567,23 @@ test('the featured picker is one stop for the keyboard, and the arrows go round'
     await expect(
         section.locator('[data-slot="featured-stage"] a'),
     ).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(buttons.first()).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(
-        section.getByRole('link', { name: /View the piece/ }),
-    ).toBeFocused();
+
+    if (isNarrow(page)) {
+        await page.keyboard.press('Tab');
+        await expect(
+            section.getByRole('link', { name: /View the piece/ }),
+        ).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Shift+Tab');
+        await expect(buttons.first()).toBeFocused();
+    } else {
+        await page.keyboard.press('Shift+Tab');
+        await expect(buttons.first()).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(
+            section.getByRole('link', { name: /View the piece/ }),
+        ).toBeFocused();
+    }
 });
 
 test.describe('the featured pieces with reduced motion', () => {

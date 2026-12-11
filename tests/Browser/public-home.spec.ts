@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
     findCroppedArtwork,
     loadEverything,
@@ -48,8 +49,13 @@ for (const theme of themes) {
             'section[aria-labelledby="featured-title"]',
         );
         await expect(featured).toBeVisible();
+        // (The shown piece's words are written twice, one copy for each
+        // arrangement, only one displayed.)
         await expect(
-            featured.locator('a[href^="/artwork/"]').first(),
+            featured
+                .locator('a[href^="/artwork/"]')
+                .filter({ visible: true })
+                .first(),
         ).toBeVisible();
 
         const collections = page.locator(
@@ -112,7 +118,9 @@ test('the featured pieces are offered one at a time, and choosing another change
     await expect(buttons.first()).toHaveAttribute('aria-current', 'true');
 
     // The section's size, and where the picker is in it: neither changes
-    // with the piece, however long its description.
+    // with the piece on a desktop, however long its description. Narrower
+    // the section follows the piece shown (AU-42) and the picker stays.
+    const narrow = (page.viewportSize()?.width ?? 0) < 1024;
     const size = async () => {
         const box = await section.boundingBox();
         const pickerBox = await picker.boundingBox();
@@ -154,7 +162,15 @@ test('the featured pieces are offered one at a time, and choosing another change
             )
             .toBe(true);
         seen.add(href);
-        expect(await size()).toEqual(before);
+        await expect(
+            section.locator('[data-slot="featured-stage"] > div'),
+        ).toHaveCount(1);
+
+        if (narrow) {
+            expect((await size()).slice(2)).toEqual(before.slice(2));
+        } else {
+            expect(await size()).toEqual(before);
+        }
     }
 
     expect(seen.size).toBe(count);
@@ -511,3 +527,344 @@ for (const size of [
         }
     });
 }
+
+/**
+ * Narrower than the desktop arrangement the featured section follows the
+ * piece shown (AU-42, `D-259`): the picker above the picture, the stage at
+ * the piece's own proportions, only its words taking room. The home page
+ * is answered with four of its featured pieces, each given a placeholder
+ * picture of another shape (upright, a 3:1 panorama, square, wide) and a
+ * description of another length, so that every kind of change is made.
+ */
+const shapes = [
+    { src: 'egg', width: 1320, height: 1800, summary: 'long' },
+    { src: 'painting-panorama', width: 2700, height: 900, summary: 'short' },
+    { src: 'sand-dollar', width: 1500, height: 1500, summary: null },
+    { src: 'painting-wide', width: 2160, height: 1215, summary: 'medium' },
+] as const;
+
+const summaries = {
+    short: 'A short placeholder sentence.',
+    medium: 'A placeholder description two sentences long. It says where the scene is and what it is painted on.',
+    long: 'The longest placeholder description, of three sentences and some sixty words, as long as she is likely to write for a piece on the home page. It says where the scene is, what it is painted on and how the piece came about. The last sentence is there so that the words reach as far down as they ever will.',
+};
+
+async function answerWithShapes(page: Page): Promise<void> {
+    await page.route('**/*', async (route) => {
+        const request = route.request();
+
+        if (
+            request.resourceType() !== 'document' ||
+            new URL(request.url()).pathname !== '/'
+        ) {
+            await route.fallback();
+
+            return;
+        }
+
+        const response = await route.fetch();
+        const html = await response.text();
+        const changed = html.replace(
+            /(<script[^>]*data-page[^>]*>)([\s\S]*?)(<\/script>)/,
+            (_whole, open: string, data: string, close: string) => {
+                const page = JSON.parse(data);
+                const pieces = page.props.featured.pieces as Record<
+                    string,
+                    unknown
+                >[];
+                page.props.featured.pieces = shapes.map((shape, index) => {
+                    const piece = pieces[index % pieces.length];
+
+                    return {
+                        ...piece,
+                        slug: `${String(piece.slug)}-${index}`,
+                        title: `Shape ${index + 1}`,
+                        summary:
+                            shape.summary === null
+                                ? undefined
+                                : summaries[shape.summary],
+                        picture: {
+                            src: `/placeholders/${shape.src}.svg`,
+                            width: shape.width,
+                            height: shape.height,
+                            alt: `Placeholder ${index + 1}`,
+                        },
+                    };
+                });
+
+                return (
+                    open + JSON.stringify(page).replace(/</g, '\\u003c') + close
+                );
+            },
+        );
+        expect(changed).not.toBe(html);
+        await route.fulfill({ response, body: changed });
+    });
+}
+
+type Frame = {
+    view: { top: number; bottom: number };
+    picker: number;
+    section: number;
+    pictures: {
+        top: number;
+        bottom: number;
+        opacity: number;
+        leaving: boolean;
+    }[];
+    words: { top: number; bottom: number; opacity: number } | null;
+};
+
+/** Records every frame of the section for `ms` milliseconds. */
+function recordFrames(page: Page, ms: number): Promise<Frame[]> {
+    return page.evaluate(
+        (ms) =>
+            new Promise<Frame[]>((resolve) => {
+                const section = document.querySelector<HTMLElement>(
+                    '[data-slot="featured-pieces"]',
+                )!;
+                const opacity = (element: Element) => {
+                    let amount = 1;
+
+                    for (
+                        let at: Element | null = element;
+                        at && at !== section.parentElement;
+                        at = at.parentElement
+                    ) {
+                        amount *= Number(getComputedStyle(at).opacity);
+                    }
+
+                    return amount;
+                };
+                const frames: Frame[] = [];
+                const end = performance.now() + ms;
+                const look = () => {
+                    const view = section
+                        .querySelector('[data-slot="featured-view"]')!
+                        .getBoundingClientRect();
+                    const words = Array.from(
+                        section.querySelectorAll(
+                            '[data-slot="featured-words"][data-shown]',
+                        ),
+                    ).find((one) => (one as HTMLElement).offsetParent !== null);
+                    const wordsBox = words?.getBoundingClientRect();
+
+                    frames.push({
+                        view: { top: view.top, bottom: view.bottom },
+                        picker: section
+                            .querySelector('[data-slot="featured-picker"]')!
+                            .getBoundingClientRect().top,
+                        section: section.getBoundingClientRect().height,
+                        pictures: Array.from(
+                            section.querySelectorAll(
+                                '[data-slot="featured-stage"] img',
+                            ),
+                        ).map((image) => {
+                            const box = image.getBoundingClientRect();
+
+                            return {
+                                top: box.top,
+                                bottom: box.bottom,
+                                opacity: opacity(image),
+                                leaving: image.closest('a') === null,
+                            };
+                        }),
+                        words:
+                            words && wordsBox
+                                ? {
+                                      top: wordsBox.top,
+                                      bottom: wordsBox.bottom,
+                                      opacity: opacity(words),
+                                  }
+                                : null,
+                    });
+
+                    if (performance.now() < end) {
+                        requestAnimationFrame(look);
+                    } else {
+                        resolve(frames);
+                    }
+                };
+                requestAnimationFrame(look);
+            }),
+        ms,
+    );
+}
+
+test.describe('narrower, the featured section follows the piece shown', () => {
+    test.beforeEach(async ({ page }) => {
+        test.skip(
+            (page.viewportSize()?.width ?? 0) >= 1024,
+            'The desktop arrangement keeps one size (the test above).',
+        );
+        await answerWithShapes(page);
+    });
+
+    test('in order: nothing seen is cut off, the words never cross a picture, the picker stays and the height eases', async ({
+        page,
+    }) => {
+        const problems = watchForProblems(page);
+
+        await page.goto('/');
+        await settle(page);
+
+        const section = page.locator(
+            'section[aria-labelledby="featured-title"]',
+        );
+        const buttons = section
+            .getByRole('group', { name: 'Featured pieces' })
+            .getByRole('button');
+        await expect(buttons).toHaveCount(4);
+        await section.scrollIntoViewIfNeeded();
+
+        // Every change: upright to panorama (shorter), panorama to square
+        // (taller), square to wide, wide to upright, upright to square.
+        for (const index of [1, 2, 3, 0, 2]) {
+            const recording = recordFrames(page, 1_400);
+            await buttons.nth(index).click();
+            const frames = await recording;
+            const first = frames[0];
+            const last = frames.at(-1)!;
+
+            await expect(section.getByRole('heading', { level: 2 })).toHaveText(
+                `Shape ${index + 1}`,
+            );
+            await expect(
+                section.locator('[data-slot="featured-stage"] > div'),
+            ).toHaveCount(1);
+
+            for (const frame of frames) {
+                // The picker never moves.
+                expect(Math.abs(frame.picker - first.picker)).toBeLessThan(1);
+
+                for (const picture of frame.pictures) {
+                    if (picture.opacity < 0.02) {
+                        continue;
+                    }
+
+                    // Whatever picture can be seen is whole inside the view,
+                    // whose edge is the one that moves.
+                    expect(picture.top).toBeGreaterThanOrEqual(
+                        frame.view.top - 1,
+                    );
+                    expect(picture.bottom).toBeLessThanOrEqual(
+                        frame.view.bottom + 1,
+                    );
+
+                    // The words are never seen over a picture going away.
+                    if (
+                        picture.leaving &&
+                        frame.words &&
+                        frame.words.opacity > 0.02
+                    ) {
+                        expect(
+                            frame.words.top >= picture.bottom - 1 ||
+                                frame.words.bottom <= picture.top + 1,
+                        ).toBe(true);
+                    }
+                }
+            }
+
+            // The height eases from one to the other, never past either.
+            const heights = frames.map((frame) => Math.round(frame.section));
+            const low = Math.min(first.section, last.section) - 1;
+            const high = Math.max(first.section, last.section) + 1;
+            expect(heights.every((one) => one >= low && one <= high)).toBe(
+                true,
+            );
+
+            // At least one frame between the two: it eased, not jumped. (A
+            // busy machine draws few frames, so no more is asked.)
+            if (Math.abs(last.section - first.section) > 40) {
+                expect(new Set(heights).size).toBeGreaterThan(2);
+            }
+        }
+
+        const artwork = await findCroppedArtwork(
+            page,
+            'section[aria-labelledby="featured-title"] img',
+        );
+        expect(artwork.found).toEqual([]);
+        expect(problems).toEqual([]);
+    });
+
+    test('quick choices one after another come to rest on the last, whole', async ({
+        page,
+    }) => {
+        await page.goto('/');
+        await settle(page);
+
+        const section = page.locator(
+            'section[aria-labelledby="featured-title"]',
+        );
+        const buttons = section
+            .getByRole('group', { name: 'Featured pieces' })
+            .getByRole('button');
+        await expect(buttons).toHaveCount(4);
+
+        await buttons.first().focus();
+        // 1, 2, back to 1, 2, 3: the fourth piece.
+        for (const key of [
+            'ArrowRight',
+            'ArrowRight',
+            'ArrowLeft',
+            'ArrowRight',
+            'ArrowRight',
+        ]) {
+            await page.keyboard.press(key);
+        }
+
+        // Shape 4: the focus went with the choices.
+        await expect(buttons.nth(3)).toBeFocused();
+        await expect(buttons.nth(3)).toHaveAttribute('aria-current', 'true');
+        await expect(section.getByRole('heading', { level: 2 })).toHaveText(
+            'Shape 4',
+        );
+        await expect(
+            section.locator('[data-slot="featured-stage"] > div'),
+        ).toHaveCount(1);
+        await expect
+            .poll(() =>
+                section
+                    .locator('[data-slot="featured-view"]')
+                    .evaluate((view: HTMLElement) => view.style.height),
+            )
+            .toBe('');
+
+        // At rest: the picture whole inside its stage, the words under it,
+        // and the section as tall as what it holds.
+        const rest = await section.evaluate((element) => {
+            const stage = element
+                .querySelector('[data-slot="featured-stage"]')!
+                .getBoundingClientRect();
+            const image = element
+                .querySelector('[data-slot="featured-stage"] img')!
+                .getBoundingClientRect();
+            const view = element.querySelector<HTMLElement>(
+                '[data-slot="featured-view"]',
+            )!;
+            const words = Array.from(
+                element.querySelectorAll('[data-slot="featured-words"]'),
+            ).find((one) => (one as HTMLElement).offsetParent !== null)!;
+
+            return {
+                inside:
+                    image.top >= stage.top - 1 &&
+                    image.bottom <= stage.bottom + 1,
+                wordsUnder: words.getBoundingClientRect().top >= stage.bottom,
+                opacity: getComputedStyle(words).opacity,
+                fits:
+                    Math.abs(
+                        view.getBoundingClientRect().bottom -
+                            words.getBoundingClientRect().bottom,
+                    ) <= 1,
+            };
+        });
+        expect(rest).toEqual({
+            inside: true,
+            wordsUnder: true,
+            opacity: '1',
+            fits: true,
+        });
+    });
+});

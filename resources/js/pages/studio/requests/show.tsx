@@ -840,12 +840,53 @@ export default function RequestShow({ request, limits }: Props) {
                                     Save without sending
                                 </Button>
                                 {request.draft !== null && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="lg"
-                                        disabled={busy}
-                                        onClick={() =>
+                                    <ConfirmDialog
+                                        trigger={
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="lg"
+                                                disabled={busy}
+                                            >
+                                                Discard this draft…
+                                            </Button>
+                                        }
+                                        title="Discard this unsent quote?"
+                                        description={
+                                            <>
+                                                <span
+                                                    data-test="quote-to-discard"
+                                                    className="mb-3 block text-foreground"
+                                                >
+                                                    <span className="block font-semibold wrap-anywhere">
+                                                        {form.title.trim()
+                                                            ? `“${form.title.trim()}”`
+                                                            : 'No title yet'}
+                                                    </span>
+                                                    {amounts && (
+                                                        <span className="block tabular-nums">
+                                                            {amounts.price} +{' '}
+                                                            {amounts.shipping}{' '}
+                                                            shipping ={' '}
+                                                            {amounts.total}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                The saved draft is thrown away:
+                                                its price, its shipping and
+                                                everything you wrote for it,
+                                                with anything typed here since
+                                                you saved. Nothing was sent to
+                                                the buyer, and nothing is sent
+                                                now. This cannot be undone; you
+                                                would write the quote again.
+                                            </>
+                                        }
+                                        confirmLabel="Discard the draft"
+                                        cancelLabel="Keep the draft"
+                                        tone="destructive"
+                                        processing={busy}
+                                        onConfirm={() =>
                                             act(
                                                 [
                                                     'quote-form',
@@ -858,9 +899,7 @@ export default function RequestShow({ request, limits }: Props) {
                                                 afterQuote,
                                             )
                                         }
-                                    >
-                                        Discard this draft
-                                    </Button>
+                                    />
                                 )}
                             </div>
                             {said('quote-form')}

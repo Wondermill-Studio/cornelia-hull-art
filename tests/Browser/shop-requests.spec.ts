@@ -1009,6 +1009,106 @@ test.describe('as the artist', () => {
         expect(problems).toEqual([]);
     });
 
+    test('an unsent quote is discarded only once she has said so: keeping it changes nothing', async ({
+        page,
+        browser,
+    }, testInfo) => {
+        test.setTimeout(180_000);
+        const problems = watchForProblems(page);
+        const who = requester(testInfo, 'Dora Asker');
+        const asker = await visitor(browser);
+
+        try {
+            await askForACommission(
+                asker.page,
+                who,
+                'A wren on a round grey stone.',
+            );
+            expect(asker.problems).toEqual([]);
+        } finally {
+            await asker.context.close();
+        }
+
+        await openInStudio(page, who.name);
+        const form = page.locator('[data-test="quote-form"]');
+        const title = form.getByRole('textbox', { name: /^Title/ });
+        const status = page.locator('[data-slot="request-status"]');
+        const quoteTitle = `Wren stone for ${who.name}`;
+
+        await title.fill(quoteTitle);
+        await form
+            .getByRole('textbox', { name: /^What you will make/ })
+            .fill('A wren painted on a round grey stone.');
+        await form
+            .getByRole('textbox', { name: /^Price, in dollars/ })
+            .fill('1,500');
+        await form
+            .getByRole('textbox', { name: /^Shipping, in dollars/ })
+            .fill('12.5');
+        await form
+            .getByRole('button', { name: 'Save without sending' })
+            .click();
+        await expect(
+            page.locator('[data-test="request-answer"]'),
+        ).toContainText('The buyer has not been sent anything yet.');
+        await expect(status).toHaveText('Quote not sent yet');
+
+        // Asked first, in words that name what would be lost.
+        const discard = form.getByRole('button', {
+            name: 'Discard this draft…',
+        });
+        const question = page.getByRole('alertdialog');
+        await discard.click();
+        await expect(question).toContainText('Discard this unsent quote?');
+        const lost = question.locator('[data-test="quote-to-discard"]');
+        await expect(lost).toContainText(`“${quoteTitle}”`);
+        await expect(lost).toContainText(
+            '$1,500.00 + $12.50 shipping = $1,512.50',
+        );
+        await expect(question).toContainText(
+            'its price, its shipping and everything you wrote for it',
+        );
+        await expect(question).toContainText('This cannot be undone');
+        expect(await accessibilityFindings(page)).toEqual([]);
+        await shot(
+            page,
+            'studio-quote-discard-question',
+            testInfo.project.name,
+        );
+
+        // "Keep the draft": nothing is asked of the server, and the draft
+        // is still there after the page is read again.
+        await question.getByRole('button', { name: 'Keep the draft' }).click();
+        await expect(question).toHaveCount(0);
+        await expect(discard).toBeFocused();
+        await expect(title).toHaveValue(quoteTitle);
+        await page.reload();
+        await settle(page);
+        await expect(title).toHaveValue(quoteTitle);
+        await expect(status).toHaveText('Quote not sent yet');
+
+        // "Discard the draft": the question waits for the server, then
+        // the answer is in the quote's own part of the page.
+        await discard.click();
+        await confirmWhileItWaits(
+            page,
+            'Discard the draft',
+            /\/quote$/,
+            'Keep the draft',
+        );
+        await expectAnswerInView(
+            page,
+            'The unsent quote is discarded. Nothing was sent to the buyer.',
+            page.getByRole('region', { name: 'The quote' }),
+        );
+        await expect(discard).toHaveCount(0);
+        await expect(title).not.toHaveValue(quoteTitle);
+        await expect(status).not.toHaveText('Quote not sent yet');
+        await expectNoSidewaysScroll(page);
+
+        expect(problems).toEqual([]);
+    });
+
     test('a quote that is replaced or withdrawn can no longer be paid, and its page says only that', async ({
         page,
         browser,

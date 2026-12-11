@@ -253,3 +253,44 @@ no live payment credentials; no hosting changes; no new feature scope.
 
 Filled in as packages finish: what was built, what was checked and how,
 what was decided on the way, and what was dropped or left.
+
+### B1, buying (`6215fa7` to `f7c2be6`)
+
+- **AU-01, done.** While a quantity or a note differs from what the cart
+  holds, "Check out" is disabled and a sentence beneath it names each
+  unsaved field and the button that saves it. Nothing is submitted on her
+  behalf. Saving one field keeps what she typed in the others.
+- **AU-28, done.** Each quantity field says whether it is saved; "Save
+  note" is live only when the note differs; a print's field takes its real
+  ceiling, and the server refuses a number above what is left with its
+  reason (before, it accepted the number and blocked checkout afterwards);
+  a refused number goes back to the cart's number with the reason tied to
+  the field; a sold-out print line offers only "Remove".
+- **AU-29, done in part.** "Something not right? Write to Cornelia." on
+  every order state; the country by name; a sentence about the
+  confirmation email only when `order_emails` records it as sent, so it is
+  usually absent on the very first view of the paid page and present
+  afterwards. **Not built: a link back to the quote.** The site keeps a
+  quote's address only as a hash, and remembering it would go against the
+  safeguard the order page's tests enforce; the page says how long the
+  quote stays open and that the link in her email leads back.
+- **AU-30, done.** "See that order" is a 44 px button; "Cancel that order"
+  asks first, as the order page does; after a lapsed payment the notice
+  names the wait where checkout would refuse.
+- **AU-31, done for buying buttons.** A `BusyLabel` that keeps a button's
+  width, on every buying button.
+- **AU-48, done.** The price has its own right-hand column in cart and
+  order lines; one title treatment. `D-190` is untouched except that the
+  empty picture column is dropped when no line in an order has a picture.
+- **AU-53 (a), done.** With the shop off a series page heads its chips
+  "Styles" and offers "Ask about this series" (the contact page).
+  **(c), done conditionally.** Only under the `gateway` tax strategy does
+  the cart say "Total before tax"; nothing changes under `none`.
+- Checked: 190 PHP tests in 12 files; 45 browser tests on the desktop shop
+  project and 16 on the phone one; the shop-off teardown in five themes;
+  49 screenshots in three themes at 360 to 1366 px. Not run in this
+  package: the tablet shop project, Firefox, WebKit.
+- Test definitions changed with the behaviour: the country's name; the
+  wait-aware notice; cancelling from the cart now needs "Yes, cancel it";
+  the print-quantity refusal and the note's status are read at their own
+  places. New: `shop-cart-edits.spec.ts` and five PHP tests.

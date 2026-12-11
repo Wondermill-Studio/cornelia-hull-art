@@ -33,6 +33,33 @@ test.beforeAll(async ({ request }) => {
     await openShop(request);
 });
 
+/**
+ * Goes on towards the end of the gallery's pieces as someone scrolling
+ * does: to "More pieces" while there is one, else to the end of the page.
+ * The gallery asks for the next batch by itself when that link is in or
+ * near the window (gallery.tsx). A jump straight to the end of the
+ * document is not that under a footer taller than the window: the link is
+ * passed in one step, is then above the window, and nothing is asked for
+ * until it is brought back. In a run of every test the footer carries a
+ * link for each of fifteen and more pages that other tests put on the
+ * site, and on a phone is taller than the window.
+ */
+async function towardsTheEnd(page: Page): Promise<void> {
+    // In one step in the page: the link goes when its batch arrives, and
+    // a locator would wait for one that is not coming back.
+    await page.evaluate(() => {
+        const more = Array.from(document.querySelectorAll('main a')).find(
+            (link) => /more pieces/i.test(link.textContent ?? ''),
+        );
+
+        if (more) {
+            more.scrollIntoView({ block: 'end' });
+        } else {
+            window.scrollTo(0, document.body.scrollHeight);
+        }
+    });
+}
+
 const total = (page: Page) => page.locator('[data-test="cart-total"]');
 const lines = (page: Page) => page.locator('[data-test="cart-line"]');
 const notices = (page: Page) => page.locator('[data-test="cart-notices"]');
@@ -154,9 +181,7 @@ test('an original is bought, and is then Sold on its page and in the gallery', a
     await expect
         .poll(
             async () => {
-                await page.evaluate(() =>
-                    window.scrollTo(0, document.body.scrollHeight),
-                );
+                await towardsTheEnd(page);
 
                 return card.count();
             },
@@ -591,14 +616,12 @@ test('a sold piece still offers its prints, behind "Buy a print", worked by keyb
     expect(problems).toEqual([]);
 });
 
-/** Scrolls the gallery until every piece of the chosen filters is on the page. */
+/** Goes down the gallery until every piece of the chosen filters is on the page. */
 async function everyPiece(page: Page): Promise<void> {
     await expect
         .poll(
             async () => {
-                await page.evaluate(() =>
-                    window.scrollTo(0, document.body.scrollHeight),
-                );
+                await towardsTheEnd(page);
 
                 return page
                     .getByRole('link', { name: /[Mm]ore pieces/ })

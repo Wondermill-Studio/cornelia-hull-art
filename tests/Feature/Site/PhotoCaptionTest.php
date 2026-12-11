@@ -6,7 +6,10 @@ use App\Models\Artwork;
 use App\Models\Series;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\Support\Shop\MakesSeries;
+use Tests\Support\Shop\RunsTheShop;
+use Tests\Support\Shop\UsesTheCart;
 use Tests\Support\Site\MakesPublicPieces;
 use Tests\TestCase;
 
@@ -25,6 +28,8 @@ class PhotoCaptionTest extends TestCase
     use MakesPublicPieces;
     use MakesSeries;
     use RefreshDatabase;
+    use RunsTheShop;
+    use UsesTheCart;
 
     /** A word no page of the site says, so that finding it means a label got out. */
     private const WORKING_WORD = 'zzworkword';
@@ -124,6 +129,29 @@ class PhotoCaptionTest extends TestCase
             foreach ($pictures as $picture) {
                 $this->assertArrayNotHasKey('label', $picture, "a picture on {$url} carries a label");
             }
+        }
+    }
+
+    public function test_the_cart_and_what_search_engines_read_are_not_sent_a_label_either(): void
+    {
+        $this->openTheShop();
+        $piece = $this->piece();
+        $piece->forceFill(['availability' => 'available', 'price_cents' => 12000])->save();
+        $series = $this->series();
+
+        // The cart, with the piece and a made-to-order line in it: each
+        // line is pictured.
+        $this->addOriginal($piece)->assertRedirect();
+        $this->post('/cart/items', ['series' => $series->slug])->assertRedirect();
+        $lines = $this->propsOf('/cart')['lines'];
+        $this->assertCount(2, $lines);
+        $this->assertCount(2, self::pictures($lines), 'Each line of the cart is pictured: the test would prove nothing otherwise');
+
+        // The sitemap and robots.txt are not pages of the application.
+        foreach (['/sitemap.xml', '/robots.txt'] as $url) {
+            $response = $this->get($url)->assertOk();
+            $sent = $response->baseResponse instanceof StreamedResponse ? $response->streamedContent() : (string) $response->getContent();
+            $this->assertStringNotContainsStringIgnoringCase(self::WORKING_WORD, $sent, "{$url} was sent a working label");
         }
     }
 

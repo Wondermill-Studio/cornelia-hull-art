@@ -238,7 +238,9 @@ class DemoCatalogTest extends TestCase
         $photos = Photograph::query()->where('artwork_id', $pond->id)->inOrder()->get();
         $this->assertSame(['archive-demo:ART-0001/IMG-0001', 'archive-demo:ART-0001/IMG-0002'], $photos->pluck('source_ref')->all());
         $this->assertSame(['Front', 'Reverse'], $photos->pluck('label')->all());
-        $this->assertSame(['Photograph of Made-up Pond (front)', 'Photograph of Made-up Pond (reverse)'], $photos->pluck('alt_text')->all());
+        // Described from the title alone: the labels, her working words, stay in the studio (D-241).
+        $this->assertSame(['Photograph of Made-up Pond', 'Photograph of Made-up Pond'], $photos->pluck('alt_text')->all());
+        $this->assertNull($photos->pluck('caption')->filter()->first(), 'No label is made a caption.');
 
         $publisher = app(PhotoPublisher::class);
         $originals = Storage::disk((string) config('photos.disks.originals'));
@@ -300,6 +302,10 @@ class DemoCatalogTest extends TestCase
         $pond = $this->piece('ART-0001');
         $pond->forceFill(['title' => 'Her Own Title', 'private_note' => 'Her note.', 'last_save_id' => (string) Str::uuid()])->save();
         Photograph::query()->where('source_ref', 'archive-demo:ART-0001/IMG-0002')->firstOrFail()->delete();
+        // A photograph imported before descriptions stopped naming the label
+        // keeps its description word for word: a later run rewrites nothing.
+        $earlier = Photograph::query()->where('source_ref', 'archive-demo:ART-0001/IMG-0001')->firstOrFail();
+        $earlier->forceFill(['alt_text' => 'Photograph of Made-up Pond (front)'])->save();
         $this->piece('ART-0004')->archive();
         $hers = Artwork::factory()->published()->create(['category_id' => Category::query()->value('id')]);
 
@@ -317,6 +323,7 @@ class DemoCatalogTest extends TestCase
         $this->assertStringNotContainsString('created', $output);
         $this->assertStringNotContainsString('imported', $output);
         $this->assertSame('Her Own Title', $pond->refresh()->title);
+        $this->assertSame('Photograph of Made-up Pond (front)', $earlier->refresh()->alt_text);
         $this->assertSame(ListingStatus::Archived, $this->piece('ART-0004')->status);
         $this->assertFalse($hers->refresh()->trashed());
     }

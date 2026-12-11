@@ -321,8 +321,11 @@ What to know:
   or medium where the ledger states one without a doubt attached.
 - **Inferred for demonstration, not confirmed:** the collection (from the
   category) and the subjects (from a short table of tags), both the
-  steward's mapping; photograph labels and descriptions, made from the
-  title and the ledger's name for the view; that the piece is on the
+  steward's mapping; photograph labels, from the ledger's name for the
+  view, and descriptions, from the title alone (a label stays in the
+  studio, `D-241`; pieces imported before 11 December 2026 still have
+  the view's name in brackets in their descriptions, for the catalog
+  workstream to revise); that the piece is on the
   site, not for sale, and that three are featured. Each piece's private
   note lists which is which. No date, size, price or description of the
   work is invented.

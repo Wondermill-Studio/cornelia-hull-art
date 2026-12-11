@@ -52,7 +52,8 @@ use RuntimeException;
  *   preferred one, and each view's name.
  * - Inferred for demonstration: the collection (CollectionMap) and
  *   subjects (SubjectMap), both the steward's mapping; photograph labels
- *   (ViewLabels) and descriptions, made from the title and view name; that
+ *   (ViewLabels), from the view name, and descriptions, from the title
+ *   alone (a label is hers, for the studio only: D-241); that
  *   the piece is on the site, not for sale, and perhaps featured.
  * - Never invented: dates, sizes, prices, descriptions of the work.
  *
@@ -379,7 +380,10 @@ final class ArchiveDemo
             'state' => PhotoState::Live,
             'position' => $position,
             'label' => $label,
-            'alt_text' => 'Photograph of '.$piece->title.($label !== null ? ' ('.mb_strtolower($label).')' : ''),
+            // From the title alone: her label is a working word for the
+            // studio and never reaches a visitor (D-241), not even through
+            // the description. Rows imported before this keep theirs.
+            'alt_text' => 'Photograph of '.$piece->title,
             'source_path' => $sourcePath,
             'original_name' => mb_substr(basename($photo->path), 0, 255),
             'mime_type' => $checked->mimeType,
@@ -494,7 +498,7 @@ final class ArchiveDemo
             'INFERRED FOR DEMONSTRATION, NOT CONFIRMED',
             "Collection: {$collection->name} (from the category)",
             'Subjects: '.$or(implode(', ', $subjectNames), 'none').' (from the tags'.($unmappedTags !== [] ? '; no subject for: '.implode('; ', $unmappedTags) : '').')',
-            'Photographs: labels from the ledger\'s view names; descriptions made from the title and label.',
+            'Photographs: labels from the ledger\'s view names; descriptions made from the title alone.',
             'On the site, not for sale'.($plan->featured ? ', featured' : '').': demonstration choices.',
         ];
 

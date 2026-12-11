@@ -598,6 +598,10 @@ test.describe('whatever she does on the way', () => {
     test('Back during an entrance, again and again, ends on the page of the address', async ({
         page,
     }) => {
+        // Six rounds of four page changes each: 21 to 26 seconds beside
+        // seven other workers, which is too near the 30 a test is given.
+        // It once ran to 38 with nothing wrong.
+        test.setTimeout(90_000);
         const errors: string[] = [];
         page.on('pageerror', (error) => errors.push(String(error)));
 

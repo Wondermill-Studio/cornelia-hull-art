@@ -99,6 +99,10 @@ function goToPart(id: string): void {
         part.setAttribute('tabindex', '-1');
     }
 
+    // A pixel to spare above it. A part's place down the page is not
+    // always a whole pixel, and the window scrolls by whole ones: brought
+    // exactly to the edge, a heading could lose a sliver of its top.
+    part.style.scrollMarginTop = '1px';
     part.scrollIntoView({ block: 'start' });
     part.focus({ preventScroll: true });
 }

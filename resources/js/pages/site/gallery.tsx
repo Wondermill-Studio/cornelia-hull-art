@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import {
     ExhibitionControls,
+    ExhibitionEmpty,
     ExhibitionGrid,
     ExhibitionHeader,
     exhibitionLayout,
@@ -247,11 +248,13 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
         return () => observer.disconnect();
     }, [nextHref, loading, failed, leaving]);
 
+    // Nothing on the site at all, which no choice of hers made: the page
+    // says so as an exhibition with nothing in it does (ExhibitionEmpty).
+    const nothingYet = pagination.total === 0 && filters.chosen.length === 0;
+
     const status =
         pagination.total === 0
-            ? filters.chosen.length > 0
-                ? 'No pieces match this choice.'
-                : 'There is nothing in the gallery yet.'
+            ? 'No pieces match this choice.'
             : [
                   filters.chosen.length > 0
                       ? `${count(pagination.total)}: ${filters.chosen.join(', ')}`
@@ -310,21 +313,27 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
                 }
             />
 
-            <ExhibitionStatus
-                action={
-                    filters.clearHref && (
-                        <MoreLink
-                            href={filters.clearHref}
-                            plain
-                            className="text-small"
-                        >
-                            Clear filters
-                        </MoreLink>
-                    )
-                }
-            >
-                {status}
-            </ExhibitionStatus>
+            {nothingYet ? (
+                <ExhibitionEmpty>
+                    There is nothing in the gallery yet.
+                </ExhibitionEmpty>
+            ) : (
+                <ExhibitionStatus
+                    action={
+                        filters.clearHref && (
+                            <MoreLink
+                                href={filters.clearHref}
+                                plain
+                                className="text-small"
+                            >
+                                Clear filters
+                            </MoreLink>
+                        )
+                    }
+                >
+                    {status}
+                </ExhibitionStatus>
+            )}
 
             {earlierHref && (
                 <MoreLink href={earlierHref} plain>

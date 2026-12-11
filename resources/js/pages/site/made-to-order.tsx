@@ -1,20 +1,25 @@
 import {
+    ExhibitionEmpty,
     ExhibitionGrid,
     ExhibitionHeader,
     exhibitionLayout,
     ExhibitionPage,
-    ExhibitionStatus,
     ExhibitionTile,
     roomyExhibitionTileSizes,
 } from '@/components/exhibition';
 import { SeriesPrice } from '@/components/site/series-price';
-import { MoreLink } from '@/components/site/site-link';
 import { publicPage } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
-import type { PublicPageProps, SeriesCard } from '@/types';
+import type { PublicLink, PublicPageProps, SeriesCard } from '@/types';
 
 type MadeToOrderProps = PublicPageProps & {
     series: SeriesCard[];
+    /**
+     * Only with no series to show: where else to go. The gallery, and the
+     * way to ask Cornelia for a piece if the site has one (the server
+     * says which: MadeToOrderController).
+     */
+    elsewhere?: PublicLink[];
 };
 
 /**
@@ -71,28 +76,36 @@ const fewSizes: Record<1 | 2, string> = {
  * stand beside the title and the sentence on a wide screen and are
  * larger, so that none is left alone in a wide panel; from three series
  * on the grid is under them, as the gallery's is under its line.
+ *
+ * With none (made to order is offered and no series is on the site yet,
+ * or just now), the title and the sentence stay and the page says so in
+ * one more, with a way on (ExhibitionEmpty). The menu does not lead here
+ * then; this is for someone who kept the address.
  */
-export default function MadeToOrder({ series }: MadeToOrderProps) {
+export default function MadeToOrder({ series, elsewhere }: MadeToOrderProps) {
     // Fewer series than the grid has columns: one, or two.
     const few = series.length === 1 ? 1 : series.length === 2 ? 2 : 0;
     const sizes = few ? fewSizes[few] : roomyExhibitionTileSizes;
 
     const header = <ExhibitionHeader title="Made to order" id="page-title" />;
 
+    const intro = (
+        <p
+            data-test="made-to-order-intro"
+            className="max-w-[34rem] text-lead text-pretty text-muted-foreground"
+        >
+            Pieces Cornelia makes by hand, one at a time, when you ask for one.
+        </p>
+    );
+
     if (series.length === 0) {
-        // Every series on the site is without a picture that can be shown.
         return (
             <ExhibitionPage titleId="page-title" count={0} sparseUpTo={oneRow}>
                 {header}
-                <ExhibitionStatus
-                    action={
-                        <MoreLink href="/gallery" plain className="text-small">
-                            Go to the gallery
-                        </MoreLink>
-                    }
-                >
-                    Nothing is made to order just now.
-                </ExhibitionStatus>
+                {intro}
+                <ExhibitionEmpty links={elsewhere}>
+                    Nothing is being made to order just now.
+                </ExhibitionEmpty>
             </ExhibitionPage>
         );
     }
@@ -112,13 +125,7 @@ export default function MadeToOrder({ series }: MadeToOrderProps) {
             >
                 <div className="flex flex-col gap-6 lg:gap-8">
                     {header}
-                    <p
-                        data-test="made-to-order-intro"
-                        className="max-w-[34rem] text-lead text-pretty text-muted-foreground"
-                    >
-                        Pieces Cornelia makes by hand, one at a time, when you
-                        ask for one.
-                    </p>
+                    {intro}
                 </div>
 
                 <div className={cn(few === 2 && 'xl:col-span-2')}>

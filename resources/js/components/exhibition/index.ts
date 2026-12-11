@@ -8,6 +8,7 @@ export {
 } from './exhibition-grid';
 export {
     ExhibitionControls,
+    ExhibitionEmpty,
     ExhibitionHeader,
     exhibitionLayout,
     ExhibitionPage,

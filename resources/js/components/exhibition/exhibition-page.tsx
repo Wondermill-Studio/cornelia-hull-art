@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Panel } from '@/components/site/panel';
 import { SceneryStage } from '@/components/site/scenery-stage';
+import { MoreLink } from '@/components/site/site-link';
 import type { PublicPageConfig } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
 import {
@@ -60,7 +61,8 @@ type ExhibitionPageProps = {
  * A page that exhibits things in a grid: the theme's scenery behind the
  * top of it and, over that, one frosted panel that holds whatever the
  * page puts in it, one thing under another (ExhibitionHeader,
- * ExhibitionStatus, ExhibitionGrid). The panel is the one part that moves
+ * ExhibitionStatus, ExhibitionGrid, or ExhibitionEmpty when it has
+ * nothing at all). The panel is the one part that moves
  * with the page's transition; the scenery stays.
  *
  * It knows nothing of what is exhibited: the page gives it words and
@@ -206,9 +208,10 @@ type ExhibitionStatusProps = {
 
 /**
  * The quiet line under an exhibition's title that says what is shown; a
- * live `status`, so a change of it is announced. It is also the
- * exhibition's empty state: with nothing to show, the page says so here
- * and draws no grid.
+ * live `status`, so a change of it is announced. When a choice leaves
+ * nothing to show, the page says so here and draws no grid ("No pieces
+ * match this choice"); an exhibition with nothing in it at all says so
+ * with ExhibitionEmpty instead.
  */
 export function ExhibitionStatus({ children, action }: ExhibitionStatusProps) {
     return (
@@ -217,6 +220,52 @@ export function ExhibitionStatus({ children, action }: ExhibitionStatusProps) {
                 {children}
             </p>
             {action}
+        </div>
+    );
+}
+
+type ExhibitionEmptyProps = {
+    /** That there is nothing here, in one sentence of the page's own. */
+    children: ReactNode;
+    /** Where else to go: one or two links, the page's own words. None when left out. */
+    links?: { label: string; href: string }[];
+};
+
+/**
+ * An exhibition with nothing in it at all: one sentence, as large as a
+ * page's opening words, and under it one or two quiet links to somewhere
+ * that has something. In place of the status line and the grid, after
+ * the page's heading and whatever it says of itself.
+ *
+ * Words only: no picture and no sign. It keeps some room under it, so
+ * the panel is not a strip across the scenery; the page marks itself
+ * sparse as it does with a row or less (`count={0}`), so the footer puts
+ * its painting away.
+ *
+ * The sentence is a `status`, as ExhibitionStatus is: it is what the
+ * page has to say of what it shows.
+ */
+export function ExhibitionEmpty({
+    children,
+    links = [],
+}: ExhibitionEmptyProps) {
+    return (
+        <div
+            data-test="exhibition-empty"
+            className="flex min-h-[clamp(9rem,18vw,16rem)] flex-col gap-4 border-t border-border pt-6 lg:pt-8"
+        >
+            <p role="status" className="max-w-[34rem] text-lead text-pretty">
+                {children}
+            </p>
+            {links.length > 0 && (
+                <ul className="flex flex-wrap gap-x-8 gap-y-3">
+                    {links.map((link) => (
+                        <li key={link.href}>
+                            <MoreLink href={link.href}>{link.label}</MoreLink>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }

@@ -175,9 +175,10 @@ For a request from a series the studio fills in a start for you from what
 was asked: the title, the style, how many, the series' price and its
 time. Change anything.
 
-The quote shows the price and the shipping, and their total. If tax has to
-be added, the payment page adds it and shows it to the buyer before they
-pay; the person who looks after the site sets that up, and it is not
+Under the two amounts the studio adds them up as you type: "Total the
+buyer pays: $192.00". The quote shows the price and the shipping, and
+their total. If tax has to be added, the payment page adds it and shows it
+to the buyer before they pay; the person who looks after the site sets that up, and it is not
 something you type here.
 
 **You do not have to finish in one go.** Press **Save without sending**.
@@ -189,7 +190,10 @@ unsent quote away.
 ## Sending it, and what the buyer receives
 
 1. Press **Send to the buyer…**
-2. The studio checks with you. It names the address it will write to, and
+2. The studio checks with you. It reads the quote back: its title, then
+   the price, the shipping and the total, such as "$180.00 + $12.00
+   shipping = $192.00". Check the amounts here; this is what the buyer
+   will be asked to pay. It also names the address it will write to, and
    reminds you: "Once sent it cannot be changed, only replaced or
    withdrawn."
 3. Press **Send the quote**. The studio answers that the quote has been

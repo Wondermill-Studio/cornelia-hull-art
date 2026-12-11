@@ -6,6 +6,7 @@ import { latestEmailTo, linkIn } from './mailpit';
 import { whole } from './public-support';
 import {
     animals,
+    expectAnswerInView,
     expectNoSidewaysScroll,
     expectPaid,
     open,
@@ -751,6 +752,137 @@ test.describe('as the artist', () => {
         } finally {
             await asker.context.close();
         }
+    });
+
+    test('the quote’s total shows while she writes it and is read back before it is sent, and each answer shows where she pressed', async ({
+        page,
+        browser,
+    }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'shop-desktop',
+            'at a laptop screen: what is asserted is where things are on it',
+        );
+        test.setTimeout(180_000);
+        // A short laptop screen: a request's page is several screens long.
+        await page.setViewportSize({ width: 1366, height: 768 });
+        const problems = watchForProblems(page);
+        const who = requester(testInfo, 'Tess Asker');
+        const asker = await visitor(browser);
+
+        try {
+            await askForACommission(
+                asker.page,
+                who,
+                'A heron on a flat river stone.',
+            );
+            expect(asker.problems).toEqual([]);
+        } finally {
+            await asker.context.close();
+        }
+
+        await openInStudio(page, who.name);
+        const form = page.locator('[data-test="quote-form"]');
+        const price = form.getByRole('textbox', { name: /^Price, in dollars/ });
+        const total = form.locator('[data-test="quote-total"]');
+        const quoteTitle = `Heron stone for ${who.name}`;
+
+        await form.getByRole('textbox', { name: /^Title/ }).fill(quoteTitle);
+        await form
+            .getByRole('textbox', { name: /^What you will make/ })
+            .fill('A heron painted on a flat river stone, about five inches.');
+        await form
+            .getByRole('textbox', { name: /^Shipping, in dollars/ })
+            .fill('12.5');
+
+        // The total follows what she types, read as the server reads it.
+        await price.fill('1,500');
+        await expect(total).toHaveText(
+            'Total the buyer pays: $1,512.50, before any tax the payment page adds.',
+        );
+        await total.scrollIntoViewIfNeeded();
+        await page.screenshot({
+            path: `${SHOTS}/studio-quote-total-laptop.png`,
+        });
+        // A decimal comma is not guessed at: no total, here or below.
+        await price.fill('12,50');
+        await expect(total).toHaveText(
+            'The total the buyer pays shows here once the price and the shipping are both amounts.',
+        );
+        await expectNoSidewaysScroll(page);
+        expect(await accessibilityFindings(page)).toEqual([]);
+
+        const send = form.getByRole('button', { name: 'Send to the buyer…' });
+        const question = page.getByRole('alertdialog');
+        await send.click();
+        await expect(
+            question.locator('[data-test="quote-read-back"]'),
+        ).toContainText(
+            'The price or the shipping is not an amount yet, so there is no total to read back.',
+        );
+        await confirm(page, 'Send the quote', /\/quote\/send$/);
+
+        // Refused: the field at fault has the focus and is on the screen,
+        // with the reason above it. Nothing was sent.
+        await expect(price).toBeFocused();
+        await expect(price).toBeInViewport({ ratio: 1 });
+        await expect(form).toContainText(
+            'Use a point before the cents, such as 12.50.',
+        );
+        await expect(page.locator('[data-test="sent-quote"]')).toHaveCount(0);
+
+        // Put right: the question reads the piece and the amounts back.
+        await price.fill('1,500');
+        await send.click();
+        const readBack = question.locator('[data-test="quote-read-back"]');
+        await expect(readBack).toContainText(`“${quoteTitle}”`);
+        await expect(readBack).toContainText(
+            '$1,500.00 + $12.50 shipping = $1,512.50, before any tax the payment page adds.',
+        );
+        await expect(question).toContainText(`It is emailed to ${who.email}`);
+        expect(await accessibilityFindings(page)).toEqual([]);
+        await page.screenshot({
+            path: `${SHOTS}/studio-quote-read-back-laptop.png`,
+        });
+        await confirm(page, 'Send the quote', /\/quote\/send$/);
+
+        // The answer is in the quote's own part of the page, in view,
+        // and what was sent is what was read back.
+        const quote = page.getByRole('region', { name: 'The quote' });
+        await expectAnswerInView(page, 'The quote has been sent to', quote);
+        await expect(
+            quote.locator('[data-test="sent-quote-total"]'),
+        ).toHaveText(
+            '$1,500.00 + $12.50 shipping = $1,512.50, before any tax the payment page adds.',
+        );
+        await page.screenshot({
+            path: `${SHOTS}/studio-quote-answer-in-place-laptop.png`,
+        });
+
+        // The private note, at the foot of the page.
+        const own = page.getByRole('region', { name: 'Your own note' });
+        await own
+            .getByRole('textbox', { name: /^A note about this request/ })
+            .fill('Wants it by June.');
+        await own.getByRole('button', { name: 'Save the note' }).click();
+        await expectAnswerInView(page, 'The note is saved.', own);
+
+        // Withdrawing, from the sent quote's own box.
+        await quote
+            .getByRole('button', { name: 'Withdraw this quote…' })
+            .click();
+        await confirm(page, 'Withdraw the quote', /\/quote\/withdraw$/);
+        await expectAnswerInView(page, /withdrawn/, quote);
+
+        // Closing, from "Decline or close".
+        const ending = page.getByRole('region', { name: 'Decline or close' });
+        await ending
+            .getByRole('button', { name: 'Close without telling them' })
+            .click();
+        await expectAnswerInView(page, /closed/i, ending);
+        await expectNoSidewaysScroll(page);
+        expect(await accessibilityFindings(page)).toEqual([]);
+
+        expect(problems).toEqual([]);
     });
 
     test('a quote that is replaced or withdrawn can no longer be paid, and its page says only that', async ({

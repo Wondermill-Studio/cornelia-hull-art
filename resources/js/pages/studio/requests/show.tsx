@@ -7,8 +7,10 @@ import { RequestStatusLabel } from '@/components/studio/requests/request-status'
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { ANSWER_AT_TOP, useActionAnswer } from '@/hooks/use-action-answer';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { friendlyDate, friendlyDateInSentence } from '@/lib/friendly-date';
+import { cents, dollarsExact } from '@/lib/price';
 import { submission } from '@/lib/submission';
 import { cn } from '@/lib/utils';
 import {
@@ -74,6 +76,11 @@ function Section({
  * changed), declining or closing, the private note, and the request's
  * history in sentences. She writes to the requester from her own email;
  * nothing here takes money.
+ *
+ * The answer to an action is shown where its button is, not at the top of
+ * a long page (useActionAnswer). The quote's total is shown while she
+ * writes it and read back in the question before it is sent, worked out
+ * from what she typed exactly as the server reads it (lib/price).
  */
 export default function RequestShow({ request, limits }: Props) {
     const answer = usePage().flash?.requestAnswer;
@@ -95,8 +102,42 @@ export default function RequestShow({ request, limits }: Props) {
     const set = (field: keyof QuoteForm, value: string) =>
         setForm((now) => ({ ...now, [field]: value }));
 
-    /** Every action: sent, answered on this page in the server's words. */
+    const quote = request.quote;
+    const formShown = request.can.writeQuote && writing;
+    const endShown =
+        request.can.decline ||
+        request.can.close ||
+        request.can.reopen ||
+        Boolean(request.declineNote);
+    // Where an answer can be shown on the page as it now stands.
+    const places = new Set<string>([
+        'quote',
+        'note',
+        ...(formShown ? ['quote-form'] : []),
+        ...(quote ? ['sent-quote'] : []),
+        ...(endShown ? ['end'] : []),
+    ]);
+    const answers = useActionAnswer((place) => places.has(place));
+
+    // The amounts as the server will read them; null while one is not an
+    // amount (the server then refuses it at its field).
+    const priceCents = cents(form.price);
+    const shippingCents = cents(form.shipping);
+    const amounts =
+        priceCents !== null && shippingCents !== null
+            ? {
+                  price: dollarsExact(priceCents),
+                  shipping: dollarsExact(shippingCents),
+                  total: dollarsExact(priceCents + shippingCents),
+              }
+            : null;
+
+    /**
+     * Every action: sent, answered on this page in the server's words,
+     * at the first of `at` that the page still has.
+     */
     const act = (
+        at: string[],
         method: 'post' | 'put' | 'delete',
         url: string,
         data: Record<string, unknown> = {},
@@ -117,8 +158,13 @@ export default function RequestShow({ request, limits }: Props) {
                 setRefusal(null);
             },
             onFinish: () => setBusy(false),
-            onError: (found) => setErrors(found as Errors),
+            onError: (found) => {
+                setErrors(found as Errors);
+                answers.refused();
+            },
             onSuccess: (page) => {
+                answers.answered(at);
+
                 if (!sent.confirmed()) {
                     setRefusal(NOT_CONFIRMED);
 
@@ -138,11 +184,81 @@ export default function RequestShow({ request, limits }: Props) {
         setWriting(now.draft !== null || now.quote === null);
     };
 
-    const quote = request.quote;
     const mailto = request.email
         ? `mailto:${encodeURIComponent(request.email)}?subject=${encodeURIComponent(request.mailSubject)}`
         : null;
     const storedNote = request.note ?? '';
+
+    /** What came of the last action, drawn at `place` when that is where it belongs. */
+    const said = (place: string) =>
+        answers.place === place &&
+        (answer || refusal) && (
+            <div
+                ref={answers.ref}
+                tabIndex={-1}
+                data-test="action-answer"
+                data-place={place}
+                className="grid scroll-mt-24 scroll-mb-6 gap-3 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            >
+                {answer && (
+                    <div
+                        role="status"
+                        data-test="request-answer"
+                        data-type={answer.type}
+                        className={cn(
+                            'grid gap-3 rounded-xl border-2 bg-card p-4 text-lg text-card-foreground',
+                            answer.type === 'warning'
+                                ? 'border-foreground font-semibold'
+                                : 'border-border',
+                        )}
+                    >
+                        <p>{answer.message}</p>
+                        {answer.copy && (
+                            <div className="grid gap-3 font-normal">
+                                <Field label="The buyer’s link to the quote">
+                                    <Input
+                                        readOnly
+                                        data-test="quote-link"
+                                        value={answer.copy}
+                                        onFocus={(event) =>
+                                            event.target.select()
+                                        }
+                                    />
+                                </Field>
+                                <div>
+                                    <Button
+                                        type="button"
+                                        size="lg"
+                                        variant="outline"
+                                        className="text-base"
+                                        onClick={() =>
+                                            copy(answer.copy as string)
+                                        }
+                                    >
+                                        <Copy aria-hidden="true" />
+                                        Copy the link
+                                    </Button>
+                                </div>
+                                {copied !== null && copied === answer.copy && (
+                                    <p className="text-base text-muted-foreground">
+                                        The link is copied.
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {refusal && (
+                    <p
+                        role="alert"
+                        className="text-base font-medium text-destructive-foreground"
+                    >
+                        {refusal}
+                    </p>
+                )}
+            </div>
+        );
 
     return (
         <>
@@ -172,7 +288,7 @@ export default function RequestShow({ request, limits }: Props) {
                 action={<RequestStatusLabel status={request.status} />}
             />
 
-            <div className="grid max-w-3xl gap-10">
+            <div ref={answers.root} className="grid max-w-3xl gap-10">
                 <div className="grid gap-3">
                     <p
                         data-test="request-next"
@@ -181,68 +297,7 @@ export default function RequestShow({ request, limits }: Props) {
                         {request.status.next}
                     </p>
 
-                    {answer && (
-                        <div
-                            role="status"
-                            data-test="request-answer"
-                            data-type={answer.type}
-                            className={cn(
-                                'grid gap-3 rounded-xl border-2 bg-card p-4 text-lg text-card-foreground',
-                                answer.type === 'warning'
-                                    ? 'border-foreground font-semibold'
-                                    : 'border-border',
-                            )}
-                        >
-                            <p>{answer.message}</p>
-                            {answer.copy && (
-                                <div className="grid gap-3 font-normal">
-                                    <Field label="The buyer’s link to the quote">
-                                        <Input
-                                            readOnly
-                                            data-test="quote-link"
-                                            value={answer.copy}
-                                            onFocus={(event) =>
-                                                event.target.select()
-                                            }
-                                        />
-                                    </Field>
-                                    <div>
-                                        <Button
-                                            type="button"
-                                            size="lg"
-                                            variant="outline"
-                                            className="text-base"
-                                            onClick={() =>
-                                                copy(answer.copy as string)
-                                            }
-                                        >
-                                            <Copy aria-hidden="true" />
-                                            Copy the link
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    <p
-                        role="status"
-                        className="text-base text-muted-foreground"
-                    >
-                        {copied !== null &&
-                            (copied === request.email
-                                ? 'The email address is copied.'
-                                : 'The link is copied.')}
-                    </p>
-
-                    {refusal && (
-                        <p
-                            role="alert"
-                            className="text-base font-medium text-destructive-foreground"
-                        >
-                            {refusal}
-                        </p>
-                    )}
+                    {said(ANSWER_AT_TOP)}
                 </div>
 
                 <Section id="request-asked" title="What they asked for">
@@ -330,6 +385,14 @@ export default function RequestShow({ request, limits }: Props) {
                                     </Button>
                                 </div>
                             )}
+                            <p
+                                role="status"
+                                className="text-base text-muted-foreground"
+                            >
+                                {copied !== null &&
+                                    copied === request.email &&
+                                    'The email address is copied.'}
+                            </p>
                             <p className="text-base text-muted-foreground">
                                 “Reply by email” opens your own email program.
                                 Talk the piece over there, and ask for
@@ -436,6 +499,7 @@ export default function RequestShow({ request, limits }: Props) {
                                         disabled={busy || !request.canBePaid}
                                         onClick={() =>
                                             act(
+                                                ['sent-quote'],
                                                 'post',
                                                 invite.url(request.id),
                                                 {},
@@ -474,6 +538,7 @@ export default function RequestShow({ request, limits }: Props) {
                                         processing={busy}
                                         onConfirm={() =>
                                             act(
+                                                ['sent-quote', 'quote'],
                                                 'post',
                                                 withdraw.url(request.id),
                                                 {},
@@ -485,6 +550,7 @@ export default function RequestShow({ request, limits }: Props) {
                             )}
                         </div>
                     )}
+                    {said('sent-quote')}
 
                     {request.earlier.length > 0 && (
                         <div className="grid gap-1">
@@ -523,13 +589,14 @@ export default function RequestShow({ request, limits }: Props) {
                         </div>
                     )}
 
-                    {request.can.writeQuote && writing && (
+                    {formShown && (
                         <form
                             data-test="quote-form"
                             className="grid gap-5"
                             onSubmit={(event) => {
                                 event.preventDefault();
                                 act(
+                                    ['quote-form', 'sent-quote', 'quote'],
                                     'put',
                                     saveQuote.url(request.id),
                                     form,
@@ -604,6 +671,23 @@ export default function RequestShow({ request, limits }: Props) {
                                         }
                                     />
                                 </Field>
+                                <p
+                                    data-test="quote-total"
+                                    className="text-base text-muted-foreground sm:col-span-2"
+                                >
+                                    {amounts ? (
+                                        <>
+                                            Total the buyer pays:{' '}
+                                            <span className="font-semibold text-foreground tabular-nums">
+                                                {amounts.total}
+                                            </span>
+                                            , before any tax the payment page
+                                            adds.
+                                        </>
+                                    ) : (
+                                        'The total the buyer pays shows here once the price and the shipping are both amounts.'
+                                    )}
+                                </p>
                             </div>
                             <Field
                                 label="How long it takes"
@@ -685,14 +769,52 @@ export default function RequestShow({ request, limits }: Props) {
                                             : 'Send this quote to the buyer?'
                                     }
                                     description={
-                                        request.email
-                                            ? `It is emailed to ${request.email} with a link to pay. Once sent it cannot be changed, only replaced or withdrawn.`
-                                            : 'This request has no email address any more, so nobody is emailed: you are shown the link to send yourself. Once written it cannot be changed, only replaced or withdrawn.'
+                                        <>
+                                            <span
+                                                data-test="quote-read-back"
+                                                className="mb-3 block text-foreground"
+                                            >
+                                                <span className="block font-semibold wrap-anywhere">
+                                                    {form.title.trim()
+                                                        ? `“${form.title.trim()}”`
+                                                        : 'No title yet'}
+                                                </span>
+                                                {amounts ? (
+                                                    <span className="block tabular-nums">
+                                                        {amounts.price} +{' '}
+                                                        {amounts.shipping}{' '}
+                                                        shipping ={' '}
+                                                        <span className="font-semibold">
+                                                            {amounts.total}
+                                                        </span>
+                                                        , before any tax the
+                                                        payment page adds.
+                                                    </span>
+                                                ) : (
+                                                    <span className="block">
+                                                        The price or the
+                                                        shipping is not an
+                                                        amount yet, so there is
+                                                        no total to read back.
+                                                        The quote is not sent
+                                                        until both are right.
+                                                    </span>
+                                                )}
+                                            </span>
+                                            {request.email
+                                                ? `It is emailed to ${request.email} with a link to pay. Once sent it cannot be changed, only replaced or withdrawn.`
+                                                : 'This request has no email address any more, so nobody is emailed: you are shown the link to send yourself. Once written it cannot be changed, only replaced or withdrawn.'}
+                                        </>
                                     }
                                     confirmLabel="Send the quote"
                                     processing={busy}
                                     onConfirm={() =>
                                         act(
+                                            [
+                                                'quote-form',
+                                                'sent-quote',
+                                                'quote',
+                                            ],
                                             'post',
                                             sendQuote.url(request.id),
                                             form,
@@ -717,6 +839,11 @@ export default function RequestShow({ request, limits }: Props) {
                                         disabled={busy}
                                         onClick={() =>
                                             act(
+                                                [
+                                                    'quote-form',
+                                                    'sent-quote',
+                                                    'quote',
+                                                ],
                                                 'delete',
                                                 discard.url(request.id),
                                                 {},
@@ -728,14 +855,13 @@ export default function RequestShow({ request, limits }: Props) {
                                     </Button>
                                 )}
                             </div>
+                            {said('quote-form')}
                         </form>
                     )}
+                    {said('quote')}
                 </Section>
 
-                {(request.can.decline ||
-                    request.can.close ||
-                    request.can.reopen ||
-                    request.declineNote) && (
+                {endShown && (
                     <Section id="request-end" title="Decline or close">
                         {request.declineNote && (
                             <div className="grid gap-1">
@@ -789,6 +915,7 @@ export default function RequestShow({ request, limits }: Props) {
                                         processing={busy}
                                         onConfirm={() =>
                                             act(
+                                                ['end', 'quote'],
                                                 'post',
                                                 decline.url(request.id),
                                                 { message: declineMessage },
@@ -820,6 +947,7 @@ export default function RequestShow({ request, limits }: Props) {
                                         disabled={busy}
                                         onClick={() =>
                                             act(
+                                                ['end', 'quote'],
                                                 'post',
                                                 close.url(request.id),
                                                 {},
@@ -843,6 +971,7 @@ export default function RequestShow({ request, limits }: Props) {
                                     disabled={busy}
                                     onClick={() =>
                                         act(
+                                            ['end', 'quote'],
                                             'post',
                                             reopen.url(request.id),
                                             {},
@@ -854,6 +983,7 @@ export default function RequestShow({ request, limits }: Props) {
                                 </Button>
                             </div>
                         )}
+                        {said('end')}
                     </Section>
                 )}
 
@@ -862,10 +992,15 @@ export default function RequestShow({ request, limits }: Props) {
                         className="grid gap-4"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            act('put', saveNoteRoute.url(request.id), {
-                                note,
-                                was: storedNote,
-                            });
+                            act(
+                                ['note'],
+                                'put',
+                                saveNoteRoute.url(request.id),
+                                {
+                                    note,
+                                    was: storedNote,
+                                },
+                            );
                         }}
                     >
                         <Field
@@ -897,6 +1032,7 @@ export default function RequestShow({ request, limits }: Props) {
                             </Button>
                         </div>
                     </form>
+                    {said('note')}
                 </Section>
 
                 <Section id="request-history" title="What has happened">

@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
+import { BusyLabel } from '@/components/site/busy-label';
 import { InlineConfirm } from '@/components/site/inline-confirm';
 import { Panel } from '@/components/site/panel';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
@@ -88,11 +89,17 @@ export default function Quote({
     policies,
 }: QuoteProps) {
     const leaving = useIsLeavingPage();
-    const [busy, setBusy] = useState(false);
+    // Which press is on its way; its button says so.
+    const [pending, setPending] = useState<'pay' | 'cancel' | null>(null);
+    const busy = pending !== null;
     const [cancelling, setCancelling] = useState(false);
     const say = words[state];
 
-    const press = (href: string | null, after?: () => void) => {
+    const press = (
+        which: 'pay' | 'cancel',
+        href: string | null,
+        after?: () => void,
+    ) => {
         if (!href || busy || leaving) {
             return;
         }
@@ -102,9 +109,9 @@ export default function Quote({
             {},
             {
                 preserveScroll: true,
-                onStart: () => setBusy(true),
+                onStart: () => setPending(which),
                 onFinish: () => {
-                    setBusy(false);
+                    setPending(null);
                     after?.();
                 },
             },
@@ -233,10 +240,15 @@ export default function Quote({
                                     type="button"
                                     size="lg"
                                     disabled={busy}
-                                    onClick={() => press(payHref)}
+                                    onClick={() => press('pay', payHref)}
                                     className="text-small tracking-caps uppercase"
                                 >
-                                    Pay for this
+                                    <BusyLabel
+                                        busy={pending === 'pay'}
+                                        working="Opening…"
+                                    >
+                                        Pay for this
+                                    </BusyLabel>
                                 </Button>
                             </div>
                             <p className="text-small text-muted-foreground">
@@ -266,10 +278,15 @@ export default function Quote({
                             type="button"
                             size="lg"
                             disabled={busy}
-                            onClick={() => press(payHref)}
+                            onClick={() => press('pay', payHref)}
                             className="text-small tracking-caps uppercase"
                         >
-                            Go on to payment
+                            <BusyLabel
+                                busy={pending === 'pay'}
+                                working="Opening…"
+                            >
+                                Go on to payment
+                            </BusyLabel>
                         </Button>
                     </div>
                     {cancelHref && (
@@ -283,8 +300,12 @@ export default function Quote({
                             yes="Yes, cancel it"
                             no="Keep it"
                             busy={busy}
+                            working="Cancelling…"
+                            doing={pending === 'cancel'}
                             onYes={() =>
-                                press(cancelHref, () => setCancelling(false))
+                                press('cancel', cancelHref, () =>
+                                    setCancelling(false),
+                                )
                             }
                         />
                     )}

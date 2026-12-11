@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
+import { BusyLabel } from '@/components/site/busy-label';
 import { focusRing } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -19,6 +20,10 @@ type InlineConfirmProps = {
     yes: string;
     no: string;
     busy: boolean;
+    /** What "yes" says while it is being done: "Cancelling…". */
+    working?: string;
+    /** Whether it is this block's own "yes" that is being done. */
+    doing?: boolean;
     onYes: () => void;
     children?: ReactNode;
 };
@@ -43,6 +48,8 @@ export function InlineConfirm({
     yes,
     no,
     busy,
+    working,
+    doing = busy,
     onYes,
 }: InlineConfirmProps) {
     const keep = useRef<HTMLButtonElement>(null);
@@ -76,7 +83,13 @@ export function InlineConfirm({
                         onClick={onYes}
                         className="text-small tracking-caps uppercase"
                     >
-                        {yes}
+                        {working ? (
+                            <BusyLabel busy={doing} working={working}>
+                                {yes}
+                            </BusyLabel>
+                        ) : (
+                            yes
+                        )}
                     </Button>
                     <Button
                         ref={keep}

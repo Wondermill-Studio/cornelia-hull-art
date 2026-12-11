@@ -212,6 +212,40 @@ export function useTilePhotos(
     const swallowClick = useRef(false);
     const rest = useRef(0);
 
+    // A tile can be given fewer photographs while it is on the page: a
+    // later batch that brings the piece again brings it as it now is
+    // (the gallery's pieces are matched by their slug). What was chosen,
+    // on show or coming in may then be gone. Nothing below is drawn from a
+    // place past the end (`within`), and the tile goes back to its first
+    // photograph with nothing under way, as it was before it was touched.
+    const pastTheEnd =
+        chosen >= count ||
+        view.shown >= count ||
+        (view.over !== null && view.over.index >= count);
+
+    useEffect(() => {
+        if (!pastTheEnd) {
+            return;
+        }
+
+        settling.current?.stop();
+        settling.current = null;
+        catching.current?.stop();
+        catching.current = null;
+        caught.current = 1;
+        drag.current = null;
+        // Numbered by place, so no longer about the same photographs.
+        asked.current.clear();
+        arrived.current.clear();
+        sizes.current.clear();
+        latest.current = 0;
+        shown.current = 0;
+        over.current = null;
+        crossed.current?.set(0);
+        setChosen(0);
+        setView({ shown: 0, over: null });
+    }, [pastTheEnd]);
+
     useEffect(
         () => () => {
             window.clearTimeout(rest.current);
@@ -618,12 +652,15 @@ export function useTilePhotos(
 
     return useMemo(() => {
         const slides: Slide[] = [first, ...photos];
+        // See `pastTheEnd` above.
+        const within = (index: number) => (index < slides.length ? index : 0);
 
         return {
             count,
-            chosen,
-            shown: view.shown,
-            over: view.over,
+            chosen: within(chosen),
+            shown: within(view.shown),
+            over:
+                view.over && view.over.index < slides.length ? view.over : null,
             first,
             slides,
             sizesOf: (index) => sizes.current.get(index) ?? first.sizes,

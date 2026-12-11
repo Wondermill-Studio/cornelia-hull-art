@@ -1094,3 +1094,87 @@ for (const theme of themes) {
         expect(await accessibilityFindings(page)).toEqual([]);
     });
 }
+
+test('a tile given fewer photographs than the one it shows goes back to its first', async ({
+    page,
+    isMobile,
+}) => {
+    // A failure while a page is drawn is caught and written to the console.
+    const failures: string[] = [];
+    page.on('pageerror', (error) => failures.push(String(error)));
+    page.on('console', (message) => {
+        if (message.type() === 'error') {
+            failures.push(message.text());
+        }
+    });
+
+    const dots = page.getByRole('group', { name: `Photos of ${egg}` });
+    const tile = page.locator('main ul[aria-label^="Pieces"] > li').filter({
+        has: page.locator('a[href="/artwork/painted-ostrich-egg"]'),
+    });
+    const frame = tile.locator('[data-photo-frame]');
+
+    await page.goto('/gallery');
+    await settle(page);
+    await expect(dots.getByRole('button')).toHaveCount(4);
+
+    // The piece as this page holds it.
+    const held = await page.evaluate(() => {
+        const data = document.querySelector('script[data-page]');
+        const pieces = JSON.parse(data?.textContent ?? '{}').props.pieces as {
+            slug: string;
+            photos: unknown[];
+        }[];
+
+        return pieces.find((piece) => piece.slug === 'painted-ostrich-egg');
+    });
+    expect(held?.photos).toHaveLength(3);
+
+    // The next batch brings the same piece again with two of its
+    // photographs taken off the site meanwhile.
+    await page.route(/\/gallery\?page=2$/, async (route) => {
+        const response = await route.fetch();
+        const answer = await response.json();
+        answer.props.pieces.unshift({
+            ...held,
+            photos: held!.photos.slice(0, 1),
+        });
+        await route.fulfill({ response, json: answer });
+    });
+
+    // A mark on another tile: gone if the page were built afresh, which
+    // is what happens to a page that fails (its layout's boundary).
+    const other = tileOf(page, teapot).tile;
+    await other.evaluate((element) => {
+        element.dataset.kept = 'yes';
+    });
+
+    // She is looking at its fourth photograph.
+    const fourth = dots.getByRole('button', { name: /^Photo 4 of 4/ });
+    await (isMobile ? fourth.tap() : fourth.click());
+    await expect(frame).toHaveAttribute('data-photo-shown', '4');
+
+    await page.getByRole('link', { name: 'More pieces' }).click();
+    await expect
+        .poll(() => page.locator('main a[href^="/artwork/"]').count())
+        .toBeGreaterThan(40);
+
+    // Two photographs now, the first on show; the page is whole.
+    await expect(dots.getByRole('button')).toHaveCount(2);
+    await expect(frame).toHaveAttribute('data-photo-shown', '1');
+    await expect(
+        dots.getByRole('button', { name: /^Photo 1 of 2/ }),
+    ).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('[data-test="page-problem"]')).toHaveCount(0);
+    await expect(
+        page.getByRole('heading', { level: 1, name: 'Gallery' }),
+    ).toBeVisible();
+    await expect(other).toHaveAttribute('data-kept', 'yes');
+    expect(failures).toEqual([]);
+
+    // And the tile still works.
+    const second = dots.getByRole('button', { name: /^Photo 2 of 2/ });
+    await (isMobile ? second.tap() : second.click());
+    await expect(frame).toHaveAttribute('data-photo-shown', '2');
+    expect(failures).toEqual([]);
+});

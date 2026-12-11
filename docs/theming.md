@@ -23,6 +23,11 @@ the neutral shadcn palette and the visitor's light/dark setting.
    tagline, headline and button, and keep the outer left and right flanks
    atmospheric so ultrawide monitors dissolve them cleanly into the horizon
    wash.
+   The pages that open on `hero.webp` ask for it in their first response
+   where pages are not rendered on the server, as on the host
+   (`<link rel="preload">`, `App\Site\HeroScenery`). Add a page that
+   opens on the painting to that class's list and to
+   `tests/Browser/site-scenery-preload.spec.ts`.
 
 The five themes registered at launch are `morning-mist` (default, light),
 `birch-shore` (light), `rose-dawn` (light), `meadow-stone` (light), and

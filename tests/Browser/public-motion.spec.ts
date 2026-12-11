@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { newSignedInContext } from './auth';
 import { animationFiles, pressMorePieces, whole } from './public-support';
 import { createPage, uniqueTitle } from './saving';
@@ -107,6 +107,18 @@ async function shellKept(page: Page): Promise<boolean> {
 
 const heron = 'main a[href="/artwork/heron-at-first-light"]';
 
+/**
+ * Presses a gallery tile where a person would: on its name. On a phone the
+ * middle of a tile is the row of dots at the foot of its picture, which
+ * change the photograph and are not the link, so a press on the tile's
+ * middle (what `click()` does by itself) chooses a photograph instead of
+ * opening the piece. The name is part of the same link.
+ * shop-made-to-order.spec.ts presses a series' tile the same way.
+ */
+function pressTile(tile: Locator): Promise<void> {
+    return tile.locator('[data-tile-title]').click();
+}
+
 test('home, gallery, a piece, then back and forward: one page each time, in the same shell', async ({
     page,
 }) => {
@@ -125,7 +137,7 @@ test('home, gallery, a piece, then back and forward: one page each time, in the 
         page.getByRole('heading', { level: 1, name: 'Gallery' }),
     ).toBeVisible();
 
-    await page.locator(heron).first().click();
+    await pressTile(page.locator(heron).first());
     await expect(page).toHaveURL(/\/artwork\/heron-at-first-light$/);
     await arrived(page, 'site/artwork');
     await expect(
@@ -276,7 +288,7 @@ test('a filter and more pieces are the same page: no page transition plays', asy
     ).toBe('yes');
 
     // Another page does count, so the count above means something.
-    await cards.first().click();
+    await pressTile(cards.first());
     await expect(page).toHaveURL(/\/artwork\//);
     await expect
         .poll(async () => (await shown(page)).transitions)
@@ -381,7 +393,7 @@ test('after arriving from the gallery, the views and zoom work by keyboard', asy
 
     await page.goto('/gallery?collection=stones&subject=wildlife');
     await settle(page);
-    await page.locator(heron).first().click();
+    await pressTile(page.locator(heron).first());
     await arrived(page, 'site/artwork');
 
     const radios = page
@@ -692,7 +704,7 @@ test.describe('the animation code', () => {
 
         // Pages still change, each whole and in use; nothing waits on an
         // animation that will never run.
-        await page.locator(heron).first().click();
+        await pressTile(page.locator(heron).first());
         await expect(page).toHaveURL(/\/artwork\/heron-at-first-light$/);
         await whole(page);
         await expect(
@@ -736,7 +748,7 @@ test.describe('the animation code', () => {
         await expect.poll(() => asked).toBeGreaterThan(0);
         await whole(page);
 
-        await page.locator(heron).first().click();
+        await pressTile(page.locator(heron).first());
         await expect(page).toHaveURL(/\/artwork\/heron-at-first-light$/);
         await whole(page);
 
@@ -861,7 +873,7 @@ test.describe('with reduced motion', () => {
         await page.getByRole('link', { name: 'Enter the gallery' }).click();
         await expect(page).toHaveURL(/\/gallery$/);
         await arrived(page, 'site/gallery');
-        await page.locator(heron).first().click();
+        await pressTile(page.locator(heron).first());
         await arrived(page, 'site/artwork');
         await page.goBack();
         await arrived(page, 'site/gallery');
@@ -1114,7 +1126,7 @@ test.describe('a page that is being left, and steps that are one page', () => {
         await expect.poll(() => failures.join('\n')).toMatch(/label|undefined/);
 
         // The site goes on working.
-        await page.locator(heron).first().click();
+        await pressTile(page.locator(heron).first());
         await expect(page).toHaveURL(/\/artwork\/heron-at-first-light$/);
         await arrived(page, 'site/artwork');
     });

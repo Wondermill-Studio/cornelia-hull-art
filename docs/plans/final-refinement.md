@@ -127,7 +127,7 @@ safeguards rides along with any of these.
 | AU-58        | Consolidate where it serves approved work. No refactoring for its own sake                                                                     | A5      | done                                        |
 | AU-59        | Consolidate or document the timing values. No visible change                                                                                   | A5      | done                                        |
 | AU-60, AU-61 | Documents, heading structure and mechanical wording brought in step with the final implementation                                              | C1      | done                                        |
-| —            | A focused assessment of the frontend's dependence on modern browser features, with native progressive enhancement and fallbacks: see section 5 | C2      | planned                                     |
+| —            | A focused assessment of the frontend's dependence on modern browser features, with native progressive enhancement and fallbacks: see section 5 | C2      | done: `docs/browser-support.md`             |
 
 ### G. Deferred by the owner
 
@@ -954,3 +954,57 @@ wrong, named one thing two ways, or was mechanically off.
   answers messages and troubled orders (which settles the public "we");
   typeface names in the looks' descriptions; "reply to this email" in
   buyers' emails when the site has no contact address.
+
+### C2, the compatibility assessment (`c757a45`, `e30b865`, `6c79432`)
+
+The assessment is [docs/browser-support.md](../browser-support.md). No
+site code changed; no polyfill and no dependency was added.
+
+- **The floor.** No support policy is stated anywhere in the project. The
+  build already implies Chrome and Edge 111, Safari 16.4 and Firefox 128
+  (Vite's target and Tailwind 4's own). The document says so and proposes
+  a one-sentence policy **for the owner to confirm**.
+- **Features newer than the floor: five,** each harmless without: view
+  transitions (detected in script; the look changes at once), subgrid
+  (missing only in Chrome 111 to 116; related cards stay whole, their
+  pictures do not share a line), `text-wrap`, `fetchpriority` and
+  `requestIdleCallback`. Everything else the site and the refinements use
+  is at or inside the floor: masks (written with and without the
+  prefix), `:has()`, container queries and units, `svh` and `dvh`,
+  `color-mix`. No missing fallback was functional, so nothing was added.
+- **Accessibility evidence.** The document lists what exists (the axe
+  specs, the keyboard and focus tests, the contrast figures measured,
+  forced-colours checks) and what is missing for any claim (a person
+  with a screen reader, real devices, contrast of words over scenery). No
+  conformance is claimed. The axe check now also runs its WCAG 2.2 rule
+  (target size); nothing was found (99 passed across the public, Studio
+  and shop accessibility specs).
+- **WebKit held upload.** In WebKit the wizard's upload test lost its
+  photograph in 5 of 10 runs with four workers and in none of 6 run one
+  at a time. The cause is not found; the test is unchanged and a check in
+  real Safari stays on the staging list.
+- **Hydration warning (AU-56).** Nothing guards the fix, because the
+  test instance does not render on the server; the document says what a
+  guard would take. Not built: a test-infrastructure change.
+- **The theme picker's scroll assertion** (failed once under load in
+  three packages' runs): a timing assumption in the test, not a race in
+  the site. Traced frame by frame: the scroll moved with the test's
+  press, before the look changed, with nothing on the page changing size;
+  the look was still clipped while the pill opened, and the test tool
+  scrolled to reach it. The test now waits for the pill to finish
+  opening; its assertions are unchanged; 108 passed in ten repeats. A
+  first theory (late fonts) was tested, found wrong and taken back out.
+- **Other engines, focused:** seven specs that exercise the newer
+  features: Firefox 114 passed, none failed; WebKit 158 passed, 1 failed
+  (a test made ambiguous by a renamed button, the same in every engine,
+  repaired in `891cf6f`). `studio-focus`, `problems` and `site-home` are
+  now in the Firefox and WebKit selection.
+- Not verified: no browser at the floor was run (the engines in the
+  image are current; floor behaviour is reasoned from version tables,
+  from memory, except where a feature could be switched off in Chromium);
+  real Safari and iOS touch; Windows High Contrast in a real browser.
+- For staging: the Studio's uploads call `crypto.randomUUID()`, so the
+  Studio must be served over HTTPS. In Safari on a Mac a mouse press does
+  not focus a button, so focus has nowhere to return after a
+  mouse-opened dialog there (believed, not tried; keyboard use is
+  unaffected).

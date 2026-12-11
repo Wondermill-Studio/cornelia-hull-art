@@ -23,11 +23,13 @@ the neutral shadcn palette and the visitor's light/dark setting.
    tagline, headline and button, and keep the outer left and right flanks
    atmospheric so ultrawide monitors dissolve them cleanly into the horizon
    wash.
-   The pages that open on `hero.webp` ask for it in their first response
-   where pages are not rendered on the server, as on the host
-   (`<link rel="preload">`, `App\Site\HeroScenery`). Add a page that
-   opens on the painting to that class's list and to
-   `tests/Browser/site-scenery-preload.spec.ts`.
+   `hero.webp` is not preloaded, on purpose (the design audit's `AU-32`).
+   On the host a page is drawn by its scripts, and on a slow connection
+   the painting and the scripts share the line: measured on the compiled
+   application, a preload brought the painting about a second sooner and
+   the page's first words about a second later, with or without
+   `fetchpriority`. `tests/Browser/site-scenery-requests.spec.ts` holds
+   that a page asks for the painting once, and only if it draws it.
 
 The five themes registered at launch are `morning-mist` (default, light),
 `birch-shore` (light), `rose-dawn` (light), `meadow-stone` (light), and
@@ -93,6 +95,13 @@ renders edge-to-edge with zero blur overhead below its extended threshold
 content footer) and dissolves smoothly into `--hero-wash` / `--footer-wash`,
 a blurred ambient echo, and subtle linen grain above it.
 
+Under an exhibition with no more than a row of things in it (a filtered
+gallery, a short made-to-order list) the footer's painting is put away, so that it
+does not sit straight under the scenery at the page's head; the footer's
+links, the theme dot and the copyright line stay. Nothing about a theme
+changes for it and no theme needs to provide anything: see "A sparse
+exhibition" in [components.md](components.md).
+
 Under `prefers-reduced-motion`, `app.css` switches off animations and
 transitions inside any `[data-theme]` region, including menus portalled to
 `<body>`. The studio is not affected.
@@ -102,6 +111,32 @@ Motion has tokens too (`--motion-duration-*`, `--motion-ease-*`,
 theme may override any of them in its own stylesheet. They, the utilities
 made from them and the page transitions are described in
 [motion.md](motion.md).
+
+### Emails are outside the tokens
+
+An email cannot use a token: mail programs read no CSS variables, and
+Laravel writes each rule into the element's own `style` attribute before
+sending. So the emails' colours are written once, as plain values, in
+`App\Notifications\MailDress`, each beside the name of the token it was
+taken from, and the mail stylesheet
+(`resources/views/vendor/mail/html/themes/studio.blade.php`) uses those
+names and writes no colour of its own.
+
+They are the default theme's (`default_theme` in `config/site.php`),
+whatever look a visitor chose on the site: `--background` for the page
+round the letter, `--card` for the letter, `--foreground` and
+`--muted-foreground` for words, `--border` for its edge, `--primary` and
+`--primary-foreground` for the button and `--link` for links. Her name at
+the head is set in Georgia, the serif the default theme's `--heading-font`
+itself falls back to, since an email cannot bring a typeface with it.
+
+**Change one of those tokens in the default theme's stylesheet, or make
+another theme the default, and change `MailDress` with it by hand.**
+`tests/Feature/Mail/MailDressTest.php` compares the two and fails until
+they agree. The frame of every email (her name at the head; her name, the
+site's address and its contact email at the foot) is
+`resources/views/vendor/mail/html/message.blade.php`, with a plain-text
+twin beside it in `text/`.
 
 ## How a page gets its theme
 

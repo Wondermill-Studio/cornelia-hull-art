@@ -748,3 +748,54 @@ prioritisation might treat the default-priority preload more kindly;
   nothing checks it in production; with no contact email a buyer's reply
   goes there. And the buyers' emails still say "reply to this email" when
   there is no contact address.
+
+### A4, labels and captions (`eb6d6b9`, `8897df1`, `eb0bd35`, `126ddc0`) — AU-17
+
+- **Before:** a photograph's label was sent to every public page as
+  `label`, used in the fallback alternative text ("Title, Label"), shown
+  as the viewer's caption, the thumbnails' names, the zoom's title and the
+  tile dots' names, and read by "Turn it over".
+- **Schema.** One added nullable column, `photographs.caption` (200
+  characters). `label` is untouched; no label was copied into a caption.
+- **Public pages.** No public picture carries `label`. `caption` is there
+  only when she wrote one. Alternative text falls back to the title, with
+  the caption if any, never the label.
+- **Viewer.** Under the picture: "caption · view 2 of 3", or "View 2 of
+  3" without one, and nothing for a piece's only photograph. The small
+  pictures are always "View n" (a sentence-length caption was cut short
+  under a thumbnail; it is read out with the thumbnail's name and shown
+  whole on the line above). The zoom's title is the piece's title with the
+  caption or "view n of m". Tile dots: "Photo n of m" with the caption if
+  any. This settles `AU-46`'s caption point.
+- **"Turn it over".** The front and the reverse are still found by her
+  label, on the server; the two faces are always named "Front" and
+  "Reverse", the site's own words.
+- **Studio.** Each photograph has "Label, for you only" and, separately,
+  "Caption on the site", both optional, each with a hint saying who sees
+  it; both go through the same save queue; replacing a photograph keeps
+  the caption with its place.
+- **The importer** writes labels and never captions, as before.
+- **Development database.** The migration was applied with `make migrate`
+  after the PHP tests passed. Before and after: 274 photographs, 267 with
+  a label, the same SHA-256 over all labels and over all alternative
+  text, and no caption.
+- Checked: about 340 PHP tests after six old expectations were brought up
+  to date; the public artwork, motion and tile specs on desktop and phone
+  (102 passed); three Studio specs (45); the made-to-order shop spec (5).
+  Looked at in two themes at 1440 and phone width, and one real piece's
+  page on the development site, read only.
+- Test definitions changed with the behaviour, all for one reason, that a
+  label is no longer sent or shown: PHP tests that read `label` from
+  public props now find it on the server by the picture's address; the
+  viewer's radios are "View 1…"; caption lines and dialog names use the
+  caption or the position; dot names lose the label.
+- **For the catalog workstream, not done here:** on the development site
+  all 267 labelled photographs have alternative text that ends with the
+  label's words in brackets ("Photograph of … (alternate view)"),
+  composed by the archive importer. Until that content is revised,
+  working words still reach visitors through alternative text.
+- One commit of this package (`eb6d6b9`) staged a line at a shifted place
+  and did not parse; repaired in `8897df1`. Between `481d17f` and
+  `eb6d6b9` the branch does not parse either, because one package
+  committed a file whole while another's edits were in it. The tip is
+  sound; those commits are not points to build from.

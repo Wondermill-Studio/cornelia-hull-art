@@ -706,3 +706,45 @@ prioritisation might treat the default-priority preload more kindly;
   not watched as frames; Chromium only; `sparseUpTo={false}` has no user.
 - Seen on the way, outside the package: between 1024 and 1124 px "Turn it
   over" shows one face, because its columns are narrower than 28rem there.
+
+### A5a, emails, the public shell, timings (`b83c0b5`, `44f0309`, `3d84114`, `cd1e452`)
+
+- **AU-34, done.** No public controller flashes a toast and no public or
+  sign-in page calls one, so the toast host left the application's root:
+  it is mounted in the Studio's frame, the account set-up frame and the
+  sign-in frame. Public pages no longer carry the "Notifications"
+  landmark. The `appearance` cookie was written in the browser at start;
+  that write is skipped on themed pages. The Studio's light and dark
+  preference works as before.
+- **AU-52, done.** Every email goes through one frame, so buyers' and the
+  Studio's own emails wear the same dress: her name at the head, linked to
+  the site; the default theme's paper, card, ink, border, button and link
+  colours; her name, the site's address and the contact email (when set)
+  at the foot. No image, no new package, no "All rights reserved". No
+  email's wording changed. The colours live in one class,
+  `App\Notifications\MailDress`, each beside the token it copies, because
+  email cannot use the stylesheet's variables; a test compares it with the
+  default theme's file. **The reply address:** nothing transactional
+  changed. With no contact email a buyer's email is sent without a
+  Reply-To, as before (now tested), and the Studio's Home says under
+  "Needs your attention" that the site has no contact email while the shop
+  or commissions are on, with a link to Site settings.
+- **AU-59, done.** The theme change's 320 ms is the token
+  `--motion-duration-theme`. The navigation's spring (220/24) and its six
+  durations fit no existing token, and naming them would fill the token
+  set with one component's numbers: they are recorded as a deliberate
+  exception in `docs/motion.md`, "The navigation's own timings", with
+  comments at the code. Nothing visible changed.
+- Checked: 119 PHP tests (one failure from AU-43's work in flight, since
+  put right there); fourteen browser specs on four projects (258 passed;
+  five failures in `public-motion`, all from other packages' work in
+  flight, followed up there); new `site-shell`, `site-theme-fade` and
+  `shop-home-notice` specs. Eight customer emails rendered as HTML, text
+  and pictures at 600 and 360 px in
+  `storage/app/design-audit/2026-12/refinement/A5a/emails/`. No existing
+  assertion changed.
+- Not verified: real mail programs (headless Chromium only).
+- For staging: `MAIL_FROM_ADDRESS` defaults to an example address and
+  nothing checks it in production; with no contact email a buyer's reply
+  goes there. And the buyers' emails still say "reply to this email" when
+  there is no contact address.

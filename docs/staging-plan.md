@@ -199,6 +199,14 @@ hosting-verification.md under "Observed".
   application: the home page, a photograph's address, `/studio`,
   `/up`, `/sitemap.xml`.
 - `robots.txt` turns every crawler away.
+- `php artisan site:check-mail` ends with "Nothing wrong was found": the
+  emails come from a real address on the site's domain with a real name
+  (not the framework's `hello@example.com` or "Laravel"), the mailer
+  sends them, and replies have somewhere to go (a contact email that is
+  not an example address while the shop or commissions are on). Run again
+  after any change of mail settings, and before the live site sends its
+  first customer email. On the live site, an owner's or administrator's
+  Home says so while the host's mail settings would fail it.
 - `MAIL_ONLY_TO` is set. An invitation and a password reset arrive at an
   address on the list; mail to any other address is not sent, and the
   log says so without the address. An owner sees the line about listed

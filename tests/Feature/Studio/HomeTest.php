@@ -93,18 +93,37 @@ class HomeTest extends TestCase
         $says = fn (): mixed => $this->actingAs($administrator)->get('/studio')->assertOk()->viewData('page')['props']['settings'];
 
         // The shop off and no requests taken: nothing to say.
-        $this->assertSame(['noContactEmail' => false], $says());
+        $this->assertSame(['noContactEmail' => false, 'mailNotReady' => false], $says());
 
         // The shop on with no contact email: said. So with requests alone.
         $settings->setMany([SettingKey::ShopEnabled->value => true]);
-        $this->assertSame(['noContactEmail' => true], $says());
+        $this->assertSame(['noContactEmail' => true, 'mailNotReady' => false], $says());
 
         $settings->setMany([SettingKey::ShopEnabled->value => false, SettingKey::CommissionsEnabled->value => true]);
-        $this->assertSame(['noContactEmail' => true], $says());
+        $this->assertSame(['noContactEmail' => true, 'mailNotReady' => false], $says());
 
         // With an address: nothing to say.
         $settings->setMany([SettingKey::ShopEnabled->value => true, SettingKey::ContactEmail->value => 'studio.contact@example.com']);
-        $this->assertSame(['noContactEmail' => false], $says());
+        $this->assertSame(['noContactEmail' => false, 'mailNotReady' => false], $says());
+    }
+
+    public function test_on_the_live_site_home_says_when_the_hosts_mail_settings_are_not_fit_to_go_live(): void
+    {
+        $administrator = User::factory()->administrator()->create();
+        $says = fn (): mixed => $this->actingAs($administrator)->get('/studio')->assertOk()->viewData('page')['props']['settings']['mailNotReady'];
+        config(['mail.default' => 'smtp', 'mail.from.address' => 'hello@example.com', 'mail.from.name' => 'Cornelia Hull']);
+
+        // Outside production, development's own settings are not a fault.
+        $this->assertFalse($says());
+
+        $this->app->detectEnvironment(fn () => 'production');
+        $this->assertTrue($says(), 'the framework’s example sender');
+
+        config(['mail.from.address' => 'studio@corneliahull.com']);
+        $this->assertFalse($says());
+
+        config(['mail.default' => 'log']);
+        $this->assertTrue($says(), 'a mailer that only writes emails down');
     }
 
     public function test_home_says_it_only_to_someone_who_can_put_it_right(): void

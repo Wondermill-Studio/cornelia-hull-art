@@ -420,6 +420,15 @@ dev stack:
   with Stripe's keys set, whether Stripe can be reached, in which mode,
   with which API version, and how far the clocks differ. It only reads,
   and prints no secret.
+- **`php artisan site:check-mail`** says whether the site's email is fit
+  for the live site (`App\Support\MailReadiness`): a real sender and
+  name, a mailer that sends, and a reply destination meant to receive
+  replies. It judges every machine as the live site, so here, with the
+  log mailer and the example sender, it fails on purpose. It only reads
+  and sends nothing. Buyers' emails ask for a reply only when the site
+  has a contact email (their Reply-To); without one they point to the
+  Contact page if it is on the site, else ask nothing
+  (`App\Notifications\Shop\WritingBack`).
 - **`php artisan shop:reconcile`** runs each minute in the `scheduler`
   service. It delivers what is still to be told about orders, applies
   stored messages that were never applied, recovers payment pages that

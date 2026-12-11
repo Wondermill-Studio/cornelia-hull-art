@@ -85,6 +85,9 @@ again. That is normal, and nothing you typed is lost.
   an order is paid or a request arrives, and a buyer who replies to one of
   the site's emails may reach nobody. Press it to go to **Site settings**
   and enter one under **Contact email**.
+  On the live site, if the site's own email is not set up properly yet,
+  that is said here too. You cannot put it right yourself: tell the
+  person who looks after the site.
 - **What would you like to do?** has the three things you will do most:
   **Add a piece**, **Edit my About page** and **Find a piece**.
 - The menu on the left is always there: **Home**, **Artwork** (all your

@@ -33,8 +33,10 @@ type Props = {
     /**
      * Null when the person may not change Site settings. `noContactEmail`:
      * the site takes orders or requests and has no contact email address.
+     * `mailNotReady`: on the live site, the host's mail settings are not
+     * fit to go live (`php artisan site:check-mail`).
      */
-    settings: { noContactEmail: boolean } | null;
+    settings: { noContactEmail: boolean; mailNotReady: boolean } | null;
 };
 
 type HomeAction = {
@@ -94,7 +96,10 @@ export default function StudioHome({ drafts, messages, settings }: Props) {
             />
 
             <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-                {(drafts || messages || settings?.noContactEmail) && (
+                {(drafts ||
+                    messages ||
+                    settings?.noContactEmail ||
+                    settings?.mailNotReady) && (
                     <NeedsAttention
                         drafts={drafts}
                         messages={messages}
@@ -126,6 +131,7 @@ export default function StudioHome({ drafts, messages, settings }: Props) {
 
 function NeedsAttention({ drafts, messages, settings }: Props) {
     const noContactEmail = settings?.noContactEmail ?? false;
+    const mailNotReady = settings?.mailNotReady ?? false;
     const waiting = messages?.waiting ?? 0;
     const unfinished = drafts?.count ?? 0;
 
@@ -176,9 +182,33 @@ function NeedsAttention({ drafts, messages, settings }: Props) {
                 </p>
             )}
 
+            {mailNotReady && (
+                <div
+                    className="mb-6 flex min-h-16 items-center gap-4 rounded-xl border-2 border-border bg-card px-5 py-4 text-lg text-card-foreground"
+                    data-test="home-mail-not-ready"
+                >
+                    <MailWarning
+                        aria-hidden="true"
+                        className="size-6 shrink-0"
+                    />
+                    <p>
+                        <span className="block font-semibold">
+                            The site’s email is not set up for the live site.
+                        </span>
+                        <span className="block text-base text-muted-foreground">
+                            Its emails may not be sent, or may come from an
+                            address nobody reads. Please tell the person who
+                            looks after the site: “site:check-mail” says what is
+                            wrong.
+                        </span>
+                    </p>
+                </div>
+            )}
+
             {unfinished === 0 || !drafts ? (
                 waiting === 0 &&
-                !noContactEmail && (
+                !noContactEmail &&
+                !mailNotReady && (
                     <EmptyState
                         level={3}
                         icon={CircleCheck}

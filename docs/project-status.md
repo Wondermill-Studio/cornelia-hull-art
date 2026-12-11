@@ -121,6 +121,15 @@ stored piece was changed. No thumbnail has been authored on a real piece.
   tile's other photographs too; whether the studio's filter buttons need
   visible labels for Cornelia.
 
+## Final design refinement (from 10 December)
+
+The owner accepted `fa80ccb` as the baseline (`D-237`), reviewed the
+[design audit](design-audit.md) with the steward and approved a register
+of refinements (`D-238` to `D-243`). The plan, the disposition of every
+recommendation and the record of the work are in
+[plans/final-refinement.md](plans/final-refinement.md). **In progress** on
+`design-refinement-themes`; nothing is pushed.
+
 ## Baseline verification of `design-refinement-themes` (10 December)
 
 Authorised by the owner on 10 December, lifting the ban on automated

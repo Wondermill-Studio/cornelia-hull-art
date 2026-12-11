@@ -6,6 +6,13 @@ December 2026 with Anthropic's `frontend-design` skill. It is a record of
 what was found and a proposal. **Nothing in it has been implemented, and
 nothing is to be until the owner has chosen what to adopt** (`D-235`).
 
+> **Since (10 December 2026).** The owner has chosen. His disposition of
+> every recommendation, and the record of the work that follows, are in
+> [plans/final-refinement.md](plans/final-refinement.md) (`D-238` to
+> `D-243`). Where that register differs from a proposal below, the
+> register wins. This document is left as it was written: its evidence,
+> ratings and proposals are the historical record.
+
 - What the project is: [project-brief.md](project-brief.md)
 - Where it stands: [project-status.md](project-status.md)
 - Decisions referred to as `D-nnn`: [decisions.md](decisions.md)

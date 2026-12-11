@@ -187,6 +187,15 @@ Planned for later, in this order:
 4. Automated photogrammetry: an off-host worker that turns a zip into a GLB.
 5. Calculated and international shipping.
 6. More themes; the studio following the public theme.
+7. **An integrated photographic catalog** (`D-244`). The owner manages the
+   artwork archive with a separate tool of his own. Eventually it joins the
+   application's backend as a companion feature with its own tables,
+   storage and lifecycle, apart from the website's published resources but
+   aware of its artwork records and metadata. Managing the archive and
+   intentionally publishing to the website stay distinct. A deferred
+   direction only: nothing is to be built, designed or abstracted for it
+   until that work is reached, and present photograph management is not to
+   be complicated in anticipation.
 
 ### Data model
 

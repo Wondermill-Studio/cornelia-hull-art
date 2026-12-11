@@ -1,0 +1,255 @@
+# Final design refinement: plan and disposition register
+
+The owner's assignment of 10 December 2026, "Final Design Refinement,
+Frontend Quality and Launch Readiness". It follows the
+[design audit](../design-audit.md) and the baseline verification of
+`design-refinement-themes` at `fa80ccb`, which the owner accepted as the
+engineering baseline (`D-237`).
+
+The audit stays the record of what was seen and why. This document says
+what the owner decided to do about each recommendation, how the work is
+organised, and, as it is done, what became of it. Where a disposition here
+differs from the audit's proposal, the disposition wins.
+
+## 1. What must not change
+
+The owner is pleased with the site as it looks and works. The aim is
+better reliability, accessibility, compatibility, usability and
+maintainability, with the experience undiminished. Kept as they are:
+
+- All five themes; the signature, typography, colour relationships and
+  painterly scenery.
+- The home page hero; the desktop featured carousel and its lower-left
+  picker.
+- The gallery's composition and its gesture-driven photograph transitions.
+- Authored thumbnails and masks.
+- The approved motion and page choreography.
+- The shared exhibition components.
+- The writing voice and the restrained presentation of commerce.
+
+A working component is not redesigned because another design is possible.
+Where an optional change could plausibly harm the present experience, the
+present implementation stays.
+
+## 2. Disposition register
+
+**State** is filled in as work is done: _planned_, _done_ (built and
+checked by the means named in section 5), _partly_, _dropped_ (with the
+reason), _deferred_.
+
+### A. Reliability and graceful recovery
+
+| ID           | Owner's disposition                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Package | State   |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------- |
+| AU-02        | Adopt. Themed presentation and recovery for a page that fails (keeping the shell where possible), first-document failures, unavailable pages, maintenance, authorisation failures, expired sessions and connection problems. Keep unsaved input where reasonably possible. Tell temporary failures from permanent refusals. Never replay a consequential or non-idempotent operation automatically. Build on the not-found page and existing components, not a new visual language | A1      | planned |
+| AU-03        | Adopt. No uncontrolled retries from the gallery or the Studio's save queue. Keep the existing payment, save queue, upload and navigation safeguards                                                                                                                                                                                                                                                                                                                                | A1      | planned |
+| AU-14        | Adopt                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | A1      | planned |
+| AU-16        | Baseline done. Revisit `slides[shown]`: if it is a real defensive gap, guard it locally with a test; no redesign of the photograph interaction                                                                                                                                                                                                                                                                                                                                     | A1      | planned |
+| AU-31        | Adopt: processing feedback on commerce actions; pending state in Studio confirmation dialogs                                                                                                                                                                                                                                                                                                                                                                                       | B1, A2  | planned |
+| AU-56        | Adopt, whatever production's rendering strategy turns out to be. Motion unchanged                                                                                                                                                                                                                                                                                                                                                                                                  | A1      | planned |
+| AU-64 (part) | Functional part only: a failed theme switch must not reload away unsaved form input. The decorative waiting effects are deferred                                                                                                                                                                                                                                                                                                                                                   | A1      | planned |
+
+### B. Commerce correctness and clarity
+
+No change to transactional semantics, payment authority or inventory
+safeguards rides along with any of these.
+
+| ID           | Owner's disposition                                                                                                                                                                                        | Package | State    |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------- |
+| AU-01, AU-28 | Adopt together. No checkout while a quantity or note is unsaved; say what must be saved. Explicit confirmation of edits, not silent submission. Quantity, stock limit, saved value and validation truthful | B1      | planned  |
+| AU-05        | Adopt: the quote's total (with shipping) shown while composing and read back before sending. No extra confirmation threshold by value                                                                      | B2      | planned  |
+| AU-11        | Adopt: the exact item and the refund amount in consequential order actions                                                                                                                                 | B2      | planned  |
+| AU-29, AU-30 | Adopt. An email is said to have been sent only where the application can support the statement                                                                                                             | B1      | planned  |
+| AU-48        | Adopt: price alignment and consistency. Intentional distinctions stay; approved presentation decisions are not reopened without need                                                                       | B1      | planned  |
+| AU-53        | Adopt the applicable edge-state corrections. Anything that depends on tax waits for the tax strategy                                                                                                       | B1, B2  | planned  |
+| AU-15        | Deferred to payment-provider verification. **An explicit prelaunch requirement**                                                                                                                           | —       | deferred |
+
+### C. Studio usability and accessibility
+
+| ID    | Owner's disposition                                                                                                                                                                                                                            | Package | State   |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------- |
+| AU-04 | Adopt: results and refusals appear where the artist can see them, in context or brought into view, without needless scrolling                                                                                                                  | B2      | planned |
+| AU-06 | Adopt: readable, well-placed notifications; undo messages and toasts never cover dialogs or important controls                                                                                                                                 | A2      | planned |
+| AU-07 | Adopt: obscured focus, focus restoration after dialogs, the phone menu's first focus                                                                                                                                                           | A2      | planned |
+| AU-08 | Reproduce first, then correct                                                                                                                                                                                                                  | A3      | planned |
+| AU-09 | Adopt: the same safeguards for pieces, series and pages. Confirmation before consequential actions (taking off the site, moving to trash); undo only where it is really supported. Escape or a stray dismissal never discards a thumbnail edit | A3      | planned |
+| AU-10 | Adopt                                                                                                                                                                                                                                          | A2      | planned |
+| AU-18 | Adopt                                                                                                                                                                                                                                          | A2      | planned |
+| AU-24 | Adopt: the sidebar's important controls reachable on short screens                                                                                                                                                                             | A2      | planned |
+| AU-25 | Adopt: critical actions reachable on small laptops without shrinking the photograph needlessly or costing precision                                                                                                                            | A3      | planned |
+| AU-26 | Adopt: progress where she is looking; no intrusive automatic scrolling                                                                                                                                                                         | A3      | planned |
+| AU-27 | Adopt, keeping discoverability, recovery and the saving safeguards                                                                                                                                                                             | A3      | planned |
+| AU-40 | Adopt where justified: list alignment, Trash discoverability, copying an email address                                                                                                                                                         | A2      | planned |
+| AU-50 | Adopt: a way around Site settings; the two saving behaviours told apart; the existing public theme picker is the way to try a look before choosing the site's default. No separate preview platform                                            | A3      | planned |
+| AU-51 | Adopt: one clear presentation of what publishing needs                                                                                                                                                                                         | A3      | planned |
+
+### D. Public interface
+
+| ID           | Owner's disposition                                                                                                                                                                                                                                                                                          | Package | State   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | ------- |
+| AU-12        | Adopt: the navigation never wraps; the existing responsive menu where the row does not fit                                                                                                                                                                                                                   | B3      | planned |
+| AU-13        | Adopt, keeping the approved designs: the blue hour theme indicator, the current navigation item's contrast, the loading line                                                                                                                                                                                 | B3      | planned |
+| AU-19        | Adopt: related pieces that are not always the same first few. Same presentation                                                                                                                                                                                                                              | B3      | planned |
+| AU-20        | Adopt: an enlarged photograph opens centred. Whole-image viewing and zoom unchanged                                                                                                                                                                                                                          | B3      | planned |
+| AU-21        | Adopt                                                                                                                                                                                                                                                                                                        | B3      | planned |
+| AU-22        | Adopt: line-breaking only; the words stay                                                                                                                                                                                                                                                                    | B3      | planned |
+| AU-23        | Adopt, understated                                                                                                                                                                                                                                                                                           | B3      | planned |
+| AU-36        | Adopt: an understated "By request" on the applicable series. No badge, no repeated label. The commerce content stays outside the shared exhibition tile                                                                                                                                                      | B4      | planned |
+| AU-37, AU-54 | Adopt for focus indicators that are really deficient, and forced colours. The navigation rail, tile dots and theme picker look as approved in pointer use; extra focus styling is for keyboard use                                                                                                           | B3      | planned |
+| AU-38        | Adopt                                                                                                                                                                                                                                                                                                        | B3      | planned |
+| AU-41        | Explore, conditional on simplicity and quality: see section 3                                                                                                                                                                                                                                                | B4      | planned |
+| AU-42        | **Not adopted yet.** A comparison for the owner's eye only: see section 4                                                                                                                                                                                                                                    | B5      | planned |
+| AU-43        | Adopt: a "Made to order" Site setting like the one for commissions. On with public series: as today. On with none: a restrained empty state for a direct visitor and no menu link. Off: no link, the unavailable route. Publication and sitemap coherent. A small empty-state part only if it has real users | B4      | planned |
+| AU-44        | Adopt: gallery and made to order may differ. The gallery favours two columns where there is room and one where that is more comfortable; made to order may be one column on phones. No truncated titles                                                                                                      | B4      | planned |
+| AU-45        | Adopt: a maximum measure for artwork and series pages on very wide screens only                                                                                                                                                                                                                              | B3      | planned |
+| AU-46        | Adopt the local corrections (duplicated captions, spacing, alignment). No meaningful metadata removed                                                                                                                                                                                                        | B3      | planned |
+| AU-47        | By authored thumbnails and catalog preparation; no redesign and no collection-cover management. **No code**                                                                                                                                                                                                  | —       | content |
+| AU-49        | Adopt: the cart reachable from a narrow header while it holds something, as a compact labelled icon with its count. Hidden when empty                                                                                                                                                                        | B3      | planned |
+
+### E. Photograph labels and captions
+
+| ID    | Owner's disposition                                                                                                                                                                                                                                                                                                                                | Package | State   |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------- |
+| AU-17 | A private working label is distinguished from an optional public caption (`D-241`). Existing labels are kept and stay private; none is promoted to a caption. Only a caption she writes is shown to visitors. Labels leave public props and metadata. Additive migration if a field is needed. Catalog preparation itself is a separate workstream | A4      | planned |
+
+### F. Compatibility and technical polish
+
+| ID           | Owner's disposition                                                                                                                            | Package | State   |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------- |
+| AU-32        | Verify on the compiled application; improve if it helps. No duplicate requests, no scenery preloaded that is not needed                        | B5      | planned |
+| AU-33        | Adopt, ultrawide included, with quality kept for dense displays                                                                                | B4      | planned |
+| AU-34        | Adopt after checking real consumers                                                                                                            | A5      | planned |
+| AU-35        | Adopt, without uncontrolled or aggressive prefetching                                                                                          | B4      | planned |
+| AU-39        | Adopt the meaningful corrections. "Featured on homepage" and the voice stay                                                                    | C1      | planned |
+| AU-52        | Adopt: restrained email branding and reply-address safeguards. No decorative complexity, no new dependency                                     | A5      | planned |
+| AU-55        | No broad rewrite. Only real ambiguity about who is responsible and what state a customer is in                                                 | C1      | planned |
+| AU-57        | Remove proven dead code selectively, after confirming it is no consumer, documented extension point or purposeful infrastructure               | A5      | planned |
+| AU-58        | Consolidate where it serves approved work. No refactoring for its own sake                                                                     | A5      | planned |
+| AU-59        | Consolidate or document the timing values. No visible change                                                                                   | A5      | planned |
+| AU-60, AU-61 | Documents, heading structure and mechanical wording brought in step with the final implementation                                              | C1      | planned |
+| —            | A focused assessment of the frontend's dependence on modern browser features, with native progressive enhancement and fallbacks: see section 5 | C2      | planned |
+
+### G. Deferred by the owner
+
+Not built in this milestone. The findings and their reasons stay in the
+audit for later.
+
+| ID           | What                                                                       |
+| ------------ | -------------------------------------------------------------------------- |
+| AU-15        | Payment return and confirmation states: with payment-provider verification |
+| AU-62        | The alternative two-series composition                                     |
+| AU-63        | Filter labels, pending usability observation                               |
+| AU-64 (rest) | Decorative waiting effects                                                 |
+| AU-65        | The Studio order list on a phone                                           |
+| AU-66        | Blur optimisation without evidence from representative hardware            |
+| AU-67        | Further scenery asset variants                                             |
+| AU-68        | Splitting the large Studio screens                                         |
+| AU-69        | Auction functionality or speculative exhibition abstractions               |
+
+## 3. AU-41: adaptive exhibition scenery
+
+This replaces the audit's page-measurement design (its section 7.3 to
+7.5). The stacking of two paintings is a problem of short exhibition pages
+with a handful of items, so the exhibition decides, from what it shows.
+
+- An optional capability of the shared exhibition composition, driven by
+  the count of items it displays. Start at about six and adjust by eye.
+- The consuming page may change the threshold or turn the behaviour off.
+- Breakpoints are accounted for in CSS where practical.
+- It follows the displayed set as that changes (filtering, more pieces).
+- The state is a semantic class or data attribute on an existing layout
+  element.
+- No global height measurement, no extra observers, no hidden probes, no
+  new event listeners.
+- A page with no header scenery keeps its configured footer scenery
+  whatever its length. The quiet and shoreline treatments stay. The
+  footer's functional content is always there.
+
+**Animation.** When a change in the exhibition changes the footer's
+presentation, its bar must not jump. Preferred: a graceful slide with the
+scenery fading. Acceptable if that costs too much: the bar fades out and
+in at its new place. Keyboard focus kept; reduced motion respected; rapid
+changes handled; no animation on first render; no scroll jump or flicker.
+No new animation or layout system.
+
+**Conditional.** If no elegant solution appears that leaves the present
+experience and architecture intact, the steward recommends dropping it.
+
+## 4. AU-42: a comparison, not a change
+
+The present phone and tablet featured panel stays the default until the
+owner approves otherwise. To be prepared for his eye:
+
+- The existing arrangement beside an alternative with the picker above the
+  photograph and content-driven or smoothly adaptive panel dimensions.
+- Desktop untouched.
+- Portrait, landscape, square and unusually wide examples; mixed sets;
+  short and long descriptions; representative phone and tablet widths.
+- Assessed for: picker and photograph seen together; empty space; panel
+  movement on change; steadiness of the controls; perceived animation
+  quality; reduced motion; reading and keyboard order.
+- An isolated, development-only prototype that changes no catalog content
+  and leaves no permanent experimental machinery.
+
+## 5. Work packages and order
+
+Two lanes run side by side on the one working tree, each a sequence of
+bounded packages delegated to a subagent and reviewed by the steward. The
+lanes were drawn so that packages running together touch different files.
+
+| Lane A                                                       | Lane B                                                                   |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| **A1** Reliability: AU-02, 03, 14, 16, 56, 64 (part)         | **B1** Buying: AU-01, 28, 29, 30, 31 (buttons), 48, 53 (a, c)            |
+| **A2** Studio shell: AU-06, 07, 10, 18, 24, 31 (dialogs), 40 | **B2** Studio orders and requests: AU-04, 05, 11, 53 (b)                 |
+| **A3** Studio editors: AU-08, 09, 25, 26, 27, 50, 51         | **B3** Public chrome and pages: AU-12, 13, 19–23, 37, 38, 45, 46, 49, 54 |
+| **A4** Labels and captions: AU-17                            | **B4** Exhibition: AU-33, 35, 36, 41, 43, 44                             |
+| **A5** Technical: AU-34, 52, 57, 58, 59                      | **B5** AU-32; the AU-42 comparison                                       |
+
+Then, with both lanes finished:
+
+- **C1** Words and documents: AU-39, 55, 60, 61.
+- **C2** The compatibility assessment and any fallbacks it shows to be
+  needed; a look again at the WebKit upload limitation and the browser
+  tests' reliability.
+- **C3** Guide screenshots retaken; `make ci`, the whole `make e2e` and
+  `make e2e-browsers`; documents; the handback.
+
+**Checks during a package** are focused: the PHP tests and browser specs
+that cover what changed, the type-checker, the formatter and linter, and a
+look in the headless browser for interface work, in more than one theme
+and at a phone and a desktop width. A recommendation that changes
+behaviour gets a test that would have failed before. No meaningful
+assertion is weakened to fit a change; a test definition changes only
+where the approved behaviour changed, and the change is listed.
+
+**Checks at the end** are the whole of C3. What automated checks cannot
+show (real devices, real Safari and Firefox, a screen reader, the payment
+provider) is said separately.
+
+**Shared test machinery.** The PHP tests share one test database and the
+browser tests one test instance, so only one test run may go at a time.
+Every `make test`, `make ci`, `make e2e…` and `artisan test` is run under
+one lock (`flock`) kept outside the repository.
+
+## 6. Boundaries
+
+The steward decides ordinary local matters and records them. Back to the
+owner before acting:
+
+- anything that materially changes an established composition or an
+  approved interaction;
+- significant architecture, storage or dependency changes;
+- transactional semantics or security safeguards;
+- a recommendation whose benefit does not appear, or whose regression risk
+  turns out larger than expected.
+
+The development database, storage, artwork, manual edits and the
+provisional featured descriptions are preserved. The only changes to the
+development database are additive migrations. Test fixtures stay on the
+isolated test database and instance. Nothing is pushed, merged or deployed;
+no live payment credentials; no hosting changes; no new feature scope.
+
+## 7. Record of the work
+
+Filled in as packages finish: what was built, what was checked and how,
+what was decided on the way, and what was dropped or left.

@@ -81,7 +81,8 @@ from the series."
 Photos work exactly as they do for a piece
 ([chapter 3](README.md#3-adding-a-piece) and
 [chapter 6](README.md#6-changing-the-photographs)): **Choose photos**, a
-**Label**, and **What the photo shows** for people who cannot see it. The
+**Label** that only you see, an optional **Caption on the site**, and
+**What the photo shows** for people who cannot see it. The
 first photo is the cover. Photographs are always shown whole.
 
 A series has one thing more. Under each photo, once the series has styles,

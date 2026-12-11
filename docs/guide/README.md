@@ -111,8 +111,13 @@ in a box of its own:
 ![One photo with its label and description](images/add-photo.png)
 
 - The first photo is marked **Cover**. It is the one visitors see first.
-- **Label** says which view this is: Front, Reverse, Detail. You can leave
-  it empty.
+- **Label, for you only** is a working name to tell your photos apart:
+  Front, Reverse, Detail, or anything that helps you. Visitors never see
+  it. You can leave it empty.
+- **Caption on the site** is for visitors: a few words shown beside the
+  photo on the piece's page, such as "The reeds on the back". Leave it
+  empty and the photo has no caption; the site then says only "View 2 of
+  3". Nothing you wrote as a label is ever used as a caption.
 - **What the photo shows** is one sentence describing the photo in words.
   Some visitors cannot see pictures, and their computer reads this
   sentence aloud to them instead. Describe what is there, as you would to
@@ -244,7 +249,8 @@ Open the piece. Each photo has its own row of buttons.
   the **Cover**. You can also drag a photo by its picture and drop it on
   another one.
 - **Replace** swaps the photograph for a better one of the same view. The
-  new one keeps the place, the label and the description of the old one.
+  new one keeps the place, the label, the caption and the description of
+  the old one.
 - **Choose photos**, at the top, adds more.
 
 On a piece that is on the site, a new or replaced photo is marked **Not

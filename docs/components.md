@@ -40,10 +40,11 @@ take `?theme={slug}` and are not served in production.
   is for people who cannot see it; without one a picture is named by the
   piece's title, and by the caption too if there is one. A view without a
   caption is named by its place: "View 2 of 4" under the artwork page's
-  picture, "View 2" under its small picture, "Photo 2 of 4" on a tile's
-  dot. "Turn it over" tells the two faces apart on the server by her
-  labels ("Reverse", "Front") and names them itself, "Front" and
-  "Reverse".
+  picture, "Photo 2 of 4" on a tile's dot. The small pictures under it
+  are always named by their place ("View 2"); a caption is read out
+  after it and is shown, whole, in the line under the large picture.
+  "Turn it over" tells the two faces apart on the server by her labels
+  ("Reverse", "Front") and names them itself, "Front" and "Reverse".
 - **Phone first**, usable from 360px, with touch targets of at least 24px
   (44px for the menu button and pills). Motion is wrapped in
   `motion-safe:`; `app.css` also switches off every animation and

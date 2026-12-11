@@ -320,10 +320,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                 title="Take this piece off the site?"
                 description="Visitors will no longer see it. It stays here as a draft, with everything you wrote and its photos, and you can put it back at any time."
                 confirmLabel="Take off the site"
-                onConfirm={() => {
-                    setConfirming(null);
-                    void editor.takeOffSite();
-                }}
+                onConfirm={() => editor.takeOffSite()}
             />
             <ConfirmDialog
                 open={confirming === 'hide'}
@@ -331,10 +328,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                 title="Hide this piece?"
                 description="Visitors will no longer see it. It is kept here, marked Hidden, for your records, and you can put it back on the site at any time."
                 confirmLabel="Hide it"
-                onConfirm={() => {
-                    setConfirming(null);
-                    void editor.hide();
-                }}
+                onConfirm={() => editor.hide()}
             />
             <ConfirmDialog
                 open={confirming === 'trash'}
@@ -346,10 +340,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                         : 'Nothing is deleted: you can restore it from the Trash at any time, just as it was.'
                 }
                 confirmLabel="Move to trash"
-                onConfirm={() => {
-                    setConfirming(null);
-                    void editor.trash();
-                }}
+                onConfirm={() => editor.trash()}
             />
 
             <RecordSaverDialogs saver={saver} />

@@ -404,39 +404,44 @@ export function useSeriesEditor(series: SeriesProps) {
 
         const sent = submission();
 
-        router.delete(moveToTrash.url(series.id), {
-            headers: sent.headers,
-            onSuccess: () => {
-                if (!sent.confirmed()) {
-                    toast.error(ACTION_NOT_CONFIRMED);
+        // Settles when the server has answered, so the dialog that asked
+        // can wait with it (ConfirmDialog).
+        await new Promise<void>((answered) => {
+            router.delete(moveToTrash.url(series.id), {
+                headers: sent.headers,
+                onFinish: () => answered(),
+                onSuccess: () => {
+                    if (!sent.confirmed()) {
+                        toast.error(ACTION_NOT_CONFIRMED);
 
-                    return;
-                }
+                        return;
+                    }
 
-                showUndoMessage({
-                    message: `“${title}” was moved to the trash.`,
-                    onUndo: () => {
-                        const back = submission();
-                        router.post(
-                            restore.url(series.id),
-                            {},
-                            {
-                                headers: back.headers,
-                                preserveScroll: true,
-                                onSuccess: () => {
-                                    if (back.confirmed()) {
-                                        toast.success(
-                                            `“${title}” is back with your series.`,
-                                        );
-                                    } else {
-                                        toast.error(ACTION_NOT_CONFIRMED);
-                                    }
+                    showUndoMessage({
+                        message: `“${title}” was moved to the trash.`,
+                        onUndo: () => {
+                            const back = submission();
+                            router.post(
+                                restore.url(series.id),
+                                {},
+                                {
+                                    headers: back.headers,
+                                    preserveScroll: true,
+                                    onSuccess: () => {
+                                        if (back.confirmed()) {
+                                            toast.success(
+                                                `“${title}” is back with your series.`,
+                                            );
+                                        } else {
+                                            toast.error(ACTION_NOT_CONFIRMED);
+                                        }
+                                    },
                                 },
-                            },
-                        );
-                    },
-                });
-            },
+                            );
+                        },
+                    });
+                },
+            });
         });
     };
 

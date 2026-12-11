@@ -534,39 +534,44 @@ export function useArtworkEditor(piece: PieceProps) {
 
         const sent = submission();
 
-        router.delete(moveToTrash.url(piece.id), {
-            headers: sent.headers,
-            onSuccess: () => {
-                if (!sent.confirmed()) {
-                    toast.error(ACTION_NOT_CONFIRMED);
+        // Settles when the server has answered, so the dialog that asked
+        // can wait with it (ConfirmDialog).
+        await new Promise<void>((answered) => {
+            router.delete(moveToTrash.url(piece.id), {
+                headers: sent.headers,
+                onFinish: () => answered(),
+                onSuccess: () => {
+                    if (!sent.confirmed()) {
+                        toast.error(ACTION_NOT_CONFIRMED);
 
-                    return;
-                }
+                        return;
+                    }
 
-                showUndoMessage({
-                    message: `“${title}” was moved to the trash.`,
-                    onUndo: () => {
-                        const back = submission();
-                        router.post(
-                            restore.url(piece.id),
-                            {},
-                            {
-                                headers: back.headers,
-                                preserveScroll: true,
-                                onSuccess: () => {
-                                    if (back.confirmed()) {
-                                        toast.success(
-                                            `“${title}” is back with your pieces.`,
-                                        );
-                                    } else {
-                                        toast.error(ACTION_NOT_CONFIRMED);
-                                    }
+                    showUndoMessage({
+                        message: `“${title}” was moved to the trash.`,
+                        onUndo: () => {
+                            const back = submission();
+                            router.post(
+                                restore.url(piece.id),
+                                {},
+                                {
+                                    headers: back.headers,
+                                    preserveScroll: true,
+                                    onSuccess: () => {
+                                        if (back.confirmed()) {
+                                            toast.success(
+                                                `“${title}” is back with your pieces.`,
+                                            );
+                                        } else {
+                                            toast.error(ACTION_NOT_CONFIRMED);
+                                        }
+                                    },
                                 },
-                            },
-                        );
-                    },
-                });
-            },
+                            );
+                        },
+                    });
+                },
+            });
         });
     };
 

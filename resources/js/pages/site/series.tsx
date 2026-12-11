@@ -5,6 +5,7 @@ import { RichTextContent } from '@/components/rich-text/rich-text-content';
 import { pressName } from '@/components/site/add-to-cart';
 import { BusyLabel } from '@/components/site/busy-label';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
+import { pageMeasure } from '@/components/site/page-measure';
 import { Eyebrow } from '@/components/site/eyebrow';
 import { NoteField, noteLength } from '@/components/site/note-field';
 import { focusRing, SiteLink } from '@/components/site/site-link';
@@ -78,7 +79,10 @@ export default function Series({
             <PageMotion order={1} enter={quietly}>
                 <nav
                     aria-label="Breadcrumb"
-                    className="px-5 pt-6 text-small text-muted-foreground sm:px-10 lg:px-20"
+                    className={cn(
+                        pageMeasure,
+                        'px-5 pt-6 text-small text-muted-foreground sm:px-10 lg:px-20',
+                    )}
                 >
                     <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {breadcrumbs.map((crumb) => (
@@ -104,7 +108,10 @@ export default function Series({
 
             <article
                 aria-labelledby="series-title"
-                className="grid gap-10 px-5 pt-6 pb-16 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-20 lg:pt-10"
+                className={cn(
+                    pageMeasure,
+                    'grid gap-10 px-5 pt-6 pb-16 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-20 lg:pt-10',
+                )}
             >
                 <PageMotion className="lg:col-span-7">
                     <ArtworkViewer

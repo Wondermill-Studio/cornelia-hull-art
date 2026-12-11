@@ -50,6 +50,11 @@ export function ArtworkViewer({
     const [zoomed, setZoomed] = useState(false);
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
     const zoomLink = useRef<HTMLAnchorElement>(null);
+    const zoomRegion = useRef<HTMLDivElement | null>(null);
+    // The size the full picture had when the dialog was put on its middle
+    // (forgotten each time it is opened), so that it is done once for each
+    // size and never again after she has scrolled.
+    const centredAt = useRef<string | null>(null);
     const view = views[chosen] ?? views[0];
 
     if (!view) {
@@ -58,6 +63,27 @@ export function ArtworkViewer({
 
     const name = viewName(view, chosen);
     const full = view.fullSrc ?? view.src;
+
+    // The full-size picture opens on its middle, not its top left corner,
+    // which is often plain ground with nothing to say there is more: once
+    // when the dialog opens (the picture's size is known from its
+    // attributes), and again only if loading gave it another size. Set at
+    // once, with no movement to see.
+    const centreZoom = (region: HTMLDivElement | null) => {
+        if (!region) {
+            return;
+        }
+
+        const size = `${region.scrollWidth}x${region.scrollHeight}`;
+
+        if (centredAt.current === size) {
+            return;
+        }
+
+        centredAt.current = size;
+        region.scrollLeft = (region.scrollWidth - region.clientWidth) / 2;
+        region.scrollTop = (region.scrollHeight - region.clientHeight) / 2;
+    };
 
     const choose = (index: number) => {
         setChosen(index);
@@ -123,6 +149,8 @@ export function ArtworkViewer({
                             }
 
                             event.preventDefault();
+                            // Each opening starts on the middle again.
+                            centredAt.current = null;
                             setZoomed(true);
                         }}
                         className={cn(
@@ -140,7 +168,9 @@ export function ArtworkViewer({
                 <div
                     role="radiogroup"
                     aria-label={viewsLabel}
-                    className="flex flex-wrap gap-3"
+                    // On a phone four views share one line (each gives
+                    // way a little); from `sm` they are as they were.
+                    className="flex flex-wrap gap-2 sm:gap-3"
                 >
                     {views.map((option, index) => {
                         const checked = index === chosen;
@@ -158,14 +188,14 @@ export function ArtworkViewer({
                                 onClick={() => choose(index)}
                                 onKeyDown={(event) => onKeyDown(event, index)}
                                 className={cn(
-                                    'flex w-24 cursor-pointer flex-col items-center gap-1.5 rounded-tile border p-2 text-caption',
+                                    'flex max-w-24 min-w-0 flex-1 basis-15 cursor-pointer flex-col items-center gap-1.5 rounded-tile border p-2 text-caption sm:w-24 sm:flex-none',
                                     checked
                                         ? 'border-foreground font-semibold'
                                         : 'border-border hover:border-foreground',
                                     focusRing,
                                 )}
                             >
-                                <span className="flex size-18 items-center justify-center bg-muted">
+                                <span className="flex aspect-square min-h-0 w-full max-w-18 items-center justify-center overflow-hidden bg-muted sm:size-18">
                                     <ArtworkImage
                                         fit="contain"
                                         image={{
@@ -197,7 +227,7 @@ export function ArtworkViewer({
                         className="fixed inset-0 z-50 flex flex-col bg-background text-foreground ease-enter animation-duration-base outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
                     >
                         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 sm:px-6">
-                            <DialogPrimitive.Title className="truncate font-heading text-h4">
+                            <DialogPrimitive.Title className="min-w-0 font-heading text-h4">
                                 {title}, {name}
                             </DialogPrimitive.Title>
                             <DialogPrimitive.Close
@@ -212,6 +242,12 @@ export function ArtworkViewer({
                         </div>
                         {/* Scrolls both ways; the arrow keys scroll it too. */}
                         <div
+                            ref={(region) => {
+                                // Called again whenever this is drawn
+                                // again: centring is done once for a size.
+                                zoomRegion.current = region;
+                                centreZoom(region);
+                            }}
                             tabIndex={0}
                             aria-label={`${title}, ${name}, full size. Scroll to see all of it.`}
                             role="region"
@@ -226,6 +262,7 @@ export function ArtworkViewer({
                                 height={view.height}
                                 alt={view.alt}
                                 decoding="async"
+                                onLoad={() => centreZoom(zoomRegion.current)}
                                 className="m-auto block h-auto max-w-none"
                             />
                         </div>

@@ -3,6 +3,7 @@ import { RichTextContent } from '@/components/rich-text/rich-text-content';
 import { AddToCart } from '@/components/site/add-to-cart';
 import { ArtworkCard } from '@/components/site/artwork-card';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
+import { pageMeasure } from '@/components/site/page-measure';
 import { CommerceFlags } from '@/components/site/commerce-flags';
 import { Eyebrow } from '@/components/site/eyebrow';
 import { PrintPurchase } from '@/components/site/print-purchase';
@@ -52,6 +53,21 @@ const linkStyle = cn('text-link underline-offset-4 hover:underline', focusRing);
  * or not the original can be bought. When no print can be bought (the shop
  * is off, or every size is sold out) the sizes are only listed.
  */
+/*
+ * The strip of related pieces where it is one line of four (from `md`):
+ * each card's picture and its words sit on two rows shared by the whole
+ * line (subgrid), the picture at the foot of its row. So the pictures
+ * stand on one line and the titles start on one line, however tall a
+ * picture is and however far a title runs. A browser without subgrid
+ * stacks each card as before; on a phone the cards are as they were.
+ */
+const sharedRows = 'md:row-span-2 md:grid md:grid-rows-subgrid md:gap-y-0';
+const cardOnSharedRows = cn(
+    sharedRows,
+    'md:[&>figure]:row-span-2 md:[&>figure]:grid md:[&>figure]:grid-rows-subgrid',
+    'md:[&>figure>:first-child]:self-end',
+);
+
 export default function Artwork({
     piece,
     breadcrumbs,
@@ -82,7 +98,10 @@ export default function Artwork({
             <PageMotion order={1} enter={quietly}>
                 <nav
                     aria-label="Breadcrumb"
-                    className="px-5 pt-6 text-small text-muted-foreground sm:px-10 lg:px-20"
+                    className={cn(
+                        pageMeasure,
+                        'px-5 pt-6 text-small text-muted-foreground sm:px-10 lg:px-20',
+                    )}
                 >
                     <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {breadcrumbs.map((crumb) => (
@@ -108,7 +127,10 @@ export default function Artwork({
 
             <article
                 aria-labelledby="piece-title"
-                className="grid gap-10 px-5 pt-6 pb-16 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-20 lg:pt-10"
+                className={cn(
+                    pageMeasure,
+                    'grid gap-10 px-5 pt-6 pb-16 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-20 lg:pt-10',
+                )}
             >
                 <PageMotion className="lg:col-span-7">
                     <ArtworkViewer views={piece.views} title={piece.title} />
@@ -161,7 +183,14 @@ export default function Artwork({
                     {cart && (
                         <div
                             data-test="cart-answer"
-                            className="flex min-h-6 flex-col gap-1 text-body"
+                            // With nothing to say it takes no room, and the
+                            // gap above it is taken back: the buying
+                            // buttons and the details then keep the page's
+                            // one step between them.
+                            className={cn(
+                                'flex flex-col gap-1 text-body',
+                                '[&:not(:has(p:not(:empty)))]:-mt-6 [&:not(:has(p:not(:empty)))]:gap-0',
+                            )}
                         >
                             <p
                                 role="alert"
@@ -294,7 +323,10 @@ export default function Artwork({
                 <PageMotion order={2} enter={quietly}>
                     <section
                         aria-labelledby="related-title"
-                        className="flex flex-col gap-6 px-5 pb-20 sm:px-10 lg:px-20"
+                        className={cn(
+                            pageMeasure,
+                            'flex flex-col gap-6 px-5 pb-20 sm:px-10 lg:px-20',
+                        )}
                     >
                         <div className="flex flex-wrap items-baseline justify-between gap-4 border-t border-foreground pt-4">
                             <h2 id="related-title" className="text-h3">
@@ -304,10 +336,11 @@ export default function Artwork({
                                 See them all
                             </MoreLink>
                         </div>
-                        <ul className="grid grid-cols-2 items-start gap-5 md:grid-cols-4 md:items-end md:gap-8">
+                        <ul className="grid grid-cols-2 items-start gap-5 md:grid-cols-4 md:items-stretch md:gap-8">
                             {related.pieces.map((card) => (
-                                <li key={card.slug}>
+                                <li key={card.slug} className={sharedRows}>
                                     <ArtworkCard
+                                        className={cardOnSharedRows}
                                         href={card.href}
                                         title={card.title}
                                         image={{

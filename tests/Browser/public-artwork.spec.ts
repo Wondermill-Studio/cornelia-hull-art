@@ -146,6 +146,203 @@ for (const [title, slug] of [
     });
 }
 
+for (const size of [
+    { width: 390, height: 844 },
+    { width: 1366, height: 768 },
+]) {
+    test(`the full-size picture opens on its middle, and stays where she scrolls it (${size.width} wide)`, async ({
+        page,
+    }) => {
+        await page.setViewportSize(size);
+        await page.goto('/artwork/heron-at-first-light');
+        await settle(page);
+        await page.getByRole('link', { name: /Zoom in/ }).click();
+
+        const dialog = page.getByRole('dialog', {
+            name: /Heron at First Light, Front/,
+        });
+        const region = dialog.getByRole('region');
+        const place = () =>
+            region.evaluate((element) => ({
+                left: element.scrollLeft,
+                top: element.scrollTop,
+                middleLeft: (element.scrollWidth - element.clientWidth) / 2,
+                middleTop: (element.scrollHeight - element.clientHeight) / 2,
+            }));
+
+        // Larger than the window both ways, and opened on its middle:
+        // not on its top left corner.
+        await expect
+            .poll(async () => {
+                const at = await place();
+
+                return (
+                    at.middleLeft > 100 &&
+                    at.middleTop > 100 &&
+                    Math.abs(at.left - at.middleLeft) <= 1 &&
+                    Math.abs(at.top - at.middleTop) <= 1
+                );
+            })
+            .toBe(true);
+
+        // Once the file has arrived, a place she scrolls to is kept.
+        await expect
+            .poll(() =>
+                dialog
+                    .getByRole('img')
+                    .evaluate((image: HTMLImageElement) => image.complete),
+            )
+            .toBe(true);
+        await region.evaluate((element) => element.scrollTo(40, 30));
+        await page.waitForTimeout(300);
+        expect(await place()).toMatchObject({ left: 40, top: 30 });
+
+        // Opened again, it is on its middle again.
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        await page.getByRole('link', { name: /Zoom in/ }).click();
+        await expect
+            .poll(async () => {
+                const at = await place();
+
+                return Math.abs(at.left - at.middleLeft) <= 1;
+            })
+            .toBe(true);
+    });
+}
+
+test('on a very wide screen the page keeps the header’s measure; up to an ordinary desktop it fills the window as before', async ({
+    page,
+}) => {
+    const boxes = () =>
+        page.evaluate(() => {
+            const inner = (element: Element | null) => {
+                const box = element!.getBoundingClientRect();
+                const style = getComputedStyle(element!);
+
+                return {
+                    left: box.left + parseFloat(style.paddingLeft),
+                    right: box.right - parseFloat(style.paddingRight),
+                };
+            };
+            const signature = document
+                .querySelector('header a')!
+                .getBoundingClientRect();
+            const row = document
+                .querySelector('header > div')!
+                .getBoundingClientRect();
+
+            return {
+                header: { left: signature.left, right: row.right },
+                crumb: inner(
+                    document.querySelector('nav[aria-label="Breadcrumb"]'),
+                ),
+                article: inner(document.querySelector('main article')),
+                related: inner(
+                    document.querySelector(
+                        'section[aria-labelledby="related-title"]',
+                    ),
+                ),
+                sideways:
+                    document.documentElement.scrollWidth -
+                    document.documentElement.clientWidth,
+            };
+        });
+
+    // An ordinary desktop: the page's own padding from each edge, as ever.
+    for (const width of [1366, 1680]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/artwork/heron-at-first-light');
+        await settle(page);
+        const at = await boxes();
+
+        for (const part of [at.crumb, at.article, at.related]) {
+            expect(part).toEqual({ left: 80, right: width - 80 });
+        }
+    }
+
+    // Very wide: breadcrumb, piece and related pieces start under the
+    // signature and end under the header's last link.
+    for (const width of [2560, 3440]) {
+        await page.setViewportSize({ width, height: 1200 });
+        await page.goto('/artwork/heron-at-first-light');
+        await settle(page);
+        const at = await boxes();
+
+        expect(at.sideways).toBe(0);
+        expect(at.header.right - at.header.left).toBeCloseTo(1664, 0);
+
+        for (const part of [at.crumb, at.article, at.related]) {
+            expect(part.left).toBeCloseTo(at.header.left, 0);
+            expect(part.right).toBeCloseTo(at.header.right, 0);
+        }
+    }
+});
+
+test('on a phone four views share one line; in the line of related pieces the pictures stand on one line', async ({
+    page,
+}) => {
+    for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/artwork/painted-ostrich-egg');
+        await settle(page);
+        const views = page
+            .getByRole('radiogroup', { name: 'Views of this piece' })
+            .getByRole('radio');
+        await expect(views).toHaveCount(4);
+        const places = await views.evaluateAll((buttons) =>
+            buttons.map((button) => {
+                const box = button.getBoundingClientRect();
+
+                return { top: Math.round(box.top), right: box.right };
+            }),
+        );
+
+        expect(new Set(places.map((at) => at.top)).size).toBe(1);
+        expect(Math.max(...places.map((at) => at.right))).toBeLessThanOrEqual(
+            width,
+        );
+    }
+
+    // Four related pieces in a line: whatever their shapes and however
+    // far a title runs, the pictures' lower edges are level and so are the
+    // first lines of the titles.
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/artwork/heron-at-first-light');
+    await settle(page);
+    const cards = page.locator('section[aria-labelledby="related-title"] li');
+    await expect(cards).toHaveCount(4);
+    await cards.last().scrollIntoViewIfNeeded();
+    await settle(page);
+    // One title made to run to a second line.
+    await cards
+        .first()
+        .locator('figcaption span')
+        .first()
+        .evaluate((title) => {
+            title.textContent =
+                'A title long enough to run on to a second line of its card';
+        });
+    const edges = await cards.evaluateAll((items) =>
+        items.map((item) => ({
+            picture: Math.round(
+                item.querySelector('img')!.getBoundingClientRect().bottom,
+            ),
+            words: Math.round(
+                item.querySelector('figcaption')!.getBoundingClientRect().top,
+            ),
+            height: Math.round(
+                item.querySelector('img')!.getBoundingClientRect().height,
+            ),
+        })),
+    );
+
+    // The sample stones are of several shapes: the test means something.
+    expect(new Set(edges.map((edge) => edge.height)).size).toBeGreaterThan(1);
+    expect(new Set(edges.map((edge) => edge.picture)).size).toBe(1);
+    expect(new Set(edges.map((edge) => edge.words)).size).toBe(1);
+});
+
 test('details appear only when known; prices are not shown', async ({
     page,
 }) => {

@@ -63,18 +63,6 @@
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
         <link rel="manifest" href="/site.webmanifest">
 
-        {{--
-            A page that opens on the theme's hero painting asks for it at
-            once (App\Site\HeroScenery). Where pages are not rendered on
-            the server (the host), the painting is drawn by the page's
-            scripts and would otherwise wait for the last of them. Where
-            they are, the picture is in the response and React writes this
-            link itself: a second would only repeat it.
-        --}}
-        @if (($heroScenery = \App\Site\HeroScenery::preload($siteTheme, $page['component'] ?? null)) && ! app(\Inertia\Ssr\SsrState::class)->dispatch())
-            <link rel="preload" as="image" type="image/webp" href="{{ $heroScenery }}" fetchpriority="high">
-        @endif
-
         @fonts($siteTheme ? $siteTheme->fontAliases() : ['instrument-sans'])
 
         @viteReactRefresh

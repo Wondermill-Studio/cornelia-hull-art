@@ -32,26 +32,32 @@ export function UndoMessage({
         <div
             data-slot="undo-message"
             className={cn(
-                'flex w-full items-center gap-3 rounded-lg border border-border bg-popover p-4 text-base text-popover-foreground shadow-lg',
+                // The sentence has the whole width; the buttons sit under
+                // it. Side by side, the sentence was left a column a few
+                // words wide and the message stood seven lines tall.
+                'grid w-full gap-3 rounded-lg border border-border bg-popover p-4 text-base text-popover-foreground shadow-lg',
                 className,
             )}
         >
-            <p className="min-w-0 flex-1">{message}</p>
-            <Button type="button" variant="outline" onClick={onUndo}>
-                <Undo2 aria-hidden="true" />
-                {undoLabel}
-            </Button>
-            {onClose && (
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={onClose}
-                    aria-label="Close this message"
-                >
-                    <X aria-hidden="true" />
+            <p className="min-w-0">{message}</p>
+            <div className="flex items-center gap-3">
+                <Button type="button" variant="outline" onClick={onUndo}>
+                    <Undo2 aria-hidden="true" />
+                    {undoLabel}
                 </Button>
-            )}
+                {onClose && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="ml-auto"
+                        onClick={onClose}
+                        aria-label="Close this message"
+                    >
+                        <X aria-hidden="true" />
+                    </Button>
+                )}
+            </div>
         </div>
     );
 }

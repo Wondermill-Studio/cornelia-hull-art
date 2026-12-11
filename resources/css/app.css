@@ -14,6 +14,14 @@
  */
 @custom-variant dark (&:is(.dark *, [data-scheme='dark'], [data-scheme='dark'] *):not(:where([data-scheme='light'], [data-scheme='light'] *)));
 
+/*
+ * The studio's laptop layout in a short window, such as 1366 by 768: its
+ * sidebar draws a little closer so that the whole menu is in view
+ * (components/studio/studio-nav.tsx). Media queries measure in the
+ * browser's own 16px, not the studio's larger base size.
+ */
+@custom-variant studio-short (@media (width >= 64rem) and (height <= 50rem));
+
 @theme {
     --font-sans:
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
@@ -340,6 +348,55 @@
      */
     html:not([data-theme]) {
         font-size: 112.5%;
+    }
+
+    /*
+     * The studio's plain radio buttons and tick boxes: the focus outline at
+     * full strength. The base rule above tints the browser's own outline to
+     * half, which left these at under 3:1 against the page (1.4.11).
+     */
+    html:not([data-theme])
+        input:is([type='radio'], [type='checkbox']):focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+    }
+
+    /*
+     * A control that takes the keyboard focus is scrolled clear of what the
+     * studio keeps over the page (WCAG 2.2, 2.4.11): the top bar below the
+     * laptop layout, and the bar an editor keeps at the foot of the window
+     * (ActionBar), which is taller where its buttons wrap on a phone.
+     */
+    @media (width < 64rem) {
+        html:not([data-theme]) {
+            scroll-padding-top: 5rem;
+        }
+    }
+
+    html:not([data-theme]):has([data-slot='action-bar']) {
+        scroll-padding-bottom: 8rem;
+    }
+
+    @media (width < 40rem) {
+        html:not([data-theme]):has([data-slot='action-bar']) {
+            scroll-padding-bottom: 13rem;
+        }
+    }
+
+    /*
+     * How far a message (a toast, an undo message: components/ui/sonner.tsx)
+     * sits above the foot of the window: lifted clear of the ActionBar
+     * where a screen has one, low where it has none. A browser without
+     * `:has()` keeps the lifted place everywhere.
+     */
+    html:not([data-theme]):not(:has([data-slot='action-bar'])) {
+        --toast-lift: 1.5rem;
+    }
+
+    @media (width < 40rem) {
+        html:not([data-theme]):has([data-slot='action-bar']) {
+            --toast-lift: 13rem;
+        }
     }
 
     [data-theme] :where(h1, h2, h3, h4, h5, h6) {

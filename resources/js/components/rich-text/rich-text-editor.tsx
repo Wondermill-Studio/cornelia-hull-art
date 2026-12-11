@@ -219,7 +219,7 @@ export function RichTextEditor({
             }
             className={cn(
                 'flex w-full flex-col overflow-hidden rounded-md border border-input bg-background text-foreground shadow-xs transition-[color,box-shadow]',
-                'focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50',
+                'focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring',
                 'data-[invalid]:border-destructive data-[invalid]:ring-destructive/20 data-[invalid]:focus-within:ring-destructive/30',
                 'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-60',
                 className,

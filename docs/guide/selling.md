@@ -152,7 +152,8 @@ Two things to remember:
   as well.
 
 To check a price as visitors see it, press **View the site** in the menu
-and find the piece.
+and find the piece. The site opens in a new tab; the studio stays open in
+the one you were in.
 
 ## Prints, and how many are left
 

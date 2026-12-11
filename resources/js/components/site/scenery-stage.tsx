@@ -2,13 +2,13 @@ import { SceneryImage } from '@/components/site/scenery-image';
 import { cn } from '@/lib/utils';
 import type { ThemeAsset } from '@/types';
 
-export type SceneryStageVariant = 'hero' | 'gallery' | 'shoreline' | 'quiet';
+export type SceneryStageVariant = 'hero' | 'shoreline' | 'quiet';
 
 type SceneryStageProps = {
     /**
-     * `hero`: Home page hero panorama with gradual bottom fade into the page.
-     * `gallery`: Gallery page backdrop (shares hero geometry so Home <-> Gallery
-     * transitions stay pixel-continuous).
+     * `hero`: the hero panorama of Home and of the exhibition pages (Gallery,
+     * Made to order), with a gradual bottom fade into the page. One variant
+     * for both, so that going between them is pixel-continuous.
      * `shoreline`: Full shoreline footer for Home and Gallery.
      * `quiet`: Lower-profile colophon shoreline for content pages.
      */
@@ -16,7 +16,7 @@ type SceneryStageProps = {
     /** Load eagerly with high fetch priority (for above-the-fold scenery). */
     priority?: boolean;
     /**
-     * For hero/gallery scenery: extend a soft mirrored water-reflection tail
+     * For hero scenery: extend a soft mirrored water-reflection tail
      * 10rem below the hero box so the bottom fade starts at the same vertical
      * position but stretches gradually down behind the Featured / Gallery panel
      * without zooming or altering the hero painting itself.
@@ -27,7 +27,6 @@ type SceneryStageProps = {
 
 const variantClasses: Record<SceneryStageVariant, string> = {
     hero: 'scenery-stage--hero',
-    gallery: 'scenery-stage--gallery',
     shoreline: 'scenery-stage--shoreline',
     quiet: 'scenery-stage--quiet',
 };
@@ -44,7 +43,7 @@ export function SceneryStage({
     extendedFade = false,
     className,
 }: SceneryStageProps) {
-    const isHero = variant === 'hero' || variant === 'gallery';
+    const isHero = variant === 'hero';
     const extended = isHero && extendedFade;
     const file: ThemeAsset = isHero ? 'hero.webp' : 'shore.webp';
 

@@ -224,9 +224,7 @@ async function preloadThemeScenery(assetBase: string): Promise<void> {
 
     const files = ['shore.webp'];
 
-    if (
-        document.querySelector('.scenery-stage--hero, .scenery-stage--gallery')
-    ) {
+    if (document.querySelector('.scenery-stage--hero')) {
         files.unshift('hero.webp');
     }
 

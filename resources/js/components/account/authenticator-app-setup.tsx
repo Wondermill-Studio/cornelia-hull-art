@@ -15,8 +15,8 @@ import {
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useClipboard } from '@/hooks/use-clipboard';
-import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
 import { askForPasswordAgain, needsFreshSignIn } from '@/lib/account';
+import { OTP_MAX_LENGTH } from '@/lib/one-time-code';
 import {
     confirm,
     enable,

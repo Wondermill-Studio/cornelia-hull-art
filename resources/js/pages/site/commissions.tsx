@@ -14,7 +14,7 @@ import {
     WithinUs,
 } from '@/components/site/request-form';
 import type { RequestFields } from '@/components/site/request-form';
-import { MoreLink } from '@/components/site/site-link';
+import { focusRing, MoreLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -283,7 +283,10 @@ function CommissionForm({
                                     onChange={() =>
                                         setData('piece', option.value)
                                     }
-                                    className="size-5 shrink-0 accent-primary"
+                                    className={cn(
+                                        'size-5 shrink-0 rounded-full accent-primary',
+                                        focusRing,
+                                    )}
                                 />
                                 {option.label}
                             </label>

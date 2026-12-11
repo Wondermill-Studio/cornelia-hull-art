@@ -280,3 +280,37 @@ for (const theme of themes) {
         await check(page, theme);
     });
 }
+
+test("the commission form's choices show the site's ring to the keyboard", async ({
+    page,
+}, testInfo) => {
+    test.skip(
+        testInfo.project.name !== 'shop-desktop',
+        'one window is enough for a focus ring',
+    );
+
+    for (const theme of ['morning-mist', 'blue-hour'] as const) {
+        await page.goto(themed('/commissions', theme));
+        await settle(page);
+        const first = page.getByLabel('A painted stone');
+        const ring = await page.evaluate(() => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--ring)';
+            document.body.append(probe);
+            const colour = getComputedStyle(probe).color;
+            probe.remove();
+
+            return colour;
+        });
+
+        // By the keyboard, from the field before it.
+        await first.focus();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('ArrowUp');
+        await expect(first).toBeFocused();
+        // The whole ring, not the half-strength default outline.
+        await expect(first).toHaveCSS('outline-style', 'solid');
+        await expect(first).toHaveCSS('outline-width', '2px');
+        await expect(first).toHaveCSS('outline-color', ring);
+    }
+});

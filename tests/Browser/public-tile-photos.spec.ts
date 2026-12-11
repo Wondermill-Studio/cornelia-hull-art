@@ -609,8 +609,20 @@ test('the dots are one stop for the keyboard: arrows go round, Home and End to t
     await page.keyboard.press('ArrowRight');
     await expectShown(four, 3);
     await expect(four.dot(3)).toBeFocused();
-    // Seen to be focused: the theme's ring round the whole button.
+    // Seen to be focused: a ring round the whole button, in the dots'
+    // own dark on their own light disc, whatever the theme's ring colour
+    // and whatever the photograph (the dark theme's gold ring was faint
+    // here).
     await expect(four.dot(3)).toHaveCSS('outline-style', 'solid');
+    await expect(four.dot(3)).toHaveCSS('outline-width', '2px');
+    expect(
+        await four.dot(3).evaluate((dot) => {
+            const style = getComputedStyle(dot);
+            const own = getComputedStyle(dot, '::before').backgroundColor;
+
+            return style.outlineColor === own;
+        }),
+    ).toBe(true);
     await expect(four.dots.locator('[tabindex="0"]')).toHaveCount(1);
     expect(page.url()).toBe(address);
 

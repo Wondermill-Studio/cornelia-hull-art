@@ -64,8 +64,14 @@ function ThemeDot({
         <span
             aria-hidden="true"
             style={{ backgroundColor: swatch }}
+            data-selected={selected ? '' : undefined}
+            // The rim is a hairline in the light themes. In the dark one
+            // it is drawn stronger (AU-13): that theme's own swatch is
+            // nearly the footer's colour, and the closed picker is this
+            // one dot. `site-theme-dot` (app.css) keeps the swatches'
+            // colours and the mark on the chosen one in forced colours.
             className={cn(
-                'block size-3.5 rounded-full border border-foreground/25 transition-transform duration-fast motion-safe:group-hover:scale-110',
+                'site-theme-dot block size-3.5 rounded-full border border-foreground/25 transition-transform duration-fast motion-safe:group-hover:scale-110 dark:border-foreground/70',
                 selected &&
                     'ring-2 ring-foreground ring-offset-2 ring-offset-card',
             )}

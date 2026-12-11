@@ -701,12 +701,15 @@
             inset 0 0 0 1px var(--photo-dot-halo);
     }
 
-    /* Keyboard focus: the theme's ring round the whole button, on a light
-       disc so that it shows on any photograph. */
+    /* Keyboard focus: a ring round the whole button in the dots' own
+       pair, dark on a light disc, so that it shows on any photograph in
+       any theme. A photograph's lightness does not follow the theme, so
+       the theme's ring colour is not used here. */
     .photo-dot:focus-visible {
-        outline: 2px solid var(--ring);
+        outline: 2px solid var(--photo-dot);
         outline-offset: -2px;
         background-color: var(--photo-dot-halo);
+        box-shadow: 0 0 0 1px var(--photo-dot-halo);
     }
 
     @media (forced-colors: active) {
@@ -860,8 +863,8 @@
     [data-scheme='dark'] .site-nav__active-aura {
         background: radial-gradient(
             ellipse 68% 64% at 50% 52%,
-            color-mix(in oklab, var(--ring) 46%, transparent) 0%,
-            color-mix(in oklab, var(--ring) 18%, transparent) 46%,
+            color-mix(in oklab, var(--ring) 32%, transparent) 0%,
+            color-mix(in oklab, var(--ring) 14%, transparent) 46%,
             transparent 80%
         );
         filter: blur(8px);
@@ -1009,6 +1012,39 @@
     }
     100% {
         filter: brightness(1);
+    }
+}
+
+/*
+ * Forced colours. Outside the layers, so that these hold against the
+ * utilities on the same elements (a button's `outline-none`).
+ *
+ * The theme picker's swatches (SiteThemePicker): a swatch is a sample of a
+ * colour, so it keeps its own, and the chosen one is marked with an
+ * outline where its ring, a shadow, is not drawn.
+ *
+ * A filled button has no edge of its own and its fill is not drawn in this
+ * mode, so every button is given an edge, and a focus outline in place of
+ * its ring. Nothing here applies outside the mode.
+ */
+@media (forced-colors: active) {
+    .site-theme-dot {
+        forced-color-adjust: none;
+        border-color: CanvasText;
+    }
+
+    .site-theme-dot[data-selected] {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
+
+    [data-slot='button'] {
+        border: 1px solid ButtonText;
+    }
+
+    [data-slot='button']:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
     }
 }
 

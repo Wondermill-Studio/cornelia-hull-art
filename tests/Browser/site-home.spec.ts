@@ -540,3 +540,242 @@ test.describe('the featured pieces with reduced motion', () => {
         ).toBe(0);
     });
 });
+
+/**
+ * The line above the headline is a tagline of phrases with a mark between
+ * them. Where the whole line fits it is one line; where it does not, each
+ * phrase has a line of its own and the marks are gone. A phrase is never
+ * broken, and the words are the same either way.
+ */
+test.describe('the tagline keeps its phrases whole', () => {
+    for (const [width, stacked] of [
+        [320, true],
+        [390, true],
+        [560, true],
+        [1280, false],
+    ] as const) {
+        test(`at ${width} pixels: ${stacked ? 'one phrase to a line' : 'one line'}`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 800 });
+
+            for (const theme of ['rose-dawn', 'blue-hour'] as const) {
+                await page.goto(themed(home, theme));
+                await fontsReady(page);
+                const line = page.locator('main .phrase-line');
+
+                await expect(line).toHaveText(
+                    'Placeholder tagline · objects · paintings',
+                );
+                const { tops, heights, marks, lineHeight, inside } =
+                    await line.evaluate((element) => {
+                        const room = element.getBoundingClientRect();
+                        const phrases = Array.from(
+                            element.querySelectorAll('.phrase-line__phrase'),
+                            (phrase) => phrase.getBoundingClientRect(),
+                        );
+
+                        return {
+                            tops: phrases.map((box) => Math.round(box.top)),
+                            heights: phrases.map((box) => box.height),
+                            marks: Array.from(
+                                element.querySelectorAll('.phrase-line__mark'),
+                                (mark) => mark.getBoundingClientRect().width,
+                            ),
+                            lineHeight: parseFloat(
+                                getComputedStyle(element).lineHeight,
+                            ),
+                            inside: phrases.every(
+                                (box) =>
+                                    box.left >= room.left - 0.5 &&
+                                    box.right <= room.right + 0.5,
+                            ),
+                        };
+                    });
+
+                expect(tops).toHaveLength(3);
+                expect(marks).toHaveLength(2);
+                // No phrase is broken.
+                for (const height of heights) {
+                    expect(height).toBeLessThan(lineHeight * 1.5);
+                }
+                expect(inside).toBe(true);
+
+                if (stacked) {
+                    expect(new Set(tops).size).toBe(3);
+                    expect(marks).toEqual([0, 0]);
+                } else {
+                    expect(new Set(tops).size).toBe(1);
+                    for (const mark of marks) {
+                        expect(mark).toBeGreaterThan(4);
+                    }
+                }
+            }
+        });
+    }
+});
+
+test('a word too long for its line in the headline breaks, and the page does not move sideways', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(themed(home, 'morning-mist'));
+    await fontsReady(page);
+    const sideways = () =>
+        page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+
+    expect(await sideways()).toBe(0);
+    await page
+        .getByRole('heading', { level: 1 })
+        .evaluate(
+            (heading) =>
+                (heading.textContent = 'Stone of Llanfairpwllgwyngyllgogerych'),
+        );
+    expect(await sideways()).toBe(0);
+});
+
+/**
+ * The dark theme's own swatch is nearly the colour of the footer it lies
+ * on, and the closed picker is that one dot: its rim has to carry it.
+ */
+test('the closed theme dot is told from its ground in every theme', async ({
+    page,
+}) => {
+    for (const theme of themes) {
+        await page.goto(themed(home, theme));
+        const dot = page.locator(
+            '[data-slot="site-theme-picker"] > button .site-theme-dot',
+        );
+        await dot.scrollIntoViewIfNeeded();
+
+        const ratio = await dot.evaluate((element) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 1;
+            const context = canvas.getContext('2d', {
+                willReadFrequently: true,
+            })!;
+            // One colour laid over another, as the browser would.
+            const over = (...colours: string[]) => {
+                context.clearRect(0, 0, 1, 1);
+
+                for (const colour of colours) {
+                    context.fillStyle = colour;
+                    context.fillRect(0, 0, 1, 1);
+                }
+
+                const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+                const linear = (value: number) => {
+                    const part = value / 255;
+
+                    return part <= 0.04045
+                        ? part / 12.92
+                        : ((part + 0.055) / 1.055) ** 2.4;
+                };
+
+                return (
+                    0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+                );
+            };
+            const style = getComputedStyle(element);
+            const button = element.closest('button')!;
+            const page = getComputedStyle(document.body).backgroundColor;
+            const rim = over(style.backgroundColor, style.borderTopColor);
+            const ground = over(page, getComputedStyle(button).backgroundColor);
+            const fill = over(style.backgroundColor);
+            const contrast = (a: number, b: number) =>
+                (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+            // The dot is seen by its fill or by its rim, whichever is
+            // stronger against the pill it sits in.
+            return Math.max(contrast(rim, ground), contrast(fill, ground));
+        });
+
+        // WCAG 1.4.11: 3:1 for the visible part of a control.
+        expect(ratio, theme).toBeGreaterThanOrEqual(3);
+    }
+});
+
+test('in forced colours the swatches keep their colours, the chosen one is marked and a button has an edge', async ({
+    page,
+}) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(themed(home, 'morning-mist'));
+
+    await page.getByRole('button', { name: /Change theme/ }).click();
+    const dots = page
+        .getByRole('group', { name: 'Site theme' })
+        .locator('.site-theme-dot');
+    await expect(dots).toHaveCount(themes.length);
+    const seen = await dots.evaluateAll((elements) =>
+        elements.map((element) => {
+            const style = getComputedStyle(element);
+
+            return {
+                colour: style.backgroundColor,
+                marked: style.outlineStyle === 'solid',
+                chosen: element.hasAttribute('data-selected'),
+            };
+        }),
+    );
+
+    // Five different samples, and a mark on the chosen one alone.
+    expect(new Set(seen.map((dot) => dot.colour)).size).toBe(themes.length);
+    expect(seen.filter((dot) => dot.chosen)).toHaveLength(1);
+    for (const dot of seen) {
+        expect(dot.marked).toBe(dot.chosen);
+    }
+
+    // Every button has an edge the mode can draw.
+    const edges = await page
+        .locator('[data-slot="button"]')
+        .evaluateAll((buttons) =>
+            buttons.map((button) => {
+                const style = getComputedStyle(button);
+
+                return `${style.borderTopStyle} ${style.borderTopWidth}`;
+            }),
+        );
+    expect(edges.length).toBeGreaterThan(0);
+    for (const edge of edges) {
+        expect(edge).toBe('solid 1px');
+    }
+});
+
+test("the line across the top while a page loads is drawn in the theme's primary colour", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    for (const theme of ['morning-mist', 'blue-hour'] as const) {
+        await page.goto(themed(home, theme));
+        // The next page is held back, so that the line has time to show.
+        await page.route(/\/styleguide\?/, async (route) => {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await route.continue();
+        });
+        await page
+            .getByRole('banner')
+            .getByRole('link', { name: 'Gallery' })
+            .click();
+
+        const bar = page.locator('#nprogress .bar');
+        await expect(bar).toBeVisible();
+        const primary = await page.evaluate(() => {
+            const probe = document.createElement('span');
+            probe.style.backgroundColor = 'var(--primary)';
+            document.body.append(probe);
+            const colour = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+
+            return colour;
+        });
+        await expect(bar).toHaveCSS('background-color', primary);
+        await expect(page).toHaveURL(/\/styleguide\?/);
+        await page.unroute(/\/styleguide\?/);
+    }
+});

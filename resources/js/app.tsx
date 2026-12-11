@@ -99,8 +99,10 @@ void createInertiaApp({
             </AppErrorBoundary>
         );
     },
+    // The line across the top while a page loads, in the colour of the
+    // page it is drawn on: the public theme's primary, the Studio's own.
     progress: {
-        color: '#4B5563',
+        color: 'var(--primary)',
     },
 });
 

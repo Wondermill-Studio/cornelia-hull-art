@@ -422,8 +422,9 @@ dev stack:
   and prints no secret.
 - **`php artisan site:check-mail`** says whether the site's email is fit
   for the live site (`App\Support\MailReadiness`): a real sender and
-  name, a mailer that sends, and a reply destination meant to receive
-  replies. It judges every machine as the live site, so here, with the
+  name, a mailer that sends (defined, not `log` or `array` by its
+  transport, and for SMTP not this machine or Mailpit), and a reply
+  destination meant to receive replies. It judges every machine as the live site, so here, with the
   log mailer and the example sender, it fails on purpose. It only reads
   and sends nothing. Buyers' emails ask for a reply only when the site
   has a contact email (their Reply-To); without one they point to the

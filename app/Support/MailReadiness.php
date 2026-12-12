@@ -21,7 +21,9 @@ use Throwable;
  *   would go there.
  * - The sender's name (MAIL_FROM_NAME) is empty or the framework's
  *   "Laravel".
- * - The mailer (MAIL_MAILER) only writes emails down (`log`, `array`).
+ * - The mailer (MAIL_MAILER) is not defined, only writes emails down
+ *   (`log`, `array`, by its transport), or sends by SMTP to this machine
+ *   or a development catcher (Mailpit).
  * - A reply address set for every email (`mail.reply_to`, which the
  *   framework honours though config/mail.php does not set it) is an
  *   example or reserved one.
@@ -85,11 +87,7 @@ final class MailReadiness
             $faults[] = 'MAIL_FROM_NAME is '.($name === '' ? 'empty' : 'the framework’s default, “Laravel”').': set the name the emails are from, such as the site’s name.';
         }
 
-        $mailer = (string) $this->config->get('mail.default');
-
-        if (in_array($mailer, self::NOT_SENDING, true)) {
-            $faults[] = 'MAIL_MAILER is “'.$mailer.'”, which keeps emails instead of sending them.';
-        }
+        $faults = [...$faults, ...$this->mailerFaults((string) $this->config->get('mail.default'))];
 
         $replyTo = trim((string) $this->config->get('mail.reply_to.address'));
 
@@ -98,6 +96,80 @@ final class MailReadiness
         }
 
         return $faults;
+    }
+
+    /**
+     * Whether the mailer named by MAIL_MAILER is one config/mail.php
+     * defines, and really sends: its transport, not only its name, and for
+     * SMTP a server that is not this machine or a development catcher. A
+     * failover mailer is judged by its first mailer, which is the one used
+     * while it works; a round robin by every one of its mailers.
+     *
+     * @return list<string>
+     */
+    private function mailerFaults(string $name, string $within = ''): array
+    {
+        $said = $within === ''
+            ? 'MAIL_MAILER is “'.$name.'”'
+            : 'The mailer “'.$within.'” uses “'.$name.'”';
+        $mailer = $this->config->get('mail.mailers.'.$name);
+
+        if (! is_array($mailer)) {
+            return [$said.', which config/mail.php does not define: no email could be sent.'];
+        }
+
+        $transport = (string) ($mailer['transport'] ?? '');
+
+        if (in_array($transport, self::NOT_SENDING, true)) {
+            return [$said.', which keeps emails instead of sending them.'];
+        }
+
+        if (in_array($transport, ['failover', 'roundrobin'], true)) {
+            $members = array_values(array_map('strval', (array) ($mailer['mailers'] ?? [])));
+
+            if ($members === []) {
+                return [$said.', which lists no mailers to send with.'];
+            }
+
+            if ($within !== '') {
+                return [];
+            }
+
+            $judged = $transport === 'failover' ? [$members[0]] : $members;
+
+            return array_merge(...array_map(fn (string $member) => $this->mailerFaults($member, $name), $judged));
+        }
+
+        if ($transport === 'smtp') {
+            $url = trim((string) ($mailer['url'] ?? ''));
+            $host = $url !== ''
+                ? (string) parse_url($url, PHP_URL_HOST)
+                : trim((string) ($mailer['host'] ?? ''));
+
+            if (self::isLocalHost($host)) {
+                return [$said.', whose server (MAIL_HOST'.($url !== '' ? ' or MAIL_URL' : '').', '.($host === '' ? 'not set' : $host).') is this machine or a development mail catcher: set the provider’s server.'];
+            }
+        }
+
+        return [];
+    }
+
+    /** A mail server name that never reaches anyone outside: this machine, a catcher, a reserved name. */
+    public static function isLocalHost(string $host): bool
+    {
+        $host = strtolower(trim($host, " \t\n\r\0\x0B[]."));
+
+        if ($host === '' || in_array($host, ['localhost', 'mailpit', 'mailhog', 'mailcatcher', '0.0.0.0', '::1'], true)) {
+            return true;
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE) === false;
+        }
+
+        $parts = explode('.', $host);
+
+        return in_array(end($parts), [...self::RESERVED_ENDINGS, 'local'], true);
     }
 
     /**

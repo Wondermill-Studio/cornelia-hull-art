@@ -111,7 +111,7 @@ class HomeTest extends TestCase
     {
         $administrator = User::factory()->administrator()->create();
         $says = fn (): mixed => $this->actingAs($administrator)->get('/studio')->assertOk()->viewData('page')['props']['settings']['mailNotReady'];
-        config(['mail.default' => 'smtp', 'mail.from.address' => 'hello@example.com', 'mail.from.name' => 'Cornelia Hull']);
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null, 'mail.mailers.smtp.host' => 'smtp.mailprovider.net', 'mail.from.address' => 'hello@example.com', 'mail.from.name' => 'Cornelia Hull']);
 
         // Outside production, development's own settings are not a fault.
         $this->assertFalse($says());
@@ -124,6 +124,9 @@ class HomeTest extends TestCase
 
         config(['mail.default' => 'log']);
         $this->assertTrue($says(), 'a mailer that only writes emails down');
+
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'mailpit']);
+        $this->assertTrue($says(), 'development’s mail catcher');
     }
 
     public function test_home_says_it_only_to_someone_who_can_put_it_right(): void

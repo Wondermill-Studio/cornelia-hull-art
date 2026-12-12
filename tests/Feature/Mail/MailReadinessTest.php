@@ -23,6 +23,8 @@ class MailReadinessTest extends TestCase
     {
         config([
             'mail.default' => 'smtp',
+            'mail.mailers.smtp.url' => null,
+            'mail.mailers.smtp.host' => 'smtp.mailprovider.net',
             'mail.from.address' => 'studio@corneliahull.com',
             'mail.from.name' => 'Cornelia Hull',
             'mail.reply_to' => null,
@@ -77,6 +79,54 @@ class MailReadinessTest extends TestCase
             'MAIL_FROM_NAME is empty: set the name the emails are from, such as the site’s name.',
             'MAIL_MAILER is “array”, which keeps emails instead of sending them.',
         ], $this->faults());
+        $this->artisan('site:check-mail')->assertFailed();
+    }
+
+    public function test_a_mailer_judged_by_what_it_is_not_its_name(): void
+    {
+        $this->live();
+
+        // Mistyped: no such mailer, so every email would fail.
+        config(['mail.default' => 'smpt']);
+        $this->assertSame(
+            ['MAIL_MAILER is “smpt”, which config/mail.php does not define: no email could be sent.'],
+            $this->faults(),
+        );
+
+        // A name that hides a transport that sends nothing.
+        config(['mail.default' => 'quiet', 'mail.mailers.quiet' => ['transport' => 'log']]);
+        $this->assertSame(
+            ['MAIL_MAILER is “quiet”, which keeps emails instead of sending them.'],
+            $this->faults(),
+        );
+
+        // SMTP to this machine or a development catcher, as copied from
+        // the development settings.
+        foreach (['127.0.0.1', 'localhost', 'mailpit', '::1', ''] as $host) {
+            config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => $host]);
+            $this->assertCount(1, $this->faults(), $host);
+            $this->assertStringContainsString('is this machine or a development mail catcher', $this->faults()[0]);
+        }
+
+        config(['mail.mailers.smtp.host' => 'smtp.mailprovider.net', 'mail.mailers.smtp.url' => 'smtp://user:secret@mailpit:1025']);
+        $this->assertStringContainsString('(MAIL_HOST or MAIL_URL, mailpit)', $this->faults()[0]);
+        $this->assertStringNotContainsString('secret', $this->faults()[0]);
+
+        // A failover is judged by the mailer it uses while that works; a
+        // round robin by all of its mailers.
+        config(['mail.mailers.smtp.url' => null, 'mail.default' => 'failover', 'mail.mailers.failover' => ['transport' => 'failover', 'mailers' => ['smtp', 'log']]]);
+        $this->assertSame([], $this->faults());
+        config(['mail.mailers.failover.mailers' => ['log', 'smtp']]);
+        $this->assertSame(
+            ['The mailer “failover” uses “log”, which keeps emails instead of sending them.'],
+            $this->faults(),
+        );
+        config(['mail.default' => 'roundrobin', 'mail.mailers.roundrobin' => ['transport' => 'roundrobin', 'mailers' => ['smtp', 'array']]]);
+        $this->assertSame(
+            ['The mailer “roundrobin” uses “array”, which keeps emails instead of sending them.'],
+            $this->faults(),
+        );
+
         $this->artisan('site:check-mail')->assertFailed();
     }
 

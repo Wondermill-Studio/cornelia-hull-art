@@ -1,7 +1,10 @@
 # Deployment engineering: implementation plan
 
-**Status:** proposed for the owner's review, 11 December 2026. Nothing in
-it is approved for implementation. It turns the
+**Status:** approved by the owner on 11 December 2026 (`D-281`), with
+PHP 8.4, Symfony Console and Process, the host-side helper, the commands,
+PHPUnit and local rehearsals as proposed. Host-independent work is under
+way on `deployment-engineering`; §10 records what is built and the
+checkpoint where the Hostinger findings come in. It turns the
 [deployment tool proposal](deployment-tool.md), accepted in principle
 (`D-270`), into a bounded milestone. The proposal stays the reference for
 _what_ the deployment must do. This plan says in what order it is built,
@@ -447,3 +450,73 @@ Sources: [Node.js hosting overview](https://docs.hostinger.com/node.js/overview)
 [creating a Node.js app](https://docs.hostinger.com/node.js/creating-an-app),
 [deploying a Node.js website](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/),
 [deployments](https://docs.hostinger.com/node.js/deployments).
+
+## 10. Progress and the hosting checkpoint
+
+### Built (11 December, `deployment-engineering`)
+
+Workstream 2 and the foundation of workstream 4, in `tools/release/`
+([README](../../tools/release/README.md)):
+
+- **The CLI**, with its own Composer project (Symfony Console and Process
+  8.2; PHPUnit 12 and PHPStan for development only), run in the dev
+  stack through `make release`. It never boots Laravel and shares no
+  packages with the application.
+- **`build <commit>`**: the commit as committed, production Composer
+  packages and the Vite build from the locks, in a temporary folder with
+  an environment the tool makes (throwaway settings, SQLite in memory,
+  nothing from Doppler). An explicit package policy; a symbolic link or
+  special file stops the build. A deterministic ustar archive, its
+  SHA-256 and its manifest (commit, commit time, tool versions, PHP and
+  extensions needed, lock hashes, migrations with hashes, every entry
+  with mode, size and SHA-256). Then inspection, and a smoke check that
+  unpacks it and builds Laravel's caches with throwaway storage.
+- **`inspect <archive>`**: reads every byte without unpacking or running
+  anything, and refuses links, special files, extended headers, unsafe
+  paths and modes, duplicates, misordered folders, trailing data, an
+  archive over its limits, any difference from the manifest, anything
+  outside the policy, development packages and a wrong digest.
+- **`Core`** (paths, the tar writer and reader, the manifest, two-pass
+  extraction into a new folder) uses only PHP, so the host-side helper can
+  carry it.
+- **Tests:** 88 PHPUnit tests, most of them hand-made hostile archives and
+  tampered manifests; PHPStan level 8. Both run in `make ci` and in a new
+  GitHub CI job, which also builds and inspects each commit's archive.
+
+**Evidence** (dev stack, 11 December): the archive of `1bc7047` (the
+accepted refinement) holds 10,410 files, 47.0 MiB unpacked and 12.4 MiB
+compressed, with 32 migrations; built in about a minute; it passed
+inspection and the smoke check. Built a second time from scratch it was
+the same byte for byte (SHA-256 `4029e24a…`). A copy with one byte
+changed inside one file was refused, naming that file. `tar` and
+`sha256sum -c` read the archive and its digest file.
+
+### The checkpoint
+
+The host-independent part of the artifact work stops here. What the
+read-only Hostinger investigation finds decides the next part:
+
+| Finding                                                    | Decides                                                                                                                                                                                               |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PHP version and extensions on the command line and the web | What `plan` refuses: the manifest lists what a release needs (PHP `^8.3`, the extensions its Composer packages declare, and `imagick`, `exif`, `intl` and `pdo_mysql`, which the package policy adds) |
+| `proc_open`, `exec`, `tar`, `gzip`, `sha256sum`            | Whether the helper uses system tools or only PHP. It can already do without them: `Core` unpacks and checks with PHP alone                                                                            |
+| Real paths, `open_basedir`, the public folder, `symlinks`  | The activation mechanism (workstream 3, its experiment separately authorised), and so the host part of `deploy`, `rollback` and `install`                                                             |
+| The PHP binary cron runs                                   | The cron wrapper, the maintenance gate's second observer and the writer drain (workstream 6)                                                                                                          |
+| The dump tool and the database user's grants               | The backup and restore commands (workstream 7)                                                                                                                                                        |
+| Disk and file-count limits                                 | How many releases a target keeps: each release is about 10,400 files and 47 MiB unpacked, so file count is likely the tighter limit                                                                   |
+| Node.js web apps, the website limit, process limits        | The SSR strategy (§9). Releases carry no server-rendering bundle until it is decided                                                                                                                  |
+
+### What can still go ahead without the host
+
+Each is small and changes nothing on a host. None has started; each waits
+for the owner's word that the checkpoint is where he wants it:
+
+- The application side of workstream 5: a target identity read from
+  configuration, separate from `APP_ENV` (`D-271`), with the mail and
+  Stripe rules for each target.
+- `plan`'s host-independent half: comparing a release with another
+  (migrations added, changed or removed) to give its rollback class.
+- Backup encryption and verification with libsodium sealed boxes, tested
+  locally (workstream 7, without the dump itself).
+- The rehearsal stack (workstream 8), which needs the activation
+  mechanism's outline before its host side means anything.

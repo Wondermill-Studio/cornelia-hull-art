@@ -121,11 +121,17 @@ final class Quotes
             return new Sending(Sending::SHOP_OFF);
         }
 
-        $request = PieceRequest::query()->with('quotes')->whereKey($request->id)->firstOrFail();
+        // The quotes first, then the request. A press that commits between
+        // the two reads clears the draft and adds its quote at once, so a
+        // draft still there means no quote was missed. Read the other way
+        // round, a draft from before that commit could meet the quote it had
+        // just become, which then looked like an earlier quote to replace.
+        $quotes = $request->quotes()->get();
+        $request = PieceRequest::query()->whereKey($request->id)->firstOrFail()->setRelation('quotes', $quotes);
         $draft = QuoteDraft::of($request);
 
         if ($draft === null) {
-            $last = $request->lastQuote();
+            $last = $request->load('quotes')->lastQuote();
 
             return $last !== null && $last->state->isLive() ? $this->alreadySent($last, $by) : new Sending(Sending::NOT_READY);
         }

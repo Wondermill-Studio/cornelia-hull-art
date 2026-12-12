@@ -183,6 +183,28 @@ the browser support policy confirmed.
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
 
+## Private staging: installed (12 December, night)
+
+The owner installed staging with the release tool (`c9786db`, release
+`20261212T130419Z-c9786db985dd`), working through the runbook with the
+steward. The server's key matched the one pinned on 11 December; the
+preflight first refused because `DB_HOST` named the server instead of
+`localhost` (the database user may sign in from `localhost` only), then
+passed. `status`: 32 migrations, the database marked as staging, recovery
+clean, no backups yet, the dump client present. Checked from outside:
+HTTPS with `http://` redirected, `/up` 200, `robots.txt` disallows all,
+pages carry `noindex`, `/studio` sends to the sign-in, the session and
+XSRF cookies are `secure`.
+
+**Found:** the installation runs no seeders, so the roles, categories,
+subjects and system pages were missing (`/about` 404), and the runbook did
+not say how the first owner is made. Both are now in the runbook
+(section 5, step 8), run over SSH. **Next on staging:** the cron entry,
+the day-one data and the owner's account, then the acceptance of
+section 7. **Then** the owner prepares the catalog's content in dev and a
+seed of the site's own words (bio, home, contact, commissions, policies);
+both are proven in dev before they go to staging.
+
 ## Private staging: installation prepared (12 December, evening)
 
 The owner accepted the checkpoint (`D-288`, `D-289`, the race fix, the

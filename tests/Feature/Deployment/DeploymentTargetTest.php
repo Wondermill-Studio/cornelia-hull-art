@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Deployment;
 
+use App\Enums\SettingKey;
 use App\Payments\Exceptions\GatewayNotAvailable;
 use App\Payments\PaymentGateway;
 use App\Payments\Stripe\StripeGateway;
 use App\Support\DeploymentTarget;
 use App\Support\MailReadiness;
+use App\Support\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -112,6 +114,37 @@ class DeploymentTargetTest extends TestCase
             ->expectsOutputToContain('Database: marked as staging\'s.')
             ->expectsOutputToContain('Nothing wrong was found.')
             ->assertSuccessful();
+    }
+
+    public function test_staging_may_start_with_no_payment_gateway_while_the_shop_is_off(): void
+    {
+        // How staging is first installed: Stripe's test keys come later.
+        $this->hosted(DeploymentTarget::STAGING, ['shop.stripe.secret' => null, 'shop.stripe.webhook_secret' => null]);
+        $this->artisan('site:mark-target')->assertSuccessful();
+        $this->assertFalse(app(SiteSettings::class)->shopEnabled());
+
+        $this->artisan('site:check-target')
+            ->expectsOutputToContain('Payments: none can be taken. No payment gateway is set and the shop is off')
+            ->expectsOutputToContain('Nothing wrong was found.')
+            ->assertSuccessful();
+
+        // No payment can begin: the fake gateway is refused in production.
+        $this->assertStringContainsString('cannot be used in production', $this->refusal());
+
+        // The shop on without a gateway is a fault (it cannot be turned on
+        // from the studio; here it is forced).
+        DB::table('settings')->updateOrInsert(['key' => SettingKey::ShopEnabled->value], ['value' => json_encode('1')]);
+        app()->forgetInstance(SiteSettings::class);
+        $this->artisan('site:check-target')->expectsOutputToContain('Payments: The fake payment gateway cannot be used in production')->assertFailed();
+    }
+
+    public function test_a_named_gateway_or_a_stripe_key_is_never_excused_by_the_shop_being_off(): void
+    {
+        $this->hosted(DeploymentTarget::STAGING, ['shop.stripe.secret' => null, 'shop.gateway' => 'fake']);
+        $this->artisan('site:check-target')->expectsOutputToContain('Payments: The fake payment gateway cannot be used in production')->assertFailed();
+
+        $this->hosted(DeploymentTarget::STAGING, ['shop.stripe.secret' => self::LIVE_KEY, 'shop.stripe.mode' => 'live']);
+        $this->artisan('site:check-target')->expectsOutputToContain('unless SITE_TARGET is "production"')->assertFailed();
     }
 
     public function test_each_wrong_setting_is_a_fault(): void

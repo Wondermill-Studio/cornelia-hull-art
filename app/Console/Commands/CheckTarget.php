@@ -7,6 +7,7 @@ use App\Payments\Gateways;
 use App\Payments\Stripe\StripeConfig;
 use App\Support\DeploymentTarget;
 use App\Support\MailReadiness;
+use App\Support\SiteSettings;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -125,6 +126,12 @@ class CheckTarget extends Command
         try {
             $gateways->current();
         } catch (GatewayNotAvailable $why) {
+            if ($this->noGatewayAndTheShopOff($config, $gateways)) {
+                $this->pass('Payments: none can be taken. No payment gateway is set and the shop is off; turning it on is refused until one is.');
+
+                return;
+            }
+
             $this->fault('Payments: '.$why->getMessage());
 
             return;
@@ -146,6 +153,29 @@ class CheckTarget extends Command
             $this->fault('Payments: Stripe is in '.$mode.' mode on '.$target.'.');
         } else {
             $this->pass('Payments: Stripe in '.$mode.' mode.');
+        }
+    }
+
+    /**
+     * A hosted target may start with no payment gateway at all, as staging
+     * does until Stripe's test keys are set: the fake gateway is refused in
+     * production, so no payment can begin, and the shop cannot be turned on
+     * without a gateway (App\Shop\ShopReadiness). Only when nothing names
+     * a gateway or sets a Stripe key, and the shop is off: a gateway named
+     * by mistake, or a key of the wrong kind, is still a fault.
+     */
+    private function noGatewayAndTheShopOff(Config $config, Gateways $gateways): bool
+    {
+        if ($gateways->name() !== Gateways::FAKE
+            || filled($config->get('shop.gateway'))
+            || filled($config->get('shop.stripe.secret'))) {
+            return false;
+        }
+
+        try {
+            return ! app(SiteSettings::class)->shopEnabled();
+        } catch (Throwable) {
+            return false;
         }
     }
 

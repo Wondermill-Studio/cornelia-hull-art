@@ -32,7 +32,9 @@ for (const theme of themes) {
         // a look leaves them out.
         await expect(
             page.locator('header p').filter({ hasText: 'Set in ' }),
-        ).toHaveText(/ Set in [A-Z][\w ]+ and [A-Z][\w ]+\. A (light|dark) theme\.$/);
+        ).toHaveText(
+            / Set in [A-Z][\w ]+ and [A-Z][\w ]+\. A (light|dark) theme\.$/,
+        );
 
         // Every contents link leads to a section headed with its own text.
         const contents = page.getByRole('navigation', { name: 'Sections' });

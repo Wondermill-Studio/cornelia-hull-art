@@ -57,7 +57,8 @@ final class Client
                 throw new RuntimeException('Cannot make '.$this->incoming().' on the target: '.trim($made->errors));
             }
 
-            $remote = $this->incoming().'/helper-'.$digest.'.php';
+            // Its own name for each run of the tool, so that one finishing never removes another's.
+            $remote = $this->incoming().'/helper-'.$digest.'-'.bin2hex(random_bytes(4)).'.php';
             $this->transport->upload($local, $remote);
         } finally {
             @unlink($local);

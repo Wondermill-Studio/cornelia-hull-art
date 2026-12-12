@@ -10,6 +10,7 @@ use Release\Artifact\Packager;
 use Release\Artifact\Release;
 use Release\Backup\BackupSet;
 use Release\Backup\RecoveryKey;
+use Release\Console\PlanCommand;
 use Release\Deploy\Client;
 use Release\Deploy\TargetConfig;
 use Release\Host\Activator;
@@ -19,6 +20,7 @@ use Release\Plan\MigrationReviews;
 use Release\Plan\Planner;
 use Release\Tests\Support;
 use Release\Transport\Local;
+use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * Every operation end to end, as the CLI runs them: the helper built,
@@ -178,8 +180,13 @@ final class OperationsTest extends TestCase
         $this->assertSame(Recovery::UNCERTAIN_DATABASE, $status['recovery']['verdict']);
         $this->assertCount(1, $status['backups'], 'The backup was taken before migrating.');
 
+        mkdir($this->config->root.'/incoming/backup-20260101T000000Z-abcdef', 0700);
+        file_put_contents($this->config->root.'/incoming/backup-20260101T000000Z-abcdef/database.sql.gz', 'a plaintext dump left by a crash');
+        $this->assertSame(1, $this->client->call('status')['unfinished_backup_folders']);
+
         $recovered = $this->client->call('recover', ['apply' => true]);
         $this->assertSame(Recovery::UNCERTAIN_DATABASE, $recovered['after']['verdict']);
+        $this->assertSame([], glob($this->config->root.'/incoming/backup-*'), 'Recovery removes a crashed backup\'s plaintext dump.');
         $this->assertTrue($this->client->call('status')['gate_closed'], 'Recovery never reopens an uncertain database.');
         $this->assertFalse($this->deploy($c, $this->plan($a, $c))['ok'], 'Nothing runs until the owner has settled it.');
     }
@@ -270,6 +277,31 @@ final class OperationsTest extends TestCase
         $this->assertSame($b->manifest->releaseName(), $this->client->call('status')['current']);
     }
 
+    public function test_after_a_rollback_the_release_rolled_back_from_can_be_planned_and_deployed_again(): void
+    {
+        $a = $this->release('a', 1_797_000_000);
+        $this->install($a);
+        $b = $this->release('b', 1_797_100_000, ['2026_02_01_000000_add_captions.php' => "<?php // three\n"]);
+        $this->assertTrue($this->deploy($b, $this->plan($a, $b))['ok']);
+        $this->assertTrue($this->client->call('rollback', ['to' => $a->manifest->releaseName()])['ok']);
+
+        $settings = $this->base.'/target.json';
+        file_put_contents($settings, (string) json_encode(['name' => 'staging', 'root' => $this->config->root, 'public' => $this->config->public, 'php' => PHP_BINARY, 'transport' => 'local']));
+        $planFile = $this->base.'/again.plan.json';
+        $tester = new CommandTester(new PlanCommand(dirname(__DIR__, 4)));
+        $exit = $tester->execute(['archive' => $b->archive, '--from-target' => $settings, '--out' => $planFile]);
+
+        $this->assertSame(0, $exit, $tester->getDisplay());
+        $plan = json_decode((string) file_get_contents($planFile), true);
+        $this->assertIsArray($plan);
+        $this->assertContains('database/migrations/2026_02_01_000000_add_captions.php', $plan['expected']['applied_migrations']);
+        $this->assertSame($a->manifest->releaseName(), $plan['expected']['active_release']);
+
+        $answer = $this->deploy($b, $plan);
+        $this->assertTrue($answer['ok'], (string) ($answer['error'] ?? ''));
+        $this->assertSame($b->manifest->releaseName(), $this->client->call('status')['current']);
+    }
+
     public function test_installing_on_a_target_that_is_not_empty_is_refused(): void
     {
         $a = $this->release('a', 1_797_000_000);
@@ -350,7 +382,17 @@ final class OperationsTest extends TestCase
 
         foreach ($migrations as $name => $code) {
             $files['database/migrations/'.$name] = $code;
-            $this->reviewsOf['pending'][('database/migrations/'.$name)] = $compatible;
+            $this->reviewsOf['pending']['database/migrations/'.$name] = $compatible;
+        }
+
+        if ($files !== []) {
+            $reviews = [];
+
+            foreach ($files as $path => $code) {
+                $reviews[$path] = ['sha256' => hash('sha256', $code), 'previous_release_compatible' => $compatible, 'note' => 'test'];
+            }
+
+            $files[MigrationReviews::FILE] = (string) json_encode(['version' => 1, 'reviews' => $reviews]);
         }
 
         Support::tree($root, $files);

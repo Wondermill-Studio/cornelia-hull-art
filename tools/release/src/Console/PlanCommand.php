@@ -11,6 +11,7 @@ use Release\Core\Manifest;
 use Release\Core\TarReader;
 use Release\Deploy\Client;
 use Release\Deploy\TargetConfig;
+use Release\Plan\DeployPlan;
 use Release\Plan\MigrationReviews;
 use Release\Plan\Planner;
 use Release\Remote\Target;
@@ -63,7 +64,7 @@ final class PlanCommand extends Command
 
         if (is_string($fromTarget)) {
             try {
-                [$current, $target] = $this->fromTarget($fromTarget, $target, $output);
+                [$current, $target, $ahead] = $this->fromTarget($fromTarget, $target, $output);
             } catch (RuntimeException $error) {
                 $output->writeln('<error>'.$error->getMessage().'</error>');
 
@@ -100,6 +101,24 @@ final class PlanCommand extends Command
         }
 
         $plan = (new Planner)->plan($target, $current, $inspection->manifest, $inspection->sha256, $reviews);
+
+        // After a code-only rollback the database is ahead of the release it
+        // runs, by migrations of a later release. Deploying that release (or
+        // one after it) again is the way forward: they are expected as run.
+        if (($ahead ?? []) !== []) {
+            $carried = Target::migrationNames($inspection->manifest->migrations);
+            $foreign = array_diff($ahead, $carried);
+
+            if ($foreign !== []) {
+                $output->writeln('<error>The target\'s database has run migrations neither release carries: '.implode(', ', $foreign).'. Plan nothing until that is understood.</error>');
+
+                return Command::FAILURE;
+            }
+
+            $plan = new DeployPlan($plan->target, $plan->fromRelease, $plan->fromCommit, $plan->toRelease, $plan->toCommit, $plan->toSha256, $plan->rollbackClass,
+                $plan->addedMigrations, [...$plan->reasons, 'The database has already run '.implode(', ', $ahead).' (it is ahead of the release it runs, after a rollback).'],
+                [...$plan->expectedApplied, ...array_map(fn (string $name) => 'database/migrations/'.$name.'.php', $ahead)]);
+        }
         $out = $input->getOption('out');
         $file = is_string($out) ? $out : $this->repository.'/releases/plans/'.$plan->toRelease.'.'.$target.'.plan.json';
 
@@ -132,7 +151,7 @@ final class PlanCommand extends Command
         return Command::SUCCESS;
     }
 
-    /** @return array{Manifest, string} the target's current release, and its name */
+    /** @return array{Manifest, string, list<string>} the target's current release, its name, and migrations run that the release does not carry */
     private function fromTarget(string $settings, string $target, OutputInterface $output): array
     {
         $config = TargetConfig::resolve($settings, $this->repository.'/tools/release');
@@ -170,13 +189,15 @@ final class PlanCommand extends Command
         sort($applied);
         sort($expected);
 
-        if ($applied !== $expected) {
-            throw new RuntimeException('The target\'s database has not run exactly its release\'s migrations; plan nothing until that is understood. Run: '.implode(', ', array_diff($expected, $applied)).'; extra: '.implode(', ', array_diff($applied, $expected)));
+        $missing = array_values(array_diff($expected, $applied));
+
+        if ($missing !== []) {
+            throw new RuntimeException('The target\'s database has not run all of its release\'s migrations; plan nothing until that is understood. Not run: '.implode(', ', $missing));
         }
 
         $output->writeln($config->name.' runs '.$manifest->releaseName().', with its '.count($applied).' migrations run.');
 
-        return [$manifest, $config->name];
+        return [$manifest, $config->name, array_values(array_diff($applied, $expected))];
     }
 
     private function current(string $from): Manifest

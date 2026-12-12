@@ -129,7 +129,7 @@ migration assessment are always given explicitly. `status`, `discover`,
   rollback classification, the state machine and journal recovery at
   every step.
 - **A rehearsal stack (Podman, a separate profile, `make
-  release-rehearsal`):** a Hostinger-shaped target with SSH, PHP 8.4, a
+release-rehearsal`):** a Hostinger-shaped target with SSH, PHP 8.4, a
   web server honouring `.htaccess`, MariaDB 11 and cron, holding a
   private root and a fixed public root. The proposal's cases run here:
   deploy A, write, deploy B, compatible rollback, a wrong target, two
@@ -552,18 +552,67 @@ host-independent rest. On `deployment-engineering`:
   MariaDB 12.3.4 with a 20-second idle timeout and READ COMMITTED,
   disposable, for the test suite.
 
+### Built on 12 December: reaching a target
+
+The owner's continuation of 12 December asked for the rest of the
+deployment capability without contacting the host. On
+`deployment-engineering` (details in the [README](../../tools/release/README.md)):
+
+- **The host-side helper**, one dependency-free PHP file built from
+  `Core`, `Host`, `Operation`, `Backup`, `Remote` and the inspector, the
+  same byte for byte each time. Each operation sends it to the target's
+  `incoming/` and runs it with the digest it built; the helper hashes
+  itself first and refuses to run on a mismatch.
+- **Transports:** OpenSSH, with the host key pinned in
+  `tools/release/known_hosts` (empty until a key is verified with the
+  owner: until then the tool refuses before connecting), and this machine.
+- **Commands on a target:** `status`; `install` on a target found empty;
+  `plan --from-target`; `deploy`, which refuses a target whose name,
+  settings, database mark, active release or migrations differ from the
+  plan, or an archive of another digest; `rollback`, by code alone where
+  every migration since is reviewed as compatible; `recover --apply`,
+  which finishes only what needs no judgement and removes a crashed
+  backup's plaintext dump; `backup` with `--pull`. Each step journalled.
+- **The rehearsal** (`make release-rehearsal`): the tool over SSH against
+  a disposable target shaped like the account (one user, PHP 8.4 by the
+  host's path with its disabled functions, `.htaccess`, cron, MariaDB
+  12.3.4 with a 20-second idle timeout and READ COMMITTED), with real
+  archives of this repository. Its network namespace has loopback only.
+
+**Evidence** (12 December): 165 PHPUnit tests (end to end through the
+helper over the local transport, among them every refusal, a migration
+failing part way, failed checks, a switch whose end is unknown, a failed
+backup and a roll-forward after a rollback) and PHPStan level 8. The
+rehearsal passed all 18 of its cases: an unpinned and a wrong host key
+refused; install, then a second install refused; status; cron running
+`schedule:run` and the queue; a write, then a deploy with backup and an
+additive migration; a plan for production, a stale plan and a corrupt
+archive refused with nothing changed; a backup that waited 8 seconds for
+a request in flight; a second operation refused while one ran; a
+compatible rollback and the roll forward; a helper killed with writes
+paused, reopened by `recover --apply`; a failed backup that reopened the
+site; a set pulled off the target, refused with the wrong key, restored
+into another database (rows, the target's mark and a photograph byte for
+byte); and a migration failing part way, which left writes paused and
+which `recover` would not reopen.
+
+**What the rehearsal cannot show:** LiteSpeed, the web server as another
+user than PHP, CageFS, the host's process and connection limits and
+Hostinger's cron. The staging installation shows those.
+
 ### What waits for the host
 
 Each needs the owner's authorisation for its experiment or the staging
 installation:
 
-| Work                                                                                | Waits for                                                                                                                                                                                   |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The deploy's host part: unpack, front controller, pointer, asset copy, storage link | Building it on `D-285`, then a rehearsal on staging                                                                                                                                         |
-| The maintenance gate and draining writers                                           | The front controller (a shared `flock` there and in cron; observed to work, `flock` both ways)                                                                                              |
-| The cron wrapper (scheduler and queue)                                              | Building and rehearsing it: one hPanel entry every minute running `flock -n`, `schedule:run`, then `queue:work --stop-when-empty` with a time limit (cron's timing settled by experiment 3) |
-| The database dump, restore and the migration ledger check                           | Building and rehearsing them on staging (grants, the shop's rules on 12.3 and a small dump and restore settled by experiment 2)                                                             |
-| Off-host backup copies                                                              | The owner's choice of destination; the hosting report suggests pulling with `rsync`                                                                                                         |
-| The database connection limit (about 20 new a second)                               | The retry and lazy thumbnails are built ([database connections](database-connections.md)); whether the Studio list meets the limit is seen on staging                                       |
-| CDN, the visitor's address, protected files                                         | Production only; untested                                                                                                                                                                   |
-| Promotion from staging to production                                                | All of the above, and `D-283`'s decision on isolation                                                                                                                                       |
+| Work                                                                                | Waits for                                                                                                                                             |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The deploy's host part: unpack, front controller, pointer, asset copy, storage link | Built and rehearsed locally; a rehearsal on staging                                                                                                   |
+| The maintenance gate and draining writers                                           | The front controller (a shared `flock` there and in cron; observed to work, `flock` both ways)                                                        |
+| The cron wrapper (scheduler and queue)                                              | Built and rehearsed locally; the one hPanel entry, which `install` prints                                                                             |
+| The database dump, restore and the migration ledger check                           | Built and rehearsed locally on MariaDB 12.3; repeating them on staging                                                                                |
+| SSH to the host                                                                     | The host key verified with the owner and pinned; the owner's SSH agent reachable from where the tool runs                                             |
+| Off-host backup copies                                                              | The owner's choice of destination; the hosting report suggests pulling with `rsync`                                                                   |
+| The database connection limit (about 20 new a second)                               | The retry and lazy thumbnails are built ([database connections](database-connections.md)); whether the Studio list meets the limit is seen on staging |
+| CDN, the visitor's address, protected files                                         | Production only; untested                                                                                                                             |
+| Promotion from staging to production                                                | All of the above, and `D-283`'s decision on isolation                                                                                                 |

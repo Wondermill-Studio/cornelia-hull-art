@@ -48,6 +48,11 @@ final class Recover
         }
 
         $lock = Lock::acquire($layout->lock('deploy'), 'recover');
+
+        if (($removed = BackupMaker::removeLeftovers($target)) > 0) {
+            $result['done'][] = 'Removed '.$removed.' unfinished backup working folder(s), which may have held a plaintext dump.';
+        }
+
         $steps = new Steps($journal, $before['operation'], $say);
         $gate = new Gate($layout, $target->php);
         $verdict = $before['verdict'];

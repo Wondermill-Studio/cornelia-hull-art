@@ -69,6 +69,7 @@ final class Status
             $status['recovery_key'] = null;
         }
 
+        $status['unfinished_backup_folders'] = count(glob($layout->root.'/incoming/backup-*') ?: []);
         $status['backups'] = array_values(array_filter(scandir($layout->root.'/shared/backups') ?: [], fn (string $name) => $name[0] !== '.'));
 
         return $status;

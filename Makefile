@@ -15,7 +15,7 @@ E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
 E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks release-deps release-test release hostdb-up hostdb-down hostdb-test hostdb-check
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks release-deps release-test release hostdb-up hostdb-down hostdb-test hostdb-check release-rehearsal-image release-rehearsal release-rehearsal-down
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -163,3 +163,23 @@ hostdb-check: hostdb-up ## Show the host-matched MariaDB's version and settings
 # each other's tables. A second run waits for the first.
 hostdb-test: hostdb-up ## The PHP suite against the host-matched MariaDB (ARGS="--group=host-db" for its own tests)
 	flock -w 3600 storage/framework/hostdb-test.lock $(DC) exec -T $(HOSTDB_ENV) app php artisan test $(ARGS)
+
+# The deployment rehearsal (tools/release/README.md): the release tool, over
+# SSH, against a disposable Hostinger-shaped target with MariaDB 12.3, built
+# from containers/rehearsal. Its own compose project, network and volume; it
+# never touches the dev stack's database. The archives are built in the app
+# container (make up first).
+REHEARSAL_IMAGE := localhost/cornelia-rehearsal:latest
+REHEARSAL := $(COMPOSE) -f containers/rehearsal/compose.yaml
+
+release-rehearsal-image: ## Build the rehearsal target's image (rerun after changing containers/rehearsal)
+	podman build -t $(REHEARSAL_IMAGE) containers/rehearsal
+
+release-rehearsal: release-deps ## Rehearse install, deploy, rollback, backup, restore and recovery on a fresh disposable target
+	@podman image exists $(REHEARSAL_IMAGE) || $(MAKE) release-rehearsal-image
+	$(REHEARSAL) down -v --remove-orphans
+	$(REHEARSAL) up -d --wait rh-db rh-mail rh-host rh-operator
+	DC='$(DC)' sh containers/rehearsal/rehearse.sh
+
+release-rehearsal-down: ## Stop the rehearsal and discard its target, database and keys
+	$(REHEARSAL) down -v --remove-orphans

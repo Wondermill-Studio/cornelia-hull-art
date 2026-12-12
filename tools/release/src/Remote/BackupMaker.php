@@ -31,6 +31,7 @@ final class BackupMaker
         }
 
         $key = RecoveryKey::fromPublic($public);
+        self::removeLeftovers($target);
         $id = gmdate('Ymd\THis\Z').'-'.bin2hex(random_bytes(3));
         $sets = $layout->root.'/shared/backups';
 
@@ -71,5 +72,24 @@ final class BackupMaker
         }
 
         return ['id' => $id, 'path' => $set, 'files' => $files];
+    }
+
+    /**
+     * Removes the working folders of backups that were interrupted (a
+     * process killed between dump and seal leaves a plaintext dump there).
+     * Called under the deployment lock, so no backup is running.
+     *
+     * @return int how many were removed
+     */
+    public static function removeLeftovers(Target $target): int
+    {
+        $removed = 0;
+
+        foreach (glob($target->layout->root.'/incoming/backup-*') ?: [] as $folder) {
+            Extractor::remove($folder);
+            $removed++;
+        }
+
+        return $removed;
     }
 }

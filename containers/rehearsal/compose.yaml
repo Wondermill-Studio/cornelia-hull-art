@@ -1,0 +1,73 @@
+# The disposable deployment rehearsal (make release-rehearsal; tools/release/README.md).
+# Its own project, network and volumes: it never sees the dev stack or its
+# database, and `make release-rehearsal-down` discards everything. The
+# database's users and passwords are throwaway values for these containers.
+# All four share the database's network namespace (as the dev stack shares
+# db's), so they meet on 127.0.0.1, as the application and its database do
+# on the host. The namespace has loopback only: nothing reaches in or out.
+name: cornelia-rehearsal
+
+services:
+    rh-db:
+        image: docker.io/library/mariadb:12.3.4
+        # Loopback only: the rehearsal needs no network beyond its own
+        # namespace, and none is reachable from it.
+        network_mode: none
+        command:
+            - --wait-timeout=20
+            - --transaction-isolation=READ-COMMITTED
+            - --character-set-server=utf8mb4
+            - --collation-server=utf8mb4_unicode_ci
+            - --skip-character-set-client-handshake
+            - --max-user-connections=75
+        environment:
+            MARIADB_DATABASE: staging
+            MARIADB_USER: staging
+            MARIADB_PASSWORD: rehearsal-staging
+            MARIADB_ROOT_PASSWORD: rehearsal-root
+        tmpfs:
+            - /var/lib/mysql
+        healthcheck:
+            test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+            interval: 3s
+            timeout: 5s
+            retries: 40
+            start_period: 5s
+
+    rh-mail:
+        image: docker.io/axllent/mailpit:latest
+        network_mode: service:rh-db
+        depends_on:
+            rh-db:
+                condition: service_started
+
+    rh-host:
+        image: localhost/cornelia-rehearsal:latest
+        pull_policy: never
+        command: ['target']
+        network_mode: service:rh-db
+        environment:
+            CRON_EVERY: '20'
+        volumes:
+            - rehearsal:/rehearsal:ro
+        depends_on:
+            rh-db:
+                condition: service_healthy
+
+    rh-operator:
+        image: localhost/cornelia-rehearsal:latest
+        pull_policy: never
+        command: ['operator']
+        network_mode: service:rh-db
+        working_dir: /app
+        environment:
+            HOME: /tmp/operator
+        volumes:
+            - ../..:/app
+            - rehearsal:/rehearsal
+        depends_on:
+            rh-db:
+                condition: service_started
+
+volumes:
+    rehearsal:

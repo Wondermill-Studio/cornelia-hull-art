@@ -3,10 +3,11 @@
 Builds and checks the release archives of this site. It is the
 repository-local deployment CLI of
 [docs/plans/deployment-engineering.md](../../docs/plans/deployment-engineering.md)
-(`D-281`). Only its host-independent part exists so far: `build` and
-`inspect`. The commands that reach a host (`status`, `plan`, `deploy`,
-`install`, `rollback`, `recover`, `backup`) wait for what the Hostinger
-investigation finds.
+(`D-281`). Only its host-independent part exists so far: `build`,
+`inspect`, `plan` (comparing releases), `recover --journal` (reading a
+journal) and the backup set commands. Nothing reaches a host yet: the
+host part of `plan`, `deploy`, `install`, `rollback`, `recover` and the
+backup's dump waits for the hosting experiments.
 
 It is kept apart from the application: its own `composer.json` and lock
 (Symfony Console and Process; PHPUnit and PHPStan for development), its
@@ -16,6 +17,8 @@ own `vendor/`, and it never boots Laravel. Run it in the dev stack:
 make release ARGS="build"                 # the release of HEAD
 make release ARGS="build 1bc7047"         # of any commit git can name
 make release ARGS="inspect releases/cornelia-hull-art-….tar.gz"
+make release ARGS="plan releases/NEW.tar.gz --target=staging --from=releases/OLD.manifest.json"
+make release ARGS="recover --journal=path/to/journal.jsonl"
 make release-test                         # its tests and static analysis (part of make ci)
 ```
 
@@ -60,14 +63,58 @@ Without unpacking or running anything, so it is safe on any archive:
 
 ## Layout
 
-| Folder         | Holds                                                                | Depends on                             |
-| -------------- | -------------------------------------------------------------------- | -------------------------------------- |
-| `src/Core`     | Paths, entries, the tar writer and reader, the manifest, extraction  | PHP only                               |
-| `src/Artifact` | This site's package policy, the packager, the inspector, the builder | Core; the builder also Symfony Process |
-| `src/Console`  | The commands                                                         | Symfony Console                        |
+| Folder          | Holds                                                                | Depends on                             |
+| --------------- | -------------------------------------------------------------------- | -------------------------------------- |
+| `src/Core`      | Paths, entries, the tar writer and reader, the manifest, extraction  | PHP only                               |
+| `src/Artifact`  | This site's package policy, the packager, the inspector, the builder | Core; the builder also Symfony Process |
+| `src/Backup`    | Encrypted, streamed backup sets                                      | Core; PHP's `sodium`                   |
+| `src/Plan`      | Migration reviews, the planner and the plan it records               | Core                                   |
+| `src/Operation` | The deployment lock, the journal, the recovery assessment            | PHP only                               |
+| `src/Console`   | The commands                                                         | Symfony Console                        |
 
-`Core` uses nothing but PHP, so that the small helper uploaded to the
+`Core` and `Operation` use nothing but PHP, so that the small helper uploaded to the
 host for each operation can carry the same reader and checks.
+
+## Planning a deployment
+
+`plan` inspects the release to deploy, reads the migrations of the one
+the target runs (its archive or its `.manifest.json`) and the reviews the
+new release carries in `database/migration-reviews.json`, and writes a
+plan to `releases/plans/`. Each migration a release adds needs a review
+there for its exact SHA-256, saying whether the release before it still
+works with the database once it has run (`previous_release_compatible`).
+
+| Rollback class | When                                                                       | The plan                                        |
+| -------------- | -------------------------------------------------------------------------- | ----------------------------------------------- |
+| `none`         | The same migrations, byte for byte                                         | Deployable                                      |
+| `compatible`   | Only added migrations, each reviewed as compatible                         | Deployable; backup first                        |
+| `incompatible` | An added migration reviewed as not compatible                              | Needs the owner's acknowledgement; backup first |
+| `uncertain`    | Unreviewed, reviewed for other bytes, or a deployed one changed or removed | Refused (exit 1)                                |
+
+The plan records the migrations the target must be found with. Checking
+that against the target's own ledger, before anything changes, is the
+host half, not built yet.
+
+## The lock, the journal and recovery
+
+`src/Operation` holds what the host-side helper will use. The lock is an
+exclusive `flock` taken without waiting; whoever holds it is named in the
+file, and it is freed when its process ends. The journal is one JSON
+record per line, written and synced to disk before the step it describes
+(`intent`) and after (`done` or `failed`); a last line cut short is read
+as not knowing. A deploy's steps are prepare, gate, backup, migrate,
+activate, check and reopen. `recover --journal` reads a journal and says
+what is safe, changing nothing:
+
+| Verdict                    | Means                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| `clean`, `nothing-changed` | Nothing to do (exit 0)                                                          |
+| `safe-to-reopen`           | Writes paused, the database untouched                                           |
+| `uncertain-database`       | A migration began and did not finish, or failed: stay paused; the owner decides |
+| `resume-activation`        | Migrated but not switched: stay paused, continue the deploy                     |
+| `reconcile-activation`     | The switch's end is unknown: read which release is current first                |
+| `resume-checks`            | Switched but not checked                                                        |
+| `unknown`                  | The journal is torn or damaged: stay paused; the owner decides                  |
 
 ## Backups
 

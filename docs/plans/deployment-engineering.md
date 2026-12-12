@@ -183,6 +183,14 @@ mechanism with its evidence, or a recorded finding that the account
 cannot serve the layout safely, which goes back to the owner (proposal,
 "Hostinger layout").
 
+**Done in part (11 December, on staging, by the hosting session):** the
+switch and the reach of the private folder are settled; the candidate is a
+fixed public folder whose front controller reads a private pointer file
+(`D-285`, [hosting verification](../hosting-verification.md#observed-on-the-account-11-december-2026)).
+Cron fires every minute and was not cut off in 5½ minutes (experiment
+3); how it finds the active release follows from the pointer, and is
+untested.
+
 ### 4. Deployment CLI
 
 The commands of §2 in the order `inspect`, `status`, `plan`, `deploy`,
@@ -305,6 +313,10 @@ are never pasted anywhere.
 
 ### 5.2 Activation experiment (separately authorised)
 
+Steps 1, 2 and 4 were done on 11 December on staging (§3, `D-285`), and
+cron's timing in a separate experiment (step 3 in part); step 5 is not
+needed (`D-282`).
+
 On a throwaway subdomain or folder, removed afterwards; never on the
 domain's live folder. Each step is small and reversible:
 
@@ -422,7 +434,9 @@ on the account):
 - Deployment is Hostinger's own: from Git, a template or an uploaded
   archive, with Hostinger installing the dependencies and running the
   build; triggered in the control panel, by Hostinger's CLI or API. Two
-  earlier deployments are kept for rollback. npm cannot be run over SSH.
+  earlier deployments are kept for rollback. (This said npm cannot be
+  run over SSH. The account shows otherwise: `node` and `npm` run by their
+  full paths. What is missing is anything to keep a process running.)
 
 **What that would mean here.** Keeping server rendering would need a
 second website for the rendering process, reached over its public
@@ -434,8 +448,19 @@ another. Inertia falls back to drawing the page in the browser when the
 rendering process does not answer, so a failure would cost speed, not
 the page.
 
-**Recommendation, for the owner's decision once the account has been
-read (§5.1):** run production without server rendering at first, as the
+**Decided (`D-282`, the owner, 11 December):** staging and production run
+without server rendering at first, and the initial hosted deployment has
+no Node.js runtime. The configuration says so: `INERTIA_SSR_ENABLED`
+defaults to off when `SITE_TARGET` is `staging` or `production`, and
+`site:check-target` reports a fault if it is on there. Releases are built
+with `vp build` and carry no server bundle. Server rendering stays
+possible: development keeps it, and turning it on later is a setting and
+a build step. Still to verify on the host, without it: the title,
+description and link-preview tags PHP writes, link previews as social
+sites fetch them, what search engines can read, and the first render on
+real devices.
+
+**The recommendation that led to it:** run production without server rendering at first, as the
 development site would without its rendering process, and keep the
 option open. Revisit it if the account shows a private and warm path,
 or if real devices show the first paint without it is not good enough.
@@ -491,32 +516,54 @@ the same byte for byte (SHA-256 `4029e24a…`). A copy with one byte
 changed inside one file was refused, naming that file. `tar` and
 `sha256sum -c` read the archive and its digest file.
 
-### The checkpoint
+### Built after the checkpoint (11 and 12 December)
 
-The host-independent part of the artifact work stops here. What the
-read-only Hostinger investigation finds decides the next part:
+The owner's checkpoint continuation of 11 December authorised the
+host-independent rest. On `deployment-engineering`:
 
-| Finding                                                    | Decides                                                                                                                                                                                               |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PHP version and extensions on the command line and the web | What `plan` refuses: the manifest lists what a release needs (PHP `^8.3`, the extensions its Composer packages declare, and `imagick`, `exif`, `intl` and `pdo_mysql`, which the package policy adds) |
-| `proc_open`, `exec`, `tar`, `gzip`, `sha256sum`            | Whether the helper uses system tools or only PHP. It can already do without them: `Core` unpacks and checks with PHP alone                                                                            |
-| Real paths, `open_basedir`, the public folder, `symlinks`  | The activation mechanism (workstream 3, its experiment separately authorised), and so the host part of `deploy`, `rollback` and `install`                                                             |
-| The PHP binary cron runs                                   | The cron wrapper, the maintenance gate's second observer and the writer drain (workstream 6)                                                                                                          |
-| The dump tool and the database user's grants               | The backup and restore commands (workstream 7)                                                                                                                                                        |
-| Disk and file-count limits                                 | How many releases a target keeps: each release is about 10,400 files and 47 MiB unpacked, so file count is likely the tighter limit                                                                   |
-| Node.js web apps, the website limit, process limits        | The SSR strategy (§9). Releases carry no server-rendering bundle until it is decided                                                                                                                  |
+- **Backups** (`backup keygen`, `seal`, `verify`): a set's members (the
+  database dump, the media) are streamed through libsodium's secretstream
+  (XChaCha20-Poly1305) in 64 KiB chunks, each bound to its set and
+  member, under a key sealed to the owner's recovery public key. Memory
+  stays flat: sealing and verifying 200 MiB used under 0.5 MiB more than
+  at rest. Without the private key, `verify` checks sizes and digests; with
+  it, every chunk's authentication. The private key belongs on the
+  owner's machine, never on the host or in Doppler. The set's plain
+  description is not signed, so an edit to it is caught only with the
+  key.
+- **`plan`**: compares the release to deploy with the target's current
+  one, using reviews of migrations the release carries
+  (`database/migration-reviews.json`, valid only for the exact bytes
+  reviewed). It gives the rollback class (none, compatible, incompatible,
+  uncertain), refuses an uncertain plan (an unreviewed, re-reviewed,
+  changed or removed migration), asks for acknowledgement of an
+  incompatible one, says a verified backup comes first when anything
+  migrates, and records the migrations the target must be found with.
+- **The lock, the journal and recovery**: an exclusive, non-waiting
+  `flock` naming its holder; an append-only journal, each record flushed
+  to disk before its step, a torn last record read as not knowing; and an
+  assessment that fails closed (`recover --journal`, which changes
+  nothing): a migration begun and not finished keeps writes paused for
+  the owner, and no outcome reopens a database the journal is unsure of.
+- **Target identity** in the application (`D-284`): `SITE_TARGET`, the
+  Stripe and mail rules for each target, server rendering and indexing
+  defaults, `site:check-target` and `site:mark-target`.
+- **The host-matched database** ([host-matched-database.md](../host-matched-database.md)):
+  MariaDB 12.3.4 with a 20-second idle timeout and READ COMMITTED,
+  disposable, for the test suite.
 
-### What can still go ahead without the host
+### What waits for the host
 
-Each is small and changes nothing on a host. None has started; each waits
-for the owner's word that the checkpoint is where he wants it:
+Each needs the owner's authorisation for its experiment or the staging
+installation:
 
-- The application side of workstream 5: a target identity read from
-  configuration, separate from `APP_ENV` (`D-271`), with the mail and
-  Stripe rules for each target.
-- `plan`'s host-independent half: comparing a release with another
-  (migrations added, changed or removed) to give its rollback class.
-- Backup encryption and verification with libsodium sealed boxes, tested
-  locally (workstream 7, without the dump itself).
-- The rehearsal stack (workstream 8), which needs the activation
-  mechanism's outline before its host side means anything.
+| Work                                                                                | Waits for                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The deploy's host part: unpack, front controller, pointer, asset copy, storage link | Building it on `D-285`, then a rehearsal on staging                                                                                                                                         |
+| The maintenance gate and draining writers                                           | The front controller (a shared `flock` there and in cron; observed to work, `flock` both ways)                                                                                              |
+| The cron wrapper (scheduler and queue)                                              | Building and rehearsing it: one hPanel entry every minute running `flock -n`, `schedule:run`, then `queue:work --stop-when-empty` with a time limit (cron's timing settled by experiment 3) |
+| The database dump, restore and the migration ledger check                           | Building and rehearsing them on staging (grants, the shop's rules on 12.3 and a small dump and restore settled by experiment 2)                                                             |
+| Off-host backup copies                                                              | The owner's choice of destination; the hosting report suggests pulling with `rsync`                                                                                                         |
+| The database connection limit (about 20 new a second)                               | The owner's word on the application change the hosting report suggests; then the Studio's artwork list on staging                                                                           |
+| CDN, the visitor's address, protected files                                         | Production only; untested                                                                                                                                                                   |
+| Promotion from staging to production                                                | All of the above, and `D-283`'s decision on isolation                                                                                                                                       |

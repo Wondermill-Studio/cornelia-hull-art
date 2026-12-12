@@ -183,6 +183,61 @@ the browser support policy confirmed.
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
 
+## Deployment engineering: checkpoint continuation (11 and 12 December)
+
+The owner's checkpoint continuation of 11 December: draft pull requests
+for the stacked branches, the hosting investigation's findings taken in,
+server rendering off on hosted targets, and the remaining
+host-independent work. **Nothing merged, deployed or changed on a host.**
+
+**Pull requests.** #13 (`design-refinement-themes` into `phase-5-shop`)
+and #14 (`deployment-engineering` into `design-refinement-themes`), both
+drafts. CI's first runs: every job passed except Tests, which failed the
+same two tests on both. `ProblemPagesTest` looked for `/build/assets/app-`
+to show the error page asks for no script, but the built stylesheet is
+also `app-<hash>.css`; it passed locally only because the dev server's
+`public/hot` made the page ask the dev server. Fixed, and the PHP tests
+now use the build whenever there is one, as CI does (`f0901bf`, on the
+refinement branch). `QuotesAtOnceTest` counted one sent quote where CI
+saw none, once; it passes locally and now prints the six results when it
+fails. The release tool's new CI job passed on GitHub.
+
+**Hosting.** The investigation's report (kept outside the repository) is
+in [hosting verification](hosting-verification.md#observed-on-the-account-11-december-2026):
+what was seen at first, what the owner changed that evening (staging its
+own website, PHP 8.4, `sodium`, `proc_open`), and the web, database and
+cron experiments he authorised. Decisions: `D-282` (no server rendering
+on hosted targets at first), `D-283` (the shared account for private
+staging only, provisionally), `D-284` (the target identity as built),
+`D-285` (the activation candidate, proposed).
+
+**Built** (details in [plan §10](plans/deployment-engineering.md#10-progress-and-the-hosting-checkpoint)):
+encrypted, streamed backup sets; `plan` with migration reviews and
+rollback classes; the lock, the journal and the recovery assessment;
+`SITE_TARGET` with `site:check-target` and `site:mark-target`; a
+disposable host-matched MariaDB ([host-matched-database.md](host-matched-database.md)).
+
+**Findings for the owner.**
+
+- **About 20 new database connections a second for the whole account.**
+  The Studio's artwork list can ask for 30 thumbnails through PHP at once.
+  The hosting report suggests a brief retry on that one connection error
+  and lazy thumbnails; neither is built.
+- **One Unix user for both sites** (`D-283`): staging code could read
+  production's files.
+- An unexplained token file in the account's home folder, readable by any
+  PHP there; not opened.
+- A backup set's plain description is not signed: without the private
+  key, an edit to it is not caught (with the key it is).
+- A CDN in front of production, untested; nothing on the account
+  supervises a process, so the queue runs from cron.
+
+**Verified** (dev stack, 12 December): `make ci` passes (2,247 tests, the
+five host-matched ones skipped; the release tool's 134). The whole PHP
+suite passes on the host-matched MariaDB 12.3 (2,252 tests). **Not
+verified:** anything on the host itself beyond the hosting session's
+experiments.
+
 ## Deployment engineering: the host-independent foundation (11 December)
 
 The owner accepted the milestone (`D-280`), approved the Atelier

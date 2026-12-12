@@ -563,9 +563,10 @@ deployment capability without contacting the host. On
   same byte for byte each time. Each operation sends it to the target's
   `incoming/` and runs it with the digest it built; the helper hashes
   itself first and refuses to run on a mismatch.
-- **Transports:** OpenSSH, with the host key pinned in
-  `tools/release/known_hosts` (empty until a key is verified with the
-  owner: until then the tool refuses before connecting), and this machine.
+- **Transports:** OpenSSH, with the host key pinned (since the staging
+  preparation, in the file the target names, `targets/staging.known_hosts`
+  for staging, ignored by git; until a key verified with the owner is
+  there, the tool refuses before connecting), and this machine.
 - **Commands on a target:** `status`; `install` on a target found empty;
   `plan --from-target`; `deploy`, which refuses a target whose name,
   settings, database mark, active release or migrations differ from the
@@ -600,6 +601,106 @@ which `recover` would not reopen.
 user than PHP, CageFS, the host's process and connection limits and
 Hostinger's cron. The staging installation shows those.
 
+### Prepared on 12 December: the staging installation
+
+The owner's "Private Staging Installation Preparation" of 12 December
+asked for staging to be made ready to install, locally only, and for the
+review's findings on the tool to be settled first. On
+`deployment-engineering` (details in the
+[README](../../tools/release/README.md); the runbook is
+[staging-install.md](../staging-install.md)):
+
+- **Nothing is served before it is checked.** `install` runs
+  `site:check-target` after unpacking and before migrating, letting
+  through only the two faults an empty database necessarily gives (its
+  exact words; a change of wording fails closed), and the full checks
+  after migrating and before the website gets its front controller. A
+  first installation refused before migrating may be run again as it is;
+  past that point the README describes the reset by hand.
+- **The installation's own state is journalled.** Only the lock and the
+  journal folders exist before the lock is held; the layout, the settings
+  and the recovery key are made in the journalled prepare step; the
+  target's readiness is checked before anything is made and again under
+  the lock.
+- **The website's own `.htaccess` lines.** A deploy, rollback or
+  resolution refuses, changing nothing, when lines below the release
+  marker are not exactly a kept release's rules (hPanel writing its
+  password lines there after the installation, say).
+- **The target's folders.** Plain absolute paths, never one inside the
+  other, the private folder never inside a `public_html`; refused on the
+  operator's side before anything reaches the host, and by the helper. At
+  installation the website folder must be `APP_URL`'s host's
+  (`…/domains/<host>/public_html`), and on staging its `.htaccess` must
+  already hold the password protection.
+- **The owner's way out of a closed verdict:** `recover --resolve=<verdict>
+  --serve=<release>` records, in words, the owner's assertion that the
+  database is fit for that release, then makes it current, checks it, and
+  reopens only if the checks pass; a rollback is allowed from a release
+  whose checks keep failing.
+- **Leftovers of interrupted operations** (a release folder being
+  unpacked, settings copies and uploads cut short, a backup's working
+  folder, an unfinished set) are listed by `status` and removed under the
+  lock by the next operation; commands discard what they sent whatever
+  happens.
+- **Smaller ones:** a target file asked for by name must carry that name;
+  rollback and backup check the settings' `SITE_TARGET` and the
+  database's mark; a deploy of the active release is refused; every write
+  of a dump is checked and the dump read back through (a MariaDB dump
+  must end with its client's "Dump completed" line); backup sets are
+  sealed beside their place and renamed when checked, so an unfinished
+  one shows as such; going back past more than one deploy that migrated
+  is refused, as a review vouches only for the release its deploy started
+  from.
+- **New commands:** `install --check`, a preflight that changes nothing
+  (the helper goes to its own folder in the account's home and is
+  removed; the settings travel on its standard input), reporting what
+  would stop the installation and the target's PHP, database, dump
+  client, disk and website folder; `settings`, which changes an installed
+  target's settings with writes paused, refuses another `APP_KEY`, keeps
+  the previous file and puts it back if the checks fail.
+- **The operator's path:** `make release-remote ARGS="…"` runs the tool in
+  `containers/operator` (PHP 8.4 and an SSH client) with the owner's SSH
+  agent through its socket (it refuses without one holding a key), and
+  with `RELEASE_SETTINGS=<Doppler config>` puts that config's settings in
+  a private, read-only folder that is removed on exit. Target files and
+  pinned keys can no longer be committed (`targets/.gitignore`).
+
+**Evidence** (12 December): 179 PHPUnit tests (among the new: the
+preflight changing nothing; staging refused without its password or on
+another host's folder; a faulty setting refused before migrating, then
+the installation run again; a fault found once migrated leaving the
+website untouched; nested folders and a misnamed target file refused;
+lines below the marker; settings applied, another `APP_KEY` refused, a
+failing change put back; an uncertain database and an unreadable journal
+resolved by the owner; a rollback from failing checks and one past two
+migrating deploys refused; a redeploy of the active release refused;
+leftovers reported and removed; backup and rollback refusing another
+target's settings) and PHPStan level 8. The rehearsal passed all 31 of
+its cases, staging's settings with the shop off and no Stripe setting,
+behind Apache basic authentication set up before the installation: the
+host-key refusals; the preflight refusing staging without its password,
+then ready (MariaDB 12.3.4 reachable and empty, PHP 8.4.28 with every
+extension the release names, `mariadb-dump` found, disk) and making
+nothing; a faulty `APP_URL` refused before migrating (no table, nothing
+served, no settings copy left), then the same installation run again;
+the preflight after it saying why not; cron; an unpacking killed part
+way (nothing changed, its folder reported, then removed by the deploy);
+deploy B; refusals, lines below the marker among them; requests in
+flight and two operations at once; rollback and forward, the owner's
+lines kept and anonymous requests answered 401 throughout; settings
+applied, an `APP_KEY` change refused, a failing change put back; a
+killed helper; a failed backup; a set pulled, checked and restored; a
+migration failing part way, then `recover --resolve`; and the operator's
+path: the wrapper refusing without an agent, with a path that is not a
+socket and with an empty agent, then, with a throwaway agent holding the
+rehearsal's key and a stand-in for `doppler`, a settings change through
+a 0700 folder and 0600 file that were removed afterwards, and `make
+release-remote ARGS="status …"`.
+
+**Not shown by the rehearsal:** the real `doppler` and the owner's own
+agent; LiteSpeed's reading of the password lines; hPanel's own wording
+of them (the check looks for `AuthType` and `Require valid-user`).
+
 ### What waits for the host
 
 Each needs the owner's authorisation for its experiment or the staging
@@ -611,7 +712,7 @@ installation:
 | The maintenance gate and draining writers                                           | The front controller (a shared `flock` there and in cron; observed to work, `flock` both ways)                                                        |
 | The cron wrapper (scheduler and queue)                                              | Built and rehearsed locally; the one hPanel entry, which `install` prints                                                                             |
 | The database dump, restore and the migration ledger check                           | Built and rehearsed locally on MariaDB 12.3; repeating them on staging                                                                                |
-| SSH to the host                                                                     | The host key verified with the owner and pinned; the owner's SSH agent reachable from where the tool runs                                             |
+| SSH to the host                                                                     | The host key verified with the owner and pinned in `targets/staging.known_hosts`; the wrapper reaching the owner's SSH agent is rehearsed locally     |
 | Off-host backup copies                                                              | The owner's choice of destination; the hosting report suggests pulling with `rsync`                                                                   |
 | The database connection limit (about 20 new a second)                               | The retry and lazy thumbnails are built ([database connections](database-connections.md)); whether the Studio list meets the limit is seen on staging |
 | CDN, the visitor's address, protected files                                         | Production only; untested                                                                                                                             |

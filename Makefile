@@ -15,7 +15,7 @@ E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
 E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks release-deps release-test release hostdb-up hostdb-down hostdb-test hostdb-check release-rehearsal-image release-rehearsal release-rehearsal-down
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks release-deps release-test release hostdb-up hostdb-down hostdb-test hostdb-check release-rehearsal-image release-rehearsal release-rehearsal-down release-operator-image release-remote
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -183,3 +183,11 @@ release-rehearsal: release-deps ## Rehearse install, deploy, rollback, backup, r
 
 release-rehearsal-down: ## Stop the rehearsal and discard its target, database and keys
 	$(REHEARSAL) down -v --remove-orphans
+
+OPERATOR_IMAGE := localhost/cornelia-operator:latest
+
+release-operator-image: ## Build the operator's container for make release-remote (rerun after changing containers/operator)
+	podman build -t $(OPERATOR_IMAGE) containers/operator
+
+release-remote: release-deps ## Operate a real target with your SSH agent, e.g. ARGS="status staging"; RELEASE_SETTINGS=stg puts Doppler's settings at /settings/settings.env
+	OPERATOR_IMAGE='$(OPERATOR_IMAGE)' sh containers/operator/run.sh $(ARGS)

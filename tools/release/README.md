@@ -4,11 +4,11 @@ Builds and checks the release archives of this site. It is the
 repository-local deployment CLI of
 [docs/plans/deployment-engineering.md](../../docs/plans/deployment-engineering.md)
 (`D-281`): `build`, `inspect`, `plan`, and the commands that reach a
-target over SSH (`status`, `install`, `deploy`, `rollback`, `recover`,
-`backup`), with the backup set commands. They have run against the
-disposable rehearsal target (below), never against the real host: the
-staging installation waits for the owner's approval, and no host key is
-pinned yet.
+target over SSH (`status`, `install` and its `--check`, `settings`,
+`deploy`, `rollback`, `recover` and its `--resolve`, `backup`), with the
+backup set commands. They have run against the disposable rehearsal
+target (below), never against the real host: the staging installation
+waits for the owner's approval, and no host key is pinned yet.
 
 It is kept apart from the application: its own `composer.json` and lock
 (Symfony Console and Process; PHPUnit and PHPStan for development), its
@@ -24,15 +24,18 @@ make release-test                         # its tests and static analysis (part 
 make release-rehearsal                    # every operation against a disposable target (below)
 ```
 
-On a target (`staging` reads `targets/staging.json`; see below):
+On a target (`staging` reads `targets/staging.json`; see below), from
+the operator's machine with `make release-remote` ("Operating a target"):
 
 ```sh
 release status staging                                   # changes nothing
+release install staging releases/A.tar.gz --check --env-file=…   # changes nothing
 release install staging releases/A.tar.gz --env-file=… --recovery-public-key=…
+release settings staging --env-file=…
 release plan releases/B.tar.gz --from-target=staging     # reads what the target runs
 release deploy staging releases/B.tar.gz --plan=releases/plans/B.staging.plan.json
 release rollback staging --to=<release name>
-release recover staging [--apply]
+release recover staging [--apply | --resolve=<verdict> --serve=<release name>]
 release backup staging [--pull=<folder here>]
 ```
 
@@ -77,18 +80,18 @@ Without unpacking or running anything, so it is safe on any archive:
 
 ## Layout
 
-| Folder          | Holds                                                                       | Depends on                              |
-| --------------- | --------------------------------------------------------------------------- | --------------------------------------- |
-| `src/Core`      | Paths, entries, the tar writer and reader, the manifest, extraction         | PHP only                                |
-| `src/Artifact`  | This site's package policy, the packager, the inspector, the builder        | Core; the builder also Symfony Process  |
-| `src/Backup`    | Encrypted, streamed backup sets                                             | Core; PHP's `sodium`                    |
-| `src/Plan`      | Migration reviews, the planner and the plan it records                      | Core                                    |
-| `src/Operation` | The deployment lock, the journal, the recovery assessment                   | PHP only                                |
-| `src/Remote`    | What runs on the target: status, install, deploy, rollback, recover, backup | Core, Host, Operation, Backup; PHP only |
-| `src/Helper`    | Builds the host-side helper from the parts above                            | PHP only                                |
-| `src/Transport` | Running commands and moving files: OpenSSH, or this machine                 | Symfony Process                         |
-| `src/Deploy`    | A target's settings and the local side of an operation                      | Transport, Helper                       |
-| `src/Console`   | The commands                                                                | Symfony Console                         |
+| Folder          | Holds                                                                                                     | Depends on                              |
+| --------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `src/Core`      | Paths, entries, the tar writer and reader, the manifest, extraction                                       | PHP only                                |
+| `src/Artifact`  | This site's package policy, the packager, the inspector, the builder                                      | Core; the builder also Symfony Process  |
+| `src/Backup`    | Encrypted, streamed backup sets                                                                           | Core; PHP's `sodium`                    |
+| `src/Plan`      | Migration reviews, the planner and the plan it records                                                    | Core                                    |
+| `src/Operation` | The deployment lock, the journal, the recovery assessment                                                 | PHP only                                |
+| `src/Remote`    | What runs on the target: status, preflight, install, settings, deploy, rollback, recover, resolve, backup | Core, Host, Operation, Backup; PHP only |
+| `src/Helper`    | Builds the host-side helper from the parts above                                                          | PHP only                                |
+| `src/Transport` | Running commands and moving files: OpenSSH, or this machine                                               | Symfony Process                         |
+| `src/Deploy`    | A target's settings and the local side of an operation                                                    | Transport, Helper                       |
+| `src/Console`   | The commands                                                                                              | Symfony Console                         |
 
 `Core` and `Operation` use nothing but PHP, so that the small helper uploaded to the
 host for each operation can carry the same reader and checks.
@@ -169,19 +172,25 @@ against a fake target behind PHP's built-in web server.
 
 - **Its settings** are a JSON file, `targets/<name>.json`: the target's
   name (`staging` or `production`, which plans, its settings' `SITE_TARGET`
-  and its database's mark must all say), its private folder, its website
-  folder, PHP by its full path, and how to reach it. They name the
-  account's user and paths, so they are kept out of the repository
-  (`targets/.gitignore`); `targets/staging.example.json` shows the shape.
+  and its database's mark must all say; asked for by name, the file must
+  carry that name), its private folder, its website folder, PHP by its
+  full path, and how to reach it. The folders are plain absolute paths,
+  never one inside the other, and the private folder never inside a
+  `public_html`: refused here before anything reaches the host, and by the
+  helper again. They name the account's user, host and paths, so
+  everything in `targets/` is ignored by git except the examples and the
+  rehearsal's own (`targets/.gitignore`); `targets/staging.example.json`
+  shows the shape.
 - **SSH** (`src/Transport/Ssh.php`) uses the OpenSSH client with the
-  host's key pinned in [`known_hosts`](known_hosts), strict checking, no
-  prompts and nothing learned on the way. That file holds no key yet: with
-  none for the host, the tool refuses before connecting. A key goes in only
-  once its fingerprint is checked with the owner. Files go through ssh
-  itself (`cat` into a partial file, then `mv`). The dev image has no SSH
-  client: the rehearsal's operator container has one, and running against
-  staging needs the owner's SSH agent reachable from where the tool runs
-  (to settle with the staging installation).
+  host's key pinned in the file the target names (for staging,
+  `targets/staging.known_hosts`, ignored by git), strict checking, no
+  prompts and nothing learned on the way. With no key for the host, the
+  tool refuses before connecting. A key goes in only once its fingerprint
+  is checked with the owner ([staging-install.md](../../docs/staging-install.md),
+  section 4). With no `identity` in the target file, the key comes from
+  the operator's SSH agent. Files go through ssh itself (`cat` into a
+  partial file, then `mv`). The dev image has no SSH client: the
+  operator's container does (`make release-remote`, below).
 - **The helper** (`src/Helper/Bundler.php`) is one PHP file with no
   dependencies, built from `Core`, `Host`, `Operation`, `Backup`, `Remote`
   and the inspector, the same byte for byte from the same sources. Each
@@ -189,26 +198,39 @@ against a fake target behind PHP's built-in web server.
   runs it by PHP's full path, naming the SHA-256 the local side built: the
   helper's first act is to hash itself and refuse to run on a mismatch, so
   a copy cut short or changed in transit never runs. It is removed when
-  the operation ends. `release helper FILE` writes it out to read.
+  the operation ends. `install --check` sends it instead to a new private
+  folder in the account's home (`~/.release-check.*`), removed afterwards,
+  so that the preflight writes nothing in the target's folders.
+  `release helper FILE` writes it out to read.
 - **Files sent** (archives, the settings) are checked on the target by
   their SHA-256 before use, and the archive is inspected there again in
-  full before it is unpacked.
+  full before it is unpacked. What was sent is discarded when the command
+  ends, whatever happened; the settings for `install --check` travel on
+  the helper's standard input and are never written on the target.
 
 ## Operations on a target
 
 Every operation that changes something takes the deployment lock, refuses
 to start while the journal's last operation is unfinished, and journals
-each step.
+each step. Under the lock it first removes what interrupted operations
+left: settings copies and uploads cut short in `incoming/`, a backup's
+working folder (which may hold a plaintext dump), a release folder being
+unpacked (`releases/.partial-*`) and an unfinished backup set; `status`
+lists them meanwhile. Rollback, backup and settings refuse a target whose
+settings or database mark are another target's, as deploy does.
 
-| Operation            | Does                                                                                                                                                                                                                                                                                                                                                                                                                       | Refuses, changing nothing                                                                                                                                                                                                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status`             | Installed or not; active and kept releases; gate; lock holder; the last journal records and recovery's verdict; settings' `SITE_TARGET` (the only value of the settings it reports); the database's mark and migrations run; the recovery key's fingerprint; backups; disk; PHP                                                                                                                                            | Nothing to refuse                                                                                                                                                                                                                                                                  |
-| `install`            | Private layout and modes (0711 on the route to the public media, 0700 and 0600 elsewhere), the settings at `shared/.env` (0600), the recovery public key; prepare (unpack, caches); every migration, then `site:mark-target`; the front controller, the cron wrapper, the storage link (with `ln`: PHP's `symlink()` is disabled on the host), the public files, the pointer; checks. Prints the one cron entry for hPanel | A private folder not empty, a website folder holding `index.php`, `storage` or `build`, a database with tables, settings not naming this target or without `APP_KEY`                                                                                                               |
-| `plan --from-target` | Reads the active release and its manifest from the target, and its migration ledger, which must hold all that release's migrations. A database ahead after a rollback is planned as already run                                                                                                                                                                                                                            | A database missing migrations, or holding ones neither release carries                                                                                                                                                                                                             |
-| `deploy`             | prepare, gate (close, then wait up to 150 s for requests and cron runs in flight), backup (when migrating; a failure reopens the old release), migrate, activate (publish, switch), check, reopen. Keeps the plan on the target for later rollbacks                                                                                                                                                                        | The plan for another target; settings or the database's mark not this target's; another active release or other migrations than the plan expected; another archive (SHA-256); an uncertain plan; an incompatible one without `--acknowledge-incompatible`; the gate already closed |
-| `rollback --to`      | The same steps without backup or migrate, to a release still unpacked                                                                                                                                                                                                                                                                                                                                                      | Migrations run since that are not reviewed as compatible in a kept plan (going back then needs a forward fix or a restore: the owner's decision)                                                                                                                                   |
-| `recover --apply`    | Reopens a paused site whose database was not touched; runs the checks of a release switched but not checked, reopening only if they pass; settles a switch whose end is unknown by reading the pointer; removes a crashed backup's working folder (which may hold a plaintext dump)                                                                                                                                        | Never reopens after a migration that began and did not finish, a database ahead of its release, or a damaged journal                                                                                                                                                               |
-| `backup`             | Gate, drain, dump (`mariadb-dump` in one transaction, its password in a 0600 file, never on its command line), seal with the media to the recovery key, check, reopen whether or not it worked. `--pull` copies the set here and checks it without the key                                                                                                                                                                 | No active release, or the gate closed                                                                                                                                                                                                                                              |
+| Operation            | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Refuses, changing nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`             | Installed or not; active and kept releases; gate; lock holder; the last journal records and recovery's verdict; settings' `SITE_TARGET` (the only value of the settings it reports); the database's mark and migrations run; the recovery key's fingerprint; backups, and unfinished sets apart; leftovers of interrupted operations; whether `shared/.env.previous` exists; the dump client and its version; disk; PHP                                                                                                                                                                                                                                                                                                                                      | Nothing to refuse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `install --check`    | Reports, changing nothing, every refusal `install` would make, findings for the owner (the dump client missing, little disk, a password file inside the website folder), and the facts: PHP's version, extensions and disabled functions, the database (reachable, server version, tables), the private and website folders, the `.htaccess` (marker, `AuthType`, `AuthUserFile`, `Require valid-user`), the dump client, disk. Exits 0 only when nothing would stop an installation                                                                                                                                                                                                                                                                         | Nothing to refuse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `install`            | Checks first, then again under the lock; only the lock and journal folders exist before it is held. prepare: the private layout and modes (0711 on the route to the public media, 0700 and 0600 elsewhere), the settings at `shared/.env` (0600), the recovery public key, unpack, caches, and `site:check-target`, letting through only the faults an empty database necessarily gives. migrate: every migration, then `site:mark-target`. check: the checks, before anything is served. activate: the front controller, the cron wrapper, the storage link (with `ln`: PHP's `symlink()` is disabled on the host), the public files, the pointer. Prints the one cron entry for hPanel. An installation that failed before migrating is run again as it is | A private folder not empty (beyond what an installation that stopped before migrating left), a website folder missing or holding `index.php`, `storage` or `build`, a website folder not of `APP_URL`'s host (`…/domains/<host>/public_html`), on staging a `.htaccess` without the password (`AuthType` and `Require valid-user` above the marker), a database unreachable or with tables, settings not naming this target or without `APP_KEY`, PHP below 8.4 or lacking an extension the helper or the release needs, `proc_open` disabled; then any `site:check-target` fault an empty database does not explain |
+| `settings`           | prepare (the file in use kept as `shared/.env.previous`, 0600), gate (close, drain), activate (the new file in place, copied into the active release, caches rebuilt), check, reopen. If the checks fail, the previous settings go back, caches are rebuilt, the checks run again, and the site reopens on them. Prints only the names that changed                                                                                                                                                                                                                                                                                                                                                                                                          | Another `SITE_TARGET`, another or no `APP_KEY`, an `APP_URL` not of the website folder's host; the settings or mark of another target; the gate closed (except after a settings change whose checks failed)                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `plan --from-target` | Reads the active release and its manifest from the target, and its migration ledger, which must hold all that release's migrations. A database ahead after a rollback is planned as already run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | A database missing migrations, or holding ones neither release carries                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `deploy`             | prepare, gate (close, then wait up to 150 s for requests and cron runs in flight), backup (when migrating; a failure reopens the old release), migrate, activate (publish, switch), check, reopen. Keeps the plan on the target for later rollbacks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | The plan for another target; settings or the database's mark not this target's; the active release itself; another active release or other migrations than the plan expected; another archive (SHA-256); an uncertain plan; an incompatible one without `--acknowledge-incompatible`; the gate already closed; lines below the `.htaccess` marker that are no kept release's rules                                                                                                                                                                                                                                   |
+| `rollback --to`      | The same steps without backup or migrate, to a release still unpacked. Also the way back from a deploy whose checks keep failing (recovery says resume-checks): it goes back with the gate still closed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Migrations run since that are not reviewed as compatible in a kept plan, or reviewed against a later release than the one gone back to (one deploy at a time: a review vouches only for the release its deploy started from); lines below the `.htaccess` marker; the settings or mark of another target                                                                                                                                                                                                                                                                                                             |
+| `recover --apply`    | Removes what interrupted operations left; reopens a paused site whose database was not touched; copies the settings in again, rebuilds the caches and runs the checks of a release switched but not checked, reopening only if they pass; settles a switch whose end is unknown by reading the pointer                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Never reopens after a migration that began and did not finish, a database ahead of its release, or a damaged journal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `recover --resolve`  | The owner's decision on uncertain-database, resume-activation, unknown, an off-plan reconcile-activation or resume-checks: `--resolve=<that verdict> --serve=<release>` asserts that the database is fit for that release. The assertion is written in words in the journal (naming any migrations the database ran that the release does not carry), then the release is prepared, writes paused if they were not, published, made current and checked; writes reopen only if the checks pass. A journal that cannot be read is kept aside. The database is never touched                                                                                                                                                                                   | A verdict that is not the journal's; a release not unpacked, or whose migrations the database has not all run; the settings or mark of another target; lines below the `.htaccess` marker                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `backup`             | Gate, drain, dump (`mariadb-dump`, else `mysqldump`, by its full path, in one transaction, its password in a 0600 file, never on its command line; every write checked, the dump read back through and required to end with the client's "Dump completed" line), seal with the media to the recovery key beside the set's place, check, rename into place, reopen whether or not it worked. `--pull` copies the set here and checks it without the key                                                                                                                                                                                                                                                                                                       | No active release, or the gate closed; the settings or mark of another target                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 The checks before reopening: the application's own `site:check-target`
 (settings, mark, mail and Stripe rules for the target), every migration
@@ -222,6 +244,89 @@ set `DB_CONNECT_RETRY_MS` (the rehearsal's do; 0 turns it off), and a
 target without the host's limit is never slowed, as the retry acts only
 on that refusal.
 
+## Operating a target
+
+From the operator's machine, `make release-remote ARGS="…"` runs the tool
+in a small container (`containers/operator`: PHP 8.4 on the command line
+and an SSH client) with the repository at `/app`. Building and inspecting
+archives stay in the dev stack (`make release`).
+
+- **The SSH agent.** `SSH_AUTH_SOCK` must be a socket and `ssh-add -l`
+  must list a key, or it refuses to start. The socket is mounted into the
+  container; no key is ever copied.
+- **The settings**, when a command needs them: `RELEASE_SETTINGS=stg`
+  downloads that Doppler config (`doppler secrets download --project
+  cornelia-hull-art --config stg --format env --no-file`) into a new 0700
+  folder under `$XDG_RUNTIME_DIR` (else `mktemp -d`), as a 0600 file,
+  mounts the folder read-only at `/settings`, and removes it on exit
+  whatever happens. The file is `/settings/settings.env`. No value is ever
+  on a command line or in the container's environment.
+- `RECOVERY_DIR=<folder>` is mounted at `/recovery` (the recovery private
+  key: `backup:keygen` writes it there and never over an existing file),
+  `BACKUPS_DIR=<folder>` at `/backups` (pulled sets and restores).
+
+With the staging target file and its pinned key in place
+([staging-install.md](../../docs/staging-install.md), section 4):
+
+```sh
+# The release, in the dev stack; note the SHA-256 it prints.
+make release ARGS="build"
+make release ARGS="inspect releases/cornelia-hull-art-<name>.tar.gz"
+
+# The recovery key pair, once, outside the repository (the private key stays with the owner).
+RECOVERY_DIR=~/cornelia-recovery make release-remote ARGS="backup:keygen /recovery/staging.key"
+
+# Preflight: changes nothing.
+RELEASE_SETTINGS=stg make release-remote ARGS="install staging releases/cornelia-hull-art-<name>.tar.gz --check --env-file=/settings/settings.env"
+
+# Installation; then add the cron entry it prints in hPanel.
+RELEASE_SETTINGS=stg make release-remote ARGS="install staging releases/cornelia-hull-art-<name>.tar.gz --sha256=<sha256> --env-file=/settings/settings.env --recovery-public-key=<public key>"
+
+# Settings changed in Doppler (Stripe's test keys, say).
+RELEASE_SETTINGS=stg make release-remote ARGS="settings staging --env-file=/settings/settings.env"
+
+make release-remote ARGS="status staging"
+
+# A deploy: plan against what the target runs, then carry it out.
+make release-remote ARGS="plan releases/cornelia-hull-art-<new>.tar.gz --from-target=staging --out=releases/plans/<new>.staging.plan.json"
+make release-remote ARGS="deploy staging releases/cornelia-hull-art-<new>.tar.gz --plan=releases/plans/<new>.staging.plan.json"
+
+make release-remote ARGS="rollback staging --to=<release name>"
+
+# A backup set, copied here and checked without the key; then with it, and restored into a new folder.
+BACKUPS_DIR=~/cornelia-backups/staging make release-remote ARGS="backup staging --pull=/backups"
+BACKUPS_DIR=~/cornelia-backups/staging RECOVERY_DIR=~/cornelia-recovery make release-remote ARGS="backup:verify /backups/<set id> --key=/recovery/staging.key"
+BACKUPS_DIR=~/cornelia-backups/staging RECOVERY_DIR=~/cornelia-recovery make release-remote ARGS="backup:verify /backups/<set id> --key=/recovery/staging.key --restore-to=/backups/restored-<set id>"
+
+# After an interruption: what is safe; then finish what needs no judgement; or the owner's decision.
+make release-remote ARGS="recover staging"
+make release-remote ARGS="recover staging --apply"
+make release-remote ARGS="recover staging --resolve=<verdict> --serve=<release name>"
+```
+
+The public key is the `public:` line of the key file (`sed -n 's/^public:
+//p' ~/cornelia-recovery/staging.key`); it is not a secret. Paths with
+spaces are not supported in `ARGS` or the mounted folders.
+
+### A first installation that stopped
+
+An installation that failed before migrating (a setting refused by
+`site:check-target`, the archive refused, a lost connection while
+unpacking) changed nothing the website or the database uses: fix the
+cause and run `install` again as it was. Past that point it is reset by
+hand, with the owner, before installing again:
+
+1. `status` shows where it stopped (the journal's last records).
+2. If it stopped after `migrate` began: empty staging's database in hPanel
+   (drop every table; never another database).
+3. If `activate` began: in the website folder remove `index.php`, the
+   `storage` link and `build/`, and in its `.htaccess` keep only the lines
+   above the release marker (remove the marker and everything below it).
+   The host's placeholder and the owner's lines stay.
+4. Remove the private folder (`~/apps/staging`).
+5. `install --check` must then say that nothing would stop an
+   installation.
+
 ## The rehearsal
 
 `make release-rehearsal` builds a disposable target from
@@ -234,8 +339,26 @@ website folder made beforehand with a placeholder, a cron-like runner
 (every 20 seconds here) and MariaDB 12.3.4 with `wait_timeout` 20 and
 READ COMMITTED. The releases are real archives of this repository: A is
 the commit checked out; B and C add a reviewed migration (C's fails part
-way), made as git objects only, never on a branch.
-`make release-rehearsal-down` discards it all.
+way), made as git objects only, never on a branch. The target's settings
+are staging's as the owner wants them: the shop off and no Stripe
+setting. The website folder gets the owner's password protection (Apache
+basic authentication, its password file outside the folder) before the
+installation, as on staging.
+
+The cases: a wrong or unpinned host key; the preflight (refusing staging
+without its password, then ready and changing nothing; after the
+installation, saying why not); a first installation with a faulty
+setting refused before migrating and then run again; cron; an unpacking
+killed part way, then deploy B; refusals that change nothing (lines
+below the `.htaccess` marker among them); requests in flight and two
+operations at once; rollback and forward again, the owner's lines kept
+throughout; settings changed, an `APP_KEY` change refused, a failing
+change put back; a helper killed with writes paused; a failed backup; a
+backup pulled, checked and restored elsewhere; a migration that fails
+part way, then resolved by the owner (`recover --resolve`); and the
+operator's path (`containers/operator/run.sh` and `make release-remote`)
+with a throwaway SSH agent holding the rehearsal's key and a stand-in for
+`doppler`. `make release-rehearsal-down` discards it all.
 
 What it cannot show: LiteSpeed itself, the web server running as a user
 other than PHP's, CageFS, the host's process and connection limits, and

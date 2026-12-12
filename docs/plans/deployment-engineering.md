@@ -129,7 +129,7 @@ migration assessment are always given explicitly. `status`, `discover`,
   rollback classification, the state machine and journal recovery at
   every step.
 - **A rehearsal stack (Podman, a separate profile, `make
-release-rehearsal`):** a Hostinger-shaped target with SSH, PHP 8.4, a
+  release-rehearsal`):** a Hostinger-shaped target with SSH, PHP 8.4, a
   web server honouring `.htaccess`, MariaDB 11 and cron, holding a
   private root and a fixed public root. The proposal's cases run here:
   deploy A, write, deploy B, compatible rollback, a wrong target, two

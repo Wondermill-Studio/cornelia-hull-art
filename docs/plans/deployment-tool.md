@@ -1,7 +1,12 @@
 # Deployment tool for Cornelia Hull Art
 
-**Status:** proposed for review. This design covers private staging and the
-eventual production deployment. The hosting account has yet to be checked,
+**Status:** accepted in principle by the owner on 11 December 2026
+(`D-270`), with the refinements recorded there; implementation is not yet
+approved. The order of work, the CLI and the discovery of the host's
+capabilities are planned in
+[deployment-engineering.md](deployment-engineering.md), which replaces the
+build order at the end of this document. This design covers private
+staging and the eventual production deployment. The hosting account has yet to be checked,
 and the staging and production approval gates still apply (`D-071`, `D-072`,
 `D-123`).
 
@@ -194,6 +199,11 @@ reopening commerce. [Stripe webhook delivery and retries](https://docs.stripe.co
   write gate before adopting an online method.
 
 ## Build order and extraction boundary
+
+_Superseded as an order of work by
+[deployment-engineering.md](deployment-engineering.md) (`D-270`): the host's
+capabilities are discovered first, read-only, and an activation experiment
+is authorised separately. The steps below remain the content of the work._
 
 1. **Local tooling.** Build and inspect an archive in the project dev stack
    and CI. Start with a repository CLI exposing `build`, `inspect`, `plan`,

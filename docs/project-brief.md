@@ -333,9 +333,15 @@ Hostinger shared hosting shapes the design:
 | No GPU or photogrammetry tools | 3D meshes are built off-host; only a photo turntable can be built on-host                                                     |
 | Fixed web root                 | Only Laravel's `public/` may be served. How is settled on the account; see [hosting-verification.md](hosting-verification.md) |
 
-Deployment is to be a manually triggered GitHub Action: build, read
-production secrets from Doppler, sync over SSH, migrate, rebuild caches.
-The database and uploaded media are to be backed up nightly off-host.
+Deployment is by a command-line tool in this repository: an artifact
+built from an exact commit, installed over SSH into a release of its own,
+with migrations reviewed, a consistent backup first and a rollback ready.
+The owner drives it at first; a GitHub workflow that deploys is
+considered only once owner-driven deployment, the scope of host access
+and recovery have been shown (`D-270`,
+[deployment-engineering.md](plans/deployment-engineering.md)). Catalog
+data is never part of a release. The database and uploaded media are to
+be backed up nightly off-host.
 
 **Hosting compatibility.** These constraints are assumptions about the
 plan, not verified facts. The actual Hostinger environment must be checked

@@ -1217,12 +1217,12 @@ traced to an approved change.
 On `8be9f6d`, the tree with every change of the closeout but the three
 test corrections below and the documents:
 
-| Check                        | Result                                                                                                                          |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `make ci`                    | Passed: 2,239 PHP tests (51,286 assertions), formatting, lint, types, PHPStan, the build                                        |
-| `make e2e`, whole (Chromium) | 970 passed, 497 skipped, 2 failed (below). The accessibility checks of the public site and the Studio are part of it and passed |
-| `make e2e-browsers`, Firefox | 293 passed, 67 skipped, none failed                                                                                             |
-| `make e2e-browsers`, WebKit  | 453 passed, 74 skipped, 3 failed (below)                                                                                        |
+| Check                        | Result                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `make ci`                    | Passed: 2,239 PHP tests (51,286 assertions), formatting, lint, types, PHPStan, the build                                                                                                                                                                                                                                                   |
+| `make e2e`, whole (Chromium) | 970 passed, 497 skipped, 2 failed (below), and **172 did not run**: the shop's three projects and its set-up depend on the public projects, and the footer failure on the tablet stopped them. This line first left them out (corrected 11 December). The accessibility checks of the public site and the Studio are part of it and passed |
+| `make e2e-browsers`, Firefox | 293 passed, 67 skipped, none failed                                                                                                                                                                                                                                                                                                        |
+| `make e2e-browsers`, WebKit  | 453 passed, 74 skipped, 3 failed (below)                                                                                                                                                                                                                                                                                                   |
 
 The five failures:
 
@@ -1251,7 +1251,11 @@ The five failures:
   (`public-tile-photos.spec.ts`, Chromium desktop): two pictures where one
   was expected, once. Neither the test nor the tiles changed in this
   closeout; run again six times (desktop and tablet, three each), it
-  passed every time. Seen once and left.
+  passed every time. Seen once and left. It failed again in the first
+  attempt at the final gate, on the tablet: the test held the next
+  photographs back for 1.2 seconds, which a loaded whole run outlasted
+  before the test looked. They are now held until the test lets them
+  through (`fc5919d`).
 - **The wizard's held upload** (`artwork.spec.ts`, WebKit): the documented
   limitation (`docs/browser-testing.md`).
 
@@ -1260,7 +1264,9 @@ in Chromium, the Studio's accessibility checks, the narrow home page and
 the footer, twice each on every project that runs them, **160 passed,
 none failed**; in WebKit, the Studio's accessibility checks and the
 narrow home page three times each, **75 passed, none failed**. The whole
-`make e2e` was not run again after these test-only changes.
+`make e2e` was not run again after these test-only changes; it is run
+again, the shop included, as the final gate recorded in
+[project-status.md](../project-status.md#final-engineering-acceptance-and-deployment-preparation-11-december).
 
 `make guide-screenshots`: 13 passed, 9 skipped (the laptop-only pictures
 on the phone). The requests and quotes pictures now read "the person who

@@ -10,14 +10,14 @@ started or blocked, something is verified, or a defect is found.
 
 ## Summary
 
-|                    |                                                                                                                       |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | 3, Studio and catalog: plan approved as amended on 5 December 2026 (`D-060`); in progress                             |
-| Working branch     | `phase-3-studio-and-catalog`                                                                                          |
-| `main`             | Phases 1 and 2; CI green                                                                                              |
-| Open pull requests | #10 and #11, both draft                                                                                               |
-| Next gate          | Phase 3 acceptance, which needs Cornelia's remote usability exercise (`D-079`)                                        |
-| Blocked on         | The photo pipeline and staging wait on the owner's [hosting checks](hosting-verification.md). Nothing else is blocked |
+|                    |                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Current phase      | Final engineering acceptance of the design refinement, and preparation of the deployment work (11 December 2026); Phases 3 to 5 built, awaiting acceptance                           |
+| Working branch     | `design-refinement-themes` (on `phase-5-shop`; not pushed)                                                                                                                           |
+| `main`             | Phases 1 and 2; CI green                                                                                                                                                             |
+| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #9, Dependabot                                                                                                                   |
+| Next gate          | The owner's review of the [deployment plan](plans/deployment-engineering.md); then private staging, and on it Cornelia's usability exercise (`D-079`)                                |
+| Blocked on         | Staging waits on the host's capabilities ([discovery](plans/deployment-engineering.md#5-minimal-hostinger-capability-discovery)) and the owner's approvals. Nothing local is blocked |
 
 Do not merge Phase 3 without the owner's say. The hosting checks no
 longer block local work (`D-123`): they gate staging, production and any
@@ -26,16 +26,16 @@ branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                                                                                                                                                                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Foundation         | Done and merged                                                                                                                                                                                                                                                                                                           |
-| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                                                                                                                                                                                                                     |
-| 3. Studio and catalog | In progress; see below                                                                                                                                                                                                                                                                                                    |
-| 4. Public site        | In progress; see below                                                                                                                                                                                                                                                                                                    |
-| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                                                                                                                            |
-| Design refinement     | Themes, navigation and signature approved by eye; the next pass built (`D-214` to `D-232`) and verified on 10 December; **the final refinement accepted as the candidate and closed out on 11 December** (`D-237` to `D-268`; see below): independent review done, final verification on the closing tree. Nothing pushed |
-| 6. Launch             | Not started                                                                                                                                                                                                                                                                                                               |
-| After launch          | Not started                                                                                                                                                                                                                                                                                                               |
+| Phase                 | State                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation         | Done and merged                                                                                                                                                                                                                                                                                                                                                                       |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                                                                                                                                                                                                                                                                                 |
+| 3. Studio and catalog | In progress; see below                                                                                                                                                                                                                                                                                                                                                                |
+| 4. Public site        | In progress; see below                                                                                                                                                                                                                                                                                                                                                                |
+| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                                                                                                                                                                                        |
+| Design refinement     | Themes, navigation and signature approved by eye; the next pass built (`D-214` to `D-232`) and verified on 10 December; **the final refinement accepted as the candidate and closed out on 11 December** (`D-237` to `D-268`; see below): independent review done, final verification on the closing tree; the engineering acceptance assessed on 11 December (below). Nothing pushed |
+| 6. Launch             | Not started. The deployment work is planned ([plan](plans/deployment-engineering.md), `D-270`) and not yet approved                                                                                                                                                                                                                                                                   |
+| After launch          | Not started                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## What stands in the way (7 December)
 
@@ -183,6 +183,147 @@ the browser support policy confirmed.
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
 
+## Final engineering acceptance and deployment preparation (11 December)
+
+The owner's assignment of 11 December: consolidate the closeout, conclude
+the refinement milestone, and prepare the deployment work, without
+starting it. **Nothing pushed, merged or deployed.**
+
+**Repository.** `design-refinement-themes`, not pushed, on `phase-5-shop`
+(draft #12), which stacks on #11 and #10; `origin/main` has Phases 1 and 2. The deployment strategy session's uncommitted proposal was committed
+as it was, formatted only, on its own (`1ca193a`). The owner's direction
+on it is in `D-270` to `D-273`, the plan in
+[plans/deployment-engineering.md](plans/deployment-engineering.md).
+
+**The verification record, reconciled.**
+
+- **Four or five failures.** The closeout's final run had five failures;
+  its record in [plans/final-refinement.md §8](plans/final-refinement.md#final-verification)
+  lists all five. The handback's opening sentence counted four because it
+  left out the tile drag, which failed once in a test unchanged by the
+  closeout and passed six times when run again.
+- **Fewer tests passed than before, without less coverage.** The whole
+  run at `5e08e20` passed 1,098 of 1,623 tests; the run at `8be9f6d`
+  passed 970 of 1,641. The suite grew by 18 tests (the review's three
+  Studio tests on three viewports, six for the footer and nine for the
+  home page, less the six of the removed comparison page). The
+  difference in passes is the **172 tests that did not run**: the shop's
+  three projects and its set-up depend on the public projects, and the
+  footer test's failure on the tablet stopped them. The closeout's
+  record of that run left this out. The gate below runs the whole suite
+  again.
+- **The timing corrections still catch what they are for.** With the
+  narrow panel's height made to jump instead of easing, the home test
+  fails; with the removal question's words made faint (3.11:1), the
+  Studio's accessibility check fails, after waiting for the fade. The
+  footer correction only lets go of pages still loading after a test has
+  ended; none of its assertions changed.
+- **WebKit's held upload** stays a requirement for real Safari before
+  launch (checklist below).
+
+**Final verification gate**, on the integration candidate (the code of
+`4ab243e`, with the "Turn it over" squares; `efd2402` after it changes
+one test), without repeating what was already established: Firefox and
+WebKit were run whole at `8be9f6d`, so only the specs changed since were
+run in them.
+
+- `make ci` on `4ab243e`: passed; 2,239 PHP tests (51,286 assertions),
+  formatting, lint, types and the build.
+- A whole `make e2e` on `4ab243e`: **1,107 passed, 534 skipped, none
+  failed and none left unrun**, the 1,641 tests with the shop's 172. The
+  first attempt, on the code of `774bdfa`, failed two tests that judged
+  by a fixed time on a loaded machine, which again stopped the shop;
+  both were corrected (`fc5919d`): the narrow home page's recording
+  waits for the change to begin, and the tile drag's photographs are held
+  until the test lets them through, not for 1.2 seconds.
+- Firefox, on the changed specs (the home page, the tile photographs, the
+  styleguide's home components): 82 passed, none failed.
+- WebKit, on the same specs: at `4ab243e` one failure, the narrow
+  featured section's ease. Its recorded timings showed headless WebKit in
+  the test container drawing one frame in 300 to 700 milliseconds while
+  the section eases, so a single frame could span the whole
+  420-millisecond ease; and the ease's slow start and end put a frame
+  between within a pixel of either end, which the test's rounding hid.
+  The test now counts a frame strictly between the two heights, and does
+  not judge a change during which the browser drew no frame (`efd2402`):
+  a narrower check, stated plainly. With the ease made instant it still
+  fails in Chromium. WebKit then passed 123, none failed, and the ease
+  test eight times of eight.
+- The styleguide's "Turn it over" check counted three faces, as on a
+  laptop; a phone shows two, and every face shown is still checked
+  (`4ab243e`).
+- The squares seen in pictures at 390, 834, 1,100, 1,280 and 1,536
+  pixels (synthetic pieces, not committed): square, of one size, the
+  photograph covering, the file chosen as tall as the square.
+
+**Engineering acceptance assessment.** The refinement milestone is
+ready for the owner's engineering acceptance on `efd2402`: every test in
+the suite runs and passes in Chromium, the changed specs pass in Firefox
+and WebKit, and the corrections made to tests are each stated with what
+they changed and shown still to catch the fault they are for. What
+remains is not a defect found but what this verification cannot reach:
+
+- Real Safari, iOS, Firefox and Android, a screen reader and the other
+  launch checks below. Real Safari should include the held upload and the
+  featured section's ease, since headless WebKit here draws slowly while
+  it eases (likely the container, not established).
+- Six tests have needed timing corrections in two rounds; others like
+  them may show only on a loaded machine. A whole run is a gate only
+  when it reports **nothing left unrun**, since one public failure hides
+  the shop's 172.
+- Phase acceptance (Phases 3 to 5, `D-079`) still waits on staging and
+  Cornelia's exercise; this is the branch's engineering acceptance, and
+  the owner's to give.
+
+**The owner's addendum (11 December).** After reviewing the website he
+accepted the visual direction (`D-275`), with one last adjustment: the
+two faces of "Turn it over" in squares of one size, each covered by its
+photograph (`D-274`), built with the existing thumbnail frame and checked
+by tests that the squares are square, equal, covered and never
+stretched, while every other picture on the home page is still checked
+whole. He asked that the deployment tool serve this site first (`D-270`),
+and that server rendering be decided from what Hostinger's Node.js
+support can actually do: its documentation is read, the account is not
+([deployment plan §9](plans/deployment-engineering.md#9-server-side-rendering-on-hostinger),
+`D-272`). He accepted the steward's other recommendations (`D-275`).
+
+The featured panel's cross-fade on a quick second choice was not raised
+in his review; nothing in the code shows a defect, so nothing was
+changed.
+
+### Readiness checklist for staging and production
+
+| Before  | What                                                                                                                                                                                                      | State                                            |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Staging | The read-only discovery of the host ([deployment-engineering.md §5.1](plans/deployment-engineering.md#51-read-only-discovery))                                                                            | Not done; owner                                  |
+| Staging | The activation experiment, separately authorised (§5.2 there)                                                                                                                                             | Not done; owner's authorisation                  |
+| Staging | The deployment tool built and rehearsed locally (workstreams 2, 4 to 8)                                                                                                                                   | Planned (`D-270`); not approved                  |
+| Staging | Target identity apart from `APP_ENV`, with the mail and Stripe rules for each target (`D-271`)                                                                                                            | Not built                                        |
+| Staging | The [staging plan](staging-plan.md) approved                                                                                                                                                              | Draft                                            |
+| Staging | HTTPS for the whole site (uploads and the Series list need a secure context)                                                                                                                              | Planned                                          |
+| Staging | Mail: a real sender on the site's domain and its name, a sending mailer, `MAIL_ONLY_TO` set; `site:check-mail` passes                                                                                     | Check built; mail not configured (as instructed) |
+| Staging | A rollback and a restore rehearsed on the host, with a backup copied off it                                                                                                                               | Not done                                         |
+| Staging | Stripe in test mode end to end (payment, webhook, refund)                                                                                                                                                 | Not done; only the fake gateway locally          |
+| Staging | Link previews with WebP pictures checked (`D-265`)                                                                                                                                                        | Not done                                         |
+| Staging | Cornelia's usability exercise (Phase 3 acceptance, `D-079`)                                                                                                                                               | Waits on staging                                 |
+| Staging | Server rendering in production: kept, adapted or off, once the account has been read (`D-272`; recommended: off at first)                                                                                 | Documentation read; the account not yet          |
+| Launch  | AU-15 with the payment provider, and Stripe's test mode verified (`D-273`)                                                                                                                                | **Mandatory, not done**                          |
+| Launch  | Real Safari, including the held upload; real Firefox; iOS and Android phones; a screen reader (including notices after dialogs); contrast over the scenery; Windows High Contrast; a browser at the floor | Not done                                         |
+| Launch  | Email in real mail programs, and delivery (SPF, DKIM, DMARC)                                                                                                                                              | Not done                                         |
+| Launch  | `MAIL_ONLY_TO` unset on the production target; `site:check-mail` passes there and fails while it is set (`D-271`)                                                                                         | At launch                                        |
+| Launch  | The imported alternative text rewritten if archive data is published                                                                                                                                      | Owner's decision                                 |
+| Launch  | Live Stripe keys, tax, printing, retention and policy text (`D-168`)                                                                                                                                      | Owner                                            |
+| Launch  | Backups off the host, their destination, retention and recovery targets (`D-077`)                                                                                                                         | Owner                                            |
+
+**Readiness assessment.** Not ready for staging, and not expected to
+be: of the staging rows only the documentation reading is done. In
+order: the read-only discovery (the owner, changing nothing); approval
+of the deployment plan (`D-270`), whose local work needs no host (the
+artifact, the tool, a rehearsal on a disposable stack); the activation
+experiment, separately authorised; then the staging install. Production
+further waits on AU-15 and Stripe's test mode (`D-273`), the real-device
+checks, mail delivery, and the owner's launch decisions.
+
 ## Final refinement: acceptance and engineering closeout (11 December)
 
 The owner accepted the final refinement as the candidate for final
@@ -202,9 +343,12 @@ of each, and the verification are in
   four medium findings fixed, each with a test that failed on the old
   code; the rest recorded with their dispositions.
 - **Verified (on `8be9f6d`):** `make ci` passed (2,239 PHP tests); a
-  whole `make e2e` 970 passed and 2 failed; Firefox 293 passed, none
-  failed; WebKit 453 passed and 3 failed. Of the five, three were tests
-  that judged too early or too late, corrected in `774bdfa` and run again
+  whole `make e2e` 970 passed and 2 failed, **and 172 did not run**: the
+  shop's tests depend on the public projects, and the failure on the
+  tablet stopped them (corrected on 11 December, below; the first record
+  of this run left them out). Firefox 293 passed, none failed; WebKit
+  453 passed and 3 failed. Of the five failures, three were tests that
+  judged too early or too late, corrected in `774bdfa` and run again
   without a failure (Chromium 160, WebKit 75); one was the documented
   WebKit upload limitation; one, a tile drag, did not happen again in six
   runs. The guide's pictures were retaken (`1a9a4ae`).
@@ -212,38 +356,12 @@ of each, and the verification are in
   the trash, alternative text and labels as they were, no pending
   migration.
 
-**Still the owner's:** whether a set `MAIL_ONLY_TO` should fail the mail
-check on the live site; rewriting the imported alternative text that
-ends with labels before archive data is published; the featured panel's
-cross-fade on a quick second choice (seen in code, not judged by eye);
-the server-rendering check, with hosting (`D-268`).
-
-### Readiness checklist for staging and production
-
-| Before  | What                                                                                                                                                                                                      | State                                            |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Staging | The hosting checks, and the deploy layout they decide ([hosting-verification.md](hosting-verification.md))                                                                                                | Not done; owner                                  |
-| Staging | The [staging plan](staging-plan.md) approved                                                                                                                                                              | Draft                                            |
-| Staging | HTTPS for the whole site (uploads and the Series list need a secure context)                                                                                                                              | Planned                                          |
-| Staging | Mail: a real sender on the site's domain and its name, a sending mailer, `MAIL_ONLY_TO` set; `site:check-mail` passes                                                                                     | Check built; mail not configured (as instructed) |
-| Staging | Stripe in test mode end to end (payment, webhook, refund)                                                                                                                                                 | Not done; only the fake gateway locally          |
-| Staging | Link previews with WebP pictures checked (`D-265`)                                                                                                                                                        | Not done                                         |
-| Staging | Whether to build the server-rendering check (`D-268`)                                                                                                                                                     | Open                                             |
-| Staging | Cornelia's usability exercise (Phase 3 acceptance, `D-079`)                                                                                                                                               | Waits on staging                                 |
-| Launch  | AU-15 with the payment provider                                                                                                                                                                           | **Mandatory, not done**                          |
-| Launch  | Real Safari, including the held upload; real Firefox; iOS and Android phones; a screen reader (including notices after dialogs); contrast over the scenery; Windows High Contrast; a browser at the floor | Not done                                         |
-| Launch  | Email in real mail programs, and delivery (SPF, DKIM, DMARC)                                                                                                                                              | Not done                                         |
-| Launch  | `MAIL_ONLY_TO` unset on the live site; `site:check-mail` passes there                                                                                                                                     | At launch                                        |
-| Launch  | The imported alternative text rewritten if archive data is published                                                                                                                                      | Owner's decision                                 |
-| Launch  | Live Stripe keys, tax, printing, retention and policy text (`D-168`)                                                                                                                                      | Owner                                            |
-| Launch  | Backups off the host (`D-077`)                                                                                                                                                                            | Owner                                            |
-
-**Readiness assessment.** The branch is ready for the owner's final
-acceptance and, after it, for private staging once the hosting checks
-and the staging plan are done: no known defect in the application blocks
-that. It is not ready for production: AU-15, live payment, real-device
-and assistive-technology checks, and real email delivery are outstanding,
-and none of them can be done locally.
+**Left to the owner at the closeout**, and settled on 11 December (see the
+section above): `MAIL_ONLY_TO` fails the production target (`D-271`); the
+server-rendering check is deferred (`D-272`). Still open: rewriting the
+imported alternative text that ends with labels before archive data is
+published; the featured panel's cross-fade on a quick second choice (seen
+in code, not judged by eye).
 
 ## Baseline verification of `design-refinement-themes` (10 December)
 
@@ -1918,9 +2036,10 @@ approved `D-114` to `D-120` on 5 December 2026 (`D-122`). The residual
 limits listed under "Not verified, or accepted, after the remediation"
 are to be revisited on staging and in the Phase 6 deployment review.
 
-1. **Hosting checks.** Run the steps in
-   [hosting-verification.md](hosting-verification.md#2-how-to-check) and
-   pass back the output. Gates the photo pipeline and staging.
+1. **Hosting checks.** The minimal read-only discovery in
+   [deployment-engineering.md §5.1](plans/deployment-engineering.md#51-read-only-discovery),
+   which draws on [hosting-verification.md](hosting-verification.md#2-how-to-check);
+   pass back the output. Gates staging.
 2. **Staging plan.** To be written once the host is known, then approved
    by the owner before anything external is created (`D-071`). Includes
    whether `staging.corneliahull.com` is the address.
@@ -1931,8 +2050,9 @@ are to be revisited on staging and in the Phase 6 deployment review.
    not configured. Not to be changed without approval (`D-078`).
 6. **Category mapping for the import** (`D-085`): confirm before Phase 6.
 7. **Launch date:** is there a target?
-8. **Backups:** where should off-host backups go? Needed for Phase 6, and
-   informally for staging (`D-077`).
+8. **Backups:** where should off-host backups go, how long are sets kept,
+   and what recovery point and time are wanted? Needed before staging
+   holds real work (`D-077`, deployment plan workstream 7).
 9. **Wording** of the sign-in screens and emails: being reviewed for
    plain language; what needs watching in person goes to the usability
    exercise.
@@ -1951,8 +2071,12 @@ are to be revisited on staging and in the Phase 6 deployment review.
 11. **Pages without JavaScript** (`D-151`): the host renders nothing on
     the server, so a browser without scripts gets a notice, not the
     page. Server rendering needs Node on the host; prerendering at
-    deploy time is the alternative. Neither is built. Related, for
-    Phase 6: public pages preload some studio code.
+    deploy time is the alternative. Hostinger's Node.js web apps were
+    read about on 11 December: separate websites, stopped when idle,
+    deployed by Hostinger; production without server rendering at first
+    is recommended, to be decided once the account has been read
+    (`D-272`, [deployment plan §9](plans/deployment-engineering.md#9-server-side-rendering-on-hostinger)).
+    Related, for Phase 6: public pages preload some studio code.
 
 Decided by the owner on 5 December 2026 and no longer pending: "Remember
 me" and the two-hour session (`D-098`), signing in again in a new tab
@@ -1967,24 +2091,36 @@ administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
     before work can start. Then the plan's approval.
 13. **The draft [staging plan](staging-plan.md#9-for-the-owner-to-approve-or-decide):**
     six points, once the hosting checks are in.
-14. **The final refinement's closeout:** its acceptance, and the four
-    points under "Still the owner's" in the closeout section above.
+14. **The final refinement:** the visual direction is accepted
+    (`D-275`); its engineering acceptance, on the assessment in "Final
+    engineering acceptance and deployment preparation" above.
+15. **The [deployment engineering plan](plans/deployment-engineering.md#8-for-the-owner-to-decide):**
+    the plan and PHP for its CLI; the read-only discovery; later, the
+    activation experiment; backups (item 8); server rendering in
+    production (§9 there).
+16. **Branch integration** ([plan §6](plans/deployment-engineering.md#6-branch-integration)):
+    pushing `design-refinement-themes`, then how Phases 3 to 5 reach
+    `main`.
 
 ## Next steps
 
-1. The owner runs the hosting checks.
+1. The owner runs the read-only discovery of the host
+   ([deployment plan §5.1](plans/deployment-engineering.md#51-read-only-discovery)).
 2. The [staging plan](staging-plan.md) is drafted; it is finished from
-   the checks' answers, then private staging (package 14) once the
-   owner approves.
+   the discovery's answers, then private staging once the owner
+   approves.
 3. Cornelia's usability exercise on staging, from the prepared
    [sheet](guide/usability-exercise.md); then the fixes it calls for.
    Phase 3 is not accepted before it (`D-079`).
 
 4. The owner's decisions on the [Phase 5 plan](plans/phase-5-shop.md);
    Phase 5 starts only on his word (`D-159`).
-5. The owner reviews the closeout of the final refinement on
-   `design-refinement-themes` and says what to push, merge or change;
-   then Phase 6.
+5. The owner reviews the engineering acceptance and the
+   [deployment engineering plan](plans/deployment-engineering.md), and
+   says what to push. On his approval the deployment work starts on its
+   own branch: the read-only discovery of the host first, the artifact
+   and the CLI locally meanwhile; private staging when they and the
+   staging plan are ready.
 
 Requirements the owner has set for later phases are listed in the
 [brief](project-brief.md#requirements-set-during-review).

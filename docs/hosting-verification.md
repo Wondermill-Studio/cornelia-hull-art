@@ -65,6 +65,11 @@ column has been filled in yet.**
 Nothing here changes the account. Do not paste passwords or keys anywhere;
 none of these commands prints one.
 
+For the deployment work, the minimal read-only discovery (A, B without its
+`symlinks` line, the readable items of D, and a few additions) and the
+separately authorised activation experiment are listed in
+[deployment-engineering.md §5](plans/deployment-engineering.md#5-minimal-hostinger-capability-discovery).
+
 ### A. In the control panel (hPanel)
 
 1. **Hosting → Plan details:** the plan name and the plan version (row 1).

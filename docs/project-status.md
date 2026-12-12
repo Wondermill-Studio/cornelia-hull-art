@@ -10,14 +10,14 @@ started or blocked, something is verified, or a defect is found.
 
 ## Summary
 
-|                    |                                                                                                                                                                                                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
-| Working branch     | `deployment-engineering`, on `design-refinement-themes` (on `phase-5-shop`); pushed 12 December                                                                                                                                                 |
-| `main`             | Phases 1 and 2; CI green                                                                                                                                                                                                                        |
-| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #13 (design refinement) and #14 (deployment engineering), drafts stacked on them; #9, Dependabot                                                                                            |
-| Next gate          | The owner's review of the database-connection proposals (`plans/database-connections.md` §4); then the deploy commands, a rehearsal, and installing private staging with the owner's approval; on it Cornelia's usability exercise (`D-079`)    |
-| Blocked on         | Installing staging and anything on the host waits on the owner's approval. Nothing local is blocked                                                                                                                                             |
+|                    |                                                                                                                                                                                                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance                                          |
+| Working branch     | `deployment-engineering`, on `design-refinement-themes` (on `phase-5-shop`); pushed 12 December, CI green                                                                                                                                                                                |
+| `main`             | Phases 1 and 2; CI green                                                                                                                                                                                                                                                                 |
+| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #13 (design refinement) and #14 (deployment engineering), drafts stacked on them; #9, Dependabot                                                                                                                                     |
+| Next gate          | The owner's approval to install private staging: pinning its SSH host key together, the staging settings (`SESSION_SECURE_COOKIE`, Stripe test keys or the shop off, the connection retry), then `install` with the owner at the keyboard; on it Cornelia's usability exercise (`D-079`) |
+| Blocked on         | Installing staging and anything on the host waits on the owner's approval. Nothing local is blocked                                                                                                                                                                                      |
 
 Do not merge Phase 3 without the owner's say. The hosting checks no
 longer block local work (`D-123`): they gate staging, production and any
@@ -182,6 +182,54 @@ the browser support policy confirmed.
 
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
+
+## Private pictures, caching and the deployment capability (12 December, later)
+
+The owner accepted the connection improvements and the deployment
+checkpoint, and authorised the next steps. **Nothing merged, deployed or
+changed on a host.**
+
+- **The quote-send race fix** is now on `design-refinement-themes` too
+  (`06f95da`), with its test; `deployment-engineering` took it by merging
+  that branch, which brought no new change. CI passed on #13 and #14.
+- **Private pictures only read the session** (`D-288`, [plans/database-connections.md §4.1](plans/database-connections.md#41-private-pictures-without-the-sessions-turn-built-d-288)):
+  no turn, no write, no cookie; every access check still reads the
+  database. Measured on a running instance: 7 queries a picture, all
+  reads (was 12, 3 of them writes), and no cookies; connections
+  unchanged. The permission cache is now read once per studio request,
+  not twice. Ten tests cover sign-out, expiry, replacement, disabling,
+  revocation, form tokens and remember-me.
+- **Browser caching of private pictures** is documented with its
+  alternatives and left at 10 minutes (§4.2). **The existing cache** is
+  documented (§6): coordination and security, not content; it never
+  opens a connection and cannot save one. No content caching proposed.
+- **The deployment capability** (`D-289`, [tools/release README](../tools/release/README.md)):
+  the self-checking helper, SSH and local transports, `status`, `plan
+  --from-target`, `install`, `deploy`, `rollback`, `recover --apply`,
+  `backup` with `--pull`, and a disposable rehearsal (`make
+  release-rehearsal`): a target shaped like the account, MariaDB 12.3,
+  cron and Apache. All 18 rehearsal cases passed: install, deploy with
+  backup and migration, wrong target and stale plan refused, two
+  operations at once, rollback and forward, a killed helper recovered, a
+  failed backup, a set restored elsewhere byte for byte, a failed
+  migration held paused. The rehearsal found two staging settings that
+  `site:check-target` requires: `SESSION_SECURE_COOKIE=true`, and Stripe
+  test keys or the shop off.
+
+**Verified** (12 December): the whole PHP suite on the host-matched
+MariaDB 12.3 at `197d20a`, 2,275 passed, none skipped (the 20-second idle
+reconnections and the photo job outlasting the timeout included); the
+release tool's 165 tests and PHPStan; GitHub CI green at `2f771f9`.
+**Not verified:** anything on the host: its SSH quoting, its dump
+client, LiteSpeed's handling of the `.htaccess` rules, its real
+connection limit. Those, a fast scroll of the artwork list and several
+people at once are staging acceptance checks.
+
+**Not built yet:** the staging host key (to be checked with the owner),
+running the tool with the owner's SSH agent (the dev image has no SSH
+client), pruning old releases and backup sets, cleaning a crashed
+unpack's partial folder, a `restore-drill` command (the drill exists as
+rehearsal steps).
 
 ## Database connections and the host side of deployment (12 December)
 

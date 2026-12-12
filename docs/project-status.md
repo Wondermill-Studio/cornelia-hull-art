@@ -1893,6 +1893,14 @@ the documented differences from the boards, when he accepted the phase
 
 ## Hosting capabilities
 
+The [deployment tool proposal](plans/deployment-tool.md) is ready for review
+(`D-269`). It draws on Flow Life Commons' immutable release and rollback
+procedure and Intechral Client Portal's paired backup and restore drills.
+Repository behaviour and public provider documentation were reviewed.
+Implementation and account checks are pending. The review also found that
+`APP_ENV=production` allows a matched Stripe live key and mode on staging,
+so target-specific deployment validation is part of the proposal.
+
 Tracked in [hosting-verification.md](hosting-verification.md): what the
 site needs, what Hostinger documents, and what has been observed on the
 owner's account. **Nothing has been observed yet.**

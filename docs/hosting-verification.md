@@ -418,6 +418,31 @@ by browser only, as before the review, which a visitor who clears her
 cookies escapes. That is weaker, and for the owner to accept knowingly;
 the limits on pressing stay as they are and would need the same fix.
 
+## Deployment rehearsal checks
+
+For the [deployment tool proposal](plans/deployment-tool.md), the existing
+checks above establish the runtime prerequisites. During an approved host
+rehearsal, also record the following observations for that account.
+
+- A same-filesystem A/B release switch and switch back. Check the first
+  uncached PHP and static responses over HTTPS after each switch, including
+  assets from an open page on the previous release. Check how the server
+  resolves a private application path from the fixed web root and whether
+  staging's auth rules apply to the static and dynamic surface and aliases.
+- Whether SSH credentials can restrict changes to one target. Record the
+  limits for same-account isolation, observed CLI and web PHP versions,
+  cron's PHP path and cadence, file locks visible to web and cron, and the
+  available bytes and file count with rollback and backup headroom.
+- A maintenance window with an in-flight request and a cron job. Check that
+  new writes get 503, the existing writers finish before the backup starts,
+  and cron resumes on the selected release. Confirm media and private paths
+  still follow the intended access rules after both switch directions.
+- A dump with the target DB user's actual grants, a paired encrypted media
+  backup retrieved from the proposed off-host destination, and a verified
+  restore into separately provisioned rehearsal storage and DB. Record
+  elapsed capture and recovery time and keep credentials and data out of the
+  record.
+
 ## 3. Sources
 
 Hostinger help pages read on 5 December 2026, under

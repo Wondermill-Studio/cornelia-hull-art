@@ -37,7 +37,7 @@ final class HostTest extends TestCase
         $base = Support::tempDir();
         $this->layout = new Layout($base.'/apps/staging', $base.'/public_html');
 
-        foreach (['releases', 'shared/storage/framework', 'shared/storage/logs', 'shared/locks', 'shared/journal'] as $folder) {
+        foreach (['releases', 'incoming', 'shared/storage/framework', 'shared/storage/logs', 'shared/locks', 'shared/journal'] as $folder) {
             mkdir($this->layout->root.'/'.$folder, 0700, true);
         }
 
@@ -291,6 +291,38 @@ final class HostTest extends TestCase
         file_put_contents($this->layout->release(self::TWO).'/public/build/assets/shared-1234.css', 'body{color:red}');
         $this->expectExceptionMessage('same name but other contents');
         $activator->publish(self::TWO);
+    }
+
+    public function test_the_targets_own_htaccess_lines_survive_every_deploy(): void
+    {
+        $activator = new Activator($this->layout, new Php(PHP_BINARY));
+        $htaccess = $this->layout->public.'/.htaccess';
+        $staging = "AuthType Basic\nSetEnvIf Request_URI \"^/payments/stripe/messages$\" open_hook\nRequire valid-user\n";
+
+        foreach ([self::ONE, self::TWO] as $release) {
+            file_put_contents($this->layout->release($release).'/public/.htaccess', "RewriteEngine On\n# rules of {$release}\n");
+        }
+
+        // First deploy: no file yet.
+        $activator->publish(self::ONE);
+        $this->assertSame(Activator::RULES_MARKER."\nRewriteEngine On\n# rules of ".self::ONE."\n", file_get_contents($htaccess));
+
+        // The owner adds the staging password above the marker; deploys keep it.
+        file_put_contents($htaccess, $staging.file_get_contents($htaccess));
+        $activator->publish(self::TWO);
+        $this->assertSame($staging.Activator::RULES_MARKER."\nRewriteEngine On\n# rules of ".self::TWO."\n", file_get_contents($htaccess));
+        $this->assertSame('644', decoct(fileperms($htaccess) & 0777));
+
+        // A file without the marker (hPanel's own, or an old one) is refused and left as it is.
+        file_put_contents($htaccess, $staging);
+        try {
+            $activator->publish(self::ONE);
+            $this->fail('Published over a .htaccess without the marker.');
+        } catch (RuntimeException $error) {
+            $this->assertStringContainsString('no release marker', $error->getMessage());
+        }
+
+        $this->assertSame($staging, file_get_contents($htaccess));
     }
 
     public function test_the_cron_wrapper_runs_the_scheduler_and_the_queue_once_and_never_through_a_closed_gate(): void

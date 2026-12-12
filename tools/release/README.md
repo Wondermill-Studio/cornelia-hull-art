@@ -135,6 +135,10 @@ against a fake target behind PHP's built-in web server.
   every activation, then `artisan optimize`), publishes its public files
   (hashed assets added and never removed, fixed files replaced one by
   one, the front controller never touched) and switches the pointer.
+  The folder's `.htaccess` keeps the target's own lines (staging's password
+  and the address let through for Stripe's messages) above a marker line;
+  a deploy replaces only the release's rules below it, and refuses a file
+  without the marker.
 - **`Gate`** closes with Laravel's own `artisan down --render=errors::503`
   in the shared storage, so it stays closed if a deploy dies. It drains by
   taking the gate lock exclusively, which waits for running requests and

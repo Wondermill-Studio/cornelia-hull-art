@@ -27,11 +27,19 @@ use SplFileInfo;
  * deleted, and the front controller, the storage link and Vite's `hot`
  * file are never touched.
  *
+ * The folder's .htaccess holds the target's own lines (on staging, the
+ * password and the one address let through for Stripe's messages, which
+ * hPanel's own tool may also write) above a marker line, and the
+ * release's rules below it. A deploy replaces only what is below the
+ * marker. A .htaccess without the marker is refused, not guessed at.
+ *
  * switchTo(): the pointer. That is the moment the site changes.
  */
 final readonly class Activator
 {
-    private const array NEVER_PUBLISHED = ['index.php', 'storage', 'hot'];
+    private const array NEVER_PUBLISHED = ['index.php', 'storage', 'hot', '.htaccess'];
+
+    public const string RULES_MARKER = '# ---- CorneliaHull.com release rules below: replaced by each deploy; the target\'s own lines go above ----';
 
     public function __construct(private Layout $layout, private Php $php) {}
 
@@ -91,7 +99,38 @@ final readonly class Activator
             $counts[$outcome]++;
         }
 
+        if (is_file($from.'/.htaccess')) {
+            $counts[$this->publishRules($from.'/.htaccess')]++;
+        }
+
         return $counts;
+    }
+
+    /** @return 'added'|'replaced'|'unchanged' */
+    private function publishRules(string $rules): string
+    {
+        $target = $this->layout->public.'/.htaccess';
+        $own = '';
+
+        if (is_file($target)) {
+            $current = (string) file_get_contents($target);
+            $at = strpos($current, self::RULES_MARKER);
+
+            if ($at === false) {
+                throw new RuntimeException('The public folder\'s .htaccess has no release marker. Put the target\'s own lines above this line and remove any old application rules: '.self::RULES_MARKER);
+            }
+
+            $own = substr($current, 0, $at);
+        }
+
+        $composed = $this->layout->root.'/incoming/.htaccess.composed';
+        file_put_contents($composed, $own.self::RULES_MARKER."\n".file_get_contents($rules));
+
+        try {
+            return $this->place($composed, $target, false);
+        } finally {
+            @unlink($composed);
+        }
     }
 
     public function switchTo(string $release): void

@@ -1,0 +1,7 @@
+# A target's settings name the hosting account's user, host and paths, and
+# its pinned host key: kept out of the public repository. Everything here is
+# ignored except this file, the examples and the rehearsal's own target.
+*
+!.gitignore
+!*.example.*
+!rehearsal.json

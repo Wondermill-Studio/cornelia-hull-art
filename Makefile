@@ -15,7 +15,7 @@ E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
 E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks release-deps release-test release hostdb-up hostdb-down hostdb-test hostdb-check release-rehearsal-image release-rehearsal release-rehearsal-down release-operator-image release-remote
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -99,9 +99,20 @@ types: ## Static analysis (PHPStan + tsc)
 build: ## Production asset build
 	$(EXEC) npm run build
 
-ci: test-db ## Everything CI runs
+ci: test-db release-test ## Everything CI runs
 	$(EXEC) npm run build
 	$(EXEC) composer ci:check
+
+# The release tool (tools/release, docs/plans/deployment-engineering.md) has
+# its own Composer packages and never boots the application.
+release-deps: ## Install the release tool's packages (safe to repeat)
+	$(EXEC) composer install -d tools/release --no-interaction --prefer-dist --no-progress --quiet
+
+release-test: release-deps ## The release tool's tests and static analysis
+	$(EXEC) sh -c 'cd tools/release && vendor/bin/phpunit && vendor/bin/phpstan analyse --no-progress --memory-limit=1G'
+
+release: release-deps ## Run the release tool, e.g. make release ARGS="build HEAD" or ARGS="inspect releases/….tar.gz"
+	$(EXEC) php tools/release/bin/release $(ARGS)
 
 browser-image: ## Fetch the Playwright browser image if missing (about 2 GB)
 	@podman image exists $(BROWSER_IMAGE) || podman pull $(BROWSER_IMAGE)
@@ -131,3 +142,52 @@ guide-screenshots: browser-image ## Retake the guide's pictures (synthetic piece
 
 hooks: ## Install git hooks (requires lefthook)
 	lefthook install
+
+# A disposable MariaDB configured like the Hostinger server
+# (docs/host-matched-database.md): 12.3.4, wait_timeout 20 s, READ COMMITTED,
+# utf8mb4 forced. In memory on 127.0.0.1:3307; the dev database is never
+# touched. Only the run below sees it: the port, a throwaway user and
+# HOST_MATCHED_DB=1 are set for that one command.
+HOSTDB_ENV := -e DB_PORT=3307 -e DB_USERNAME=hostdb -e DB_PASSWORD=hostdb -e HOST_MATCHED_DB=1
+
+hostdb-up: ## Start the host-matched MariaDB (empty, in memory)
+	$(DC) --profile hostdb up -d --wait hostdb
+
+hostdb-down: ## Stop the host-matched MariaDB and discard its data
+	$(DC) --profile hostdb rm -s -f hostdb
+
+hostdb-check: hostdb-up ## Show the host-matched MariaDB's version and settings
+	$(DC) exec -T hostdb mariadb -uhostdb -phostdb -P3307 -h127.0.0.1 -e "SELECT VERSION(), @@wait_timeout, @@transaction_isolation, @@character_set_server, @@collation_server, @@max_user_connections, @@log_bin"
+
+# One run at a time: two runs would share its one test database and empty
+# each other's tables. A second run waits for the first.
+hostdb-test: hostdb-up ## The PHP suite against the host-matched MariaDB (ARGS="--group=host-db" for its own tests)
+	flock -w 3600 storage/framework/hostdb-test.lock $(DC) exec -T $(HOSTDB_ENV) app php artisan test $(ARGS)
+
+# The deployment rehearsal (tools/release/README.md): the release tool, over
+# SSH, against a disposable Hostinger-shaped target with MariaDB 12.3, built
+# from containers/rehearsal. Its own compose project, network and volume; it
+# never touches the dev stack's database. The archives are built in the app
+# container (make up first).
+REHEARSAL_IMAGE := localhost/cornelia-rehearsal:latest
+REHEARSAL := $(COMPOSE) -f containers/rehearsal/compose.yaml
+
+release-rehearsal-image: ## Build the rehearsal target's image (rerun after changing containers/rehearsal)
+	podman build -t $(REHEARSAL_IMAGE) containers/rehearsal
+
+release-rehearsal: release-deps ## Rehearse install, deploy, rollback, backup, restore and recovery on a fresh disposable target
+	@podman image exists $(REHEARSAL_IMAGE) || $(MAKE) release-rehearsal-image
+	$(REHEARSAL) down -v --remove-orphans
+	$(REHEARSAL) up -d --wait rh-db rh-mail rh-host rh-operator
+	DC='$(DC)' sh containers/rehearsal/rehearse.sh
+
+release-rehearsal-down: ## Stop the rehearsal and discard its target, database and keys
+	$(REHEARSAL) down -v --remove-orphans
+
+OPERATOR_IMAGE := localhost/cornelia-operator:latest
+
+release-operator-image: ## Build the operator's container for make release-remote (rerun after changing containers/operator)
+	podman build -t $(OPERATOR_IMAGE) containers/operator
+
+release-remote: release-deps ## Operate a real target with your SSH agent, e.g. ARGS="status staging"; RELEASE_SETTINGS=stg puts Doppler's settings at /settings/settings.env
+	OPERATOR_IMAGE='$(OPERATOR_IMAGE)' sh containers/operator/run.sh $(ARGS)

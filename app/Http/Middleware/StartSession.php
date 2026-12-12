@@ -7,10 +7,12 @@ use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession as LaravelStartSession;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Laravel's session middleware, with four changes.
+ * Laravel's session middleware, with five changes.
  *
  * 1. It does not remember the address of a request whose address holds a
  *    secret. After every GET, Laravel keeps the full address in the session
@@ -34,6 +36,15 @@ use Symfony\Component\HttpFoundation\Response;
  *    answered "try again" instead of being run in the ended session. Run,
  *    it would send the browser the old session's cookie after the new one,
  *    and undo the sign-in.
+ *
+ * 5. A private picture only reads the session (READ_ONLY_ROUTES; D-288).
+ *    It needs nothing from it but who is signed in, so it does not wait for
+ *    the session's turn, never writes it back and sends no cookie: neither
+ *    the session's nor a form token that another request may have replaced
+ *    meanwhile. "Remember me" is not read, as signing in from it would
+ *    replace the session. Authentication and permissions are checked as
+ *    for any studio request; a session that has ended, expired or been
+ *    replaced is simply not found, so the picture is refused.
  *
  * Bound in place of Laravel's in bootstrap/app.php, and built as Laravel
  * builds its own in AppServiceProvider::register.
@@ -69,6 +80,23 @@ class StartSession extends LaravelStartSession
         'quote.cancel',
     ];
 
+    /**
+     * The private picture routes (routes/studio.php: a photograph's sizes
+     * and its source download, for pieces, series and pages). A test holds
+     * this list to the routes PhotoController serves files from.
+     */
+    public const READ_ONLY_ROUTES = [
+        'studio.artwork.photos.size',
+        'studio.artwork.photos.source',
+        'studio.series.photos.size',
+        'studio.series.photos.source',
+        'studio.pages.photos.size',
+        'studio.pages.photos.source',
+    ];
+
+    /** Request attribute: this request's session is read, never written. */
+    private const READS_ONLY = 'session_reads_only';
+
     /** What she reads when a request could not have its turn. */
     public const TRY_AGAIN = 'The studio was still busy with something else you were doing, so this was not done. Nothing was changed. Please go back to the page you were on and try again.';
 
@@ -80,6 +108,47 @@ class StartSession extends LaravelStartSession
      * that was waiting for its turn when it was replaced can still wait.
      */
     private const REPLACED_SECONDS = 60;
+
+    /**
+     * @param  Request  $request
+     */
+    public function handle($request, Closure $next)
+    {
+        if ($this->sessionConfigured() && in_array($request->route()?->getName(), self::READ_ONLY_ROUTES, true)) {
+            return $this->handleReadOnly($request, $next);
+        }
+
+        return parent::handle($request, $next);
+    }
+
+    /** Whether this request's session is only read (change 5). */
+    public static function readsOnly(Request $request): bool
+    {
+        return $request->attributes->get(self::READS_ONLY) === true;
+    }
+
+    /**
+     * Change 5: the session is read as it stands, with no turn, no garbage
+     * collection, no "previous address", no write and no cookie.
+     */
+    private function handleReadOnly(Request $request, Closure $next): Response
+    {
+        $request->attributes->set(self::READS_ONLY, true);
+
+        $request->cookies->remove(Auth::guard('web')->getRecallerName());
+
+        $request->setLaravelSession($this->startSession($request, $this->getSession($request)));
+
+        $response = $next($request);
+
+        foreach ($response->headers->getCookies() as $cookie) {
+            $response->headers->removeCookie($cookie->getName(), $cookie->getPath(), $cookie->getDomain());
+        }
+
+        Cookie::flushQueuedCookies();
+
+        return $response;
+    }
 
     /**
      * @param  Session  $session

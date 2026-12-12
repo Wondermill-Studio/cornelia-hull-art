@@ -1,7 +1,10 @@
 # Deployment engineering: implementation plan
 
-**Status:** proposed for the owner's review, 11 December 2026. Nothing in
-it is approved for implementation. It turns the
+**Status:** approved by the owner on 11 December 2026 (`D-281`), with
+PHP 8.4, Symfony Console and Process, the host-side helper, the commands,
+PHPUnit and local rehearsals as proposed. Host-independent work is under
+way on `deployment-engineering`; §10 records what is built and the
+checkpoint where the Hostinger findings come in. It turns the
 [deployment tool proposal](deployment-tool.md), accepted in principle
 (`D-270`), into a bounded milestone. The proposal stays the reference for
 _what_ the deployment must do. This plan says in what order it is built,
@@ -180,6 +183,14 @@ mechanism with its evidence, or a recorded finding that the account
 cannot serve the layout safely, which goes back to the owner (proposal,
 "Hostinger layout").
 
+**Done in part (11 December, on staging, by the hosting session):** the
+switch and the reach of the private folder are settled; the candidate is a
+fixed public folder whose front controller reads a private pointer file
+(`D-285`, [hosting verification](../hosting-verification.md#observed-on-the-account-11-december-2026)).
+Cron fires every minute and was not cut off in 5½ minutes (experiment
+3); how it finds the active release follows from the pointer, and is
+untested.
+
 ### 4. Deployment CLI
 
 The commands of §2 in the order `inspect`, `status`, `plan`, `deploy`,
@@ -302,6 +313,10 @@ are never pasted anywhere.
 
 ### 5.2 Activation experiment (separately authorised)
 
+Steps 1, 2 and 4 were done on 11 December on staging (§3, `D-285`), and
+cron's timing in a separate experiment (step 3 in part); step 5 is not
+needed (`D-282`).
+
 On a throwaway subdomain or folder, removed afterwards; never on the
 domain's live folder. Each step is small and reversible:
 
@@ -419,7 +434,9 @@ on the account):
 - Deployment is Hostinger's own: from Git, a template or an uploaded
   archive, with Hostinger installing the dependencies and running the
   build; triggered in the control panel, by Hostinger's CLI or API. Two
-  earlier deployments are kept for rollback. npm cannot be run over SSH.
+  earlier deployments are kept for rollback. (This said npm cannot be
+  run over SSH. The account shows otherwise: `node` and `npm` run by their
+  full paths. What is missing is anything to keep a process running.)
 
 **What that would mean here.** Keeping server rendering would need a
 second website for the rendering process, reached over its public
@@ -431,8 +448,19 @@ another. Inertia falls back to drawing the page in the browser when the
 rendering process does not answer, so a failure would cost speed, not
 the page.
 
-**Recommendation, for the owner's decision once the account has been
-read (§5.1):** run production without server rendering at first, as the
+**Decided (`D-282`, the owner, 11 December):** staging and production run
+without server rendering at first, and the initial hosted deployment has
+no Node.js runtime. The configuration says so: `INERTIA_SSR_ENABLED`
+defaults to off when `SITE_TARGET` is `staging` or `production`, and
+`site:check-target` reports a fault if it is on there. Releases are built
+with `vp build` and carry no server bundle. Server rendering stays
+possible: development keeps it, and turning it on later is a setting and
+a build step. Still to verify on the host, without it: the title,
+description and link-preview tags PHP writes, link previews as social
+sites fetch them, what search engines can read, and the first render on
+real devices.
+
+**The recommendation that led to it:** run production without server rendering at first, as the
 development site would without its rendering process, and keep the
 option open. Revisit it if the account shows a private and warm path,
 or if real devices show the first paint without it is not good enough.
@@ -447,3 +475,245 @@ Sources: [Node.js hosting overview](https://docs.hostinger.com/node.js/overview)
 [creating a Node.js app](https://docs.hostinger.com/node.js/creating-an-app),
 [deploying a Node.js website](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/),
 [deployments](https://docs.hostinger.com/node.js/deployments).
+
+## 10. Progress and the hosting checkpoint
+
+### Built (11 December, `deployment-engineering`)
+
+Workstream 2 and the foundation of workstream 4, in `tools/release/`
+([README](../../tools/release/README.md)):
+
+- **The CLI**, with its own Composer project (Symfony Console and Process
+  8.2; PHPUnit 12 and PHPStan for development only), run in the dev
+  stack through `make release`. It never boots Laravel and shares no
+  packages with the application.
+- **`build <commit>`**: the commit as committed, production Composer
+  packages and the Vite build from the locks, in a temporary folder with
+  an environment the tool makes (throwaway settings, SQLite in memory,
+  nothing from Doppler). An explicit package policy; a symbolic link or
+  special file stops the build. A deterministic ustar archive, its
+  SHA-256 and its manifest (commit, commit time, tool versions, PHP and
+  extensions needed, lock hashes, migrations with hashes, every entry
+  with mode, size and SHA-256). Then inspection, and a smoke check that
+  unpacks it and builds Laravel's caches with throwaway storage.
+- **`inspect <archive>`**: reads every byte without unpacking or running
+  anything, and refuses links, special files, extended headers, unsafe
+  paths and modes, duplicates, misordered folders, trailing data, an
+  archive over its limits, any difference from the manifest, anything
+  outside the policy, development packages and a wrong digest.
+- **`Core`** (paths, the tar writer and reader, the manifest, two-pass
+  extraction into a new folder) uses only PHP, so the host-side helper can
+  carry it.
+- **Tests:** 88 PHPUnit tests, most of them hand-made hostile archives and
+  tampered manifests; PHPStan level 8. Both run in `make ci` and in a new
+  GitHub CI job, which also builds and inspects each commit's archive.
+
+**Evidence** (dev stack, 11 December): the archive of `1bc7047` (the
+accepted refinement) holds 10,410 files, 47.0 MiB unpacked and 12.4 MiB
+compressed, with 32 migrations; built in about a minute; it passed
+inspection and the smoke check. Built a second time from scratch it was
+the same byte for byte (SHA-256 `4029e24a…`). A copy with one byte
+changed inside one file was refused, naming that file. `tar` and
+`sha256sum -c` read the archive and its digest file.
+
+### Built after the checkpoint (11 and 12 December)
+
+The owner's checkpoint continuation of 11 December authorised the
+host-independent rest. On `deployment-engineering`:
+
+- **Backups** (`backup keygen`, `seal`, `verify`): a set's members (the
+  database dump, the media) are streamed through libsodium's secretstream
+  (XChaCha20-Poly1305) in 64 KiB chunks, each bound to its set and
+  member, under a key sealed to the owner's recovery public key. Memory
+  stays flat: sealing and verifying 200 MiB used under 0.5 MiB more than
+  at rest. Without the private key, `verify` checks sizes and digests; with
+  it, every chunk's authentication. The private key belongs on the
+  owner's machine, never on the host or in Doppler. The set's plain
+  description is not signed, so an edit to it is caught only with the
+  key.
+- **`plan`**: compares the release to deploy with the target's current
+  one, using reviews of migrations the release carries
+  (`database/migration-reviews.json`, valid only for the exact bytes
+  reviewed). It gives the rollback class (none, compatible, incompatible,
+  uncertain), refuses an uncertain plan (an unreviewed, re-reviewed,
+  changed or removed migration), asks for acknowledgement of an
+  incompatible one, says a verified backup comes first when anything
+  migrates, and records the migrations the target must be found with.
+- **The lock, the journal and recovery**: an exclusive, non-waiting
+  `flock` naming its holder; an append-only journal, each record flushed
+  to disk before its step, a torn last record read as not knowing; and an
+  assessment that fails closed (`recover --journal`, which changes
+  nothing): a migration begun and not finished keeps writes paused for
+  the owner, and no outcome reopens a database the journal is unsure of.
+- **Target identity** in the application (`D-284`): `SITE_TARGET`, the
+  Stripe and mail rules for each target, server rendering and indexing
+  defaults, `site:check-target` and `site:mark-target`.
+- **The host-matched database** ([host-matched-database.md](../host-matched-database.md)):
+  MariaDB 12.3.4 with a 20-second idle timeout and READ COMMITTED,
+  disposable, for the test suite.
+
+### Built on 12 December: reaching a target
+
+The owner's continuation of 12 December asked for the rest of the
+deployment capability without contacting the host. On
+`deployment-engineering` (details in the [README](../../tools/release/README.md)):
+
+- **The host-side helper**, one dependency-free PHP file built from
+  `Core`, `Host`, `Operation`, `Backup`, `Remote` and the inspector, the
+  same byte for byte each time. Each operation sends it to the target's
+  `incoming/` and runs it with the digest it built; the helper hashes
+  itself first and refuses to run on a mismatch.
+- **Transports:** OpenSSH, with the host key pinned (since the staging
+  preparation, in the file the target names, `targets/staging.known_hosts`
+  for staging, ignored by git; until a key verified with the owner is
+  there, the tool refuses before connecting), and this machine.
+- **Commands on a target:** `status`; `install` on a target found empty;
+  `plan --from-target`; `deploy`, which refuses a target whose name,
+  settings, database mark, active release or migrations differ from the
+  plan, or an archive of another digest; `rollback`, by code alone where
+  every migration since is reviewed as compatible; `recover --apply`,
+  which finishes only what needs no judgement and removes a crashed
+  backup's plaintext dump; `backup` with `--pull`. Each step journalled.
+- **The rehearsal** (`make release-rehearsal`): the tool over SSH against
+  a disposable target shaped like the account (one user, PHP 8.4 by the
+  host's path with its disabled functions, `.htaccess`, cron, MariaDB
+  12.3.4 with a 20-second idle timeout and READ COMMITTED), with real
+  archives of this repository. Its network namespace has loopback only.
+
+**Evidence** (12 December): 165 PHPUnit tests (end to end through the
+helper over the local transport, among them every refusal, a migration
+failing part way, failed checks, a switch whose end is unknown, a failed
+backup and a roll-forward after a rollback) and PHPStan level 8. The
+rehearsal passed all 18 of its cases: an unpinned and a wrong host key
+refused; install, then a second install refused; status; cron running
+`schedule:run` and the queue; a write, then a deploy with backup and an
+additive migration; a plan for production, a stale plan and a corrupt
+archive refused with nothing changed; a backup that waited 8 seconds for
+a request in flight; a second operation refused while one ran; a
+compatible rollback and the roll forward; a helper killed with writes
+paused, reopened by `recover --apply`; a failed backup that reopened the
+site; a set pulled off the target, refused with the wrong key, restored
+into another database (rows, the target's mark and a photograph byte for
+byte); and a migration failing part way, which left writes paused and
+which `recover` would not reopen.
+
+**What the rehearsal cannot show:** LiteSpeed, the web server as another
+user than PHP, CageFS, the host's process and connection limits and
+Hostinger's cron. The staging installation shows those.
+
+### Prepared on 12 December: the staging installation
+
+The owner's "Private Staging Installation Preparation" of 12 December
+asked for staging to be made ready to install, locally only, and for the
+review's findings on the tool to be settled first. On
+`deployment-engineering` (details in the
+[README](../../tools/release/README.md); the runbook is
+[staging-install.md](../staging-install.md)):
+
+- **Nothing is served before it is checked.** `install` runs
+  `site:check-target` after unpacking and before migrating, letting
+  through only the two faults an empty database necessarily gives (its
+  exact words; a change of wording fails closed), and the full checks
+  after migrating and before the website gets its front controller. A
+  first installation refused before migrating may be run again as it is;
+  past that point the README describes the reset by hand.
+- **The installation's own state is journalled.** Only the lock and the
+  journal folders exist before the lock is held; the layout, the settings
+  and the recovery key are made in the journalled prepare step; the
+  target's readiness is checked before anything is made and again under
+  the lock.
+- **The website's own `.htaccess` lines.** A deploy, rollback or
+  resolution refuses, changing nothing, when lines below the release
+  marker are not exactly a kept release's rules (hPanel writing its
+  password lines there after the installation, say).
+- **The target's folders.** Plain absolute paths, never one inside the
+  other, the private folder never inside a `public_html`; refused on the
+  operator's side before anything reaches the host, and by the helper. At
+  installation the website folder must be `APP_URL`'s host's
+  (`…/domains/<host>/public_html`), and on staging its `.htaccess` must
+  already hold the password protection.
+- **The owner's way out of a closed verdict:** `recover --resolve=<verdict>
+  --serve=<release>` records, in words, the owner's assertion that the
+  database is fit for that release, then makes it current, checks it, and
+  reopens only if the checks pass; a rollback is allowed from a release
+  whose checks keep failing.
+- **Leftovers of interrupted operations** (a release folder being
+  unpacked, settings copies and uploads cut short, a backup's working
+  folder, an unfinished set) are listed by `status` and removed under the
+  lock by the next operation; commands discard what they sent whatever
+  happens.
+- **Smaller ones:** a target file asked for by name must carry that name;
+  rollback and backup check the settings' `SITE_TARGET` and the
+  database's mark; a deploy of the active release is refused; every write
+  of a dump is checked and the dump read back through (a MariaDB dump
+  must end with its client's "Dump completed" line); backup sets are
+  sealed beside their place and renamed when checked, so an unfinished
+  one shows as such; going back past more than one deploy that migrated
+  is refused, as a review vouches only for the release its deploy started
+  from.
+- **New commands:** `install --check`, a preflight that changes nothing
+  (the helper goes to its own folder in the account's home and is
+  removed; the settings travel on its standard input), reporting what
+  would stop the installation and the target's PHP, database, dump
+  client, disk and website folder; `settings`, which changes an installed
+  target's settings with writes paused, refuses another `APP_KEY`, keeps
+  the previous file and puts it back if the checks fail.
+- **The operator's path:** `make release-remote ARGS="…"` runs the tool in
+  `containers/operator` (PHP 8.4 and an SSH client) with the owner's SSH
+  agent through its socket (it refuses without one holding a key), and
+  with `RELEASE_SETTINGS=<Doppler config>` puts that config's settings in
+  a private, read-only folder that is removed on exit. Target files and
+  pinned keys can no longer be committed (`targets/.gitignore`).
+
+**Evidence** (12 December): 179 PHPUnit tests (among the new: the
+preflight changing nothing; staging refused without its password or on
+another host's folder; a faulty setting refused before migrating, then
+the installation run again; a fault found once migrated leaving the
+website untouched; nested folders and a misnamed target file refused;
+lines below the marker; settings applied, another `APP_KEY` refused, a
+failing change put back; an uncertain database and an unreadable journal
+resolved by the owner; a rollback from failing checks and one past two
+migrating deploys refused; a redeploy of the active release refused;
+leftovers reported and removed; backup and rollback refusing another
+target's settings) and PHPStan level 8. The rehearsal passed all 31 of
+its cases, staging's settings with the shop off and no Stripe setting,
+behind Apache basic authentication set up before the installation: the
+host-key refusals; the preflight refusing staging without its password,
+then ready (MariaDB 12.3.4 reachable and empty, PHP 8.4.28 with every
+extension the release names, `mariadb-dump` found, disk) and making
+nothing; a faulty `APP_URL` refused before migrating (no table, nothing
+served, no settings copy left), then the same installation run again;
+the preflight after it saying why not; cron; an unpacking killed part
+way (nothing changed, its folder reported, then removed by the deploy);
+deploy B; refusals, lines below the marker among them; requests in
+flight and two operations at once; rollback and forward, the owner's
+lines kept and anonymous requests answered 401 throughout; settings
+applied, an `APP_KEY` change refused, a failing change put back; a
+killed helper; a failed backup; a set pulled, checked and restored; a
+migration failing part way, then `recover --resolve`; and the operator's
+path: the wrapper refusing without an agent, with a path that is not a
+socket and with an empty agent, then, with a throwaway agent holding the
+rehearsal's key and a stand-in for `doppler`, a settings change through
+a 0700 folder and 0600 file that were removed afterwards, and `make
+release-remote ARGS="status …"`.
+
+**Not shown by the rehearsal:** the real `doppler` and the owner's own
+agent; LiteSpeed's reading of the password lines; hPanel's own wording
+of them (the check looks for `AuthType` and `Require valid-user`).
+
+### What waits for the host
+
+Each needs the owner's authorisation for its experiment or the staging
+installation:
+
+| Work                                                                                | Waits for                                                                                                                                             |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The deploy's host part: unpack, front controller, pointer, asset copy, storage link | Built and rehearsed locally; a rehearsal on staging                                                                                                   |
+| The maintenance gate and draining writers                                           | The front controller (a shared `flock` there and in cron; observed to work, `flock` both ways)                                                        |
+| The cron wrapper (scheduler and queue)                                              | Built and rehearsed locally; the one hPanel entry, which `install` prints                                                                             |
+| The database dump, restore and the migration ledger check                           | Built and rehearsed locally on MariaDB 12.3; repeating them on staging                                                                                |
+| SSH to the host                                                                     | The host key verified with the owner and pinned in `targets/staging.known_hosts`; the wrapper reaching the owner's SSH agent is rehearsed locally     |
+| Off-host backup copies                                                              | The owner's choice of destination; the hosting report suggests pulling with `rsync`                                                                   |
+| The database connection limit (about 20 new a second)                               | The retry and lazy thumbnails are built ([database connections](database-connections.md)); whether the Studio list meets the limit is seen on staging |
+| CDN, the visitor's address, protected files                                         | Production only; untested                                                                                                                             |
+| Promotion from staging to production                                                | All of the above, and `D-283`'s decision on isolation                                                                                                 |

@@ -22,6 +22,7 @@ import type { FilterMenuOption } from '@/components/filter-menu';
 import { EmptyState, PageHeader, StatusLabel } from '@/components/studio';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useNearViewport } from '@/hooks/use-near-viewport';
 import { ACTION_NOT_CONFIRMED, submission } from '@/lib/submission';
 import { cn } from '@/lib/utils';
 import { create, edit, index, restore } from '@/routes/studio/artwork';
@@ -492,6 +493,8 @@ function PieceRow({
         'text-lg font-semibold break-words',
         !piece.hasTitle && 'font-medium text-muted-foreground italic',
     );
+    // Asked for only once the row is near the screen (useNearViewport).
+    const [coverBox, coverNear] = useNearViewport<HTMLDivElement>();
 
     return (
         <li
@@ -502,16 +505,22 @@ function PieceRow({
                 !piece.trashed && 'focus-within:bg-accent hover:bg-accent',
             )}
         >
-            <div className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
+            <div
+                ref={coverBox}
+                className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted"
+            >
                 {piece.cover ? (
-                    <img
-                        src={piece.cover.url}
-                        alt=""
-                        width={piece.cover.width}
-                        height={piece.cover.height}
-                        decoding="async"
-                        className="block h-auto max-h-full w-auto max-w-full object-contain"
-                    />
+                    coverNear && (
+                        <img
+                            src={piece.cover.url}
+                            alt=""
+                            width={piece.cover.width}
+                            height={piece.cover.height}
+                            loading="lazy"
+                            decoding="async"
+                            className="block h-auto max-h-full w-auto max-w-full object-contain"
+                        />
+                    )
                 ) : (
                     <ImageIcon
                         aria-hidden="true"

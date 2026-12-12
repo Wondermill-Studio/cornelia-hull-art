@@ -492,6 +492,41 @@ was built and checked in the dev stack only.
 `make test`, `make lint`, `make types` and `make ci` run inside the `app`
 container, so the stack must be up. No host PHP or Node is needed.
 
+`make ci` also runs `make release-test`, the release tool's own tests and
+static analysis.
+
+## Release archives
+
+`make release ARGS="build"` builds the release archive of `HEAD` (or of
+any commit you name) into `releases/`, which git ignores, and
+`make release ARGS="inspect releases/….tar.gz"` checks one. The tool
+lives in `tools/release/` with its own packages and never boots the
+application; [its README](../tools/release/README.md) says what a
+release holds and what inspection checks. It builds from the commit as
+committed, so commit first. Nothing in it reaches a host yet
+([plan](plans/deployment-engineering.md)).
+
+The same tool plans a deployment (`plan`, which needs each new migration
+reviewed in `database/migration-reviews.json`), reads a journal after an
+interruption (`recover`) and seals and verifies encrypted backup sets.
+
+## The host-matched database
+
+`make hostdb-test` runs the PHP suite against a disposable MariaDB set up
+like the host's (12.3.4, a 20-second idle timeout, READ COMMITTED), in
+memory on its own port; `make hostdb-test ARGS="--group=host-db"` runs
+only the tests written for it, and `make hostdb-down` discards it. It
+never touches the dev database. See
+[host-matched-database.md](host-matched-database.md).
+
+## A site's deployment target
+
+`SITE_TARGET` (`development`, `staging` or `production`) says which site
+this is, apart from `APP_ENV` (`D-284`). Locally it is `development` and
+nothing changes. On a host, `php artisan site:check-target` checks the
+settings against it, and `php artisan site:mark-target` marks a new
+database as that target's, once.
+
 ## Troubleshooting
 
 - **`podman compose` cannot reach podman**: start the socket,

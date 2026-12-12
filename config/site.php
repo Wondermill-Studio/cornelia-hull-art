@@ -27,6 +27,33 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Deployment target
+    |--------------------------------------------------------------------------
+    |
+    | Which of the site's places this is (D-271): "development" (the
+    | default) on a developer's machine and in tests, "staging" or
+    | "production" on the host. Both hosted targets run with
+    | APP_ENV=production, so this, not APP_ENV, tells them apart. Live
+    | payments need "production"; staging must restrict its mail
+    | (MAIL_ONLY_TO) and production must not; neither renders on the server
+    | (D-282). `php artisan site:check-target` checks a target's settings,
+    | and the database is marked with the same name once the site is
+    | installed (`site:mark-target`). See App\Support\DeploymentTarget.
+    |
+    | target_hosts: the address each hosted target answers on. APP_URL must
+    | be https:// and use it.
+    |
+    */
+
+    'target' => env('SITE_TARGET', 'development'),
+
+    'target_hosts' => [
+        'staging' => 'staging.corneliahull.com',
+        'production' => 'corneliahull.com',
+    ],
+
     'default_theme' => 'morning-mist',
 
     'themes' => [
@@ -163,12 +190,13 @@ return [
     | Whether search engines may list the site. On in production unless
     | switched off; off everywhere else. While off, /robots.txt asks every
     | crawler to stay away and every public page says "noindex". A staging
-    | site that runs with APP_ENV=production must set SITE_ALLOW_INDEXING=false
-    | (docs/hosting-verification.md). See App\Site\SearchEngines.
+    | site runs with APP_ENV=production, so the default is on only where
+    | SITE_TARGET is also "production"; site:check-target refuses a staging
+    | site that allows it. See App\Site\SearchEngines.
     |
     */
 
-    'allow_indexing' => (bool) env('SITE_ALLOW_INDEXING', env('APP_ENV', 'production') === 'production'),
+    'allow_indexing' => (bool) env('SITE_ALLOW_INDEXING', env('APP_ENV', 'production') === 'production' && env('SITE_TARGET') === 'production'),
 
     /*
     |--------------------------------------------------------------------------

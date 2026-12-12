@@ -6,18 +6,18 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 11 December 2026
+**Last updated:** 12 December 2026
 
 ## Summary
 
-|                    |                                                                                                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | Deployment engineering, host-independent parts (`D-281`); the engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
-| Working branch     | `deployment-engineering`, from the accepted `design-refinement-themes` (on `phase-5-shop`; pushed 11 December)                                                                        |
-| `main`             | Phases 1 and 2; CI green                                                                                                                                                              |
-| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #9, Dependabot                                                                                                                    |
-| Next gate          | The deployment tool's host-independent checkpoint, where the Hostinger investigation's findings are taken in; then private staging, and on it Cornelia's usability exercise (`D-079`) |
-| Blocked on         | Activation, process management, recovery and staging wait on the read-only Hostinger investigation (a separate session) and the owner's approvals. Nothing local is blocked           |
+|                    |                                                                                                                                                                                                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance                                                                     |
+| Working branch     | `deployment-engineering`, on `design-refinement-themes` (on `phase-5-shop`); pushed 12 December, CI green                                                                                                                                                                                                           |
+| `main`             | Phases 1 and 2; CI green                                                                                                                                                                                                                                                                                            |
+| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #13 (design refinement) and #14 (deployment engineering), drafts stacked on them; #9, Dependabot                                                                                                                                                                |
+| Next gate          | The owner's authorisation to install private staging, and his actions of [staging-install.md](staging-install.md) §9 (host key, target file, Doppler `stg`, hPanel database and mailbox, recovery key); the installation is done with him, then the acceptance of §7; on it Cornelia's usability exercise (`D-079`) |
+| Blocked on         | Installing staging and anything on the host waits on the owner's approval. Nothing local is blocked                                                                                                                                                                                                                 |
 
 Do not merge Phase 3 without the owner's say. The hosting checks no
 longer block local work (`D-123`): they gate staging, production and any
@@ -34,7 +34,7 @@ branch of their own (`D-124`).
 | 4. Public site        | In progress; see below                                                                                                                                                                                                                                                                                                                                                                    |
 | 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                                                                                                                                                                                            |
 | Design refinement     | Themes, navigation and signature approved by eye; the next pass built (`D-214` to `D-232`) and verified on 10 December; **the final refinement accepted as the candidate and closed out on 11 December** (`D-237` to `D-268`; see below): independent review done, final verification on the closing tree; the engineering acceptance assessed on 11 December (below). Accepted (`D-280`) |
-| 6. Launch             | Deployment plan approved (`D-281`); host-independent tooling in progress on `deployment-engineering`                                                                                                                                                                                                                                                                                      |
+| 6. Launch             | Deployment plan approved (`D-281`); the release archive's `build` and `inspect` built and verified on `deployment-engineering`; the host-dependent work waits for the Hostinger investigation                                                                                                                                                                                             |
 | After launch          | Not started                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## What stands in the way (7 December)
@@ -183,6 +183,216 @@ the browser support policy confirmed.
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
 
+## Private staging: installation prepared (12 December, evening)
+
+The owner accepted the checkpoint (`D-288`, `D-289`, the race fix, the
+host-matched results), kept the private pictures' caching as it is, and
+authorised preparing staging. **Nothing contacted or changed the host,
+Doppler or hPanel; nothing installed or merged.**
+
+- **The runbook**, [staging-install.md](staging-install.md): how each of
+  the owner's requirements is held in place, every setting for Doppler
+  `stg`, what he does in hPanel, the operator's machine (his SSH agent,
+  pinning the host's key, the private target file, the recovery key), the
+  installation's commands, the hosted acceptance sequence (A to J), manual
+  pruning, retention and restore drill, and what is still needed.
+- **A blocker found and fixed in the application:** `site:check-target`
+  refused any hosted target without a payment gateway, so staging with
+  the shop off and no Stripe keys could not have been installed. It now
+  accepts exactly that state (`15eba40`, `D-290`).
+- **A focused review of the release tool** (target validation,
+  extraction, secrets, installation, recovery) found one blocker: an
+  installation was served before its checks ran. That and the other
+  findings are fixed (`3cd203d`): settings checked before migrating and
+  the full checks before serving; a failed first installation
+  retryable; nesting and wrong website folders refused; lines below the
+  `.htaccess` marker stop a deploy; `recover --resolve` for the owner's
+  decision; interrupted unpacks and stray settings copies cleaned up;
+  truncated dumps caught.
+- **Staging open, for now.** The owner then chose to go without the
+  host's password so Cornelia can review easily, and to reconsider it
+  before real catalog content is loaded (`D-290`). The tool now reports a
+  missing password instead of refusing; search engines are still turned
+  away and the Studio keeps its own sign-in.
+- **The owner's next step afterwards:** prepare the catalog's content
+  load and prove it in dev, then move it to the installed staging.
+- **New:** `install --check` (preflight, changes nothing), `settings`
+  (for Stripe's test keys later), and `make release-remote`, which runs
+  the tool with the owner's own SSH agent and reads Doppler into a
+  private temporary folder (`254878e`, `D-291`).
+
+**Verified** (12 December): the release tool's 179 tests and PHPStan; the
+rehearsal with staging's own settings (shop off, no Stripe), 31 cases
+passed, including the new preflight, the refused faulty install then
+retried, a killed unpack, settings changes, an owner's password-protected
+`.htaccess` kept and the deploy refused over lines below the marker, and
+the owner's resolution; the deployment target tests; CI green at
+`254878e`. **Not verified:** anything on the host, hPanel's exact
+password lines, the host's dump client, the real Doppler `stg` download,
+and the owner's own agent through the container.
+
+## Private pictures, caching and the deployment capability (12 December, later)
+
+The owner accepted the connection improvements and the deployment
+checkpoint, and authorised the next steps. **Nothing merged, deployed or
+changed on a host.**
+
+- **The quote-send race fix** is now on `design-refinement-themes` too
+  (`06f95da`), with its test; `deployment-engineering` took it by merging
+  that branch, which brought no new change. CI passed on #13 and #14.
+- **Private pictures only read the session** (`D-288`, [plans/database-connections.md §4.1](plans/database-connections.md#41-private-pictures-without-the-sessions-turn-built-d-288)):
+  no turn, no write, no cookie; every access check still reads the
+  database. Measured on a running instance: 7 queries a picture, all
+  reads (was 12, 3 of them writes), and no cookies; connections
+  unchanged. The permission cache is now read once per studio request,
+  not twice. Ten tests cover sign-out, expiry, replacement, disabling,
+  revocation, form tokens and remember-me.
+- **Browser caching of private pictures** is documented with its
+  alternatives and left at 10 minutes (§4.2). **The existing cache** is
+  documented (§6): coordination and security, not content; it never
+  opens a connection and cannot save one. No content caching proposed.
+- **The deployment capability** (`D-289`, [tools/release README](../tools/release/README.md)):
+  the self-checking helper, SSH and local transports, `status`, `plan
+  --from-target`, `install`, `deploy`, `rollback`, `recover --apply`,
+  `backup` with `--pull`, and a disposable rehearsal (`make
+  release-rehearsal`): a target shaped like the account, MariaDB 12.3,
+  cron and Apache. All 18 rehearsal cases passed: install, deploy with
+  backup and migration, wrong target and stale plan refused, two
+  operations at once, rollback and forward, a killed helper recovered, a
+  failed backup, a set restored elsewhere byte for byte, a failed
+  migration held paused. The rehearsal found two staging settings that
+  `site:check-target` requires: `SESSION_SECURE_COOKIE=true`, and Stripe
+  test keys or the shop off.
+
+**Verified** (12 December): the whole PHP suite on the host-matched
+MariaDB 12.3 at `197d20a`, 2,275 passed, none skipped (the 20-second idle
+reconnections and the photo job outlasting the timeout included); the
+release tool's 165 tests and PHPStan; GitHub CI green at `2f771f9`.
+**Not verified:** anything on the host: its SSH quoting, its dump
+client, LiteSpeed's handling of the `.htaccess` rules, its real
+connection limit. Those, a fast scroll of the artwork list and several
+people at once are staging acceptance checks.
+
+**Not built yet:** the staging host key (to be checked with the owner),
+running the tool with the owner's SSH agent (the dev image has no SSH
+client), pruning old releases and backup sets, cleaning a crashed
+unpack's partial folder, a `restore-drill` command (the drill exists as
+rehearsal steps).
+
+## Database connections and the host side of deployment (12 December)
+
+The owner's assignment of 12 December: the hosting findings taken in,
+the database connection limit (about 20 new a second for the account)
+investigated and met, and deployment engineering continued toward
+private staging. **Nothing merged, deployed or changed on a host.**
+
+**Database connections** ([plans/database-connections.md](plans/database-connections.md)):
+measured first, on the browser-testing instance. A cold view of the
+Studio's artwork list was 31 requests and connections, up to 24 in one
+second. Built: covers asked for only near the screen (now 7 on a desktop,
+3 on a phone; scrolling peaks at 14–16 a second), versioned private
+picture addresses, the home page reading its featured pieces once, and a
+bounded, jittered retry of the host's refusal on connecting (`D-286`,
+`D-287`). For the owner (§4 there): reading private pictures without the
+session's turn, longer private caching, signed picture addresses and
+persistent connections, each classified. The host's limit could not be
+reproduced locally; the tests inject its exact refusal.
+
+**Deployment** (`tools/release`, [README](../tools/release/README.md#the-host-side)):
+the fixed front controller reading the private pointer, the gate (the
+site's own 503, draining requests and cron runs in flight), activation
+(settings copied in, caches, assets added and never removed, the
+target's own `.htaccess` lines kept) and the cron wrapper, tested against
+a fake target behind PHP's built-in server. Not yet built: the helper that
+carries them to the host, `install` and `deploy` over SSH, and a rehearsal.
+
+**A shop race, found by CI and fixed:** two presses of a quote's send
+could interleave so that the later one withdrew the quote just sent to
+the buyer, as replaced, with nothing in its place; the intermittent
+`QuotesAtOnceTest` failure was this. Reproduced deterministically and
+fixed by reading the quotes before the request (`QuoteSendingRecoversTest`).
+
+**Verified** (dev stack, 12 December): `make ci` passes (2,256 PHP tests,
+the six host-matched ones skipped; the release tool's 145). The whole PHP
+suite passed on the host-matched MariaDB 12.3 (2,260) apart from two tests
+that pinned picture addresses without the new version, since corrected and
+passing there. The list's covers were checked in a headless browser at
+two sizes. **Not verified:** anything on the host itself.
+
+## Deployment engineering: checkpoint continuation (11 and 12 December)
+
+The owner's checkpoint continuation of 11 December: draft pull requests
+for the stacked branches, the hosting investigation's findings taken in,
+server rendering off on hosted targets, and the remaining
+host-independent work. **Nothing merged, deployed or changed on a host.**
+
+**Pull requests.** #13 (`design-refinement-themes` into `phase-5-shop`)
+and #14 (`deployment-engineering` into `design-refinement-themes`), both
+drafts. CI's first runs: every job passed except Tests, which failed the
+same two tests on both. `ProblemPagesTest` looked for `/build/assets/app-`
+to show the error page asks for no script, but the built stylesheet is
+also `app-<hash>.css`; it passed locally only because the dev server's
+`public/hot` made the page ask the dev server. Fixed, and the PHP tests
+now use the build whenever there is one, as CI does (`f0901bf`, on the
+refinement branch). `QuotesAtOnceTest` counted one sent quote where CI
+saw none, once; it passes locally and now prints the six results when it
+fails. The release tool's new CI job passed on GitHub.
+
+**Hosting.** The investigation's report (kept outside the repository) is
+in [hosting verification](hosting-verification.md#observed-on-the-account-11-december-2026):
+what was seen at first, what the owner changed that evening (staging its
+own website, PHP 8.4, `sodium`, `proc_open`), and the web, database and
+cron experiments he authorised. Decisions: `D-282` (no server rendering
+on hosted targets at first), `D-283` (the shared account for private
+staging only, provisionally), `D-284` (the target identity as built),
+`D-285` (the activation candidate, proposed).
+
+**Built** (details in [plan §10](plans/deployment-engineering.md#10-progress-and-the-hosting-checkpoint)):
+encrypted, streamed backup sets; `plan` with migration reviews and
+rollback classes; the lock, the journal and the recovery assessment;
+`SITE_TARGET` with `site:check-target` and `site:mark-target`; a
+disposable host-matched MariaDB ([host-matched-database.md](host-matched-database.md)).
+
+**Findings for the owner.**
+
+- **About 20 new database connections a second for the whole account.**
+  The Studio's artwork list can ask for 30 thumbnails through PHP at once.
+  The hosting report suggests a brief retry on that one connection error
+  and lazy thumbnails; neither is built.
+- **One Unix user for both sites** (`D-283`): staging code could read
+  production's files.
+- An unexplained token file in the account's home folder, readable by any
+  PHP there; not opened.
+- A backup set's plain description is not signed: without the private
+  key, an edit to it is not caught (with the key it is).
+- A CDN in front of production, untested; nothing on the account
+  supervises a process, so the queue runs from cron.
+
+**Verified** (dev stack, 12 December): `make ci` passes (2,247 tests, the
+five host-matched ones skipped; the release tool's 134). The whole PHP
+suite passes on the host-matched MariaDB 12.3 (2,252 tests). **Not
+verified:** anything on the host itself beyond the hosting session's
+experiments.
+
+## Deployment engineering: the host-independent foundation (11 December)
+
+The owner accepted the milestone (`D-280`), approved the Atelier
+documentation with his clarification that even the first bundle needs a
+receiving mechanism on the website (`D-277`, `9c5e39c`), and approved the
+deployment plan (`D-281`). `design-refinement-themes` was pushed;
+GitHub's CI runs only on pull requests and pushes to `main`, so it has
+not run on that branch yet. `deployment-engineering` was made from it.
+
+**Built:** the release tool in `tools/release/`, isolated from the
+application: `build` and `inspect`, with 88 tests and PHPStan level 8, in
+`make ci` and a new CI job. **Verified in the dev stack:** the archive of
+`1bc7047` (10,410 files, 47.0 MiB unpacked, 12.4 MiB compressed, 32
+migrations) passed inspection and the smoke check; a second build was
+identical byte for byte; a copy with one changed byte was refused.
+**Not verified:** the new CI job has not run on GitHub; nothing has
+touched a host. Details and the checkpoint where the Hostinger findings
+come in: [plan §10](plans/deployment-engineering.md#10-progress-and-the-hosting-checkpoint).
+
 ## Final engineering acceptance and deployment preparation (11 December)
 
 The owner's assignment of 11 December: consolidate the closeout, conclude
@@ -305,27 +515,27 @@ changed.
 
 ### Readiness checklist for staging and production
 
-| Before  | What                                                                                                                                                                                                      | State                                            |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Staging | The read-only discovery of the host ([deployment-engineering.md §5.1](plans/deployment-engineering.md#51-read-only-discovery))                                                                            | Not done; owner                                  |
-| Staging | The activation experiment, separately authorised (§5.2 there)                                                                                                                                             | Not done; owner's authorisation                  |
-| Staging | The deployment tool built and rehearsed locally (workstreams 2, 4 to 8)                                                                                                                                   | Planned (`D-270`); not approved                  |
-| Staging | Target identity apart from `APP_ENV`, with the mail and Stripe rules for each target (`D-271`)                                                                                                            | Not built                                        |
-| Staging | The [staging plan](staging-plan.md) approved                                                                                                                                                              | Draft                                            |
-| Staging | HTTPS for the whole site (uploads and the Series list need a secure context)                                                                                                                              | Planned                                          |
-| Staging | Mail: a real sender on the site's domain and its name, a sending mailer, `MAIL_ONLY_TO` set; `site:check-mail` passes                                                                                     | Check built; mail not configured (as instructed) |
-| Staging | A rollback and a restore rehearsed on the host, with a backup copied off it                                                                                                                               | Not done                                         |
-| Staging | Stripe in test mode end to end (payment, webhook, refund)                                                                                                                                                 | Not done; only the fake gateway locally          |
-| Staging | Link previews with WebP pictures checked (`D-265`)                                                                                                                                                        | Not done                                         |
-| Staging | Cornelia's usability exercise (Phase 3 acceptance, `D-079`)                                                                                                                                               | Waits on staging                                 |
-| Staging | Server rendering in production: kept, adapted or off, once the account has been read (`D-272`; recommended: off at first)                                                                                 | Documentation read; the account not yet          |
-| Launch  | AU-15 with the payment provider, and Stripe's test mode verified (`D-273`)                                                                                                                                | **Mandatory, not done**                          |
-| Launch  | Real Safari, including the held upload; real Firefox; iOS and Android phones; a screen reader (including notices after dialogs); contrast over the scenery; Windows High Contrast; a browser at the floor | Not done                                         |
-| Launch  | Email in real mail programs, and delivery (SPF, DKIM, DMARC)                                                                                                                                              | Not done                                         |
-| Launch  | `MAIL_ONLY_TO` unset on the production target; `site:check-mail` passes there and fails while it is set (`D-271`)                                                                                         | At launch                                        |
-| Launch  | Archive-generated alternative text with internal labels revised through Atelier's content preparation; descriptions written on purpose kept (`D-279`)                                                     | Atelier workstream                               |
-| Launch  | Live Stripe keys, tax, printing, retention and policy text (`D-168`)                                                                                                                                      | Owner                                            |
-| Launch  | Backups off the host, their destination, retention and recovery targets (`D-077`)                                                                                                                         | Owner                                            |
+| Before  | What                                                                                                                                                                                                      | State                                                                                                                                                                                     |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Staging | The read-only discovery of the host ([deployment-engineering.md §5.1](plans/deployment-engineering.md#51-read-only-discovery))                                                                            | Authorised 11 December; under way in a separate session                                                                                                                                   |
+| Staging | The activation experiment, separately authorised (§5.2 there)                                                                                                                                             | Not done; owner's authorisation                                                                                                                                                           |
+| Staging | The deployment tool built and rehearsed locally (workstreams 2, 4 to 8)                                                                                                                                   | Approved (`D-281`); `build` and `inspect` built and verified ([plan §10](plans/deployment-engineering.md#10-progress-and-the-hosting-checkpoint)); the rest waits for the host's findings |
+| Staging | Target identity apart from `APP_ENV`, with the mail and Stripe rules for each target (`D-271`)                                                                                                            | Not built                                                                                                                                                                                 |
+| Staging | The [staging plan](staging-plan.md) approved                                                                                                                                                              | Draft                                                                                                                                                                                     |
+| Staging | HTTPS for the whole site (uploads and the Series list need a secure context)                                                                                                                              | Planned                                                                                                                                                                                   |
+| Staging | Mail: a real sender on the site's domain and its name, a sending mailer, `MAIL_ONLY_TO` set; `site:check-mail` passes                                                                                     | Check built; mail not configured (as instructed)                                                                                                                                          |
+| Staging | A rollback and a restore rehearsed on the host, with a backup copied off it                                                                                                                               | Not done                                                                                                                                                                                  |
+| Staging | Stripe in test mode end to end (payment, webhook, refund)                                                                                                                                                 | Not done; only the fake gateway locally                                                                                                                                                   |
+| Staging | Link previews with WebP pictures checked (`D-265`)                                                                                                                                                        | Not done                                                                                                                                                                                  |
+| Staging | Cornelia's usability exercise (Phase 3 acceptance, `D-079`)                                                                                                                                               | Waits on staging                                                                                                                                                                          |
+| Staging | Server rendering in production: kept, adapted or off, once the account has been read (`D-272`; recommended: off at first)                                                                                 | Documentation read; the account not yet                                                                                                                                                   |
+| Launch  | AU-15 with the payment provider, and Stripe's test mode verified (`D-273`)                                                                                                                                | **Mandatory, not done**                                                                                                                                                                   |
+| Launch  | Real Safari, including the held upload; real Firefox; iOS and Android phones; a screen reader (including notices after dialogs); contrast over the scenery; Windows High Contrast; a browser at the floor | Not done                                                                                                                                                                                  |
+| Launch  | Email in real mail programs, and delivery (SPF, DKIM, DMARC)                                                                                                                                              | Not done                                                                                                                                                                                  |
+| Launch  | `MAIL_ONLY_TO` unset on the production target; `site:check-mail` passes there and fails while it is set (`D-271`)                                                                                         | At launch                                                                                                                                                                                 |
+| Launch  | Archive-generated alternative text with internal labels revised through Atelier's content preparation; descriptions written on purpose kept (`D-279`)                                                     | Atelier workstream                                                                                                                                                                        |
+| Launch  | Live Stripe keys, tax, printing, retention and policy text (`D-168`)                                                                                                                                      | Owner                                                                                                                                                                                     |
+| Launch  | Backups off the host, their destination, retention and recovery targets (`D-077`)                                                                                                                         | Owner                                                                                                                                                                                     |
 
 **Readiness assessment.** Not ready for staging, and not expected to
 be: of the staging rows only the documentation reading is done. In

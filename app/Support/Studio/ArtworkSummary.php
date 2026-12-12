@@ -90,7 +90,7 @@ final class ArtworkSummary
         }
 
         return [
-            'url' => route('studio.artwork.photos.size', ['artwork' => $artwork->id, 'photo' => $photo->id, 'size' => 'thumbnail']),
+            'url' => route('studio.artwork.photos.size', ['artwork' => $artwork->id, ...$photo->sizeRouteParameters('thumbnail')]),
             'width' => $size['width'],
             'height' => $size['height'],
         ];

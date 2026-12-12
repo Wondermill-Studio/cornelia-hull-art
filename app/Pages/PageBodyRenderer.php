@@ -71,8 +71,7 @@ final class PageBodyRenderer
     {
         return $this->blocks($page, fn (Photograph $photo, string $size): string => route('studio.pages.photos.size', [
             'page' => $page->id,
-            'photo' => $photo->id,
-            'size' => $size,
+            ...$photo->sizeRouteParameters($size),
         ]));
     }
 

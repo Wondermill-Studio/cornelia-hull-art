@@ -49,3 +49,8 @@ doppler.env
 *.pem
 /.design-reference/
 /.theme-mockups/
+
+# The release tool (tools/release): its own packages, and the archives it builds.
+/tools/release/vendor
+/tools/release/.phpunit.cache
+/releases

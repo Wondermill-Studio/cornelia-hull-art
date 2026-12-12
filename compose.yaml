@@ -243,6 +243,44 @@ services:
             db:
                 condition: service_started
 
+    # A disposable MariaDB configured like the Hostinger server
+    # (docs/host-matched-database.md): 12.3.4, idle connections closed after
+    # 20 seconds, READ COMMITTED, utf8mb4 forced whatever the client asks.
+    # Not started by `make up`; `make hostdb-up` starts it. It listens on
+    # 127.0.0.1:3307 in the shared network namespace and keeps its data in
+    # memory, so stopping it discards everything; it has no volume and never
+    # sees the dev database. Its user and passwords are throwaway values for
+    # this container only.
+    hostdb:
+        image: docker.io/library/mariadb:12.3.4
+        profiles: [hostdb]
+        network_mode: service:db
+        command:
+            - --port=3307
+            - --bind-address=127.0.0.1
+            - --wait-timeout=20
+            - --transaction-isolation=READ-COMMITTED
+            - --character-set-server=utf8mb4
+            - --collation-server=utf8mb4_unicode_ci
+            - --skip-character-set-client-handshake
+            - --max-user-connections=75
+        environment:
+            MARIADB_DATABASE: cornelia_test
+            MARIADB_USER: hostdb
+            MARIADB_PASSWORD: hostdb
+            MARIADB_ROOT_PASSWORD: hostdb-root
+        tmpfs:
+            - /var/lib/mysql
+        healthcheck:
+            test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+            interval: 3s
+            timeout: 5s
+            retries: 40
+            start_period: 5s
+        depends_on:
+            db:
+                condition: service_started
+
     # Headless browser for end-to-end tests and screenshots. Not started by
     # `make up`; run on demand with `make e2e` or `make screenshots`, always
     # against the browser-testing instance above, never the dev app. The

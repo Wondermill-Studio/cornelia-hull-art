@@ -1,0 +1,14 @@
+{
+    "name": "staging",
+    "root": "/home/u100/apps/staging",
+    "public": "/home/u100/domains/staging.corneliahull.com/public_html",
+    "php": "/opt/alt/php84/usr/bin/php",
+    "transport": "ssh",
+    "ssh": {
+        "host": "127.0.0.1",
+        "port": 22,
+        "user": "u100",
+        "known_hosts": "/rehearsal/known_hosts",
+        "identity": "/rehearsal/operator"
+    }
+}

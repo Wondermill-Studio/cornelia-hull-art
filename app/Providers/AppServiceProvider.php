@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Database\RetryingMariaDbConnector;
 use App\Http\Middleware\ConfirmSubmissions;
 use App\Http\Middleware\StartSession;
 use App\Listeners\Shop\SendOrderEmails;
@@ -14,6 +15,7 @@ use App\Support\SiteAddress;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Foundation\Application;
@@ -48,6 +50,10 @@ class AppServiceProvider extends ServiceProvider
         // first asked for and not before: a site that cannot take payment
         // (no keys yet, in production) still serves everything else.
         $this->app->bind(PaymentGateway::class, fn (Application $app) => $app->make(Gateways::class)->current());
+
+        // MariaDB connections retry briefly when the host refuses a new
+        // connection for a moment (config/database.php, connect_retry).
+        $this->app->bind('db.connector.mariadb', RetryingMariaDbConnector::class);
     }
 
     /**
@@ -70,6 +76,14 @@ class AppServiceProvider extends ServiceProvider
         );
 
         $this->configureDefaults();
+
+        // spatie/laravel-permission empties the permissions it has loaded
+        // when the Gate is first resolved. A studio request resolves it only
+        // at its second permission check (PermissionMiddleware's canAny),
+        // after EnsureCanUseStudio has loaded them, so each request read the
+        // permission cache twice. Resolved here, before any check, it is read
+        // once (D-288).
+        $this->app->make(GateContract::class);
 
         // The router prepares a route's answer first when its controller
         // returns, inside the route's middleware: the sign that the request

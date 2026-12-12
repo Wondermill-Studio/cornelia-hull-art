@@ -282,7 +282,7 @@ final class OrderScreen
         }
 
         return [
-            'url' => route('studio.artwork.photos.size', ['artwork' => $piece->id, 'photo' => $photo->id, 'size' => 'thumbnail']),
+            'url' => route('studio.artwork.photos.size', ['artwork' => $piece->id, ...$photo->sizeRouteParameters('thumbnail')]),
             'width' => (int) $photo->sizes['thumbnail']['width'],
             'height' => (int) $photo->sizes['thumbnail']['height'],
         ];

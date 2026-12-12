@@ -1,0 +1,18 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// The release tool. Run it in the dev stack: make release ARGS="…"
+// (docs/plans/deployment-engineering.md, tools/release/README.md).
+
+$autoload = __DIR__.'/../vendor/autoload.php';
+
+if (! is_file($autoload)) {
+    fwrite(STDERR, "The release tool's packages are not installed: run make release-deps.\n");
+    exit(1);
+}
+
+require $autoload;
+
+exit((new Release\Console\Application(dirname(__DIR__, 3)))->run());

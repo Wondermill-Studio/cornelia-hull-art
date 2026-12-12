@@ -30,7 +30,7 @@ final class PhotoPresenter
                 $sizes[$name] = [
                     'width' => $size['width'],
                     'height' => $size['height'],
-                    'url' => route($routes['prefix'].'.size', [...$parameters, 'size' => $name]),
+                    'url' => route($routes['prefix'].'.size', [...$parameters, ...$photo->sizeRouteParameters($name)]),
                 ];
             }
         }

@@ -8,6 +8,7 @@ use App\Models\Artwork;
 use App\Models\Photograph;
 use App\Models\User;
 use Illuminate\Auth\SessionGuard;
+use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\Photos\WorksWithPhotos;
 use Tests\Support\ReadsStoredSessions;
@@ -271,6 +273,38 @@ class PicturesOnlyReadTheSessionTest extends TestCase
         $this->assertSame([], $response->headers->getCookies());
         $this->assertSame($sessions, DB::table('sessions')->count(), 'No session was started.');
         $this->assertSame($token, $this->editor->fresh()?->getRememberToken());
+    }
+
+    public function test_the_gate_is_ready_before_any_permission_is_checked(): void
+    {
+        // spatie/laravel-permission empties what it has loaded when the Gate
+        // is first resolved; the application resolves it as it boots, so no
+        // request loads the permissions twice (AppServiceProvider, D-288).
+        $this->assertTrue($this->createApplication()->resolved(GateContract::class));
+    }
+
+    public function test_a_picture_reads_the_permission_cache_once(): void
+    {
+        $id = $this->signedIn($this->editor);
+        // As in a new PHP process on a running site: the permissions in the
+        // database store (it chose its store before setUp changed it), none
+        // loaded yet.
+        $registrar = app(PermissionRegistrar::class);
+        $registrar->initializeCache();
+        $registrar->getPermissions();
+        $registrar->clearPermissionsCollection();
+        $queries = [];
+        $bindings = [];
+        DB::listen(function (QueryExecuted $query) use (&$bindings): void {
+            if (str_starts_with($query->sql, 'select')) {
+                $bindings[] = implode(' ', array_map(fn ($b) => is_scalar($b) ? (string) $b : '', $query->bindings));
+            }
+        });
+
+        $this->fetch($this->picture(), $id, $queries)->assertOk();
+
+        $this->assertCount(1, array_filter($bindings, fn (string $b) => str_contains($b, 'spatie.permission.cache')));
+        $this->assertCount(7, $queries, 'With the permission cache read: '.implode("\n", $queries));
     }
 
     public function test_the_read_only_routes_are_exactly_the_private_file_routes(): void

@@ -15,6 +15,7 @@ use App\Support\SiteAddress;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Foundation\Application;
@@ -75,6 +76,14 @@ class AppServiceProvider extends ServiceProvider
         );
 
         $this->configureDefaults();
+
+        // spatie/laravel-permission empties the permissions it has loaded
+        // when the Gate is first resolved. A studio request resolves it only
+        // at its second permission check (PermissionMiddleware's canAny),
+        // after EnsureCanUseStudio has loaded them, so each request read the
+        // permission cache twice. Resolved here, before any check, it is read
+        // once (D-288).
+        $this->app->make(GateContract::class);
 
         // The router prepares a route's answer first when its controller
         // returns, inside the route's middleware: the sign that the request

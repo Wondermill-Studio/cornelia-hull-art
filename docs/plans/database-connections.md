@@ -75,8 +75,9 @@ elsewhere, or weaken a guarantee.
 | Versioned private picture addresses (`?v=` when the sizes were made)          | 1     | None by itself; sizes made again are never shown stale from the cache, and it makes longer caching safe | **Done**                                                             |
 | Home reads the featured pieces once                                           | 1     | None (5 queries fewer on one connection)                                                                | **Done**                                                             |
 | Bounded, jittered retry of that one refusal on connecting                     | 2     | A refused connection waits up to 2 s instead of failing the request                                     | **Done**; `DB_CONNECT_RETRY_MS`, 0 turns it off                      |
-| A private picture read with the session but without its turn, write or cookie | 1     | None on connections; about 4 queries fewer each and no waiting                                          | **Proposed** (4.1)                                                   |
-| Longer private browser caching of versioned pictures                          | 1     | Pictures seen before cost nothing for longer                                                            | **Proposed** (4.2)                                                   |
+| A private picture read with the session but without its turn, write or cookie | 1     | None on connections; 4 queries fewer each, all reads, and no waiting                                    | **Done** (4.1, `D-288`)                                              |
+| The permission cache read once per studio request, not twice                  | 1     | None on connections; 1 query fewer on every studio request                                              | **Done** (`D-288`)                                                   |
+| Longer private browser caching of versioned pictures                          | 1     | Pictures seen before cost nothing for longer                                                            | **Not changed**; options in 4.2                                      |
 | Pictures served without the database (signed, short-lived addresses)          | 3     | Thumbnails need no connection at all                                                                    | **Proposed** (4.3); weakens revocation                               |
 | Persistent database connections                                               | 2/3   | Each PHP worker keeps one connection                                                                    | **Not recommended** (4.4)                                            |
 | File cache or file sessions                                                   | 3     | Fewer queries, not fewer connections                                                                    | **Not recommended**: breaks revocation and the allowances' atomicity |
@@ -133,31 +134,82 @@ it, which is what the retry is for.
 
 ## 4. For the owner's review
 
-### 4.1 Private pictures without the session's turn
+### 4.1 Private pictures without the session's turn (built, `D-288`)
 
-A picture request only reads who is signed in. It could read the session
-without waiting for the session's turn, without writing it back, and
-without sending a cookie: about 4 queries fewer per picture, none of the
-waiting, and no picture recorded as the "previous address". It changes
-how sessions are handled on three routes, and the turn exists for a
-reason (a request that sends an old session's cookie after a sign-in
-undoes the sign-in), so it needs care and tests: no cookie may be sent,
-and an ended or replaced session must still be refused. It would not
-reduce connections, and without the turn's accidental spacing the
-pictures would arrive closer together. **Recommended**, as a general
-improvement, once reviewed.
+Approved by the owner on 12 December. The six private file routes (a
+photograph's sizes and its source download, for pieces, series and pages;
+`StartSession::READ_ONLY_ROUTES`, held to PhotoController's file routes by
+a test) read the session as it stands. They take no turn, collect no
+garbage, record no "previous address", write nothing back and send no
+cookie (`App\Http\Middleware\StartSession`, change 5). Everything that
+decides access is still read from the database on every picture: the
+session row, the person, whether she is disabled, her second factor, her
+roles and permissions, the piece and the photograph.
 
-### 4.2 Longer browser caching of private pictures
+How each case behaves (each is a test in
+`tests/Feature/Photos/PicturesOnlyReadTheSessionTest.php`, with sessions
+stored and found from their cookie as in production):
 
-Private pictures are cached by the browser for 10 minutes today, with no
-validator, so after that each is fetched whole again. With versioned
-addresses, a longer life (a day, or a year marked `immutable`) is safe
-from staleness, and pictures seen before would cost nothing at all. The
-trade-off is privacy on a shared computer: the pictures stay in that
-browser's cache after she signs out. Sending `Clear-Site-Data: "cache"`
-when she signs out would remove them, at the cost of the public assets
-too. **The owner's call**: how long a private picture may stay in a
-browser.
+| Case                                                | Behaviour                                                                                                                                                                                                                         |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A page of the same browser holds the session's turn | The picture is served at once, without waiting; the session row is unchanged                                                                                                                                                      |
+| Signed out (the session ended)                      | Refused (the way to sign in, or 401 in JSON); no session made or brought back                                                                                                                                                     |
+| Signing out at the same moment                      | A picture that read the session just before the sign-out ended it is served, as it would have been had it arrived a moment earlier; any later one is refused. Nothing it does can bring the session back, since it never writes   |
+| Session expired                                     | Refused, and not extended: pictures no longer count as activity, so only pages keep a session alive                                                                                                                               |
+| Session replaced (signing in again)                 | The old cookie is refused. No cookie is sent back, so a late picture can never put the old session's cookie over the new one (what the turn guards against for other requests)                                                    |
+| Account disabled                                    | Refused, and signed out for that request only, writing nothing; her next page signs her out and ends the session, as before                                                                                                       |
+| Permission removed                                  | Refused (403) on the next picture                                                                                                                                                                                                 |
+| Form token (`XSRF-TOKEN`)                           | Never sent with a picture. Before, a picture sent the token it had read, which could overwrite a newer one set by a page in between                                                                                               |
+| "Remember me" cookie                                | Not read on these routes: signing in from it would replace the session, which they may not write. (The site offers no "remember me" today; this is a guard.) A picture with only that cookie is refused and no session is started |
+| Every other studio request                          | Unchanged: it takes its turn and writes its session (tested)                                                                                                                                                                      |
+
+**Measured in the suite** (database session and cache): one picture went
+from 10 queries to 6, all reads (the session, the person, her permissions
+and roles, the piece, the photograph). On a running site add one read of
+the permission cache; before, there were two (below). Connections are
+unchanged: one per picture, as before. Without the turn's accidental
+spacing, the pictures of one page may now arrive closer together; the
+lazy loading of section 3 is what spaces them.
+
+**Found on the way: the permission cache was read twice.** The package
+behind roles and permissions empties what it has loaded the first time
+Laravel's Gate is resolved. A studio request resolved the Gate only at
+its second check (`PermissionMiddleware`), after `EnsureCanUseStudio` had
+loaded the permissions, so every studio request, picture or page, read
+the permission cache twice. The application now resolves the Gate as it
+boots (`AppServiceProvider`), and the cache is read once. A general
+improvement (class 1).
+
+### 4.2 Browser caching of private pictures (unchanged; for the owner)
+
+**What is sent today:**
+
+| Address                                   | `Cache-Control`         | Validator | Meaning                                                                                                       |
+| ----------------------------------------- | ----------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| A private size (thumbnail, gallery, full) | `private, max-age=600`  | None      | The browser may reuse it for 10 minutes; shared caches must not keep it. After that it is fetched whole again |
+| A source photograph (download)            | `private, no-store`     | None      | Never written to the browser's cache                                                                          |
+| Photo JSON, studio pages                  | `no-store` / `no-cache` | —         | Not reused                                                                                                    |
+
+Each response is also marked `same-origin` only, `nosniff` and sandboxed.
+One point is easy to miss: `max-age` decides how long a stored copy may
+be used without asking, **not how long it is kept**. A browser may keep
+a private picture on disk after it is stale and after she signs out,
+until it needs the space. Only `no-store` prevents that.
+
+**The alternatives:**
+
+| Option                                                                                 | Performance                                                                                                                                             | Privacy                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Keep 10 minutes** (today)                                                         | Within 10 minutes a picture seen before costs nothing; after that a full request, connection and file                                                   | Stored in that browser; unusable by anyone else; may outlive the sign-out on disk                                                                                                                                      |
+| B. Add a validator (`ETag`), `private, no-cache`                                       | Every view still reaches PHP (a connection, the session and permission reads) but answers "not modified" without the file: saves bytes, not connections | As A, and every view is checked against her current access                                                                                                                                                             |
+| C. A day, or a year `immutable` (safe from staleness now that addresses are versioned) | Pictures seen before cost nothing for that long: the largest saving on revisits and on scrolling back                                                   | As A for longer. Revoking access does not remove what that browser already holds. Can be paired with `Clear-Site-Data: "cache"` at sign-out (removes the site's cached files, public ones too; browser support varies) |
+| D. `private, no-store`                                                                 | Every view is a request, a connection and the file again, scrolling back included: the opposite of what the host's limit needs                          | Nothing written to the browser's cache                                                                                                                                                                                 |
+
+**Recommendation:** keep A until staging shows how she uses the studio.
+If revisits turn out to matter for the limit, C at one day with
+`Clear-Site-Data` at sign-out is the natural next step; D only if
+pictures must never touch the disk of a shared computer. Nothing was
+changed, as the owner asked.
 
 ### 4.3 Pictures without the database
 
@@ -167,9 +219,9 @@ checks the signature and reads the file, with no session and no
 database: no connection at all. But it could not notice that the person
 signed out or was removed until the address expired, and anyone given the
 address could open it until then. Today a cached picture already
-outlives a sign-out by up to 10 minutes in that browser, but no one else
-can use it. **Not recommended now**: the measured gain is covered by 4.1
-and lazy loading, and it weakens revocation.
+outlives a sign-out in that browser (4.2), but no one else can use it.
+**Not recommended now**: the measured gain is covered by 4.1 and lazy
+loading, and it weakens revocation.
 
 ### 4.4 Persistent connections
 
@@ -193,3 +245,60 @@ host that the limit is still met after the changes above.
   delays a connection rather than refusing it, and the host refuses
   socket connections too, which netfilter never sees. The tests inject the
   refusal instead.
+
+## 6. The application's existing cache
+
+Asked for by the owner on 12 December: what is cached already, where,
+how it is invalidated, and whether reading it opens a connection.
+
+**Where.** One cache store, `database` (`CACHE_STORE`), in the `cache`
+and `cache_locks` tables, on the application's own database connection
+(`DB_CACHE_CONNECTION` and `DB_CACHE_LOCK_CONNECTION` unset). Every
+cache read or write is therefore one query on the connection the request
+already has: **reading the cache never opens a second connection**, but
+it never saves one either. Expired rows are removed daily
+(`PruneExpiredCache`, routes/console.php). Laravel's configuration,
+route, event and view caches are files, built on the target when a
+release is activated (`optimize`), with no database; PHP's OPcache holds compiled code.
+
+**What it holds.** Nothing of the site's content: there is no
+`Cache::remember` anywhere in the application. The store is machinery
+for coordination and security:
+
+| Held                                                                                              | Lifetime and invalidation                                                                                 | Why it must stay in the database                                                               |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| The session's turn (`session:<id>` locks) and "session replaced" markers                          | While a request runs (at most 30 s); markers 60 s                                                         | Shared by every PHP process; must be atomic                                                    |
+| Roles and permissions (`spatie.permission.cache`)                                                 | 24 h; forgotten whenever a role or permission changes (`StudioRoles`, and the package's own model events) | A file copy per server would let a removed permission linger                                   |
+| Sign-in, code, mail and quote allowances (`App\Security\Allowance`), rate limiters, "noted" flags | Their window (a minute to an hour)                                                                        | `Allowance` relies on the store's atomic add and increment, which the file store does not give |
+| Locks: a photograph's upload, photo and thumbnail jobs (`WithoutOverlapping`), scheduled commands | Until released, or their expiry                                                                           | Web, queue and cron must see the same lock                                                     |
+
+Sessions themselves are in the `sessions` table, not the cache: ending
+someone's access deletes their rows there.
+
+**Inexpensive opportunities, looked at:**
+
+- **The permission cache was read twice per studio request.** Fixed
+  (4.1, `D-288`): one query fewer on every studio request.
+- **A public page's frame** (the published pages for the menu, whether
+  any series is published, the counts per category and subject) is 3 to
+  5 small queries on every public page. Kept as one cache entry it would
+  save about 3 queries, but not a connection, and it would need clearing
+  on every publish, withdraw, trash and category change. A missed
+  clearing would show a withdrawn page's title in the menu until it
+  expired. **Not recommended**: little gain, and a new way to show what
+  she has withdrawn.
+- **The site settings** are one query; cached in this store they would
+  still be one query.
+
+Because the cache lives in the database, caching can only turn several
+queries into one; it cannot reduce connections, which is what the host
+limits. A store outside the database (APCu, a file store) would avoid the
+queries, but APCu is not established on the host, a per-process or
+per-server copy weakens revocation, and the file store breaks the
+allowances' atomicity. Neither is proposed.
+
+**Observed, not proposed:** a public visitor's first page starts a
+session, so every first visit (a search engine's included) writes a
+`sessions` row and takes the session's turn: 4 of the gallery's 25
+queries. Changing that touches the cart, the form tokens and the theme
+cookie, so it is left for a later review if staging shows it matters.

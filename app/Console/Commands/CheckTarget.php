@@ -17,15 +17,19 @@ use Throwable;
 
 /**
  * For whoever deploys the site: are this target's settings what its name
- * says they must be (D-271)? The release tool runs it on the host before a
- * deploy switches anything, and refuses to go on unless it passes.
+ * says they must be (D-271)? The release tool runs it on the host: at an
+ * installation before anything is migrated (then only the faults of an
+ * empty database are let through) and again before anything is served;
+ * at a deploy, with the site closed, before it reopens. It refuses to go
+ * on unless it passes.
  *
  * It checks the target's name against APP_ENV, debugging, the application
  * key and the address; that a hosted target does not render on the server
  * (D-282) and that staging keeps search engines away; the mail rules of
  * site:check-mail with the target's own (MAIL_ONLY_TO on staging, never on
  * production); that payments can be taken in the way the target allows
- * (test payments only, unless it is production); and that the database
+ * (test payments only, unless it is production; or none at all while
+ * nothing is configured and the shop is off); and that the database
  * belongs to this target (site:mark-target).
  *
  * It only reads, and prints no secret: settings are named, never shown.

@@ -10,14 +10,14 @@ started or blocked, something is verified, or a defect is found.
 
 ## Summary
 
-|                    |                                                                                                                                                                                                                                                                                          |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance                                          |
-| Working branch     | `deployment-engineering`, on `design-refinement-themes` (on `phase-5-shop`); pushed 12 December, CI green                                                                                                                                                                                |
-| `main`             | Phases 1 and 2; CI green                                                                                                                                                                                                                                                                 |
-| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #13 (design refinement) and #14 (deployment engineering), drafts stacked on them; #9, Dependabot                                                                                                                                     |
-| Next gate          | The owner's approval to install private staging: pinning its SSH host key together, the staging settings (`SESSION_SECURE_COOKIE`, Stripe test keys or the shop off, the connection retry), then `install` with the owner at the keyboard; on it Cornelia's usability exercise (`D-079`) |
-| Blocked on         | Installing staging and anything on the host waits on the owner's approval. Nothing local is blocked                                                                                                                                                                                      |
+|                    |                                                                                                                                                                                                                                                                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance                                                                               |
+| Working branch     | `deployment-engineering`, on `design-refinement-themes` (on `phase-5-shop`); pushed 12 December, CI green                                                                                                                                                                                                                     |
+| `main`             | Phases 1 and 2; CI green                                                                                                                                                                                                                                                                                                      |
+| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #13 (design refinement) and #14 (deployment engineering), drafts stacked on them; #9, Dependabot                                                                                                                                                                          |
+| Next gate          | The owner's authorisation to install private staging, and his actions of [staging-install.md](staging-install.md) §9 (host key, target file, Doppler `stg`, hPanel database, password and mailbox, recovery key); the installation is done with him, then the acceptance of §7; on it Cornelia's usability exercise (`D-079`) |
+| Blocked on         | Installing staging and anything on the host waits on the owner's approval. Nothing local is blocked                                                                                                                                                                                                                           |
 
 Do not merge Phase 3 without the owner's say. The hosting checks no
 longer block local work (`D-123`): they gate staging, production and any
@@ -182,6 +182,47 @@ the browser support policy confirmed.
 
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
+
+## Private staging: installation prepared (12 December, evening)
+
+The owner accepted the checkpoint (`D-288`, `D-289`, the race fix, the
+host-matched results), kept the private pictures' caching as it is, and
+authorised preparing staging. **Nothing contacted or changed the host,
+Doppler or hPanel; nothing installed or merged.**
+
+- **The runbook**, [staging-install.md](staging-install.md): how each of
+  the owner's requirements is held in place, every setting for Doppler
+  `stg`, what he does in hPanel, the operator's machine (his SSH agent,
+  pinning the host's key, the private target file, the recovery key), the
+  installation's commands, the hosted acceptance sequence (A to J), manual
+  pruning, retention and restore drill, and what is still needed.
+- **A blocker found and fixed in the application:** `site:check-target`
+  refused any hosted target without a payment gateway, so staging with
+  the shop off and no Stripe keys could not have been installed. It now
+  accepts exactly that state (`15eba40`, `D-290`).
+- **A focused review of the release tool** (target validation,
+  extraction, secrets, installation, recovery) found one blocker: an
+  installation was served before its checks ran. That and the other
+  findings are fixed (`3cd203d`): settings checked before migrating and
+  the full checks before serving; a failed first installation
+  retryable; nesting and wrong website folders refused; lines below the
+  `.htaccess` marker stop a deploy; `recover --resolve` for the owner's
+  decision; interrupted unpacks and stray settings copies cleaned up;
+  truncated dumps caught.
+- **New:** `install --check` (preflight, changes nothing), `settings`
+  (for Stripe's test keys later), and `make release-remote`, which runs
+  the tool with the owner's own SSH agent and reads Doppler into a
+  private temporary folder (`254878e`, `D-291`).
+
+**Verified** (12 December): the release tool's 179 tests and PHPStan; the
+rehearsal with staging's own settings (shop off, no Stripe), 31 cases
+passed, including the new preflight, the refused faulty install then
+retried, a killed unpack, settings changes, an owner's password-protected
+`.htaccess` kept and the deploy refused over lines below the marker, and
+the owner's resolution; the deployment target tests; CI green at
+`254878e`. **Not verified:** anything on the host, hPanel's exact
+password lines, the host's dump client, the real Doppler `stg` download,
+and the owner's own agent through the container.
 
 ## Private pictures, caching and the deployment capability (12 December, later)
 

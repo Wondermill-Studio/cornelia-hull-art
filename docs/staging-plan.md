@@ -1,12 +1,12 @@
 # Staging plan
 
-**Status: draft, not approved. Nothing external has been created, changed
-or deployed, and nothing will be until the owner approves this plan
-(`D-071`).** It is written ahead of the hosting checks so that it is ready
-when they are done; every line that depends on the host says so, and
-[section 7](#7-what-the-hosting-checks-must-settle-first) lists what the
-checks must answer before the plan can be finished. It fills in the
-outline in the
+**Status: installation prepared, not performed.** The hosting checks are
+done ([hosting verification](hosting-verification.md)), the release tool
+is built and rehearsed, and the installation is written up step by step
+in [staging-install.md](staging-install.md) (`D-290`, `D-291`). Nothing
+external has been created, changed or deployed by this work; the
+installation waits for the owner's authorisation and is done with him.
+It fills in the outline in the
 [Phase 3 plan](plans/phase-3-studio-and-catalog.md#11-host-verification-and-private-staging).
 
 ## 1. Purpose
@@ -38,8 +38,10 @@ nothing that exists only there.
 
 ## 3. Deploying and going back
 
-The [deployment tool proposal](plans/deployment-tool.md) describes the
-proposed procedure for staging and production. Build from an exact checked
+The release tool (`tools/release`, `D-281`, `D-289`, `D-291`) does this;
+[staging-install.md](staging-install.md) has the commands. The
+[deployment tool proposal](plans/deployment-tool.md) described the
+procedure for staging and production. Build from an exact checked
 commit and install the verified artifact in a separate release directory.
 Staging keeps its own database, media and host configuration across deploys.
 The deployment checks the target, stops writers before backing up and

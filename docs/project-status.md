@@ -10,14 +10,14 @@ started or blocked, something is verified, or a defect is found.
 
 ## Summary
 
-|                    |                                                                                                                                                                                                                                                                                                                               |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance                                                                               |
-| Working branch     | `deployment-engineering`, on `design-refinement-themes` (on `phase-5-shop`); pushed 12 December, CI green                                                                                                                                                                                                                     |
-| `main`             | Phases 1 and 2; CI green                                                                                                                                                                                                                                                                                                      |
-| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #13 (design refinement) and #14 (deployment engineering), drafts stacked on them; #9, Dependabot                                                                                                                                                                          |
-| Next gate          | The owner's authorisation to install private staging, and his actions of [staging-install.md](staging-install.md) §9 (host key, target file, Doppler `stg`, hPanel database, password and mailbox, recovery key); the installation is done with him, then the acceptance of §7; on it Cornelia's usability exercise (`D-079`) |
-| Blocked on         | Installing staging and anything on the host waits on the owner's approval. Nothing local is blocked                                                                                                                                                                                                                           |
+|                    |                                                                                                                                                                                                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance                                                                     |
+| Working branch     | `deployment-engineering`, on `design-refinement-themes` (on `phase-5-shop`); pushed 12 December, CI green                                                                                                                                                                                                           |
+| `main`             | Phases 1 and 2; CI green                                                                                                                                                                                                                                                                                            |
+| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #13 (design refinement) and #14 (deployment engineering), drafts stacked on them; #9, Dependabot                                                                                                                                                                |
+| Next gate          | The owner's authorisation to install private staging, and his actions of [staging-install.md](staging-install.md) §9 (host key, target file, Doppler `stg`, hPanel database and mailbox, recovery key); the installation is done with him, then the acceptance of §7; on it Cornelia's usability exercise (`D-079`) |
+| Blocked on         | Installing staging and anything on the host waits on the owner's approval. Nothing local is blocked                                                                                                                                                                                                                 |
 
 Do not merge Phase 3 without the owner's say. The hosting checks no
 longer block local work (`D-123`): they gate staging, production and any
@@ -209,6 +209,13 @@ Doppler or hPanel; nothing installed or merged.**
   `.htaccess` marker stop a deploy; `recover --resolve` for the owner's
   decision; interrupted unpacks and stray settings copies cleaned up;
   truncated dumps caught.
+- **Staging open, for now.** The owner then chose to go without the
+  host's password so Cornelia can review easily, and to reconsider it
+  before real catalog content is loaded (`D-290`). The tool now reports a
+  missing password instead of refusing; search engines are still turned
+  away and the Studio keeps its own sign-in.
+- **The owner's next step afterwards:** prepare the catalog's content
+  load and prove it in dev, then move it to the installed staging.
 - **New:** `install --check` (preflight, changes nothing), `settings`
   (for Stripe's test keys later), and `make release-remote`, which runs
   the tool with the owner's own SSH agent and reads Doppler into a

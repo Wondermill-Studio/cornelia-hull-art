@@ -15,18 +15,18 @@ what is known about the account.
 
 What the owner asked for, and what holds each in place:
 
-| Owner's requirement                                    | How it is met                                                                                                                                                                                                                    | Enforced by                                                                                     |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Shop off                                               | A new database starts with the shop off (`site.defaults.shop_enabled`)                                                                                                                                                           | The Studio refuses to turn it on without a payment gateway (`ShopReadiness`)                    |
-| Stripe unconfigured                                    | No `STRIPE_*`, no `SHOP_GATEWAY` in the settings                                                                                                                                                                                 | `site:check-target` passes only "no gateway and the shop off" (`15eba40`)                       |
-| No payment can be started                              | Without a key the site falls back to the fake gateway, which production refuses; the cart and quote sending are closed while the shop is off                                                                                     | `Gateways`; acceptance check C4                                                                 |
-| Secure session cookies                                 | `SESSION_SECURE_COOKIE=true`                                                                                                                                                                                                     | The application refuses to start in production without it (`SecurityConfiguration`)             |
-| No server rendering, no debug                          | `INERTIA_SSR_ENABLED=false`, `APP_DEBUG=false`                                                                                                                                                                                   | `site:check-target` (and the start-up check for debug)                                          |
-| Private: password and no indexing                      | The host's password protection in the website folder's `.htaccess`, in front of every address; `SITE_ALLOW_INDEXING=false` (crawlers turned away, no sitemap). The Studio's own sign-in and second step stay behind the password | `site:check-target` for indexing; the tool keeps the owner's `.htaccess` lines; checks B1 to B3 |
-| CDN stays off                                          | Hostinger's CDN is off for staging (hosting verification, row 23); no trusted proxies are set, so the visitor's own address is used                                                                                              | hPanel; check B5                                                                                |
-| Mail only to named people                              | `MAIL_ONLY_TO` lists the owner's and Cornelia's addresses                                                                                                                                                                        | `site:check-target` refuses staging without it; checks J1 to J3                                 |
-| The host's connection limit                            | `DB_CONNECT_RETRY_MS=2000` (`D-286`); the retry acts only on the host's refusal                                                                                                                                                  | Configuration; check F2                                                                         |
-| Its own database, storage, application key and secrets | Its own database and user, private folder and storage (`~/apps/staging/shared`), a new `APP_KEY`, the Doppler config `stg`. Production shares nothing with it but the account                                                    | Install refuses a database with tables; `site:mark-target` ties the database to staging         |
+| Owner's requirement                                    | How it is met                                                                                                                                                                                                                                                               | Enforced by                                                                                   |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Shop off                                               | A new database starts with the shop off (`site.defaults.shop_enabled`)                                                                                                                                                                                                      | The Studio refuses to turn it on without a payment gateway (`ShopReadiness`)                  |
+| Stripe unconfigured                                    | No `STRIPE_*`, no `SHOP_GATEWAY` in the settings                                                                                                                                                                                                                            | `site:check-target` passes only "no gateway and the shop off" (`15eba40`)                     |
+| No payment can be started                              | Without a key the site falls back to the fake gateway, which production refuses; the cart and quote sending are closed while the shop is off                                                                                                                                | `Gateways`; acceptance check C4                                                               |
+| Secure session cookies                                 | `SESSION_SECURE_COOKIE=true`                                                                                                                                                                                                                                                | The application refuses to start in production without it (`SecurityConfiguration`)           |
+| No server rendering, no debug                          | `INERTIA_SSR_ENABLED=false`, `APP_DEBUG=false`                                                                                                                                                                                                                              | `site:check-target` (and the start-up check for debug)                                        |
+| Kept out of search engines; open for now               | No host password for now (the owner's decision, 12 December: easy review; reconsidered before real catalog content is loaded); `SITE_ALLOW_INDEXING=false` (crawlers turned away, no sitemap, `noindex`). The Studio's own sign-in and second step guard everything private | `site:check-target` for indexing; the preflight reports the missing password; checks B1 to B3 |
+| CDN stays off                                          | Hostinger's CDN is off for staging (hosting verification, row 23); no trusted proxies are set, so the visitor's own address is used                                                                                                                                         | hPanel; check B5                                                                              |
+| Mail only to named people                              | `MAIL_ONLY_TO` lists the owner's and Cornelia's addresses                                                                                                                                                                                                                   | `site:check-target` refuses staging without it; checks J1 to J3                               |
+| The host's connection limit                            | `DB_CONNECT_RETRY_MS=2000` (`D-286`); the retry acts only on the host's refusal                                                                                                                                                                                             | Configuration; check F2                                                                       |
+| Its own database, storage, application key and secrets | Its own database and user, private folder and storage (`~/apps/staging/shared`), a new `APP_KEY`, the Doppler config `stg`. Production shares nothing with it but the account                                                                                               | Install refuses a database with tables; `site:mark-target` ties the database to staging       |
 
 ## 2. The settings (Doppler `stg`)
 
@@ -72,13 +72,11 @@ Each is the owner's, in hPanel; none is done by the tool.
 3. **CDN off** for staging (it is).
 4. **A database and user for staging only**, with a long generated
    password, put straight into Doppler `stg`.
-5. **Password protection** of the staging website folder ("Password
-   protect directories"), before the installation, so the application is
-   never reachable without it. It writes its lines to the folder's
-   `.htaccess`; the tool adds its own rules below a marker line and keeps
-   everything above it at every deploy. Any later change to the
-   protection must stay above the marker: the tool refuses to deploy over
-   lines below it.
+5. **No password protection for now** (the owner's decision, 12
+   December). If it is added later ("Password Protect Directories"), it
+   writes its lines to the folder's `.htaccess`; the tool adds its own
+   rules below a marker line and keeps everything above it at every
+   deploy, and refuses to deploy over lines that end up below it.
 6. **A mailbox** to send from, on the site's domain, its password put
    into Doppler `stg`.
 7. **After the installation:** the one cron entry the tool prints, every
@@ -169,8 +167,7 @@ prints it.
     file's name and folders (plain, not inside each other, the website
     folder belonging to `APP_URL`'s host); an empty private folder; a
     website folder holding only the host's files and the owner's
-    `.htaccess`, **with the password protection in place** (staging
-    without it is refused); the settings' `SITE_TARGET`, `APP_KEY` and
+    `.htaccess` (a missing password is reported, not refused); the settings' `SITE_TARGET`, `APP_KEY` and
     `APP_URL` (the full rules of `site:check-target` run at the start of
     the installation, before anything is migrated); the database reachable and empty; PHP 8.4 and the
     extensions the release needs; the dump client (`mariadb-dump`) and its
@@ -235,8 +232,8 @@ make release-remote ARGS="recover staging --resolve=<verdict> --serve=<release n
 A deploy closes the site (its own 503) while it backs up, migrates and
 switches, and reopens only once the checks pass. A deploy that migrates
 always takes a verified backup first; if the backup fails, the old
-release reopens untouched. Hostinger's password protection, and any
-change to it, must stay above the release marker in the website folder's
+release reopens untouched. Hostinger's password protection, if added
+later, and any change to it, must stay above the release marker in the website folder's
 `.htaccess`: the tool refuses to deploy or roll back over lines below
 it.
 
@@ -256,17 +253,15 @@ any failure.
   placeholder and the owner's `.htaccess` lines kept; `status` clean.
 - A3. A second `install` is refused.
 
-**B. HTTPS, the password and privacy**
+**B. HTTPS and privacy** (no host password for now)
 
-- B1. Without the password, no address answers with anything of the
-  application: `/`, `/gallery`, `/studio`, `/login`, `/up`,
-  `/sitemap.xml`, `/robots.txt`, a built asset under `/build/`, a public
-  photograph under `/storage/`, a private photograph's address.
+- B1. Signed out, nothing private answers: `/studio` sends to the
+  sign-in, a private photograph's address is refused, `/up` gives
+  nothing beyond its status.
 - B2. `http://` is sent to `https://`; the certificate is valid.
 - B3. `robots.txt` turns every crawler away; no sitemap is offered;
   pages carry `noindex`.
-- B4. With the password: the Studio asks for its own sign-in and second
-  step. A private photograph's address is refused when signed out.
+- B4. The Studio asks for its own sign-in and second step.
 - B5. The visitor's own address reaches the application (two sign-in
   attempts from two connections are counted apart; hosting row 23).
 - B6. Nothing private answers through the website folder: the private
@@ -390,15 +385,13 @@ What the owner provides or does:
    step 3).
 3. `tools/release/targets/staging.json` from the example.
 4. Doppler `stg` created and filled in (section 2).
-5. In hPanel: staging's database and user, the password protection, and
-   the sending mailbox (section 3), and afterwards the cron entry.
+5. In hPanel: staging's database and user and the sending mailbox (no
+   password protection for now; section 3), and afterwards the cron entry.
 6. The recovery key pair, kept off the host.
 7. The commit to install, and the addresses for `MAIL_ONLY_TO`.
 
-**Believed, to be seen at the installation:** that hPanel's password
-protection writes the `AuthType` and `Require valid-user` lines the
-preflight looks for, and that LiteSpeed applies them and the release's
-rules as Apache did in the rehearsal; that the host has a dump client
+**Believed, to be seen at the installation:** that LiteSpeed applies
+the release's `.htaccess` rules as Apache did in the rehearsal; that the host has a dump client
 (the preflight says); that the host's command-line PHP has every
 extension the release needs (the preflight says), and the web's has
 `sodium`; that `doppler secrets download` of the real `stg` config is

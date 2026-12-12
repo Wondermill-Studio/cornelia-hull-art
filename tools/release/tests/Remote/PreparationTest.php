@@ -50,21 +50,24 @@ final class PreparationTest extends TargetTestCase
         $this->assertStringContainsString('database is not empty', $refusals);
     }
 
-    public function test_staging_is_installed_only_behind_its_password_and_on_its_own_website_folder(): void
+    public function test_staging_is_installed_on_its_own_website_folder_and_open_when_the_owner_left_it_without_a_password(): void
     {
         $a = $this->release('a', 1_797_000_000);
         file_put_contents($this->config->public.'/.htaccess', "# nothing of the owner's yet\n");
 
-        $answer = $this->install($a, expectSuccess: false);
-        $this->assertFalse($answer['ok']);
-        $this->assertStringContainsString('no password protection', $answer['error']);
+        $open = $this->preflight();
+        $this->assertTrue($open['ready'], json_encode($open['refusals']) ?: '');
+        $this->assertStringContainsString('no password protection', implode("\n", $open['findings']));
 
-        file_put_contents($this->config->public.'/.htaccess', self::OWNER_RULES);
         $answer = $this->install($a, expectSuccess: false, extra: "APP_URL=https://www.corneliahull.com\n");
         $this->assertFalse($answer['ok']);
         $this->assertStringContainsString('belongs to staging.corneliahull.com, but APP_URL names www.corneliahull.com', $answer['error']);
         $this->assertFileDoesNotExist($this->config->public.'/index.php');
         $this->assertDirectoryDoesNotExist($this->config->root.'/releases');
+
+        $this->install($a);
+        $this->assertStringStartsWith("# nothing of the owner's yet\n", (string) file_get_contents($this->config->public.'/.htaccess'), 'The host\'s lines are kept above the release\'s.');
+        $this->assertSame($a->manifest->releaseName(), $this->client->call('status')['current']);
     }
 
     public function test_a_faulty_setting_is_refused_before_anything_is_migrated_or_served_and_the_installation_runs_again(): void

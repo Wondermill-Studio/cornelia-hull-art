@@ -18,7 +18,7 @@ use RuntimeException;
  * (Release\Remote\Preflight: the private folder absent, holding only
  * incoming/, or what a first installation left when it stopped before
  * migrating; the website's folder present, made by the host, without an
- * index.php, storage or build, and on staging behind its password; the
+ * index.php, storage or build (a missing password is only reported); the
  * settings naming this target and its website's host; the database
  * without a table). Nothing is made until those hold. Then:
  *

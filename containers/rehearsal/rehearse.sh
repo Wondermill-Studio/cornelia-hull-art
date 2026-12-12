@@ -283,17 +283,17 @@ wrong_key() {
 }
 check "a host whose key differs from the pinned one is refused" wrong_key
 
-say "2. The preflight, a faulty first installation refused, then installed behind the password"
+say "2. The preflight, a faulty first installation refused, then installed (here behind a password)"
 preflight() {
     release install "$TARGET" --check --env-file=/rehearsal/staging.env "$@"
 }
 preflight_without_password() {
-    out=$(preflight 2>&1)
-    [ $? -ne 0 ] && echo "$out" | grep -q 'no password protection' && on_host test ! -e "$ROOT"
+    out=$(preflight "$ARCHIVE_A" 2>&1) && echo "$out" | grep -q "no password protection" && echo "$out" | grep -q "Nothing would stop an installation" && on_host test ! -e "$ROOT"
 }
-check "install --check on the empty target refuses staging without its password, and makes nothing" preflight_without_password
+check "install --check on the empty target reports staging open without a password (D-290), passes, and makes nothing" preflight_without_password
 
-# The owner protects the website folder before the installation.
+# The owner chose to open staging without the password for now (D-290);
+# the rehearsal adds one, as he may later, to prove deploys keep his lines.
 op php -r 'echo "rehearsal:", password_hash("rehearsal-password", PASSWORD_BCRYPT), "\n";' |
     on_host sh -c 'umask 077 && mkdir -p /home/u100/.htpasswds/staging && cat > /home/u100/.htpasswds/staging/passwd'
 printf '%s\n' "$OWNER_RULES" | on_host sh -c "cat > $SITE/.htaccess && chmod 0644 $SITE/.htaccess"

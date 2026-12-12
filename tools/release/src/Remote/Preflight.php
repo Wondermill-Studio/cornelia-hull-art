@@ -171,14 +171,11 @@ final class Preflight
         }
 
         if ($auth === [] || $require === []) {
-            $message = 'The website folder\'s .htaccess has no password protection (AuthType and Require valid-user) above the release marker.';
-
-            // Staging is private: the application is never to be reachable without the password.
-            if ($target->name === 'staging') {
-                $refusals[] = $message.' Staging is installed only behind it: set up hPanel\'s password protection for the folder first.';
-            } else {
-                $findings[] = $message;
-            }
+            // A finding, not a refusal, on staging too: the owner chose to
+            // open staging without the host's password for now (D-290,
+            // 12 December 2026), to be reconsidered before real catalog
+            // content is loaded there.
+            $findings[] = 'The website folder\'s .htaccess has no password protection (AuthType and Require valid-user) above the release marker: the site is open to anyone with its address.';
         }
 
         if (isset($userFile[0]) && str_starts_with(trim($userFile[0], '"').'/', $public.'/')) {

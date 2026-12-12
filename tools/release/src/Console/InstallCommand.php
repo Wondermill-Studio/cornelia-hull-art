@@ -31,9 +31,9 @@ final class InstallCommand extends RemoteCommand
                 incoming/, or what a first installation left when it stopped before
                 migrating), the website folder present without index.php, storage or
                 build, and the database without tables. The settings must name this
-                target (SITE_TARGET) and the website folder's host (APP_URL). On
-                staging the website folder's .htaccess must already hold the host's
-                password protection. Nothing is served until the migrated release
+                target (SITE_TARGET) and the website folder's host (APP_URL). A
+                website folder without the host's password protection is reported,
+                not refused. Nothing is served until the migrated release
                 has passed its checks. Afterwards, add the one cron entry it prints
                 in hPanel.
 

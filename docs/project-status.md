@@ -6,18 +6,18 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 11 December 2026
+**Last updated:** 12 December 2026
 
 ## Summary
 
-|                    |                                                                                                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | Deployment engineering, host-independent parts (`D-281`); the engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
-| Working branch     | `deployment-engineering`, from the accepted `design-refinement-themes` (on `phase-5-shop`; pushed 11 December)                                                                        |
-| `main`             | Phases 1 and 2; CI green                                                                                                                                                              |
-| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #9, Dependabot                                                                                                                    |
-| Next gate          | The deployment tool's host-independent checkpoint, where the Hostinger investigation's findings are taken in; then private staging, and on it Cornelia's usability exercise (`D-079`) |
-| Blocked on         | Activation, process management, recovery and staging wait on the read-only Hostinger investigation (a separate session) and the owner's approvals. Nothing local is blocked           |
+|                    |                                                                                                                                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
+| Working branch     | `deployment-engineering`, on `design-refinement-themes` (on `phase-5-shop`); pushed 12 December                                                                                                                                                 |
+| `main`             | Phases 1 and 2; CI green                                                                                                                                                                                                                        |
+| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #13 (design refinement) and #14 (deployment engineering), drafts stacked on them; #9, Dependabot                                                                                            |
+| Next gate          | The owner's review of the database-connection proposals (`plans/database-connections.md` §4); then the deploy commands, a rehearsal, and installing private staging with the owner's approval; on it Cornelia's usability exercise (`D-079`)    |
+| Blocked on         | Installing staging and anything on the host waits on the owner's approval. Nothing local is blocked                                                                                                                                             |
 
 Do not merge Phase 3 without the owner's say. The hosting checks no
 longer block local work (`D-123`): they gate staging, production and any
@@ -209,6 +209,12 @@ site's own 503, draining requests and cron runs in flight), activation
 target's own `.htaccess` lines kept) and the cron wrapper, tested against
 a fake target behind PHP's built-in server. Not yet built: the helper that
 carries them to the host, `install` and `deploy` over SSH, and a rehearsal.
+
+**A shop race, found by CI and fixed:** two presses of a quote's send
+could interleave so that the later one withdrew the quote just sent to
+the buyer, as replaced, with nothing in its place; the intermittent
+`QuotesAtOnceTest` failure was this. Reproduced deterministically and
+fixed by reading the quotes before the request (`QuoteSendingRecoversTest`).
 
 **Verified** (dev stack, 12 December): `make ci` passes (2,256 PHP tests,
 the six host-matched ones skipped; the release tool's 145). The whole PHP

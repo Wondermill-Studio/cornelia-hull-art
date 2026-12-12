@@ -323,16 +323,19 @@ What to know:
   steward's mapping; photograph labels, from the ledger's name for the
   view, and descriptions, from the title alone (a label stays in the
   studio, `D-241`; pieces imported before 11 December 2026 still have
-  the view's name in brackets in their descriptions, for the catalog
-  workstream to revise); that the piece is on the
+  the view's name in brackets in their descriptions, for Atelier
+  Catalog's content preparation to revise, `D-279`); that the piece is on the
   site, not for sale, and that three are featured. Each piece's private
   note lists which is which. No date, size, price or description of the
   work is invented.
 - **Nothing is committed.** The pieces live in your local database and the
   files under `storage/`, which git ignores. The tests use a made-up
   archive painted in code. The reading of the ledgers and the mapping
-  tables are in `app/Catalog/Archive`, kept apart from this command for
-  the real import in Phase 6, which will bring everything as drafts.
+  tables are in `app/Catalog/Archive`, kept apart from this command. It
+  is a local demonstration only: the catalog reaches staging and
+  production as a reviewed Atelier Catalog export bundle, applied through
+  a receiving mechanism on the website that is not yet designed
+  (`D-277`), and a general archive importer on the website is deferred.
 
 ### Payments while the shop is being built
 

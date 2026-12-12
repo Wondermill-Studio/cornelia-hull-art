@@ -16,6 +16,13 @@ photographs. Read the archive itself for those.
 Everything below was observed in the files unless it is marked as an
 inference.
 
+**Since 11 December 2026** the archive is the business of **Atelier
+Catalog**, the owner's independent catalog tool (`D-276`). The
+observations below stand. What they meant for an import on the website
+(section 6) is replaced: the catalog reaches the website as a reviewed
+export bundle (`D-277`), and the category mapping of section 2 becomes
+Atelier's (`D-278`).
+
 ## 1. What the archive is
 
 A folder of photographs organised by an earlier cataloguing effort, with a
@@ -66,8 +73,8 @@ featured.**
 ### Categories
 
 The ten ledger categories fold into the site's three collections, and the
-totals match the brief exactly. The mapping is the steward's inference and
-is to be confirmed before the import.
+totals match the brief exactly. The mapping is the steward's inference;
+since `D-278` it is Atelier's to make, as part of preparing an export.
 
 | Collection             | Ledger categories                                          | Pieces |
 | ---------------------- | ---------------------------------------------------------- | ------ |
@@ -154,19 +161,51 @@ with unmapped tags reported rather than guessed.
 | Checksum → duplicate detection and verification                | Supports marked unverified                                   | Featured pieces           |
 | Notes → private note                                           | The 13 open review questions                                 |                           |
 
-## 6. Shape of the future import (Phase 6)
+## 6. How the catalog reaches the website
 
-Designed toward now; not built in Phase 3.
+Replaced on 11 December 2026 (`D-276` to `D-279`). The earlier plan, an
+import built into the website for Phase 6, is deferred; the steward's
+inferences that served it are no longer the website's to confirm.
 
-- **Reads the ledgers, changes nothing in the archive.**
-- **Idempotent.** Pieces are matched on `source_ref`, photographs on source
-  reference and SHA-256. Running it twice changes nothing the second time.
-- **Dry run first.** A report of what would be created, updated, skipped
-  and why, before anything is written.
-- **Never overwrites her work.** A field edited in the studio after import
-  is not replaced by a later run.
-- **Ambiguity is reported, not resolved silently:** unmapped tags, merged
-  identifiers, group photographs, missing files, checksum mismatches.
-- **Everything arrives as a draft.** Nothing is published by the import.
-- Mapping tables live outside the repository if they contain titles or
-  file names.
+**Atelier Catalog** organises the archive, prepares exports, maps them
+for each destination, synchronises and reviews what is to be published.
+Its first operational goal is a **reviewed export bundle**: artwork
+metadata and photographs, for development, staging and production, each
+on its own. The website applies a bundle only through a bounded receiving
+and application mechanism of its own, which the first bundle needs and
+which does not exist yet.
+
+**The website keeps its authority** over what it accepts, whatever a
+bundle holds:
+
+- **Validation:** every field, as the Studio validates it, and every
+  collection and subject a bundle names must exist.
+- **Photograph processing:** sizes, orientation, colour and the untouched
+  source copy are the website's, as for an upload (section 4).
+- **Stable identifiers:** pieces and photographs are matched on their
+  source reference (`D-084`), unique and never reassigned.
+- **Publication requirements:** what a piece needs to go on the site
+  (alternative text on each photograph, among others) applies to anything
+  a bundle brings.
+- **Slug integrity:** a slug is fixed when a piece is first published and
+  is not changed by a later bundle.
+- **Edits made in the Studio are protected:** a later bundle does not
+  overwrite them.
+
+**Kept apart from releases.** Applying a bundle to a target is a catalog
+operation of its own, reviewed on its own. Routine deployment never
+resets, reseeds or re-imports an existing target's catalog (`D-270`).
+
+**In order, and not designed yet:** first the bounded receiving and
+application mechanism on the website, without which no bundle can be
+applied; then an authenticated synchronisation API. The design of both
+waits for the forthcoming Atelier integration proposal; nothing is
+designed or built for either now. A general-purpose archive importer on
+the website is deferred.
+
+**What exists today** is `demo:catalog` (`D-139`): a local demonstration
+that reads the archive read-only into a development database. It is not
+the route to staging or production. The alternative text it wrote before
+11 December carries the view's name in brackets; that text is revised
+through Atelier's content preparation, and descriptions written on
+purpose are kept (`D-279`).

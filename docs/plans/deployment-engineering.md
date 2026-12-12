@@ -360,7 +360,8 @@ three points:
 - **Target identity (5)** is what a future bundle application will check,
   so that a bundle meant for staging is not applied to production.
 
-Until the website's receiving capability exists, a new target starts with
+Until the website's receiving and application mechanism exists (`D-277`;
+no bundle can be applied without it), a new target starts with
 an empty catalog and the owner's account (the proposal's first
 installation). Nothing in this milestone imports a catalog.
 

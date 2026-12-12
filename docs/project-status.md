@@ -287,6 +287,18 @@ support can actually do: its documentation is read, the account is not
 ([deployment plan §9](plans/deployment-engineering.md#9-server-side-rendering-on-hostinger),
 `D-272`). He accepted the steward's other recommendations (`D-275`).
 
+**Atelier Catalog** (`D-276` to `D-279`): the owner's catalog tool, renamed,
+owns archive organisation, export preparation, destination mapping,
+synchronisation and publication review; its first goal is a reviewed
+export bundle applied to each target on its own. The website keeps its
+authority over validation, photographs, identifiers, publication, slugs
+and Studio edits. A bundle can be applied only through a bounded
+receiving and application mechanism on the website, which comes first;
+the authenticated synchronisation API follows. Neither is designed until
+the Atelier integration proposal; a general importer on the website is
+deferred. The workstream runs apart from the deployment work
+([plan §7](plans/deployment-engineering.md#7-the-atelier-catalog-workstream)).
+
 The featured panel's cross-fade on a quick second choice was not raised
 in his review; nothing in the code shows a defect, so nothing was
 changed.
@@ -311,7 +323,7 @@ changed.
 | Launch  | Real Safari, including the held upload; real Firefox; iOS and Android phones; a screen reader (including notices after dialogs); contrast over the scenery; Windows High Contrast; a browser at the floor | Not done                                         |
 | Launch  | Email in real mail programs, and delivery (SPF, DKIM, DMARC)                                                                                                                                              | Not done                                         |
 | Launch  | `MAIL_ONLY_TO` unset on the production target; `site:check-mail` passes there and fails while it is set (`D-271`)                                                                                         | At launch                                        |
-| Launch  | The imported alternative text rewritten if archive data is published                                                                                                                                      | Owner's decision                                 |
+| Launch  | Archive-generated alternative text with internal labels revised through Atelier's content preparation; descriptions written on purpose kept (`D-279`)                                                     | Atelier workstream                               |
 | Launch  | Live Stripe keys, tax, printing, retention and policy text (`D-168`)                                                                                                                                      | Owner                                            |
 | Launch  | Backups off the host, their destination, retention and recovery targets (`D-077`)                                                                                                                         | Owner                                            |
 
@@ -360,8 +372,9 @@ of each, and the verification are in
 section above): `MAIL_ONLY_TO` fails the production target (`D-271`); the
 server-rendering check is deferred (`D-272`). Still open: rewriting the
 imported alternative text that ends with labels before archive data is
-published; the featured panel's cross-fade on a quick second choice (seen
-in code, not judged by eye).
+published, now Atelier's content preparation (`D-279`); the featured
+panel's cross-fade on a quick second choice (seen in code, not judged by
+eye).
 
 ## Baseline verification of `design-refinement-themes` (10 December)
 
@@ -2048,7 +2061,8 @@ are to be revisited on staging and in the Phase 6 deployment review.
    home for this project? Not to be changed without approval (`D-078`).
 5. **Branch protection** for `main`: described in `CONTRIBUTING.md` but
    not configured. Not to be changed without approval (`D-078`).
-6. **Category mapping for the import** (`D-085`): confirm before Phase 6.
+6. **Category mapping for the import:** no longer the website's to
+   confirm; it is Atelier Catalog's mapping (`D-278`).
 7. **Launch date:** is there a target?
 8. **Backups:** where should off-host backups go, how long are sets kept,
    and what recovery point and time are wanted? Needed before staging

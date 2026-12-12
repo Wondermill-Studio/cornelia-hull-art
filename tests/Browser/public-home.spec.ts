@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
     findCroppedArtwork,
+    findWrongSquares,
     loadEverything,
+    notInSquare,
     settle,
     themed,
     themes,
@@ -77,9 +79,20 @@ for (const theme of themes) {
         await expect(page.locator('a[href*="/login"]')).toHaveCount(0);
 
         await loadEverything(page);
-        const artwork = await findCroppedArtwork(page, 'main img');
+        // Whole everywhere but the squares of "Turn it over" (D-274),
+        // which are checked as squares.
+        const artwork = await findCroppedArtwork(
+            page,
+            `main img${notInSquare}`,
+        );
         expect(artwork.count).toBeGreaterThan(3);
         expect(artwork.found).toEqual([]);
+        const squares = await findWrongSquares(
+            page,
+            'section[aria-labelledby="turn-title"]',
+        );
+        expect(squares.count).toBeGreaterThanOrEqual(1);
+        expect(squares.found).toEqual([]);
 
         const overflow = await page.evaluate(
             () =>
@@ -497,7 +510,10 @@ for (const size of [
             expect(said).toBeGreaterThanOrEqual(Math.min(drawn, place) - 10);
         }
 
-        // Each face fills its figure.
+        // Each face is a square as wide as its figure (D-274), and its
+        // file is chosen for the width the photograph is drawn at when it
+        // covers the square: wider than the square by as much as the
+        // photograph is wider than it is tall.
         const faces = 'section[aria-labelledby="turn-title"] figure img';
         await loaded(faces);
         const shown = await page.evaluate(
@@ -509,6 +525,12 @@ for (const size of [
                     .map((image) => ({
                         said: image.naturalWidth,
                         drawn: image.getBoundingClientRect().width,
+                        tall: image.getBoundingClientRect().height,
+                        wider: Math.max(
+                            1,
+                            Number(image.getAttribute('width')) /
+                                Number(image.getAttribute('height')),
+                        ),
                         place:
                             image.closest('figure')?.getBoundingClientRect()
                                 .width ?? 0,
@@ -516,14 +538,12 @@ for (const size of [
             faces,
         );
         expect(shown.length).toBeGreaterThanOrEqual(1);
-        for (const { said, drawn, place } of shown) {
-            // A photograph smaller than its place is not enlarged; only
-            // one that fills it can be compared.
-            if (drawn > place - 1) {
-                expect(Math.abs(said - place)).toBeLessThanOrEqual(10);
-            } else {
-                expect(said).toBeLessThanOrEqual(place + 10);
-            }
+        for (const { said, drawn, tall, wider, place } of shown) {
+            expect(Math.abs(drawn - place)).toBeLessThanOrEqual(1);
+            expect(Math.abs(tall - drawn)).toBeLessThanOrEqual(1);
+            expect(Math.abs(said - place * wider)).toBeLessThanOrEqual(
+                10 * wider,
+            );
         }
     });
 }

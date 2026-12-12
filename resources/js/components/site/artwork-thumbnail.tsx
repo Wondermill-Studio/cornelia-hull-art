@@ -47,6 +47,70 @@ type ArtworkThumbnailProps = {
     className?: string;
 };
 
+/** The frame's proportions as a number: `1`, `'4 / 3'`. */
+function ratio(aspect: number | string): number {
+    if (typeof aspect === 'number') {
+        return aspect;
+    }
+
+    const [width, height = '1'] = aspect.split('/');
+
+    return Number(width) / Number(height);
+}
+
+/**
+ * Where the length of one entry of a `sizes` list begins: its last
+ * top-level token (`332px`, `calc(...)`), after any media condition.
+ */
+function lengthStart(entry: string): number {
+    let at = entry.length - 1;
+
+    if (entry[at] === ')') {
+        for (let depth = 0; at >= 0; at--) {
+            depth += entry[at] === ')' ? 1 : entry[at] === '(' ? -1 : 0;
+
+            if (depth === 0) {
+                break;
+            }
+        }
+
+        while (at > 0 && /[a-z-]/i.test(entry[at - 1])) {
+            at--;
+        }
+
+        return at;
+    }
+
+    return entry.lastIndexOf(' ') + 1;
+}
+
+/**
+ * `sizes` with every length multiplied by `by`. A picture covering a
+ * frame narrower than its own proportions is drawn wider than the frame,
+ * so the file chosen must be wider by as much to stay sharp.
+ */
+function widened(sizes: string, by: number): string {
+    const entries: string[] = [];
+    let depth = 0;
+    let start = 0;
+
+    for (let at = 0; at <= sizes.length; at++) {
+        const character = sizes[at];
+        depth += character === '(' ? 1 : character === ')' ? -1 : 0;
+
+        if (at === sizes.length || (character === ',' && depth === 0)) {
+            const entry = sizes.slice(start, at).trim();
+            const from = lengthStart(entry);
+            entries.push(
+                `${entry.slice(0, from)}calc(${entry.slice(from)} * ${by.toFixed(3)})`,
+            );
+            start = at + 1;
+        }
+    }
+
+    return entries.join(', ');
+}
+
 /**
  * A piece's thumbnail, or its cover when she has not made one: the one way
  * a list draws a piece's picture. The place that shows it says how (its
@@ -82,6 +146,15 @@ export function ArtworkThumbnail({
         );
     }
 
+    // Covering, a picture wider than its frame is drawn wider than the
+    // frame, by as much as it is wider.
+    const wider =
+        fit === 'contain' ? 1 : image.width / image.height / ratio(aspect);
+    const shown =
+        wider > 1.001 && image.sizes && !/\bauto\b/.test(image.sizes)
+            ? { ...image, sizes: widened(image.sizes, wider) }
+            : image;
+
     return (
         <div
             data-thumbnail-frame=""
@@ -89,12 +162,12 @@ export function ArtworkThumbnail({
             style={{ aspectRatio: String(aspect), ...clip }}
         >
             <img
-                src={image.src}
-                srcSet={image.srcSet}
-                sizes={image.sizes}
-                width={image.width}
-                height={image.height}
-                alt={image.alt}
+                src={shown.src}
+                srcSet={shown.srcSet}
+                sizes={shown.sizes}
+                width={shown.width}
+                height={shown.height}
+                alt={shown.alt}
                 loading={loading}
                 decoding="async"
                 draggable={draggable}

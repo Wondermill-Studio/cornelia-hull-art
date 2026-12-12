@@ -13,19 +13,21 @@ take `?theme={slug}` and are not served in production.
 
 ## Rules they follow
 
-- **Artwork is never cropped by a component, with two exceptions the owner
+- **Artwork is never cropped by a component, with three exceptions the owner
   asked for.** Images keep their own aspect ratio and carry `width` and
   `height`, so the page does not jump while they load. Scenery
   (`hero.webp`, `shore.webp`) may be cropped or dissolved at the flanks on
-  ultrawide screens; artwork may not. The exceptions, both in lists only:
+  ultrawide screens; artwork may not. The first two in lists only:
   a piece's **authored thumbnail**, the part of one photograph the artist
   chose to stand for the piece (`ArtworkThumbnail`, below), which may also
   be shown through a mask; and a gallery tile's _other_ photographs,
   cycled through inside the tile, which cover the frame of its first
-  picture (`ArtworkCard` with `photos`, below). A piece without an
-  authored thumbnail is shown by its cover photograph, whole. Every
-  picture on the artwork page, in the viewer and in "Turn it over" is
-  whole, and no source photograph is ever changed.
+  picture (`ArtworkCard` with `photos`, below). The third: the two faces of
+  **"Turn it over"**, each a square of one size that its photograph
+  covers at its own proportions (`D-274`). A piece without an authored
+  thumbnail is shown by its cover photograph, whole. Every picture on the
+  artwork page and in the viewer is whole, and no source photograph is
+  ever changed.
 - **Details only when known.** Optional props that are left out render
   nothing: no empty labels, no "unknown".
 - **Alt text is required** on artwork images (`ArtworkImageData.alt`). Use
@@ -432,7 +434,7 @@ first one's frame, nothing picked up by the browser's drag).
 | `FilterMenu`     | One filter of a list as a compact icon button that opens a menu of links (Radix dropdown: arrow keys, Home, End, typing, Enter, Escape). The button is named "Collection: Stones", says the same in a tooltip, and when a filter is on it is filled and shows the choice beside the icon. In `resources/js/components/filter-menu.tsx`, shared with the studio.                                                                   | `label`, `icon` (a lucide icon), `options: { value, label, count?, href }[]`, `value`, `allValue?` (`'all'`), `link?` (the link component; `SiteLink` on the site), `size?: 'site' \| 'studio'`, `align?: 'start' \| 'end'`                                                         |
 | `CategoryCard`   | A way into the gallery: an illustration on a pebble, the category name and its count. Always a link.                                                                                                                                                                                                                                                                                                                              | `name`, `href`, `count?` or `countLabel?`, `illustration?` (e.g. `<ArtworkImage fit="contain" image={{ …, alt: '' }} />`), `shape?: 0–2`                                                                                                                                            |
 | `FeaturedPieces` | The home page's featured pieces in the frosted panel, one at a time, chosen by the visitor with a small picker: see "The featured pieces".                                                                                                                                                                                                                                                                                        | `pieces: FeaturedPieceData[]` (a `PieceCard` with `picture`), `eyebrow?` ("Featured"), `id?` (of the section's name)                                                                                                                                                                |
-| `TurnItOver`     | Front and reverse of one piece: side by side from 28rem of container width, each with its name under it, otherwise one at a time with a pair of pills to switch.                                                                                                                                                                                                                                                                  | `front`, `reverse` (each `{ image, label }`), `label?` (name of the switcher)                                                                                                                                                                                                       |
+| `TurnItOver`     | Front and reverse of one piece, each in a square of one size that its photograph covers (`D-274`): side by side from 28rem of container width, each with its name under it, otherwise one at a time with a pair of pills to switch.                                                                                                                                                                                               | `front`, `reverse` (each `{ image, label }`), `label?` (name of the switcher)                                                                                                                                                                                                       |
 
 `MasonryGrid` and `TurnItOver` respond to the width of their container
 (Tailwind container queries), not the window, so they also fit inside a
@@ -458,14 +460,14 @@ when the piece has one that may be shown, else the cover photograph. The
 data is an `ArtworkImageData` with two optional fields, `authored` and
 `mask`, so a consumer does not need to know which it was given.
 
-| Prop        | What it does                                                                                                                                                         |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `thumbnail` | The picture, as the server sent it.                                                                                                                                  |
-| `aspect`    | The frame's proportions (`1`, `'4 / 3'`) when the place has a shape of its own. Left out, the picture keeps its own proportions, as a list has always shown a cover. |
-| `fit`       | Without `aspect`: `width` (default) or `contain`, as `ArtworkImage`. With `aspect`: `cover` (default) or `contain`.                                                  |
-| `position`  | With `aspect`: which part stays in view (CSS `object-position`).                                                                                                     |
-| `mask`      | A mask of this place's own, or `false` for none. Left out, the piece's own.                                                                                          |
-| `sizes`     | The `sizes` attribute here, when it differs from the thumbnail's own.                                                                                                |
+| Prop        | What it does                                                                                                                                                                                                                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `thumbnail` | The picture, as the server sent it.                                                                                                                                                                                                                                                                                        |
+| `aspect`    | The frame's proportions (`1`, `'4 / 3'`) when the place has a shape of its own. Left out, the picture keeps its own proportions, as a list has always shown a cover. Covering a frame narrower than itself, a picture is drawn wider than the frame, so its `sizes` is widened by as much and the file chosen stays sharp. |
+| `fit`       | Without `aspect`: `width` (default) or `contain`, as `ArtworkImage`. With `aspect`: `cover` (default) or `contain`.                                                                                                                                                                                                        |
+| `position`  | With `aspect`: which part stays in view (CSS `object-position`).                                                                                                                                                                                                                                                           |
+| `mask`      | A mask of this place's own, or `false` for none. Left out, the piece's own.                                                                                                                                                                                                                                                |
+| `sizes`     | The `sizes` attribute here, when it differs from the thumbnail's own.                                                                                                                                                                                                                                                      |
 
 Also `maxHeight`, `loading`, `draggable` and `className`. Used by
 `ExhibitionTile` (through `TilePhotoFrame` when the tile has `photos`), the

@@ -224,6 +224,87 @@ export async function loadEverything(page: Page): Promise<void> {
 }
 
 /**
+ * The one place artwork is shown in a square that may hide its edges, by
+ * the owner's choice (`D-274`): the two faces of "Turn it over". Every
+ * other artwork image is checked whole with findCroppedArtwork, using this
+ * to leave them out.
+ */
+export const notInSquare = ':not([data-thumbnail-frame] img)';
+
+/**
+ * The square thumbnails inside each element matching `scope` that are not
+ * as `D-274` has them: each frame square, all of one size within the same
+ * element, the photograph covering it at the file's own proportions (never
+ * stretched) and named with its size.
+ */
+export async function findWrongSquares(
+    page: Page,
+    scope: string,
+): Promise<{ count: number; found: string[] }> {
+    return page.evaluate((scope) => {
+        const found: string[] = [];
+        let count = 0;
+
+        for (const place of Array.from(document.querySelectorAll(scope))) {
+            const frames = Array.from(
+                place.querySelectorAll<HTMLElement>('[data-thumbnail-frame]'),
+            ).filter((frame) => frame.getClientRects().length > 0);
+            const widths: number[] = [];
+            count += frames.length;
+
+            for (const frame of frames) {
+                const box = frame.getBoundingClientRect();
+                const image = frame.querySelector('img');
+                widths.push(box.width);
+
+                if (Math.abs(box.width - box.height) > 1) {
+                    found.push(`a frame of ${box.width} by ${box.height}`);
+                }
+
+                if (!image) {
+                    found.push('a frame without a picture');
+                    continue;
+                }
+
+                const name = image.src.split('/').pop();
+                const drawn = image.getBoundingClientRect();
+                const natural = image.naturalWidth / image.naturalHeight;
+                const declared =
+                    Number(image.getAttribute('width')) /
+                    Number(image.getAttribute('height'));
+                const rounding =
+                    1 / Math.min(image.naturalWidth, image.naturalHeight);
+
+                if (getComputedStyle(image).objectFit !== 'cover') {
+                    found.push(`${name}: not covering its square`);
+                }
+                if (
+                    Math.abs(drawn.width - box.width) > 1 ||
+                    Math.abs(drawn.height - box.height) > 1
+                ) {
+                    found.push(`${name}: does not fill its square`);
+                }
+                if (Math.abs(declared - natural) / natural > 0.01 + rounding) {
+                    found.push(`${name}: declared size is not the file's`);
+                }
+            }
+
+            if (widths.length > 1) {
+                const spread = Math.max(...widths) - Math.min(...widths);
+
+                if (spread > 1) {
+                    found.push(
+                        `squares of different sizes: ${widths.join(', ')}`,
+                    );
+                }
+            }
+        }
+
+        return { count, found };
+    }, scope);
+}
+
+/**
  * Artwork images matching the selector that are cropped, distorted, clipped
  * by an ancestor or missing their size. Scenery (/themes/) is left out: it
  * may be cropped.

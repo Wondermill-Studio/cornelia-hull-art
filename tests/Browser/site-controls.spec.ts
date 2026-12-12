@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { themed } from './support';
+import { findWrongSquares, themed } from './support';
 
 /**
  * FilterPills (radio group and links) on /styleguide, and TurnItOver on the
@@ -105,6 +105,11 @@ test.describe('TurnItOver', () => {
         await expect(
             page.getByRole('radiogroup', { name: 'Show a face of this piece' }),
         ).toBeHidden();
+
+        // Two squares of one size, each covered by its photograph (D-274).
+        const squares = await findWrongSquares(page, 'main');
+        expect(squares.count).toBe(2);
+        expect(squares.found).toEqual([]);
 
         // Each face is named under its photograph, so that the two read
         // as two faces of one piece.

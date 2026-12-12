@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { findCroppedArtwork, loadEverything, themed, themes } from './support';
+import {
+    findCroppedArtwork,
+    findWrongSquares,
+    loadEverything,
+    notInSquare,
+    themed,
+    themes,
+} from './support';
 
 /**
  * The sample home page (/styleguide/home) as a stand-in for the public
@@ -70,9 +77,15 @@ for (const theme of themes) {
             await page.goto(themed(home, theme));
             await loadEverything(page);
 
-            const { count, found } = await findCroppedArtwork(page, 'main img');
+            const { count, found } = await findCroppedArtwork(
+                page,
+                `main img${notInSquare}`,
+            );
             expect(count).toBeGreaterThan(0);
             expect(found).toEqual([]);
+            // "Turn it over" shows its two faces in squares (D-274).
+            const squares = await findWrongSquares(page, 'main');
+            expect(squares.found).toEqual([]);
         });
 
         test('fits a 360px wide phone without sideways scrolling', async ({
@@ -170,12 +183,21 @@ test('cards, grid and category illustrations show artwork whole', async ({
 
     const { count, found } = await findCroppedArtwork(
         page,
-        ['#artwork-card', '#gallery', '#category-cards', '#turn-it-over']
+        ['#artwork-card', '#gallery', '#category-cards']
             .map((section) => `${section} img`)
             .join(', '),
     );
     expect(count).toBeGreaterThan(10);
     expect(found).toEqual([]);
+
+    // "Turn it over", shown wide (both faces) and narrow (one at a time):
+    // its faces in squares of one size within each (D-274).
+    const squares = await findWrongSquares(
+        page,
+        '#turn-it-over [class~="@container"]',
+    );
+    expect(squares.count).toBe(3);
+    expect(squares.found).toEqual([]);
 });
 
 test('the skip link moves focus to the main content', async ({ page }) => {

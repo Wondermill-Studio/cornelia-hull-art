@@ -38,32 +38,23 @@ const collectionSizes: Record<1 | 2 | 3, string> = {
 };
 
 /**
- * The same for the two faces of "Turn it over" (TurnItOver): side by side
- * from 28rem of their own space, the reverse at 82% of the front; one at
- * a time in less. Their space is the window less the section's and the
- * panel's padding and border and, from `lg`, seven of the panel's twelve
- * columns; the panel is never wider than 84rem, which it reaches in a
- * window of 1536 pixels. Between 1024 and 1124 pixels those seven columns
- * are under 28rem, so one face shows there.
+ * The same for the two faces of "Turn it over" (TurnItOver): two squares
+ * of one size side by side from 28rem of their own space, one at a time
+ * in less. Their space is the window less the section's and the panel's
+ * padding and border and, from `lg`, seven of the panel's twelve columns;
+ * the panel is never wider than 84rem, which it reaches in a window of
+ * 1536 pixels. Between 1024 and 1124 pixels those seven columns are under
+ * 28rem, so one face shows there. The square's width: ArtworkThumbnail
+ * widens it for a photograph wider than the square.
  */
-const faceSizes = {
-    front: [
-        '(min-width: 1536px) 332px',
-        '(min-width: 1125px) calc((100vw - 850px) * 7 / 24 + 132px)',
-        '(min-width: 1024px) calc((100vw - 850px) * 7 / 12 + 288px)',
-        '(min-width: 640px) calc((100vw - 186px) / 2)',
-        '(min-width: 522px) calc((100vw - 98px) / 2)',
-        'calc(100vw - 74px)',
-    ].join(', '),
-    reverse: [
-        '(min-width: 1536px) 273px',
-        '(min-width: 1125px) calc(((100vw - 850px) * 7 / 24 + 132px) * 0.82)',
-        '(min-width: 1024px) calc((100vw - 850px) * 7 / 12 + 288px)',
-        '(min-width: 640px) calc((100vw - 186px) * 0.41)',
-        '(min-width: 522px) calc((100vw - 98px) * 0.41)',
-        'calc(100vw - 74px)',
-    ].join(', '),
-};
+const faceSizes = [
+    '(min-width: 1536px) 332px',
+    '(min-width: 1125px) calc((100vw - 850px) * 7 / 24 + 132px)',
+    '(min-width: 1024px) calc((100vw - 850px) * 7 / 12 + 288px)',
+    '(min-width: 640px) calc((100vw - 186px) / 2)',
+    '(min-width: 522px) calc((100vw - 98px) / 2)',
+    'calc(100vw - 74px)',
+].join(', ');
 
 type HomeProps = PublicPageProps & {
     hero: {
@@ -221,14 +212,14 @@ export default function Home({
                                     front={{
                                         image: {
                                             ...turnItOver.front,
-                                            sizes: faceSizes.front,
+                                            sizes: faceSizes,
                                         },
                                         label: turnItOver.front.label,
                                     }}
                                     reverse={{
                                         image: {
                                             ...turnItOver.reverse,
-                                            sizes: faceSizes.reverse,
+                                            sizes: faceSizes,
                                         },
                                         label: turnItOver.reverse.label,
                                     }}

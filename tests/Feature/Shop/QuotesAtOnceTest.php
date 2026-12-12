@@ -107,8 +107,8 @@ class QuotesAtOnceTest extends TestCase
 
         $this->assertNoErrors($results);
         $this->assertSame(1, Quote::query()->count(), json_encode($results) ?: '');
-        $this->assertSame(1, count(array_filter($results, fn (array $result): bool => $result['status'] === Sending::SENT)));
-        $this->assertSame(5, count(array_filter($results, fn (array $result): bool => $result['status'] === Sending::ALREADY_SENT)));
+        $this->assertSame(1, count(array_filter($results, fn (array $result): bool => $result['status'] === Sending::SENT)), json_encode($results) ?: '');
+        $this->assertSame(5, count(array_filter($results, fn (array $result): bool => $result['status'] === Sending::ALREADY_SENT)), json_encode($results) ?: '');
         $this->assertSame(['invitation:'.Quote::query()->sole()->id], RequestEmail::query()->pluck('marker')->all());
         $this->assertSame(1, ActivityLogEntry::query()->where('action', 'quote_sent')->count());
         $this->assertNull($request->refresh()->draft);

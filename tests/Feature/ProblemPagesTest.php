@@ -159,17 +159,20 @@ class ProblemPagesTest extends TestCase
         config(['app.debug' => false]);
         Route::get('/_test/fails', fn () => throw new RuntimeException('Something private: the reason it failed.'));
 
-        $this->get('/_test/fails')
+        $response = $this->get('/_test/fails')
             ->assertStatus(500)
             ->assertSee('Something went wrong')
             ->assertSee('Please try again in a moment.')
             ->assertSee('Try again')
             ->assertSee('data-theme="'.config('site.default_theme').'"', false)
             // Says nothing of what went wrong, and none of the site's
-            // scripts is asked for: only its stylesheets.
+            // scripts is asked for: only its stylesheets. (The built
+            // stylesheet is app-<hash>.css, so a script is told apart by its
+            // tag, not by the name of the file.)
             ->assertDontSee('Something private')
-            ->assertDontSee('app.tsx', false)
-            ->assertDontSee('/build/assets/app-', false);
+            ->assertDontSee('app.tsx', false);
+
+        $this->assertDoesNotMatchRegularExpression('#<script[^>]*\ssrc=#i', (string) $response->getContent());
     }
 
     public function test_the_plain_pages_wear_the_look_the_visitor_chose(): void

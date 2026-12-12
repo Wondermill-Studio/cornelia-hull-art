@@ -616,12 +616,14 @@ type Frame = {
 };
 
 /**
- * Records every frame of the section for `ms` milliseconds, or, once its
- * height has begun to change, for `ms` milliseconds from then (at most four
- * times `ms` in all). The click that starts a change may land late in the
- * window: headless WebKit in the test container, drawing five frames a
- * second, was three times in a row seen to begin the change in the
- * window's last frame (11 December 2026).
+ * Records every frame of the section from now until its height has changed
+ * and has then held still for `ms` milliseconds; if it never changes, for
+ * four times `ms`. Every caller makes a change of height. A busy machine
+ * may begin the change late: headless WebKit in the test container,
+ * drawing five frames a second, three times began it in a fixed window's
+ * last frame, and Chromium in a loaded whole run had not begun it 1.4
+ * seconds after the click (11 December 2026). The caller checks that the
+ * last frame is the height the section keeps.
  */
 function recordFrames(page: Page, ms: number): Promise<Frame[]> {
     return page.evaluate(
@@ -645,8 +647,7 @@ function recordFrames(page: Page, ms: number): Promise<Frame[]> {
                 };
                 const frames: Frame[] = [];
                 const start = performance.now();
-                let end = start + ms;
-                let changing = false;
+                let end = start + ms * 4;
                 const look = () => {
                     const view = section
                         .querySelector('[data-slot="featured-view"]')!
@@ -689,14 +690,14 @@ function recordFrames(page: Page, ms: number): Promise<Frame[]> {
                     });
 
                     const now = performance.now();
+                    const before = frames.at(-2)?.section;
 
+                    // Each frame that moves puts the end `ms` after it.
                     if (
-                        !changing &&
-                        Math.abs(frames.at(-1)!.section - frames[0].section) >
-                            0.5
+                        before !== undefined &&
+                        Math.abs(frames.at(-1)!.section - before) > 0.5
                     ) {
-                        changing = true;
-                        end = Math.min(now + ms, start + ms * 4);
+                        end = now + ms;
                     }
 
                     if (now < end) {

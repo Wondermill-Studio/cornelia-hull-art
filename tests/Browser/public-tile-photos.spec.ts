@@ -1036,11 +1036,16 @@ test('a drag begun before the next photograph has arrived shows nothing broken: 
     const problems = watchForProblems(page);
     await open(page);
 
+    // Every photograph but the first of each tile is held until the test
+    // lets it through. (It was held for 1.2 seconds, which a loaded whole
+    // run outlasted twice before the test looked, on 11 December 2026.)
     const firsts = await firstPhotos(page);
-    let wait = 1200;
+    let holding = true;
+    const held: (() => void)[] = [];
+    const letThrough = () => held.splice(0).forEach((done) => done());
     await page.route('**/photos/**', async (route) => {
-        if (!firsts.includes(photoOf(route.request().url()) ?? '')) {
-            await new Promise((done) => setTimeout(done, wait));
+        if (holding && !firsts.includes(photoOf(route.request().url()) ?? '')) {
+            await new Promise<void>((done) => held.push(done));
         }
 
         await route.continue();
@@ -1069,6 +1074,7 @@ test('a drag begun before the next photograph has arrived shows nothing broken: 
     expect(await drawn(four.frame)).toBe(true);
     await expectShown(four, 1);
     // It arrives: it joins the drag where the pointer is, decoded.
+    letThrough();
     await expect
         .poll(async () => (await reveal(four.frame)).coming, { timeout: 5000 })
         .toBe(2);
@@ -1096,13 +1102,17 @@ test('a drag begun before the next photograph has arrived shows nothing broken: 
     await expect(two.frame).toHaveAttribute('data-photo-shown', '1');
     expect((await reveal(two.frame)).pictures).toBe(1);
     expect(await drawn(two.frame)).toBe(true);
+    // It arrives, and is swept in.
+    letThrough();
     await expectShown(two, 2);
     await expectAtRest(two, 2);
     expect(await drawn(two.frame)).toBe(true);
     expect(page.url()).toBe(address);
 
-    wait = 0;
+    holding = false;
+    letThrough();
     expect(problems).toEqual([]);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('no gallery photograph is picked up by the browser’s own drag, with one photograph or several; pictures elsewhere are left alone', async ({

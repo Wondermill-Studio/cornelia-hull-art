@@ -31,7 +31,9 @@ use SplFileInfo;
  * password and the one address let through for Stripe's messages, which
  * hPanel's own tool may also write) above a marker line, and the
  * release's rules below it. A deploy replaces only what is below the
- * marker. A .htaccess without the marker is refused, not guessed at.
+ * marker. A .htaccess without the marker is refused, not guessed at, and
+ * so is one with lines below the marker that are no release's rules
+ * (assertRulesKept): they would be lost.
  *
  * switchTo(): the pointer. That is the moment the site changes.
  */
@@ -113,14 +115,9 @@ final readonly class Activator
         $own = '';
 
         if (is_file($target)) {
+            $this->assertRulesKept();
             $current = (string) file_get_contents($target);
-            $at = strpos($current, self::RULES_MARKER);
-
-            if ($at === false) {
-                throw new RuntimeException('The public folder\'s .htaccess has no release marker. Put the target\'s own lines above this line and remove any old application rules: '.self::RULES_MARKER);
-            }
-
-            $own = substr($current, 0, $at);
+            $own = substr($current, 0, (int) strpos($current, self::RULES_MARKER));
         }
 
         $composed = $this->layout->root.'/incoming/.htaccess.composed';
@@ -131,6 +128,46 @@ final readonly class Activator
         } finally {
             @unlink($composed);
         }
+    }
+
+    /**
+     * Refuses a website .htaccess whose lines below the marker are not
+     * exactly the rules of a release kept on the target (or nothing, as
+     * the installation leaves it): anything else there (hPanel's password
+     * lines appended after the installation, say) would be dropped by the
+     * next publish. Changes nothing.
+     */
+    public function assertRulesKept(): void
+    {
+        $file = $this->layout->public.'/.htaccess';
+
+        if (! is_file($file)) {
+            return;
+        }
+
+        $current = (string) file_get_contents($file);
+        $at = strpos($current, self::RULES_MARKER);
+
+        if ($at === false) {
+            throw new RuntimeException('The website folder\'s .htaccess has no release marker. Put the target\'s own lines above this line and remove any old application rules: '.self::RULES_MARKER);
+        }
+
+        $below = substr($current, $at + strlen(self::RULES_MARKER));
+        $below = str_starts_with($below, "\n") ? substr($below, 1) : $below;
+
+        if ($below === '') {
+            return;
+        }
+
+        foreach (glob($this->layout->root.'/releases/*/public/.htaccess') ?: [] as $rules) {
+            if (preg_match(Layout::RELEASE_NAME, basename(dirname($rules, 2))) === 1 && file_get_contents($rules) === $below) {
+                return;
+            }
+        }
+
+        throw new RuntimeException('The website folder\'s .htaccess has lines below the release marker that are not a release\'s rules '
+            .'(hPanel\'s password protection, changed after the installation, may have added them there). A deploy would drop them, so nothing was changed. '
+            .'Move the target\'s own lines above the marker line, leaving below it only what the last deploy put there.');
     }
 
     public function switchTo(string $release): void

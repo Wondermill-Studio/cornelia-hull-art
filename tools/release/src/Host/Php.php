@@ -22,6 +22,23 @@ final readonly class Php
      */
     public function artisan(Layout $layout, string $release, array $arguments): string
     {
+        $result = $this->run($layout, $release, $arguments);
+
+        if ($result['exit'] !== 0) {
+            throw new RuntimeException(sprintf("artisan %s failed (exit %d):\n%s", $arguments[0] ?? '', $result['exit'], trim($result['errors']."\n".$result['output'])));
+        }
+
+        return $result['output'];
+    }
+
+    /**
+     * Runs artisan and returns what happened, whatever its exit code.
+     *
+     * @param  list<string>  $arguments
+     * @return array{exit: int, output: string, errors: string}
+     */
+    public function run(Layout $layout, string $release, array $arguments): array
+    {
         $directory = $layout->release($release);
         $environment = [
             'PATH' => '/usr/local/bin:/usr/bin:/bin',
@@ -67,10 +84,6 @@ final readonly class Php
         fclose($pipes[2]);
         proc_close($process);
 
-        if ($status['exitcode'] !== 0) {
-            throw new RuntimeException(sprintf("artisan %s failed (exit %d):\n%s", $arguments[0] ?? '', $status['exitcode'], trim($errors."\n".$output)));
-        }
-
-        return $output;
+        return ['exit' => $status['exitcode'], 'output' => $output, 'errors' => $errors];
     }
 }

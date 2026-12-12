@@ -27,10 +27,17 @@ final class SshTest extends TestCase
         new Ssh('example.test', 65002, 'u1', $file);
     }
 
-    public function test_the_repository_known_hosts_file_pins_nothing_yet(): void
+    public function test_a_target_file_and_its_pinned_key_can_never_be_committed(): void
     {
-        $this->assertFileExists(dirname(__DIR__, 2).'/known_hosts');
-        $this->assertFalse(Ssh::pins(dirname(__DIR__, 2).'/known_hosts'), 'The staging host key is added only once verified with the owner.');
+        $targets = dirname(__DIR__, 2).'/targets';
+        $rules = array_values(array_filter(array_map('trim', file($targets.'/.gitignore') ?: []), fn (string $line) => $line !== '' && $line[0] !== '#'));
+
+        $this->assertSame(['*', '!.gitignore', '!*.example.*', '!rehearsal.json'], $rules, 'Everything is ignored but the examples and the rehearsal\'s own target.');
+
+        $example = json_decode((string) file_get_contents($targets.'/staging.example.json'), true);
+        $this->assertIsArray($example);
+        $this->assertSame('tools/release/targets/staging.known_hosts', $example['ssh']['known_hosts']);
+        $this->assertArrayNotHasKey('identity', $example['ssh'], 'The operator\'s SSH agent holds the key.');
     }
 
     public function test_it_checks_the_host_key_strictly_and_quotes_every_argument(): void

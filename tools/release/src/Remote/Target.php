@@ -38,7 +38,56 @@ final readonly class Target
             throw new Refused('PHP is named by its full path.');
         }
 
-        return new self($target['name'], new Layout($target['root'], $target['public']), new Php($target['php'], 900));
+        try {
+            $layout = new Layout($target['root'], $target['public']);
+        } catch (RuntimeException $error) {
+            throw new Refused($error->getMessage());
+        }
+
+        return new self($target['name'], $layout, new Php($target['php'], 900));
+    }
+
+    /**
+     * Refuses unless the settings name this target and the database is
+     * marked as its own: an operation must never act on one target with
+     * another's settings or database.
+     */
+    public function assertIdentity(): void
+    {
+        $settings = $this->settingsTarget();
+
+        if ($settings !== $this->name) {
+            throw new Refused(sprintf('The target\'s settings say SITE_TARGET=%s, not %s.', var_export($settings, true), $this->name));
+        }
+
+        $marked = $this->database()->marker();
+
+        if ($marked !== $this->name) {
+            throw new Refused(sprintf('The database is marked as %s\'s, not %s\'s.', var_export($marked, true), $this->name));
+        }
+    }
+
+    /**
+     * Whether settings' APP_URL names the host whose website folder this
+     * target serves (on Hostinger, …/domains/<host>/public_html).
+     *
+     * @param  array<string, string>  $settings
+     */
+    public function urlProblem(array $settings): ?string
+    {
+        $url = $settings['APP_URL'] ?? '';
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $folder = $this->layout->websiteHost();
+
+        if ($host === '') {
+            return 'The settings have no APP_URL with a host name.';
+        }
+
+        if ($folder === null) {
+            return 'The website folder is not a host\'s folder (…/domains/<host>/public_html): '.$this->layout->public;
+        }
+
+        return $folder === $host ? null : sprintf('The website folder belongs to %s, but APP_URL names %s.', $folder, $host);
     }
 
     public function database(): Database

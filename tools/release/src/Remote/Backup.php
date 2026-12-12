@@ -34,6 +34,9 @@ final class Backup
             throw new Refused('The target has no open, active release to back up.');
         }
 
+        Leftovers::remove($target);
+        $target->assertIdentity();
+
         $steps = new Steps($journal, 'backup at '.gmdate('Ymd\THis\Z'), $say);
         $gate = new Gate($layout, $target->php);
         $steps->run('gate', function () use ($gate, $release) {

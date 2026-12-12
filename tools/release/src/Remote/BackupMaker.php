@@ -39,7 +39,9 @@ final class BackupMaker
             throw new RuntimeException('Cannot make shared/backups.');
         }
 
-        $set = $sets.'/'.$id;
+        // Sealed beside its place and renamed when checked: a set whose
+        // name has no ".partial-" was finished.
+        $set = $sets.'/.partial-'.$id;
         $work = $layout->root.'/incoming/backup-'.$id;
 
         if (! mkdir($work, 0700)) {
@@ -63,6 +65,13 @@ final class BackupMaker
             Extractor::remove($work);
         }
 
+        if (! rename($set, $sets.'/'.$id)) {
+            Extractor::remove($set);
+
+            throw new RuntimeException('Could not put the backup set in place.');
+        }
+
+        $set = $sets.'/'.$id;
         $files = [];
 
         foreach (scandir($set) ?: [] as $name) {
@@ -76,8 +85,9 @@ final class BackupMaker
 
     /**
      * Removes the working folders of backups that were interrupted (a
-     * process killed between dump and seal leaves a plaintext dump there).
-     * Called under the deployment lock, so no backup is running.
+     * process killed between dump and seal leaves a plaintext dump there)
+     * and sets never finished. Called under the deployment lock, so no
+     * backup is running.
      *
      * @return int how many were removed
      */
@@ -85,7 +95,7 @@ final class BackupMaker
     {
         $removed = 0;
 
-        foreach (glob($target->layout->root.'/incoming/backup-*') ?: [] as $folder) {
+        foreach ([...(glob($target->layout->root.'/incoming/backup-*') ?: []), ...(glob($target->layout->root.'/shared/backups/.partial-*') ?: [])] as $folder) {
             Extractor::remove($folder);
             $removed++;
         }

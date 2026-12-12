@@ -23,6 +23,11 @@ final class Client
 
     private ?string $digest = null;
 
+    /** A private folder of its own for the helper, outside the target's folders (preflight), once made. */
+    private ?string $scratch = null;
+
+    private bool $useScratch = false;
+
     /** @param Closure(string): void $say */
     public function __construct(
         public readonly TargetConfig $config,
@@ -34,6 +39,20 @@ final class Client
     public function incoming(): string
     {
         return $this->config->root.'/incoming';
+    }
+
+    /**
+     * Sends the helper to a new private folder in the account's home
+     * instead of the target's incoming/, so that a preflight writes nothing
+     * in the target's folders; finish() removes the folder.
+     */
+    public function outsideTheTarget(): void
+    {
+        if ($this->helper !== null) {
+            throw new RuntimeException('The helper was already sent.');
+        }
+
+        $this->useScratch = true;
     }
 
     /** @return array{path: string, sha256: string} */
@@ -51,14 +70,18 @@ final class Client
 
         try {
             $digest = (new Bundler($this->toolRoot))->write($local);
-            $made = $this->transport->run(['mkdir', '-p', '-m', '0700', $this->incoming()]);
+            $folder = $this->useScratch ? $this->makeScratch() : $this->incoming();
 
-            if (! $made->succeeded()) {
-                throw new RuntimeException('Cannot make '.$this->incoming().' on the target: '.trim($made->errors));
+            if (! $this->useScratch) {
+                $made = $this->transport->run(['mkdir', '-p', '-m', '0700', $this->incoming()]);
+
+                if (! $made->succeeded()) {
+                    throw new RuntimeException('Cannot make '.$this->incoming().' on the target: '.trim($made->errors));
+                }
             }
 
             // Its own name for each run of the tool, so that one finishing never removes another's.
-            $remote = $this->incoming().'/helper-'.$digest.'-'.bin2hex(random_bytes(4)).'.php';
+            $remote = $folder.'/helper-'.$digest.'-'.bin2hex(random_bytes(4)).'.php';
             $this->transport->upload($local, $remote);
         } finally {
             @unlink($local);
@@ -79,11 +102,11 @@ final class Client
      * @param  array<string, mixed>  $params
      * @return array<string, mixed>
      */
-    public function call(string $command, array $params = [], float $timeout = 3600): array
+    public function call(string $command, array $params = [], float $timeout = 3600, ?string $input = null): array
     {
         $helper = $this->sendHelper();
         $payload = base64_encode(json_encode(['target' => $this->config->forHelper()] + $params, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
-        $result = $this->transport->run([$this->config->php, $helper['path'], $helper['sha256'], $command, $payload], null, fn (string $line) => ($this->say)('  '.$line), $timeout);
+        $result = $this->transport->run([$this->config->php, $helper['path'], $helper['sha256'], $command, $payload], $input, fn (string $line) => ($this->say)('  '.$line), $timeout);
 
         foreach (array_reverse(explode("\n", trim($result->output))) as $line) {
             if (str_starts_with($line, Main::RESULT_PREFIX)) {
@@ -123,7 +146,7 @@ final class Client
         $this->transport->download($remote, $local);
     }
 
-    /** Removes the helper sent for this operation (best effort). */
+    /** Removes the helper sent for this operation, and its private folder if it had one (best effort). */
     public function finish(): void
     {
         if ($this->helper !== null) {
@@ -131,5 +154,22 @@ final class Client
             $this->helper = null;
             $this->digest = null;
         }
+
+        if ($this->scratch !== null) {
+            $this->transport->run(['rm', '-rf', '--', $this->scratch]);
+            $this->scratch = null;
+        }
+    }
+
+    private function makeScratch(): string
+    {
+        $made = $this->transport->run(['sh', '-c', 'umask 077 && mktemp -d "$HOME/.release-check.XXXXXXXX"']);
+        $folder = trim($made->output);
+
+        if (! $made->succeeded() || preg_match('#^/[A-Za-z0-9._/-]+/\.release-check\.[A-Za-z0-9]{8}$#', $folder) !== 1) {
+            throw new RuntimeException('Cannot make a private folder for the helper in the account\'s home: '.trim($made->errors));
+        }
+
+        return $this->scratch = $folder;
     }
 }

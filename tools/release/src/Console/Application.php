@@ -23,6 +23,7 @@ final class Application extends Console
             new RecoverCommand($repository),
             new StatusCommand($repository),
             new InstallCommand($repository),
+            new SettingsCommand($repository),
             new DeployCommand($repository),
             new RollbackCommand($repository),
             new BackupCommand($repository),

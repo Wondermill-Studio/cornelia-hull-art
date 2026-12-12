@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Release\Deploy;
 
+use Release\Host\Layout;
 use Release\Transport\Local;
 use Release\Transport\Ssh;
 use Release\Transport\Transport;
@@ -37,7 +38,13 @@ final readonly class TargetConfig
 
     public static function resolve(string $nameOrFile, string $toolRoot): self
     {
-        $file = is_file($nameOrFile) ? $nameOrFile : $toolRoot.'/targets/'.$nameOrFile.'.json';
+        $byName = ! is_file($nameOrFile);
+
+        if ($byName && preg_match('/^[a-z][a-z0-9-]*$/', $nameOrFile) !== 1) {
+            throw new RuntimeException('A target is a name under targets/ (staging, production) or a file: '.$nameOrFile);
+        }
+
+        $file = $byName ? $toolRoot.'/targets/'.$nameOrFile.'.json' : $nameOrFile;
 
         if (! is_file($file)) {
             throw new RuntimeException('No target settings at '.$file.' (copy targets/staging.example.json and fill it in).');
@@ -57,6 +64,17 @@ final readonly class TargetConfig
 
         if (! in_array($data['name'], ['staging', 'production'], true)) {
             throw new RuntimeException('A target is named staging or production.');
+        }
+
+        if ($byName && $data['name'] !== $nameOrFile) {
+            throw new RuntimeException(sprintf('%s names the target "%s", not "%s": the file and the name asked for must agree.', $file, $data['name'], $nameOrFile));
+        }
+
+        // The same rules the helper applies, here before anything reaches the host.
+        new Layout($data['root'], $data['public']);
+
+        if (preg_match('#^/[A-Za-z0-9._/-]+$#', $data['php']) !== 1) {
+            throw new RuntimeException('php is a full path on the target.');
         }
 
         $ssh = null;

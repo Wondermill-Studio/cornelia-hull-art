@@ -70,6 +70,13 @@ final class Database
         return array_values(array_map(fn (mixed $value) => is_scalar($value) ? (string) $value : '', $statement->fetchAll(PDO::FETCH_COLUMN)));
     }
 
+    public function serverVersion(): string
+    {
+        $query = $this->driver() === 'sqlite' ? 'SELECT sqlite_version()' : 'SELECT VERSION()';
+
+        return self::column($this->connect(), $query)[0] ?? '';
+    }
+
     /** The target the database is marked as belonging to, or null. */
     public function marker(): ?string
     {
@@ -86,10 +93,53 @@ final class Database
         return is_string($decoded) ? $decoded : null;
     }
 
+    /** Where the dump client is looked for (as the host's shell would, without its user's own folders). */
+    public const string DUMP_PATH = '/usr/local/bin:/usr/bin:/bin';
+
+    /**
+     * The dump client a backup uses (mariadb-dump, else mysqldump), found
+     * by its full path and asked its version. Without it a deploy that
+     * migrates cannot back up first, and is stopped before migrating.
+     *
+     * @return array{name: string|null, path: string|null, version: string|null, problem: string|null}
+     */
+    public static function dumpClient(): array
+    {
+        foreach (['mariadb-dump', 'mysqldump'] as $name) {
+            foreach (explode(':', self::DUMP_PATH) as $folder) {
+                $path = $folder.'/'.$name;
+
+                if (! is_file($path) || ! is_executable($path)) {
+                    continue;
+                }
+
+                $process = proc_open([$path, '--version'], [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['PATH' => self::DUMP_PATH]);
+
+                if (! is_resource($process)) {
+                    return ['name' => $name, 'path' => $path, 'version' => null, 'problem' => 'It is there but could not be started.'];
+                }
+
+                $output = trim((string) stream_get_contents($pipes[1]).' '.(string) stream_get_contents($pipes[2]));
+                fclose($pipes[1]);
+                fclose($pipes[2]);
+                $exit = proc_close($process);
+
+                return $exit === 0
+                    ? ['name' => $name, 'path' => $path, 'version' => mb_substr($output, 0, 200), 'problem' => null]
+                    : ['name' => $name, 'path' => $path, 'version' => null, 'problem' => 'It is there but "--version" failed (exit '.$exit.'): '.mb_substr($output, 0, 200)];
+            }
+        }
+
+        return ['name' => null, 'path' => null, 'version' => null, 'problem' => 'Neither mariadb-dump nor mysqldump is in '.self::DUMP_PATH.': a deploy that migrates cannot back up first, and would stop before migrating.'];
+    }
+
     /**
      * Writes a gzip-compressed dump to $to (a new file, mode 0600). On
-     * MariaDB, mariadb-dump in one transaction, its password passed in a
+     * MariaDB, the dump client in one transaction, its password passed in a
      * file of mode 0600 beside the dump and never on its command line.
+     * Every write is checked, and the file is read back through before it
+     * is used: a MariaDB dump must end with the client's "Dump completed"
+     * line, an SQLite copy must be as long as the database file.
      */
     public function dump(string $to): void
     {
@@ -101,9 +151,21 @@ final class Database
         chmod($to, 0600);
 
         if ($this->driver() === 'sqlite') {
-            $this->compress((string) ($this->env['DB_DATABASE'] ?? ''), $to);
+            $from = (string) ($this->env['DB_DATABASE'] ?? '');
+            $this->compress($from, $to);
+            $read = self::readThrough($to);
+
+            if ($read['size'] !== filesize($from)) {
+                throw new RuntimeException('The database copy reads back short.');
+            }
 
             return;
+        }
+
+        $client = self::dumpClient();
+
+        if ($client['path'] === null || $client['problem'] !== null) {
+            throw new RuntimeException('No dump client: '.$client['problem']);
         }
 
         $options = dirname($to).'/client-'.bin2hex(random_bytes(4)).'.cnf';
@@ -123,12 +185,12 @@ final class Database
 
         try {
             $process = proc_open([
-                'mariadb-dump', '--defaults-extra-file='.$options, '--single-transaction', '--quick', '--routines', '--triggers',
+                $client['path'], '--defaults-extra-file='.$options, '--single-transaction', '--quick', '--routines', '--triggers',
                 '--hex-blob', '--no-tablespaces', '--skip-dump-date', '--default-character-set=utf8mb4', (string) ($this->env['DB_DATABASE'] ?? ''),
-            ], [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $log, 'w']], $pipes, null, ['PATH' => '/usr/local/bin:/usr/bin:/bin']);
+            ], [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $log, 'w']], $pipes, null, ['PATH' => self::DUMP_PATH]);
 
             if (! is_resource($process)) {
-                throw new RuntimeException('Could not start mariadb-dump.');
+                throw new RuntimeException('Could not start '.$client['name'].'.');
             }
 
             $out = gzopen($to, 'wb6');
@@ -141,26 +203,67 @@ final class Database
                 $chunk = fread($pipes[1], 1 << 16);
 
                 if ($chunk === false) {
-                    break;
+                    throw new RuntimeException('Could not read the dump client\'s output.');
                 }
 
-                if ($chunk !== '' && gzwrite($out, $chunk) === false) {
-                    throw new RuntimeException('Could not write the dump.');
+                if ($chunk !== '' && gzwrite($out, $chunk) !== strlen($chunk)) {
+                    throw new RuntimeException('Could not write the dump (the disk may be full).');
                 }
             }
 
-            gzclose($out);
+            if (! gzclose($out)) {
+                throw new RuntimeException('Could not finish writing the dump (the disk may be full).');
+            }
+
             fclose($pipes[1]);
             $status = proc_close($process);
             $errors = (string) @file_get_contents($log);
 
             if ($status !== 0) {
-                throw new RuntimeException('mariadb-dump failed (exit '.$status.'): '.substr(trim($errors), 0, 400));
+                throw new RuntimeException($client['name'].' failed (exit '.$status.'): '.substr(trim($errors), 0, 400));
+            }
+
+            if (! str_contains(self::readThrough($to)['tail'], '-- Dump completed')) {
+                throw new RuntimeException('The dump does not end with the client\'s "Dump completed" line: it is not whole.');
             }
         } finally {
             @unlink($options);
             @unlink($log);
         }
+    }
+
+    /**
+     * Reads a gzip file to its end, as a restore would.
+     *
+     * @return array{size: int, tail: string}
+     */
+    private static function readThrough(string $file): array
+    {
+        $in = gzopen($file, 'rb');
+
+        if ($in === false) {
+            throw new RuntimeException('Cannot read the dump back.');
+        }
+
+        $size = 0;
+        $tail = '';
+
+        try {
+            while (! gzeof($in)) {
+                $chunk = gzread($in, 1 << 16);
+
+                if ($chunk === false) {
+                    throw new RuntimeException('The dump does not read back: it is damaged.');
+                }
+
+                $size += strlen($chunk);
+                $tail = substr($tail.$chunk, -512);
+            }
+        } finally {
+            gzclose($in);
+        }
+
+        return ['size' => $size, 'tail' => $tail];
     }
 
     private function compress(string $from, string $to): void
@@ -172,12 +275,21 @@ final class Database
             throw new RuntimeException('Cannot copy the database file.');
         }
 
-        while (! feof($in)) {
-            gzwrite($out, (string) fread($in, 1 << 16));
+        try {
+            while (! feof($in)) {
+                $chunk = fread($in, 1 << 16);
+
+                if ($chunk === false || ($chunk !== '' && gzwrite($out, $chunk) !== strlen($chunk))) {
+                    throw new RuntimeException('Could not copy the database file (the disk may be full).');
+                }
+            }
+        } finally {
+            fclose($in);
         }
 
-        fclose($in);
-        gzclose($out);
+        if (! gzclose($out)) {
+            throw new RuntimeException('Could not finish the database copy (the disk may be full).');
+        }
     }
 
     private static function option(string $value): string

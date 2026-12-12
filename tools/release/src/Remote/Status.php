@@ -17,8 +17,9 @@ use Throwable;
  * installed, the active and kept releases, the gate and the lock, the
  * journal's last records and what recovery would say of them, the
  * database's mark and migration ledger, the recovery key's fingerprint,
- * backups, disk headroom and the PHP it runs. Of the settings file only
- * SITE_TARGET is reported.
+ * backups (finished, and unfinished ones apart), what interrupted
+ * operations left behind, the dump client, disk headroom and the PHP it
+ * runs. Of the settings file only SITE_TARGET is reported.
  */
 final class Status
 {
@@ -35,6 +36,7 @@ final class Status
             'front_controller' => str_contains((string) @file_get_contents($layout->public.'/index.php'), 'CorneliaHull.com: the fixed front controller'),
             'php' => ['version' => PHP_VERSION, 'binary' => $target->php->binary, 'missing_extensions' => array_values(array_filter(['sodium', 'pdo_mysql', 'zlib', 'json', 'mbstring'], fn (string $e) => ! extension_loaded($e)))],
             'disk_free_bytes' => @disk_free_space(is_dir($layout->root) ? $layout->root : dirname($layout->root)) ?: null,
+            'dump_client' => Database::dumpClient(),
         ];
 
         if (! $installed) {
@@ -69,8 +71,11 @@ final class Status
             $status['recovery_key'] = null;
         }
 
-        $status['unfinished_backup_folders'] = count(glob($layout->root.'/incoming/backup-*') ?: []);
-        $status['backups'] = array_values(array_filter(scandir($layout->root.'/shared/backups') ?: [], fn (string $name) => $name[0] !== '.'));
+        $status['leftovers'] = Leftovers::find($target);
+        $status['settings_previous'] = is_file($layout->env().'.previous');
+        $sets = array_values(array_diff(scandir($layout->root.'/shared/backups') ?: [], ['.', '..']));
+        $status['backups'] = array_values(array_filter($sets, fn (string $name) => $name[0] !== '.'));
+        $status['unfinished_backups'] = array_values(array_map(fn (string $name) => substr($name, strlen('.partial-')), array_filter($sets, fn (string $name) => str_starts_with($name, '.partial-'))));
 
         return $status;
     }

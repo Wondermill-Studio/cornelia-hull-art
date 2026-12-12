@@ -44,7 +44,10 @@ final class Main
                 'install' => Install::run(Target::from($params), $params, $say),
                 'deploy' => Deploy::run(Target::from($params), $params, $say),
                 'rollback' => Rollback::run(Target::from($params), $params, $say),
+                'preflight' => self::preflight(Target::from($params), $params),
+                'settings' => Settings::run(Target::from($params), $params, $say),
                 'recover' => Recover::run(Target::from($params), $params, $say),
+                'resolve' => Resolve::run(Target::from($params), $params, $say),
                 'backup' => Backup::run(Target::from($params), $params, $say),
                 'discard' => self::discard(Target::from($params), self::text($params, 'name')),
                 default => throw new Refused('Not a helper command: '.$command),
@@ -85,6 +88,35 @@ final class Main
         }
 
         return (string) hash_file('sha256', $file);
+    }
+
+    /**
+     * The installation's preflight, changing nothing: the settings come on
+     * standard input, so that nothing but the helper is written on the
+     * target and no value is on a command line.
+     *
+     * @param  array<mixed>  $params
+     * @return array<string, mixed>
+     */
+    private static function preflight(Target $target, array $params): array
+    {
+        $settings = null;
+
+        if (($params['settings_on_stdin'] ?? false) === true) {
+            $text = stream_get_contents(STDIN);
+            $settings = is_string($text) && trim($text) !== '' ? Env::parse($text) : null;
+        }
+
+        $extensions = array_values(array_filter(is_array($params['extensions'] ?? null) ? $params['extensions'] : [], 'is_string'));
+        $report = Preflight::inspect($target, $settings, $extensions);
+
+        return [
+            'summary' => $report['refusals'] === []
+                ? 'Nothing would stop an installation'.($report['findings'] === [] ? '.' : '; see the findings.')
+                : count($report['refusals']).' thing(s) would stop an installation.',
+            'ready' => $report['refusals'] === [],
+            'retry' => $report['retry'],
+        ] + $report;
     }
 
     /** @return array<string, mixed> */

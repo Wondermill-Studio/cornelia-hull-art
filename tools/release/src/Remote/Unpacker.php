@@ -17,7 +17,8 @@ use Throwable;
  * `inspect`. It is unpacked into a new folder beside the releases and
  * renamed into place only when complete, so a release folder is never
  * half-written. A release already unpacked is kept if it is the same
- * release, byte for byte, by its manifest.
+ * release, byte for byte, by its manifest. Called under the deployment
+ * lock; folders left by an unpacking that was cut short are removed first.
  */
 final class Unpacker
 {
@@ -51,6 +52,11 @@ final class Unpacker
             }
 
             return $manifest;
+        }
+
+        // An unpacking cut short leaves its folder; the caller holds the lock, so none is still being written.
+        foreach (glob($target->layout->root.'/releases/.partial-*') ?: [] as $leftover) {
+            Extractor::remove($leftover);
         }
 
         $partial = $target->layout->root.'/releases/.partial-'.$name.'-'.bin2hex(random_bytes(4));

@@ -10,6 +10,7 @@ use Release\Host\Gate;
 use Release\Host\Pointer;
 use Release\Operation\Journal;
 use Release\Operation\Lock;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -60,7 +61,15 @@ final class Deploy
             throw new Refused('The gate is closed already: find out why (status, recover) before deploying.');
         }
 
+        Leftovers::remove($target, [(string) $params['archive']]);
+        $activator = new Activator($layout, $target->php);
         $problems = self::differences($target, $plan, (bool) ($params['acknowledged'] ?? false));
+
+        try {
+            $activator->assertRulesKept();
+        } catch (RuntimeException $error) {
+            $problems[] = $error->getMessage();
+        }
 
         if ($problems !== []) {
             throw new Refused("The target is not as the plan expects; nothing was changed:\n- ".implode("\n- ", $problems));
@@ -68,7 +77,6 @@ final class Deploy
 
         $steps = new Steps($journal, 'deploy '.$to.' at '.gmdate('Ymd\THis\Z'), $say);
         $gate = new Gate($layout, $target->php);
-        $activator = new Activator($layout, $target->php);
         $migrates = is_array($plan['added_migrations'] ?? null) && $plan['added_migrations'] !== [];
         $backup = null;
 
@@ -165,6 +173,12 @@ final class Deploy
         $expected = is_array($plan['expected'] ?? null) ? $plan['expected'] : [];
         $current = (new Pointer($target->layout))->read();
 
+        $to = is_array($plan['to'] ?? null) ? ($plan['to']['release'] ?? null) : null;
+
+        if ($current !== null && $to === $current) {
+            $problems[] = $current.' is already the active release: deploying it again is refused (to rebuild its caches or change its settings, use settings).';
+        }
+
         if ($current !== ($expected['active_release'] ?? null)) {
             $problems[] = sprintf('The target runs %s; the plan expected %s.', var_export($current, true), var_export($expected['active_release'] ?? null, true));
         }
@@ -196,7 +210,7 @@ final class Deploy
         $folder = $target->layout->root.'/shared/deploys';
 
         if (! is_dir($folder) && ! mkdir($folder, 0700) && ! is_dir($folder)) {
-            throw new \RuntimeException('Cannot make shared/deploys.');
+            throw new RuntimeException('Cannot make shared/deploys.');
         }
 
         file_put_contents($folder.'/'.$to.'.plan.json', json_encode($plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n");

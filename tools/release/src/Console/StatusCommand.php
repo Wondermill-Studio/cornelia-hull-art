@@ -48,8 +48,13 @@ final class StatusCommand extends RemoteCommand
             $line('recovery', is_array($answer['recovery'] ?? null) ? ($answer['recovery']['verdict'] ?? null) : null);
             $line('recovery key', $answer['recovery_key'] ?? null);
             $line('backups', $answer['backups'] ?? null);
+            $line('unfinished sets', $answer['unfinished_backups'] ?? null);
+            $line('leftovers', $answer['leftovers'] ?? null);
+            $line('.env.previous', $answer['settings_previous'] ?? null);
         }
 
+        $client = is_array($answer['dump_client'] ?? null) ? $answer['dump_client'] : [];
+        $line('dump client', ($client['problem'] ?? null) === null ? ($client['path'] ?? null).' ('.($client['version'] ?? '?').')' : 'MISSING: '.$client['problem']);
         $line('disk free', $answer['disk_free_bytes'] ?? null);
 
         return Command::SUCCESS;

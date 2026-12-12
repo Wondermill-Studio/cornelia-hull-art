@@ -8,6 +8,6 @@
         "host": "HOST",
         "port": 65002,
         "user": "ACCOUNT",
-        "known_hosts": "tools/release/known_hosts"
+        "known_hosts": "tools/release/targets/staging.known_hosts"
     }
 }

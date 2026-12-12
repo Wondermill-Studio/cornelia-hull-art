@@ -6,6 +6,7 @@ namespace Release\Remote;
 
 use Closure;
 use Release\Backup\RecoveryKey;
+use Release\Core\Extractor;
 use Release\Host\Activator;
 use Release\Host\Templates;
 use Release\Operation\Journal;
@@ -13,23 +14,31 @@ use Release\Operation\Lock;
 use RuntimeException;
 
 /**
- * The first installation of a target, on a target found empty: its
- * private folder absent or holding only incoming/, the website's folder
- * present (the host makes it) without an index.php or storage, and the
- * database without a table. Then:
+ * The first installation of a target, on a target found empty
+ * (Release\Remote\Preflight: the private folder absent, holding only
+ * incoming/, or what a first installation left when it stopped before
+ * migrating; the website's folder present, made by the host, without an
+ * index.php, storage or build, and on staging behind its password; the
+ * settings naming this target and its website's host; the database
+ * without a table). Nothing is made until those hold. Then:
  *
- * - the private layout with its modes (the route to the public media
- *   0711, everything else 0700 and 0600), the settings sent by the
- *   operator moved to shared/.env (0600), and the recovery public key;
- * - prepare: the release checked (SHA-256, inspection), unpacked, its
- *   caches built;
+ * - the lock and the journal (the only folders made before the lock is
+ *   held), and the same checks again under the lock;
+ * - prepare: the private layout with its modes (the route to the public
+ *   media 0711, everything else 0700 and 0600), the settings sent by the
+ *   operator moved to shared/.env (0600), the recovery public key, the
+ *   release checked (SHA-256, inspection), unpacked and its caches built,
+ *   and site:check-target, refusing any fault an empty database does not
+ *   explain. A failure here leaves nothing migrated or served, and the
+ *   installation may be run again as it is;
  * - migrate: every migration, then site:mark-target;
+ * - check: the checks, before anything is served;
  * - activate: the front controller as the website's index.php, the cron
  *   wrapper, the storage link (made with ln, as PHP's symlink() is
- *   disabled on the host), the public files, and the pointer;
- * - check, and the operation closed.
+ *   disabled on the host), the public files, and the pointer. Only from
+ *   here does the website run the application.
  *
- * The website folder's own .htaccess lines (a password, the Stripe
+ * The website folder's own .htaccess lines (the password, the Stripe
  * exception) are kept above the release marker.
  */
 final class Install
@@ -55,8 +64,11 @@ final class Install
         'shared/deploys' => 0700,
     ];
 
+    /** Made before the lock is taken: the lock and the journal live there. */
+    private const array FIRST = ['', 'shared', 'shared/locks', 'shared/journal'];
+
     /**
-     * @param  array<string, mixed>  $params  archive, sha256, env (names in incoming/), recovery_public_key
+     * @param  array<string, mixed>  $params  archive, sha256, env (names in incoming/), recovery_public_key, extensions (the manifest's)
      * @param  Closure(string): void  $say
      * @return array<string, mixed>
      */
@@ -69,34 +81,47 @@ final class Install
         }
 
         $layout = $target->layout;
-        $env = $target->incoming((string) $params['env']);
+        $archive = (string) $params['archive'];
+        $sha256 = (string) $params['sha256'];
+        $envName = (string) $params['env'];
+        $env = $target->incoming($envName);
         $key = RecoveryKey::fromPublic((string) $params['recovery_public_key']);
-        self::assertEmpty($target, $env);
+        $extensions = array_values(array_filter(is_array($params['extensions'] ?? null) ? $params['extensions'] : [], 'is_string'));
+        self::assertReady($target, $env, $extensions, 'nothing was changed');
 
-        foreach (self::FOLDERS as $folder => $mode) {
-            $path = rtrim($layout->root.'/'.$folder, '/');
-
-            if (! is_dir($path) && ! mkdir($path, $mode) && ! is_dir($path)) {
-                throw new RuntimeException('Cannot make '.$path);
-            }
-
-            chmod($path, $mode);
+        foreach (self::FIRST as $folder) {
+            self::folder($layout->root, $folder, self::FOLDERS[$folder]);
         }
-
-        if (! rename($env, $layout->env()) || ! chmod($layout->env(), 0600)) {
-            throw new RuntimeException('Could not put the settings in place.');
-        }
-
-        self::write($layout->root.'/shared/recovery.pub', $key->publicBase64()."\n", 0600);
 
         $lock = Lock::acquire($layout->lock('deploy'), 'install');
+        self::assertReady($target, $env, $extensions, 'nothing more was changed');
+        Leftovers::remove($target, [$archive, $envName]);
+
         $journal = new Journal($layout->journal());
         $steps = new Steps($journal, 'install at '.gmdate('Ymd\THis\Z'), $say);
         $activator = new Activator($layout, $target->php);
 
-        $release = $steps->run('prepare', function () use ($target, $params, $activator) {
-            $release = Unpacker::unpack($target, $target->incoming((string) $params['archive']), (string) $params['sha256'])->releaseName();
+        $release = $steps->run('prepare', function () use ($target, $layout, $archive, $sha256, $env, $key, $activator) {
+            foreach (self::FOLDERS as $folder => $mode) {
+                self::folder($layout->root, $folder, $mode);
+            }
+
+            if (! chmod($env, 0600) || ! rename($env, $layout->env())) {
+                throw new RuntimeException('Could not put the settings in place.');
+            }
+
+            self::write($layout->root.'/shared/recovery.pub', $key->publicBase64()."\n", 0600);
+            $release = Unpacker::unpack($target, $target->incoming($archive), $sha256)->releaseName();
+
+            // What an earlier attempt unpacked: nothing was ever migrated or served with it.
+            foreach ($target->releases() as $other) {
+                if ($other !== $release) {
+                    Extractor::remove($layout->release($other));
+                }
+            }
+
             $activator->prepare($release);
+            Checks::assertReadyToMigrate($target, $release);
 
             return $release;
         }, ['to' => null]);
@@ -105,6 +130,9 @@ final class Install
             $target->php->artisan($target->layout, $release, ['migrate', '--force']);
             $target->php->artisan($target->layout, $release, ['site:mark-target']);
         });
+
+        // Before anything is served: a fault found now leaves the website as the host made it.
+        $steps->run('check', fn () => Checks::assertPass($target, $release));
 
         $published = $steps->run('activate', function () use ($target, $release, $activator) {
             $layout = $target->layout;
@@ -118,7 +146,6 @@ final class Install
             return $published;
         }, ['to' => $release]);
 
-        $steps->run('check', fn () => Checks::assertPass($target, $release));
         $steps->mark('reopen', Journal::DONE, ['release' => $release]);
         $lock->release();
 
@@ -131,55 +158,26 @@ final class Install
         ];
     }
 
-    private static function assertEmpty(Target $target, string $env): void
+    /** @param list<string> $extensions */
+    private static function assertReady(Target $target, string $env, array $extensions, string $outcome): void
     {
-        $layout = $target->layout;
-        $problems = [];
+        $report = Preflight::inspect($target, is_file($env) ? Env::read($env) : null, $extensions);
 
-        if (is_dir($layout->root)) {
-            $extra = array_values(array_diff(scandir($layout->root) ?: [], ['.', '..', 'incoming']));
+        if ($report['refusals'] !== []) {
+            throw new Refused('The target is not ready for an installation; '.$outcome.":\n- ".implode("\n- ", $report['refusals']));
+        }
+    }
 
-            if ($extra !== []) {
-                $problems[] = 'The private folder is not empty: '.implode(', ', array_slice($extra, 0, 10));
-            }
+    private static function folder(string $root, string $folder, int $mode): void
+    {
+        $path = rtrim($root.'/'.$folder, '/');
+
+        if (! is_dir($path) && ! mkdir($path, $mode) && ! is_dir($path)) {
+            throw new RuntimeException('Cannot make '.$path);
         }
 
-        if (! is_dir($layout->public)) {
-            $problems[] = 'The website folder does not exist (the host makes it): '.$layout->public;
-        } else {
-            foreach (['index.php', 'storage', 'build'] as $name) {
-                if (file_exists($layout->public.'/'.$name) || is_link($layout->public.'/'.$name)) {
-                    $problems[] = 'The website folder already holds '.$name.'.';
-                }
-            }
-        }
-
-        if (! is_file($env)) {
-            $problems[] = 'The settings were not received.';
-        } else {
-            $settings = Env::read($env);
-
-            if (($settings['SITE_TARGET'] ?? null) !== $target->name) {
-                $problems[] = sprintf('The settings say SITE_TARGET=%s, not %s.', var_export($settings['SITE_TARGET'] ?? null, true), $target->name);
-            }
-
-            if (($settings['APP_KEY'] ?? '') === '') {
-                $problems[] = 'The settings have no APP_KEY.';
-            }
-
-            try {
-                $tables = (new Database($settings))->tables();
-
-                if ($tables !== []) {
-                    $problems[] = 'The database is not empty ('.count($tables).' tables).';
-                }
-            } catch (RuntimeException $error) {
-                $problems[] = $error->getMessage();
-            }
-        }
-
-        if ($problems !== []) {
-            throw new Refused("The target is not empty or not ready; nothing was changed:\n- ".implode("\n- ", $problems));
+        if (! chmod($path, $mode)) {
+            throw new RuntimeException('Cannot set the mode of '.$path);
         }
     }
 

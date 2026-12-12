@@ -27,13 +27,36 @@ final readonly class Layout
 {
     public const string RELEASE_NAME = '/^\d{8}T\d{6}Z-[0-9a-f]{12}$/';
 
+    /** A plain absolute path: letters, digits, ".", "_", "-" and "/", no empty, "." or ".." part, no trailing "/". */
+    public const string PLAIN_PATH = '#^(/(?!\.\.?(/|$))[A-Za-z0-9._-]+)+$#';
+
+    /**
+     * Refuses folders that are not plain absolute paths, that sit one
+     * inside the other (the private folder must never be served, and the
+     * website's folder must not be inside the private one), or a private
+     * folder inside any website folder (public_html).
+     */
     public function __construct(public string $root, public string $public)
     {
         foreach ([$root, $public] as $path) {
-            if ($path === '' || $path[0] !== '/' || str_contains($path, '/../') || str_ends_with($path, '/')) {
-                throw new RuntimeException('A target\'s folders are absolute paths without "..": '.$path);
+            if (preg_match(self::PLAIN_PATH, $path) !== 1) {
+                throw new RuntimeException('A target\'s folders are plain absolute paths (letters, digits, ".", "_", "-"; no ".." or "." parts, no trailing "/"): '.$path);
             }
         }
+
+        if ($root === $public || str_starts_with($root.'/', $public.'/') || str_starts_with($public.'/', $root.'/')) {
+            throw new RuntimeException('The private folder and the website\'s folder must not be the same or one inside the other: '.$root.', '.$public);
+        }
+
+        if (preg_match('#/public_html(/|$)#', $root) === 1) {
+            throw new RuntimeException('The private folder must not be inside a website folder (public_html): '.$root);
+        }
+    }
+
+    /** The host name the website folder belongs to on Hostinger (…/domains/<host>/public_html), or null. */
+    public function websiteHost(): ?string
+    {
+        return preg_match('#/domains/([a-z0-9.-]+)/public_html$#', $this->public, $match) === 1 ? $match[1] : null;
     }
 
     public function release(string $name): string

@@ -23,6 +23,8 @@ final class RecoverCommand extends RemoteCommand
             ->addArgument('target', InputArgument::OPTIONAL, 'The target whose journal to read (or give --journal)')
             ->addOption('journal', null, InputOption::VALUE_REQUIRED, 'A journal file here to read instead (changes nothing)')
             ->addOption('apply', null, InputOption::VALUE_NONE, 'On the target: reopen when safe, run the checks of a switched release, reconcile a switch whose end is unknown')
+            ->addOption('resolve', null, InputOption::VALUE_REQUIRED, 'The owner\'s decision on a verdict recovery leaves to them: the verdict being resolved (it must still be the journal\'s), with --serve')
+            ->addOption('serve', null, InputOption::VALUE_REQUIRED, 'With --resolve: the release the owner asserts the database is fit for, which is to serve')
             ->addOption('json', null, InputOption::VALUE_NONE, 'Print the helper\'s whole answer as JSON')
             ->setHelp(<<<'HELP'
                 Reads the operation journal and says what is safe, failing closed.
@@ -33,6 +35,14 @@ final class RecoverCommand extends RemoteCommand
                 the pointer. A migration that began and did not finish, a database
                 ahead of its release, or a damaged journal leave writes paused for
                 the owner. Exits 0 only when nothing is left to do.
+
+                The owner settles those with --resolve=<verdict> --serve=<release>,
+                after looking into the target and doing what the database needed (a
+                restore, say). It asserts, in the journal and in so many words, that
+                the database is fit for that release; the release is then made
+                current, checked, and writes reopen only if the checks pass. The
+                database itself is never touched. A journal that cannot be read is
+                kept aside and a new one begun.
                 HELP);
     }
 
@@ -50,12 +60,31 @@ final class RecoverCommand extends RemoteCommand
             return Command::INVALID;
         }
 
+        $resolve = $input->getOption('resolve');
+        $serve = $input->getOption('serve');
+
+        if (is_string($resolve) !== is_string($serve) || (is_string($resolve) && $input->getOption('apply') === true)) {
+            $output->writeln('<error>--resolve and --serve go together, without --apply.</error>');
+
+            return Command::INVALID;
+        }
+
         $client = $this->client($input, $output);
 
         try {
-            $answer = $client->call('recover', ['apply' => $input->getOption('apply') === true]);
+            $answer = is_string($resolve)
+                ? $client->call('resolve', ['verdict' => $resolve, 'serve' => $serve])
+                : $client->call('recover', ['apply' => $input->getOption('apply') === true]);
         } finally {
             $client->finish();
+        }
+
+        if (is_string($resolve)) {
+            if (is_string($answer['asserted'] ?? null)) {
+                $output->writeln('Recorded: '.$answer['asserted']);
+            }
+
+            return $this->show($answer, $input, $output);
         }
 
         if ($this->show($answer, $input, $output) !== Command::SUCCESS) {

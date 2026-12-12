@@ -11,6 +11,7 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 
 #[AsCommand(name: 'deploy', description: 'Carry out a plan on its target, refusing a target not in the state the plan expected')]
 final class DeployCommand extends RemoteCommand
@@ -62,11 +63,18 @@ final class DeployCommand extends RemoteCommand
             return Command::FAILURE;
         }
 
+        $name = basename($archive);
+
         try {
-            $name = $client->send($archive, basename($archive));
+            $client->send($archive, $name);
             $answer = $client->call('deploy', ['plan' => $plan, 'archive' => $name, 'acknowledged' => $input->getOption('acknowledge-incompatible') === true]);
-            $client->call('discard', ['name' => $name]);
         } finally {
+            try {
+                $client->call('discard', ['name' => $name]);
+            } catch (Throwable) {
+                // Not needed by anything; the archive holds no secret.
+            }
+
             $client->finish();
         }
 

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Release\Remote;
 
 use Closure;
+use Release\Host\Activator;
 use Release\Host\Gate;
 use Release\Host\Pointer;
 use Release\Operation\Journal;
 use Release\Operation\Lock;
 use Release\Operation\Recovery;
+use Throwable;
 
 /**
  * After an interruption: reads the journal and says what is safe
@@ -23,7 +25,7 @@ use Release\Operation\Recovery;
  *   if it names the new release the switch happened, and the checks
  *   follow as above; if not, nothing changes;
  * - uncertain-database, resume-activation and unknown: nothing changes.
- *   The owner decides.
+ *   The owner decides, and says so with resolve (Release\Remote\Resolve).
  *
  * Whatever it completes is journalled under the interrupted operation, so
  * the journal then reads as finished.
@@ -49,8 +51,8 @@ final class Recover
 
         $lock = Lock::acquire($layout->lock('deploy'), 'recover');
 
-        if (($removed = BackupMaker::removeLeftovers($target)) > 0) {
-            $result['done'][] = 'Removed '.$removed.' unfinished backup working folder(s), which may have held a plaintext dump.';
+        if (($removed = Leftovers::remove($target)) !== []) {
+            $result['done'][] = 'Removed what interrupted operations left: '.implode(', ', $removed).'.';
         }
 
         $steps = new Steps($journal, $before['operation'], $say);
@@ -70,7 +72,14 @@ final class Recover
         }
 
         if ($verdict === Recovery::RESUME_CHECKS && $pointer !== null) {
-            $problems = Checks::run($target, $pointer);
+            // The settings copied in again and the caches rebuilt first: the
+            // operation may have stopped between changing them and that.
+            try {
+                (new Activator($layout, $target->php))->prepare($pointer);
+                $problems = Checks::run($target, $pointer);
+            } catch (Throwable $error) {
+                $problems = [$error->getMessage()];
+            }
 
             if ($problems === []) {
                 $steps->mark('check', Journal::DONE, ['recovered' => true]);

@@ -5,58 +5,19 @@ declare(strict_types=1);
 namespace Release\Tests\Remote;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
-use Release\Artifact\Packager;
-use Release\Artifact\Release;
 use Release\Backup\BackupSet;
-use Release\Backup\RecoveryKey;
 use Release\Console\PlanCommand;
-use Release\Deploy\Client;
-use Release\Deploy\TargetConfig;
 use Release\Host\Activator;
 use Release\Operation\Lock;
 use Release\Operation\Recovery;
-use Release\Plan\MigrationReviews;
-use Release\Plan\Planner;
-use Release\Tests\Support;
-use Release\Transport\Local;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
- * Every operation end to end, as the CLI runs them: the helper built,
- * sent and run with its digest through a transport, against a target on
- * this machine. The releases are tiny, real archives whose artisan
- * stands in for Laravel's with an SQLite database.
+ * Every operation end to end, as the CLI runs them, against a target on
+ * this machine (TargetTestCase).
  */
-final class OperationsTest extends TestCase
+final class OperationsTest extends TargetTestCase
 {
-    private string $base;
-
-    private TargetConfig $config;
-
-    private Client $client;
-
-    private RecoveryKey $key;
-
-    /** @var list<string> what the operations told the operator */
-    private array $said = [];
-
-    protected function setUp(): void
-    {
-        $this->base = Support::tempDir();
-        mkdir($this->base.'/public_html', 0755);
-        $this->config = new TargetConfig('staging', $this->base.'/apps/staging', $this->base.'/public_html', PHP_BINARY, 'local', null, 'test');
-        $this->client = new Client($this->config, new Local, dirname(__DIR__, 2), function (string $line) {
-            $this->said[] = $line;
-        });
-        $this->key = RecoveryKey::generate();
-    }
-
-    protected function tearDown(): void
-    {
-        Support::cleanUp();
-    }
-
     public function test_install_deploy_backup_and_rollback_end_to_end(): void
     {
         $a = $this->release('a', 1_797_000_000);
@@ -182,7 +143,7 @@ final class OperationsTest extends TestCase
 
         mkdir($this->config->root.'/incoming/backup-20260101T000000Z-abcdef', 0700);
         file_put_contents($this->config->root.'/incoming/backup-20260101T000000Z-abcdef/database.sql.gz', 'a plaintext dump left by a crash');
-        $this->assertSame(1, $this->client->call('status')['unfinished_backup_folders']);
+        $this->assertSame(['incoming/backup-20260101T000000Z-abcdef'], $this->client->call('status')['leftovers']);
 
         $recovered = $this->client->call('recover', ['apply' => true]);
         $this->assertSame(Recovery::UNCERTAIN_DATABASE, $recovered['after']['verdict']);
@@ -319,138 +280,4 @@ final class OperationsTest extends TestCase
         $answer = $this->install($a, expectSuccess: false);
         $this->assertStringContainsString('database is not empty', $answer['error']);
     }
-
-    // ---- helpers ----
-
-    /** @return array<string, mixed> */
-    private function install(Release $release, bool $expectSuccess = true): array
-    {
-        file_put_contents($this->config->public.'/.htaccess', "# the owner's own line\nAuthType Basic\n");
-        $env = $this->base.'/settings.env';
-        file_put_contents($env, "APP_KEY=base64:dGVzdA==\nSITE_TARGET=staging\nDB_CONNECTION=sqlite\nDB_DATABASE=\"".$this->base."/db.sqlite\"\n");
-        $archive = $this->client->send($release->archive, basename($release->archive));
-        $settings = $this->client->send($env, 'settings.env');
-        $answer = $this->client->call('install', ['archive' => $archive, 'sha256' => $release->sha256, 'env' => $settings, 'recovery_public_key' => $this->key->publicBase64()]);
-
-        if ($expectSuccess) {
-            $this->assertTrue($answer['ok'], (string) ($answer['error'] ?? ''));
-        }
-
-        return $answer;
-    }
-
-    /**
-     * @param  array<string, mixed>  $plan
-     * @return array<string, mixed>
-     */
-    private function deploy(Release $release, array $plan, bool $acknowledged = false): array
-    {
-        $archive = $this->client->send($release->archive, basename($release->archive));
-
-        return $this->client->call('deploy', ['plan' => $plan, 'archive' => $archive, 'acknowledged' => $acknowledged]);
-    }
-
-    /** @return array<string, mixed> */
-    private function plan(Release $from, Release $to): array
-    {
-        $carried = $this->reviewsOf[$to->manifest->releaseName()] ?? [];
-        $reviewed = [];
-
-        foreach ($to->manifest->migrations as $migration) {
-            if (isset($carried[$migration['path']])) {
-                $reviewed[$migration['path']] = ['sha256' => $migration['sha256'], 'previous_release_compatible' => $carried[$migration['path']], 'note' => ''];
-            }
-        }
-
-        $reviews = new MigrationReviews($reviewed);
-
-        $plan = json_decode((new Planner)->plan('staging', $from->manifest, $to->manifest, $to->sha256, $reviews)->toJson(), true);
-        $this->assertIsArray($plan);
-
-        return $plan;
-    }
-
-    /** @var array<string, array<string, bool>> */
-    private array $reviewsOf = [];
-
-    /** @param array<string, string> $migrations added to the two every release has */
-    private function release(string $letter, int $time, array $migrations = [], bool $compatible = true): Release
-    {
-        $root = Support::releaseTree();
-        file_put_contents($root.'/artisan', self::ARTISAN);
-        $files = [];
-
-        foreach ($migrations as $name => $code) {
-            $files['database/migrations/'.$name] = $code;
-            $this->reviewsOf['pending']['database/migrations/'.$name] = $compatible;
-        }
-
-        if ($files !== []) {
-            $reviews = [];
-
-            foreach ($files as $path => $code) {
-                $reviews[$path] = ['sha256' => hash('sha256', $code), 'previous_release_compatible' => $compatible, 'note' => 'test'];
-            }
-
-            $files[MigrationReviews::FILE] = (string) json_encode(['version' => 1, 'reviews' => $reviews]);
-        }
-
-        Support::tree($root, $files);
-        $release = (new Packager)->package($root, Support::tempDir(), str_repeat($letter, 64), $time, ['tool' => 'test'], ['php' => '^8.4', 'extensions' => ['ext-json']], []);
-        $this->reviewsOf[$release->manifest->releaseName()] = $this->reviewsOf['pending'] ?? [];
-        unset($this->reviewsOf['pending']);
-
-        return $release;
-    }
-
-    /**
-     * Laravel's artisan as far as the operations use it, over SQLite: the
-     * maintenance files, optimize, migrate (a migration whose file says
-     * FAILS fails, after those before it ran), the target's mark, and its
-     * check (failing while storage/framework/fail-checks exists).
-     */
-    private const string ARTISAN = <<<'PHP'
-        <?php
-        $env = [];
-        foreach (file(__DIR__.'/.env', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
-            if (preg_match('/^([A-Z_]+)=(.*)$/', $line, $m)) { $env[$m[1]] = trim($m[2], '"'); }
-        }
-        $storage = getenv('LARAVEL_STORAGE_PATH');
-        $db = fn () => new PDO('sqlite:'.$env['DB_DATABASE'], null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-        switch ($argv[1]) {
-            case 'down':
-                file_put_contents($storage.'/framework/down', '{}');
-                file_put_contents($storage.'/framework/maintenance.php', '<?php http_response_code(503); exit;');
-                break;
-            case 'up':
-                @unlink($storage.'/framework/down');
-                @unlink($storage.'/framework/maintenance.php');
-                break;
-            case 'optimize':
-                if (decoct(fileperms(__DIR__.'/.env') & 0777) !== '600') { exit(3); }
-                file_put_contents(__DIR__.'/bootstrap/cache/config.php', '<?php return [];');
-                break;
-            case 'migrate':
-                $pdo = $db();
-                $pdo->exec('CREATE TABLE IF NOT EXISTS migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, migration TEXT, batch INTEGER)');
-                $pdo->exec('CREATE TABLE IF NOT EXISTS settings ("key" TEXT PRIMARY KEY, value TEXT)');
-                $done = $pdo->query('SELECT migration FROM migrations')->fetchAll(PDO::FETCH_COLUMN);
-                $files = glob(__DIR__.'/database/migrations/*.php');
-                sort($files);
-                foreach ($files as $file) {
-                    $name = basename($file, '.php');
-                    if (in_array($name, $done, true)) { continue; }
-                    if (str_contains(file_get_contents($file), 'FAILS')) { fwrite(STDERR, "Migration $name failed\n"); exit(1); }
-                    $pdo->prepare('INSERT INTO migrations (migration, batch) VALUES (?, 1)')->execute([$name]);
-                }
-                break;
-            case 'site:mark-target':
-                $db()->prepare('INSERT OR IGNORE INTO settings ("key", value) VALUES (?, ?)')->execute(['deployment.target', json_encode($env['SITE_TARGET'])]);
-                break;
-            case 'site:check-target':
-                if (is_file($storage.'/framework/fail-checks')) { fwrite(STDERR, "check failed\n"); exit(1); }
-                $mark = $db()->query("SELECT value FROM settings WHERE \"key\" = 'deployment.target'")->fetchColumn();
-                exit(json_decode((string) $mark) === $env['SITE_TARGET'] ? 0 : 1);
-        }
-        PHP;
 }

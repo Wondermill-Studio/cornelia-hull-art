@@ -3,6 +3,7 @@ import {
     ArrowUp,
     CircleAlert,
     ImagePlus,
+    LoaderCircle,
     Replace,
     Trash2,
     Upload,
@@ -57,7 +58,7 @@ export type PhotosEditor = Pick<
 
 export type PhotoLimits = Pick<
     ArtworkLimits,
-    'photoLabel' | 'altText' | 'photoBytes'
+    'photoLabel' | 'photoCaption' | 'altText' | 'photoBytes'
 >;
 
 // The shared parts, where the artwork editor has always found them.
@@ -70,12 +71,61 @@ function hasFiles(event: DragEvent): boolean {
     return Array.from(event.dataTransfer.types).includes('Files');
 }
 
+/** In place of an announcement: say how the photos on their way are getting on. */
+const BATCH = '\u0000batch';
+
+/**
+ * The line in the box she chooses photos in: "Sending 2 of 5…" while any
+ * are on their way, then how many arrived in the list below, and whether
+ * any did not.
+ */
+function batchLine(
+    batch: { total: number; had: number } | null,
+    inFlight: number,
+    stopped: number,
+    count: number,
+): string {
+    if (batch === null) {
+        return '';
+    }
+
+    if (inFlight > 0) {
+        const at = Math.min(batch.total, batch.total - inFlight + 1);
+
+        return batch.total === 1
+            ? 'Sending your photo…'
+            : `Sending ${at} of ${batch.total}…`;
+    }
+
+    const added = Math.max(0, Math.min(batch.total, count - batch.had));
+    const parts: string[] = [];
+
+    if (added > 0) {
+        parts.push(
+            added === 1
+                ? '1 photo added below.'
+                : `${added} photos added below.`,
+        );
+    }
+
+    if (stopped > 0) {
+        parts.push(
+            stopped === 1
+                ? '1 photo was not added. It is below, with what you can do.'
+                : `${stopped} photos were not added. They are below, with what you can do.`,
+        );
+    }
+
+    return parts.join(' ');
+}
+
 /**
  * The photos of a piece (plan section 6): add several at once by choosing or
  * dropping them, each sent on its own with its progress; label, describe,
  * reorder (drag, or Move up and Move down), replace and remove each one;
- * Removed photos with Restore. Nothing is ever cropped: every picture is
- * shown whole in a box of its own shape.
+ * Removed photos with Restore. No photograph is ever cropped here: every
+ * picture is shown whole in a box of its own shape. (A piece's thumbnail,
+ * thumbnail-field.tsx, shows a part of one, and changes no photograph.)
  */
 export function PhotosField({
     editor,
@@ -104,11 +154,35 @@ export function PhotosField({
     const listId = useId();
     const error = saver.errors.photos ?? saver.errors.removed_photos;
 
+    // How the photos she has just chosen are getting on, said in the box
+    // she chose them in (she is looking there, and the list they arrive in
+    // may be below the window): how many were chosen, and how many photos
+    // the list had before them. Nothing here scrolls the page.
+    const [batch, setBatch] = useState<{ total: number; had: number } | null>(
+        null,
+    );
+    const adding = editor.uploads.filter((task) => task.replaces === null);
+    const inFlight = adding.filter(
+        (task) => task.status === 'waiting' || task.status === 'sending',
+    ).length;
+    const stopped = adding.length - inFlight;
+
     const choose = (files: FileList | null) => {
         if (files && files.length > 0) {
+            const chosen = files.length;
+            // More chosen while some are still on their way join the count.
+            setBatch((current) =>
+                current && inFlight > 0
+                    ? { ...current, total: current.total + chosen }
+                    : { total: chosen, had: values.photos.length },
+            );
+            // The field's one live region says it too (below).
+            setAnnouncement(BATCH);
             editor.addFiles(Array.from(files));
         }
     };
+
+    const progress = batchLine(batch, inFlight, stopped, values.photos.length);
 
     const move = (item: PhotoItem, to: number) => {
         editor.movePhoto(item.id, to);
@@ -211,8 +285,26 @@ export function PhotosField({
                 </Button>
                 <p className="max-w-prose text-base text-muted-foreground">
                     JPEG, PNG or WebP photos, up to{' '}
-                    {Math.round(limits.photoBytes / 1_000_000)} MB each. You can
-                    choose several at once.
+                    {Math.round(limits.photoBytes / (1024 * 1024))} MB each. You
+                    can choose several at once.
+                </p>
+                {/* For the eye. A screen reader hears it from the field's
+                    one live region, at the start and at the end. */}
+                <p
+                    data-slot="photo-batch-progress"
+                    data-busy={inFlight > 0 || undefined}
+                    className={cn(
+                        'flex items-center gap-2 text-base font-medium',
+                        progress === '' && 'hidden',
+                    )}
+                >
+                    {inFlight > 0 && (
+                        <LoaderCircle
+                            aria-hidden="true"
+                            className="size-5 shrink-0 motion-safe:animate-spin"
+                        />
+                    )}
+                    {progress}
                 </p>
                 <input
                     ref={chooser}
@@ -296,8 +388,17 @@ export function PhotosField({
                 )
             )}
 
+            {/* The one live region of the field: what a move, a removal
+                or a restore did, and photos on their way (once when they
+                start and once when they have arrived, not at every one). */}
             <p aria-live="polite" className="sr-only">
-                {announcement}
+                {announcement === BATCH
+                    ? inFlight > 0 && batch
+                        ? batch.total === 1
+                            ? 'Sending your photo…'
+                            : `Sending ${batch.total} photos…`
+                        : progress
+                    : announcement}
             </p>
 
             {editor.waiting.length > 0 && (
@@ -305,9 +406,9 @@ export function PhotosField({
                     aria-labelledby="photos-waiting"
                     className="rounded-xl border border-border p-5"
                 >
-                    <h4 id="photos-waiting" className="text-lg font-semibold">
+                    <h3 id="photos-waiting" className="text-lg font-semibold">
                         Photos added earlier, not saved yet
-                    </h4>
+                    </h3>
                     <p className="mt-1 text-base text-muted-foreground">
                         These were added to the {noun} but never saved, so they
                         are not on the site. Use them, or remove them.
@@ -426,6 +527,7 @@ function PhotoTile({
     const name = `Photo ${index + 1}`;
     const staged = detail?.standing === 'staged' || item.replaces !== null;
     const labelError = saver.errors[`photos.${index}.label`];
+    const captionError = saver.errors[`photos.${index}.caption`];
     const altError = saver.errors[`photos.${index}.alt_text`];
     const otherError =
         saver.errors[`photos.${index}.id`] ??
@@ -511,7 +613,7 @@ function PhotoTile({
             </div>
 
             <div className="grid min-w-0 content-start gap-4">
-                <h4
+                <h3
                     id={`photo-${item.id}-heading`}
                     tabIndex={-1}
                     className="rounded-sm text-lg font-semibold break-words outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
@@ -523,7 +625,7 @@ function PhotoTile({
                             · {item.label}
                         </span>
                     )}
-                </h4>
+                </h3>
 
                 {otherError && (
                     <p className="text-base font-medium text-destructive-foreground">
@@ -533,8 +635,8 @@ function PhotoTile({
 
                 <Field
                     id={`photo-${item.id}-label`}
-                    label="Label"
-                    hint="Which view this is, such as Front, Reverse or Detail."
+                    label="Label, for you only"
+                    hint="A working name to tell your photos apart, such as Front, Reverse or Detail. Visitors never see it."
                     error={labelError}
                     optional
                 >
@@ -558,6 +660,28 @@ function PhotoTile({
                         <option key={suggestion} value={suggestion} />
                     ))}
                 </datalist>
+
+                <Field
+                    id={`photo-${item.id}-caption`}
+                    label="Caption on the site"
+                    hint="Visitors see these words beside the photo. Leave it empty for no caption."
+                    error={captionError}
+                    optional
+                >
+                    <Input
+                        value={item.caption}
+                        maxLength={limits.photoCaption}
+                        autoComplete="off"
+                        className="h-11"
+                        onChange={(event) =>
+                            editor.setPhotoText(
+                                item.id,
+                                'caption',
+                                event.target.value,
+                            )
+                        }
+                    />
+                </Field>
 
                 <Field
                     id={`photo-${item.id}-alt`}

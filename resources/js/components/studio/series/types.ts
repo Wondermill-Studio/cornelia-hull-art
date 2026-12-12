@@ -67,6 +67,7 @@ export type SeriesLimits = {
     styles: number;
     styleLabel: number;
     photoLabel: number;
+    photoCaption: number;
     altText: number;
     photoBytes: number;
 };

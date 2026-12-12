@@ -2,6 +2,7 @@
 
 namespace App\Site;
 
+use App\Catalog\PurchaseFilter;
 use App\Enums\PhotoState;
 use App\Enums\SizesState;
 use App\Models\Artwork;
@@ -10,6 +11,7 @@ use App\Models\Page;
 use App\Models\Photograph;
 use App\Models\Series;
 use App\Models\Subject;
+use App\Support\SiteSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -47,6 +49,12 @@ final class PublicCatalog
 {
     public const PER_PAGE = 24;
 
+    /** The most featured pieces the home page offers to choose among. */
+    public const FEATURED_LIMIT = 6;
+
+    /** How many of the newest pieces stand in while none is marked as featured. */
+    public const FEATURED_FALLBACK = 3;
+
     /**
      * Public pieces, in no particular order.
      *
@@ -77,8 +85,9 @@ final class PublicCatalog
 
     /**
      * Eager-loads what a card or the artwork page needs: the collection,
-     * and the public photographs in her order, each told its piece so that
-     * PhotoPublisher does not read it again.
+     * the prints she offers (for the card's print flag), and the public
+     * photographs in her order, each told its piece so that PhotoPublisher
+     * does not read it again.
      *
      * @param  Builder<Artwork>  $query
      * @return Builder<Artwork>
@@ -87,7 +96,15 @@ final class PublicCatalog
     {
         return $query->with([
             'category',
-            'photographs' => fn (HasMany $photos) => self::publicPhotos($photos->getQuery()),
+            // Her authored thumbnail, if any: PieceMedia decides whether it is shown.
+            'thumbnail',
+            'printOptions' => function (HasMany $prints): void {
+                $prints->where('is_active', true);
+            },
+            'photographs' => function (HasMany $photos): void {
+                /** @var HasMany<Photograph, Artwork> $photos */
+                self::publicPhotos($photos->getQuery());
+            },
         ]);
     }
 
@@ -108,10 +125,10 @@ final class PublicCatalog
      *
      * @return LengthAwarePaginator<int, Artwork>
      */
-    public function gallery(?Category $collection, ?Subject $subject, int $page): LengthAwarePaginator
+    public function gallery(?Category $collection, ?Subject $subject, int $page, PurchaseFilter $purchase = PurchaseFilter::All): LengthAwarePaginator
     {
         /** @var LengthAwarePaginator<int, Artwork> $paginator */
-        $paginator = $this->withCardData($this->filtered($collection, $subject))
+        $paginator = $this->withCardData($this->filtered($collection, $subject, $purchase))
             ->inDefaultOrder()
             ->paginate(self::PER_PAGE, ['artworks.*'], 'page', $page);
 
@@ -123,9 +140,9 @@ final class PublicCatalog
     /**
      * @return Builder<Artwork>
      */
-    public function filtered(?Category $collection, ?Subject $subject): Builder
+    public function filtered(?Category $collection, ?Subject $subject, PurchaseFilter $purchase = PurchaseFilter::All): Builder
     {
-        return $this->pieces()
+        return $purchase->apply($this->pieces())
             ->when($collection, fn (Builder $query, Category $collection) => $query->where('artworks.category_id', $collection->id))
             ->when($subject, fn (Builder $query, Subject $subject) => $query->whereHas('subjects', fn (Builder $subjects) => $subjects->whereKey($subject->id)));
     }
@@ -162,10 +179,10 @@ final class PublicCatalog
      *
      * @return list<array{collection: Category, count: int}>
      */
-    public function collectionCounts(?Subject $subject = null): array
+    public function collectionCounts(?Subject $subject = null, PurchaseFilter $purchase = PurchaseFilter::All): array
     {
         /** @var array<int, int> $counts */
-        $counts = $this->filtered(null, $subject)
+        $counts = $this->filtered(null, $subject, $purchase)
             ->toBase()
             ->reorder()
             ->selectRaw('artworks.category_id as category, count(*) as pieces')
@@ -185,11 +202,11 @@ final class PublicCatalog
      *
      * @return list<array{subject: Subject, count: int}>
      */
-    public function subjectCounts(?Category $collection = null): array
+    public function subjectCounts(?Category $collection = null, PurchaseFilter $purchase = PurchaseFilter::All): array
     {
         /** @var array<int, int> $counts */
         $counts = DB::table('artwork_subject')
-            ->whereIn('artwork_id', $this->filtered($collection, null)->select('artworks.id'))
+            ->whereIn('artwork_id', $this->filtered($collection, null, $purchase)->select('artworks.id'))
             ->selectRaw('subject_id, count(*) as pieces')
             ->groupBy('subject_id')
             ->pluck('pieces', 'subject_id')
@@ -201,9 +218,9 @@ final class PublicCatalog
             ->all());
     }
 
-    public function count(?Category $collection = null, ?Subject $subject = null): int
+    public function count(?Category $collection = null, ?Subject $subject = null, PurchaseFilter $purchase = PurchaseFilter::All): int
     {
-        return $this->filtered($collection, $subject)->count();
+        return $this->filtered($collection, $subject, $purchase)->count();
     }
 
     /**
@@ -213,10 +230,7 @@ final class PublicCatalog
     public function piece(string $slug): ?Artwork
     {
         $piece = $this->withCardData($this->pieces())
-            ->with([
-                'subjects',
-                'printOptions' => fn (HasMany $prints) => $prints->where('is_active', true),
-            ])
+            ->with(['subjects'])
             ->where('artworks.slug', $slug)
             ->first();
 
@@ -228,7 +242,17 @@ final class PublicCatalog
     }
 
     /**
-     * Other public pieces of the same collection, in the default order.
+     * The public pieces that follow this one in its collection, in the
+     * gallery's own order, going round to the collection's first piece
+     * after its last (the design audit's AU-19). So each piece's page
+     * offers its neighbours, not the collection's same first few, and
+     * following the strip walks the whole collection. Never the piece
+     * itself, and never one piece twice: a small collection shows the
+     * others it has.
+     *
+     * The order has six parts (Artwork::scopeInDefaultOrder), so "after
+     * this one" is not written as a comparison: the collection's ids are
+     * read in order (numbers only), and the neighbours' cards after them.
      *
      * @return Collection<int, Artwork>
      */
@@ -238,30 +262,76 @@ final class PublicCatalog
             return new Collection;
         }
 
-        return $this->cards(
-            $this->pieces()
-                ->where('artworks.category_id', $piece->category_id)
-                ->whereKeyNot($piece->id)
-                ->inDefaultOrder()
-                ->limit($limit),
-        );
+        /** @var list<int> $ids */
+        $ids = $this->pieces()
+            ->where('artworks.category_id', $piece->category_id)
+            ->inDefaultOrder()
+            ->pluck('artworks.id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+
+        $at = array_search($piece->id, $ids, true);
+
+        // From the one after this piece to the end, then from the start up
+        // to it. A piece that is not in the list (it should be: its page
+        // is only shown while it is public) is followed by the first ones.
+        $others = $at === false
+            ? $ids
+            : [...array_slice($ids, $at + 1), ...array_slice($ids, 0, $at)];
+
+        $next = array_slice($others, 0, $limit);
+
+        if ($next === []) {
+            return new Collection;
+        }
+
+        $place = array_flip($next);
+
+        return $this->cards($this->pieces()->whereKey($next))
+            ->sortBy(fn (Artwork $other): int => $place[$other->id])
+            ->values();
     }
 
     /**
-     * The pieces she marked as featured, in the default order; if she has
-     * marked none, the most recently published (Phase 4 plan, question 2).
+     * The pieces she marked "Featured on homepage" that are public, in the
+     * default order (D-083), at most FEATURED_LIMIT of them: the home
+     * page shows one at a time and a visitor chooses among them. If she
+     * has marked none that is public, the most recently published stand in
+     * (Phase 4 plan, question 2), FEATURED_FALLBACK of them.
+     *
+     * Marking a piece does nothing else: it is read through pieces(), so
+     * a draft, a hidden piece, one in the trash or one without a
+     * photograph that can be shown is never among them.
      *
      * @return Collection<int, Artwork>
      */
-    public function featured(int $limit = 3): Collection
+    public function featured(): Collection
     {
-        $featured = $this->cards($this->pieces()->where('artworks.is_featured', true)->inDefaultOrder()->limit($limit));
+        $featured = $this->cards($this->markedFeatured()->inDefaultOrder()->limit(self::FEATURED_LIMIT));
 
         if ($featured->isNotEmpty()) {
             return $featured;
         }
 
-        return $this->cards($this->pieces()->latest('artworks.published_at')->latest('artworks.id')->limit($limit));
+        return $this->cards($this->pieces()->latest('artworks.published_at')->latest('artworks.id')->limit(self::FEATURED_FALLBACK));
+    }
+
+    /**
+     * How many public pieces she has marked as featured: more than
+     * FEATURED_LIMIT and the home page shows only the first of them, which
+     * the studio tells her.
+     */
+    public function featuredCount(): int
+    {
+        return $this->markedFeatured()->count();
+    }
+
+    /**
+     * @return Builder<Artwork>
+     */
+    private function markedFeatured(): Builder
+    {
+        return $this->pieces()->where('artworks.is_featured', true);
     }
 
     /**
@@ -317,18 +387,27 @@ final class PublicCatalog
      * public (pieces()). A series on the site without one is treated as
      * not public at all.
      *
+     * And none is public while made to order is switched off in Site
+     * settings (D-242): this is the one gate, so the list, a series' page,
+     * its request form, the menu, the sitemap, "Add to cart", the cart
+     * and checkout all follow it, as they follow a series being taken off
+     * the site.
+     *
      * @return Builder<Series>
      */
     public function seriesQuery(): Builder
     {
-        return Series::query()
+        $query = Series::query()
             ->published()
             ->whereHas('photographs', fn (Builder $photos) => self::publicPhotos($photos));
+
+        return app(SiteSettings::class)->madeToOrderEnabled() ? $query : $query->whereRaw('1 = 0');
     }
 
     /**
-     * Whether any series is public: the site's navigation offers "Made to
-     * order" only then.
+     * Whether any series is public (none is while made to order is
+     * switched off): the site's navigation offers "Made to order" only
+     * then.
      */
     public function hasSeries(): bool
     {

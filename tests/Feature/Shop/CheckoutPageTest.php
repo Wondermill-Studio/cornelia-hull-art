@@ -124,7 +124,7 @@ class CheckoutPageTest extends TestCase
         $page = $this->cartPage();
         $this->assertSame([], $page['lines'], 'the cart is cleared once the order is paid');
         $this->assertNull($page['waiting']);
-        $this->assertSame('Cart', collect($page['site']['nav'])->last()['label']);
+        $this->assertNotContains('/cart', collect($page['site']['nav'])->pluck('href')->all(), 'an empty cart has no link in the navigation');
 
         // The next cart is a new form.
         $this->addOriginal($this->sellable(title: 'Another Stone'));
@@ -153,7 +153,7 @@ class CheckoutPageTest extends TestCase
         $page = $this->cartPage();
         $this->assertSame([], $page['lines'], 'what that order holds is no longer in her cart');
         $this->assertNull($page['waiting'], 'she is not told she has not finished paying');
-        $this->assertSame('Cart', collect($page['site']['nav'])->last()['label']);
+        $this->assertNotContains('/cart', collect($page['site']['nav'])->pluck('href')->all(), 'an empty cart has no link in the navigation');
         $this->assertSame([CartWords::BEING_LOOKED_INTO], $page['notices']);
         $this->assertSame([], $this->cartPage()['notices'], 'said once');
 
@@ -326,8 +326,12 @@ class CheckoutPageTest extends TestCase
         $this->assertCount(1, $page['lines']);
         $this->assertNull($page['waiting']);
         $this->assertNotSame($order->submission_key, $page['checkout']['form']['submission']);
-        // She is told why her cart is back, once.
-        $this->assertSame([CartWords::NOT_COMPLETED], $page['notices']);
+        // She is told why her cart is back, once; and, since "Check out"
+        // would now ask her to wait for the piece that was let go, the
+        // same notice says so, and does not invite her to check out again
+        // (design audit AU-30).
+        $this->assertSame(['That payment was not completed, and nothing was charged. Your cart is still here. So that others have a chance to buy “Let Go Stone”, please wait about 10 minutes before checking out with it again.'], $page['notices']);
+        $this->assertSame([CartWords::notCompletedAndWait(['“Let Go Stone”'])], $page['notices']);
         $this->assertSame([], $this->notices());
 
         $this->checkOut()->assertRedirect('/cart');

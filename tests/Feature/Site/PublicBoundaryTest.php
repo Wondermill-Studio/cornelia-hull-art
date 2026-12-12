@@ -107,6 +107,21 @@ class PublicBoundaryTest extends TestCase
         // A photograph whose sizes are not made yet.
         $this->photoOf($this->piece, 900, 700, ['label' => 'PENDINGLABELMARKER', 'sizes_state' => 'pending', 'sizes' => null]);
 
+        // A second public photograph, after all of those: the gallery's
+        // tile carries it for cycling through, trimmed to what a tile draws.
+        $this->photoOf($this->piece, 1200, 1800, [
+            'label' => 'Reverse', 'alt_text' => 'The back of the heron',
+            'original_name' => 'ALTORIGINALNAMEMARKER.jpg', 'source_path' => '2026/12/ALTSOURCEPATHMARKER.jpg', 'source_ref' => 'ALTPHOTOREFMARKER',
+            'checksum_sha256' => str_repeat('a17e42aa', 8), 'uploaded_by' => $uploader->id, 'byte_size' => 2718281,
+        ]);
+        $this->markers += [
+            'second photo original name' => 'ALTORIGINALNAMEMARKER',
+            'second photo source path' => 'ALTSOURCEPATHMARKER',
+            'second photo source ref' => 'ALTPHOTOREFMARKER',
+            'second photo checksum' => str_repeat('a17e42aa', 8),
+            'second photo byte size' => '2718281',
+        ];
+
         $print = PrintOption::factory()->create(['artwork_id' => $this->piece->id, 'label' => 'Visible print', 'price_cents' => 7654321, 'stock' => 4242424, 'is_active' => true]);
 
         // The shop's own records: an order somebody made, with a made-up
@@ -402,6 +417,40 @@ class PublicBoundaryTest extends TestCase
         );
     }
 
+    /**
+     * The gallery's tile: the first public photograph as its picture, and
+     * of the others only the public one, with a fixed list of fields.
+     * Nothing staged, removed or not yet made is among them.
+     */
+    public function test_a_gallery_tile_carries_only_public_photographs_and_only_what_a_tile_draws(): void
+    {
+        $this->plant();
+        $live = Photograph::query()->where('artwork_id', $this->piece->id)->where('state', PhotoState::Live)->whereNotNull('sizes')->orderBy('position')->get();
+        $this->assertCount(2, $live);
+
+        $this->get('/gallery')->assertInertia(fn ($page) => $page
+            ->has('pieces', 1)
+            ->where('pieces.0.image', fn ($image) => $this->labelsOf([collect($image)->all()]) === ['Front'])
+            ->where('pieces.0.image.src', fn (string $src) => str_contains($src, '/storage/photos/'.$live[0]->public_token.'/'))
+            ->has('pieces.0.photos', 1)
+            ->where('pieces.0.photos.0', function ($photo) use ($live): bool {
+                $photo = collect($photo)->all();
+                // Not her label for it ("Reverse"), and no caption: she wrote none.
+                $this->assertSame(['alt', 'height', 'src', 'srcSet', 'width'], collect(array_keys($photo))->sort()->values()->all());
+                $this->assertSame('The back of the heron', $photo['alt']);
+                $this->assertSame(['Reverse'], $this->labelsOf([$photo]));
+                $this->assertSame([1200, 1800], [$photo['width'], $photo['height']]);
+                $this->assertStringContainsString('/storage/photos/'.$live[1]->public_token.'/', $photo['src']);
+                $this->assertSame(3, substr_count($photo['srcSet'], '/storage/photos/'.$live[1]->public_token.'/'));
+
+                return true;
+            })
+        );
+
+        // No other list carries them.
+        $this->get('/')->assertInertia(fn ($page) => $page->has('featured.pieces', 1)->missing('featured.pieces.0.photos')->missing('featured.lead'));
+    }
+
     public function test_the_public_piece_itself_is_shown_with_its_public_fields(): void
     {
         $this->plant();
@@ -412,9 +461,10 @@ class PublicBoundaryTest extends TestCase
             ->assertSee('Visible print')
             ->assertInertia(fn ($page) => $page
                 ->component('site/artwork')
-                ->has('piece.views', 1)
-                ->where('piece.views.0.label', 'Front')
-                ->missing('piece.price')
+                ->has('piece.views', 2)
+                ->where('piece.views', fn ($views) => $this->labelsOf(collect($views)->map(fn ($view) => collect($view)->all())->all()) === ['Front', 'Reverse'])
+                ->where('piece.original', ['state' => 'available'])
+                ->missing('piece.printFlag')
                 ->missing('piece.prints.0.price')
                 ->where('auth.user', null)
             );
@@ -430,7 +480,7 @@ class PublicBoundaryTest extends TestCase
 
         $shown = $this->get('/made-to-order/'.$this->series->slug.'?style=pig')->assertOk()->viewData('page')['props']['series'];
         $this->assertSame(['Pig'], array_column($shown['styles'], 'label'));
-        $this->assertSame(['Pig'], array_column($shown['views'], 'label'), 'only the photograph that can be shown');
+        $this->assertSame(['Pig'], $this->labelsOf($shown['views']), 'only the photograph that can be shown');
         $this->assertSame('pig', $shown['style']);
         $this->assertArrayNotHasKey('price', $shown);
         $this->assertArrayNotHasKey('cart', $shown);
@@ -486,10 +536,14 @@ class PublicBoundaryTest extends TestCase
         app(SiteSettings::class)->set(SettingKey::ShopEnabled, true);
 
         $this->get('/artwork/'.$this->piece->slug)->assertInertia(fn ($page) => $page
-            ->where('piece.price', '$12,345.67')
+            ->where('piece.original', ['state' => 'available', 'price' => '$12,345.67'])
+            ->where('piece.printFlag', ['price' => '$76,543.21'])
             ->where('piece.prints.0.price', '$76,543.21')
         );
-        $this->get('/gallery')->assertInertia(fn ($page) => $page->where('pieces.0.price', '$12,345.67'));
+        $this->get('/gallery')->assertInertia(fn ($page) => $page
+            ->where('pieces.0.original', ['state' => 'available', 'price' => '$12,345.67'])
+            ->where('pieces.0.print', ['price' => '$76,543.21'])
+        );
     }
 
     /**

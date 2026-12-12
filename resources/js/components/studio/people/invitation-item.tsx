@@ -122,13 +122,22 @@ export function InvitationItem({ invitation, busy, onBusy, onRefused }: Props) {
                             description="The link in the email stops working. You can invite them again later."
                             confirmLabel="Cancel the invitation"
                             cancelLabel="Keep it"
+                            // The question waits for the server's
+                            // answer (ConfirmDialog).
                             onConfirm={() =>
-                                router.delete(
-                                    cancel.url(invitation.id),
-                                    options(
+                                new Promise<void>((answered) => {
+                                    const sending = options(
                                         `The invitation to ${invitation.name} is cancelled.`,
-                                    ),
-                                )
+                                    );
+
+                                    router.delete(cancel.url(invitation.id), {
+                                        ...sending,
+                                        onFinish: () => {
+                                            sending.onFinish();
+                                            answered();
+                                        },
+                                    });
+                                })
                             }
                         />
                     )}

@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * typed or the email address; nothing is written if nothing changed.
  *
  * The shop's settings (whether it is on, the flat shipping rate, the three
- * policy pages, whether commission requests are taken) are saved only when they are sent: a save that leaves
+ * policy pages, whether commission requests are taken, whether made to order is offered) are saved only when they are sent: a save that leaves
  * them out leaves them as they are.
  */
 final class UpdateSiteSettings
@@ -31,6 +31,7 @@ final class UpdateSiteSettings
         'returns_policy_page' => SettingKey::ReturnsPolicyPage,
         'privacy_policy_page' => SettingKey::PrivacyPolicyPage,
         'commissions_enabled' => SettingKey::CommissionsEnabled,
+        'made_to_order_enabled' => SettingKey::MadeToOrderEnabled,
     ];
 
     public function __construct(private readonly SiteSettings $settings, private readonly Themes $themes) {}
@@ -93,6 +94,12 @@ final class UpdateSiteSettings
 
         if (array_key_exists($commissions, $new) && $old[$commissions] !== $new[$commissions]) {
             $changes[] = $new[$commissions] === '1' ? 'Commission requests turned on' : 'Commission requests turned off';
+        }
+
+        $made = SettingKey::MadeToOrderEnabled->value;
+
+        if (array_key_exists($made, $new) && $old[$made] !== $new[$made]) {
+            $changes[] = $new[$made] === '1' ? 'Made to order turned on' : 'Made to order turned off';
         }
 
         $shipping = SettingKey::ShippingFlatCents->value;

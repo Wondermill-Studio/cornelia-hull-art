@@ -7,6 +7,7 @@ use App\Notifications\MailText;
 use App\Notifications\Shop\KeepsTrying;
 use App\Notifications\Shop\OrderMail;
 use App\Notifications\Shop\TiedToItsRecord;
+use App\Notifications\Shop\WritingBack;
 use App\Shop\ShopAddresses;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -98,7 +99,11 @@ final class QuoteInvitation extends Notification implements ShouldBeEncrypted, S
         }
 
         return RequestMail::repliesToTheStudio($mail)
-            ->line(MailText::line('If you would like something changed, do not pay: reply to this email instead.'))
+            ->line(WritingBack::line(
+                'If you would like something changed, do not pay: reply to this email instead.',
+                'If you would like something changed, do not pay: write to Cornelia through the website instead, at :url',
+                'If you would like something changed, do not pay: write to Cornelia instead.',
+            ))
             ->salutation(MailText::signOff());
     }
 

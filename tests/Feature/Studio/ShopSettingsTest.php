@@ -43,7 +43,7 @@ class ShopSettingsTest extends TestCase
     private function save(array $changes = []): TestResponse
     {
         return $this->from('/studio/site-settings')->put('/studio/site-settings', [
-            'theme' => 'misty-lake', 'home_headline' => '', 'home_text' => '', 'contact_email' => 'studio@example.test',
+            'theme' => 'morning-mist', 'home_headline' => '', 'home_text' => '', 'contact_email' => 'studio@example.test',
             ...$changes,
         ]);
     }
@@ -68,7 +68,7 @@ class ShopSettingsTest extends TestCase
         app(SiteSettings::class)->setMany([SettingKey::ShippingFlatCents->value => 1250, SettingKey::ShippingPolicyPage->value => $shipping->id]);
 
         $this->get('/studio/site-settings')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('shop', ['enabled' => false, 'shippingRate' => '12.50', 'shippingPage' => $shipping->id, 'returnsPage' => null, 'privacyPage' => null, 'commissions' => false])
+            ->where('shop', ['enabled' => false, 'shippingRate' => '12.50', 'shippingPage' => $shipping->id, 'returnsPage' => null, 'privacyPage' => null, 'commissions' => false, 'madeToOrder' => true])
             ->where('policyPages', fn ($pages) => collect($pages)->pluck('title')->all() === ['Privacy', 'Returns', 'Shipping'])
             ->where('shopChecks.blocking', [])
             ->where('shopChecks.policiesRequired', false)

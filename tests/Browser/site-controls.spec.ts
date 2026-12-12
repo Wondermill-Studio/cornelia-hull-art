@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { themed } from './support';
+import { findWrongSquares, themed } from './support';
 
 /**
  * FilterPills (radio group and links) on /styleguide, and TurnItOver on the
@@ -8,7 +8,7 @@ import { themed } from './support';
 
 test.describe('FilterPills as a radio group', () => {
     test('one tab stop; arrows, Home and End choose', async ({ page }) => {
-        await page.goto(themed('/styleguide', 'winter-birches'));
+        await page.goto(themed('/styleguide', 'birch-shore'));
         const group = page
             .getByRole('radiogroup', { name: 'Filter by category' })
             .first();
@@ -63,7 +63,7 @@ test.describe('FilterPills as a radio group', () => {
     });
 
     test('a click chooses', async ({ page }) => {
-        await page.goto(themed('/styleguide', 'misty-lake'));
+        await page.goto(themed('/styleguide', 'morning-mist'));
         const group = page
             .getByRole('radiogroup', { name: 'Filter by category' })
             .first();
@@ -78,7 +78,7 @@ test.describe('FilterPills as a radio group', () => {
 });
 
 test('FilterPills as links mark the current one', async ({ page }) => {
-    await page.goto(themed('/styleguide', 'alpine-dusk'));
+    await page.goto(themed('/styleguide', 'blue-hour'));
     const nav = page.getByRole('navigation', { name: 'Gallery categories' });
     const links = nav.getByRole('link');
 
@@ -92,7 +92,7 @@ test('FilterPills as links mark the current one', async ({ page }) => {
 });
 
 test.describe('TurnItOver', () => {
-    const home = themed('/styleguide/home', 'alpine-dusk');
+    const home = themed('/styleguide/home', 'blue-hour');
     const front = 'Placeholder: the front of a painted stone';
     const reverse = 'Placeholder: the reverse of the same stone';
 
@@ -105,6 +105,29 @@ test.describe('TurnItOver', () => {
         await expect(
             page.getByRole('radiogroup', { name: 'Show a face of this piece' }),
         ).toBeHidden();
+
+        // Two squares of one size, each covered by its photograph (D-274).
+        const squares = await findWrongSquares(page, 'main');
+        expect(squares.count).toBe(2);
+        expect(squares.found).toEqual([]);
+
+        // Each face is named under its photograph, so that the two read
+        // as two faces of one piece.
+        for (const [picture, name] of [
+            [front, 'Front'],
+            [reverse, 'Reverse'],
+        ]) {
+            const figure = page.getByRole('figure').filter({
+                has: page.getByRole('img', { name: picture }),
+            });
+            const caption = figure.locator('figcaption');
+
+            await expect(caption).toBeVisible();
+            await expect(caption).toHaveText(name);
+            const image = (await figure.getByRole('img').boundingBox())!;
+            const words = (await caption.boundingBox())!;
+            expect(words.y).toBeGreaterThanOrEqual(image.y + image.height);
+        }
     });
 
     test('turns the piece over on a phone', async ({ page }) => {
@@ -116,6 +139,8 @@ test.describe('TurnItOver', () => {
 
         await expect(page.getByRole('img', { name: front })).toBeVisible();
         await expect(page.getByRole('img', { name: reverse })).toBeHidden();
+        // The pills name the faces here; nothing is said twice.
+        await expect(page.locator('figcaption:visible')).toHaveCount(0);
 
         await switcher.getByRole('radio', { name: 'Front' }).focus();
         await page.keyboard.press('ArrowRight');

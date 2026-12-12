@@ -2,6 +2,7 @@ import { Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { aDialogIsOpen, afterDialogs } from '@/lib/after-dialogs';
 import { cn } from '@/lib/utils';
 
 /** How long an undo message stays, unless she is pointing at it or in it. */
@@ -32,26 +33,32 @@ export function UndoMessage({
         <div
             data-slot="undo-message"
             className={cn(
-                'flex w-full items-center gap-3 rounded-lg border border-border bg-popover p-4 text-base text-popover-foreground shadow-lg',
+                // The sentence has the whole width; the buttons sit under
+                // it. Side by side, the sentence was left a column a few
+                // words wide and the message stood seven lines tall.
+                'grid w-full gap-3 rounded-lg border border-border bg-popover p-4 text-base text-popover-foreground shadow-lg',
                 className,
             )}
         >
-            <p className="min-w-0 flex-1">{message}</p>
-            <Button type="button" variant="outline" onClick={onUndo}>
-                <Undo2 aria-hidden="true" />
-                {undoLabel}
-            </Button>
-            {onClose && (
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={onClose}
-                    aria-label="Close this message"
-                >
-                    <X aria-hidden="true" />
+            <p className="min-w-0">{message}</p>
+            <div className="flex items-center gap-3">
+                <Button type="button" variant="outline" onClick={onUndo}>
+                    <Undo2 aria-hidden="true" />
+                    {undoLabel}
                 </Button>
-            )}
+                {onClose && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="ml-auto"
+                        onClick={onClose}
+                        aria-label="Close this message"
+                    >
+                        <X aria-hidden="true" />
+                    </Button>
+                )}
+            </div>
         </div>
     );
 }
@@ -126,27 +133,44 @@ export type ShowUndoMessageOptions = {
  *
  *     showUndoMessage({ message: 'The piece was moved to the trash.', onUndo: restore });
  */
+let undoMessages = 0;
+
 export function showUndoMessage({
     message,
     onUndo,
     undoLabel,
     duration = UNDO_MESSAGE_DURATION,
 }: ShowUndoMessageOptions): string | number {
-    return toast.custom(
-        (id) => (
-            <TimedUndoMessage
-                message={message}
-                undoLabel={undoLabel}
-                duration={Math.max(duration, 10_000)}
-                onExpire={() => toast.dismiss(id)}
-                onUndo={() => {
-                    toast.dismiss(id);
-                    onUndo();
-                }}
-                onClose={() => toast.dismiss(id)}
-            />
-        ),
-        // The message keeps its own time (above), so Sonner's clock is off.
-        { duration: Infinity },
-    );
+    undoMessages += 1;
+    const id = `undo-message-${undoMessages}`;
+
+    const show = () =>
+        toast.custom(
+            (shown) => (
+                <TimedUndoMessage
+                    message={message}
+                    undoLabel={undoLabel}
+                    duration={Math.max(duration, 10_000)}
+                    onExpire={() => toast.dismiss(shown)}
+                    onUndo={() => {
+                        toast.dismiss(shown);
+                        onUndo();
+                    }}
+                    onClose={() => toast.dismiss(shown)}
+                />
+            ),
+            // The message keeps its own time (above), so Sonner's clock is off.
+            { id, duration: Infinity },
+        );
+
+    // Asked for while a dialog is open (the confirmation of the action it
+    // undoes, still closing): shown once the dialog has gone, so that it
+    // is not put in the page the dialog hides, and its time starts then.
+    if (aDialogIsOpen()) {
+        afterDialogs(() => true, show);
+    } else {
+        show();
+    }
+
+    return id;
 }

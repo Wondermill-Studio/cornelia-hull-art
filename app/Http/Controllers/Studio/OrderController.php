@@ -13,6 +13,7 @@ use App\Notifications\Shop\OrderCancelled;
 use App\Shop\Checkout\CloseCheckout;
 use App\Shop\Checkout\Closing;
 use App\Shop\Checkout\Reconcile;
+use App\Shop\Money;
 use App\Shop\Orders\Declining;
 use App\Shop\Orders\OrderEmails;
 use App\Shop\Orders\OrderScreen;
@@ -277,7 +278,7 @@ class OrderController extends Controller
         $after = OrderStatus::of($order);
 
         if ($after !== $before) {
-            return self::answer($order, 'Checked with the payment provider. The order has changed: it is now “'.$after->label().'”. '.$after->next($order));
+            return self::answer($order, 'Checked with the payment provider. The order has changed: it is now “'.$after->label().'”. '.$after->nextOnItsPage($order));
         }
 
         if ($report->unsettled !== []) {
@@ -381,9 +382,20 @@ class OrderController extends Controller
             return self::answer($order, 'That could not be changed. Look at the order below to see where it stands.', 'warning');
         }
 
-        return self::answer($order, $decline
-            ? 'Marked as “'.($item->isMadeToOrder() ? 'will not be made' : 'will not be sent').'”. No money has moved: refund it at the payment provider, and this page will show the refund when the provider confirms it. The buyer has not been told; write to them yourself.'
-            : ($item->isMadeToOrder() ? 'That item is waiting to be made and sent again.' : 'That item is waiting to be sent again.'));
+        if (! $decline) {
+            return self::answer($order, $item->isMadeToOrder() ? 'That item is waiting to be made and sent again.' : 'That item is waiting to be sent again.');
+        }
+
+        // The amount is the order's, as its "Still to refund" line now
+        // has it: this item and any other that will not be sent, less
+        // what has been given back already.
+        $owed = OrderStatus::owedCents(Order::query()->with('items')->whereKey($order->id)->firstOrFail());
+
+        return self::answer($order, 'Marked '.$item->named().' as “'.($item->isMadeToOrder() ? 'will not be made' : 'will not be sent').'”. No money has moved: '
+            .($owed > 0
+                ? 'refund '.Money::cents($owed)->formatExact().' at the payment provider, and this page will show the refund when the provider confirms it.'
+                : 'what has already been refunded covers it.')
+            .' The buyer has not been told; write to them yourself.');
     }
 
     /** "Put this back on sale": a sold original, or the copies of a print. */
@@ -398,7 +410,7 @@ class OrderController extends Controller
         }
 
         return $done
-            ? self::answer($order, '“'.$item->title.'” is back on sale: it can be bought again.')
+            ? self::answer($order, $item->named().' is back on sale: it can be bought again.')
             : self::answer($order, 'That could not be put back on sale. Look at the order below to see where it stands.', 'warning');
     }
 

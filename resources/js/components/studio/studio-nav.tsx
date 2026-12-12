@@ -144,6 +144,10 @@ export type StudioNavLayout = 'full' | 'responsive';
 function itemClass(layout: StudioNavLayout, current: boolean): string {
     return cn(
         'relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-base font-medium text-foreground outline-none',
+        // A short window (an ordinary laptop): slightly closer rows, so
+        // the whole menu is in view at 1366 by 768 (`studio-short`,
+        // app.css).
+        'studio-short:min-h-10 studio-short:py-2',
         'hover:bg-sidebar-accent focus-visible:ring-[3px] focus-visible:ring-ring',
         layout === 'responsive' &&
             'max-lg:flex-col max-lg:gap-1 max-lg:px-1 max-lg:py-2 max-lg:text-center max-lg:text-sm max-lg:leading-tight',
@@ -190,8 +194,9 @@ function Group({
     return (
         <ul
             className={cn(
-                'flex flex-col gap-1',
-                divided && 'mt-3 border-t border-border pt-3',
+                'flex flex-col gap-1 studio-short:gap-0.5',
+                divided &&
+                    'mt-3 border-t border-border pt-3 studio-short:mt-1 studio-short:pt-1',
                 className,
             )}
         >
@@ -209,6 +214,9 @@ export function StudioNav({ layout }: { layout: StudioNavLayout }) {
     const page = usePage();
     const { auth } = page.props;
     const path = new URL(page.url, 'http://localhost').pathname;
+    // The sidebar and the rail keep their foot in view (her account, the
+    // site, signing out) however short the window.
+    const pinned = layout === 'responsive';
     const visibleGroups = groups
         .map((group) =>
             group.filter((link) => auth.permissions[link.permission]),
@@ -216,25 +224,48 @@ export function StudioNav({ layout }: { layout: StudioNavLayout }) {
         .filter((group) => group.length > 0);
 
     return (
-        <nav aria-label="Studio" className="flex flex-1 flex-col">
-            {visibleGroups.map((group, index) => (
-                <Group key={group[0].href} divided={index > 0}>
-                    {group.map((link) => (
-                        <Item
-                            key={link.href}
-                            link={link}
-                            layout={layout}
-                            path={path}
-                        />
-                    ))}
-                </Group>
-            ))}
+        <nav
+            aria-label="Studio"
+            className={cn('flex flex-1 flex-col', pinned && 'min-h-0')}
+        >
+            {/* In the sidebar the menu scrolls by itself when the window
+                is too short for it, and the foot below stays where it is.
+                The padding keeps a focus ring from being cut by the
+                scrolling edge. The phone's menu scrolls as one sheet. */}
+            <div
+                className={cn(
+                    pinned && '-m-1 min-h-0 flex-1 overflow-y-auto p-1',
+                )}
+            >
+                {visibleGroups.map((group, index) => (
+                    <Group key={group[0].href} divided={index > 0}>
+                        {group.map((link) => (
+                            <Item
+                                key={link.href}
+                                link={link}
+                                layout={layout}
+                                path={path}
+                            />
+                        ))}
+                    </Group>
+                ))}
+            </div>
 
-            <div className="mt-auto pt-6">
+            <div
+                className={cn(
+                    'pt-6 studio-short:pt-1',
+                    pinned ? 'shrink-0' : 'mt-auto',
+                )}
+            >
                 <div
                     data-test="signed-in-person"
                     className={cn(
                         'border-t border-border px-3 pt-4 pb-2',
+                        // In a short window, name and role on one line where
+                        // they fit; a long name with a long role takes two,
+                        // and the spacing around is close enough that the
+                        // whole menu still shows at 1366 by 768.
+                        'studio-short:flex studio-short:flex-wrap studio-short:items-baseline studio-short:gap-x-2 studio-short:pt-2 studio-short:pb-1',
                         layout === 'responsive' && 'max-lg:hidden',
                     )}
                 >
@@ -257,8 +288,15 @@ export function StudioNav({ layout }: { layout: StudioNavLayout }) {
                 >
                     <Item link={myAccount} layout={layout} path={path} />
                     <li>
-                        {/* The public site: a full page load, in this tab. */}
-                        <a href="/" className={itemClass(layout, false)}>
+                        {/* The public site, in a tab of its own, as an editor's
+                            "View on site" opens: her place in the studio stays. */}
+                        <a
+                            href="/"
+                            target="_blank"
+                            rel="noopener"
+                            aria-label="View the site (opens in a new tab)"
+                            className={itemClass(layout, false)}
+                        >
                             <Globe
                                 aria-hidden="true"
                                 className="size-6 shrink-0"

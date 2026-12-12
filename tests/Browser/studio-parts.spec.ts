@@ -26,8 +26,8 @@ test('SaveState announces each change politely, in the same place', async ({
     await expect(status).toHaveText('Not saved yet');
     await expect(bar.getByRole('button', { name: 'Try now' })).toBeVisible();
 
-    await page.getByRole('button', { name: "Show “Couldn't save”" }).click();
-    await expect(status).toHaveText("Couldn't save");
+    await page.getByRole('button', { name: 'Show “Couldn’t save”' }).click();
+    await expect(status).toHaveText('Couldn’t save');
 
     // Try now starts saving again, then it is saved.
     await bar.getByRole('button', { name: 'Try now' }).click();

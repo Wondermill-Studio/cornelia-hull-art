@@ -29,26 +29,26 @@ class SiteSettingsTest extends TestCase
     {
         $settings = new SiteSettings;
 
-        $settings->set('theme', 'alpine-dusk');
+        $settings->set('theme', 'blue-hour');
         $settings->set(SettingKey::HomeHeadline, '  Quiet things  ');
         $settings->set('contact_email', 'cornelia@example.com');
         $settings->set('home_text', "Line one\nLine two");
 
         $fresh = new SiteSettings;
-        $this->assertSame('alpine-dusk', $fresh->theme());
+        $this->assertSame('blue-hour', $fresh->theme());
         $this->assertSame('Quiet things', $fresh->homeHeadline());
         $this->assertSame('cornelia@example.com', $fresh->contactEmail());
         $this->assertSame("Line one\nLine two", $fresh->homeText());
-        $this->assertSame('"alpine-dusk"', DB::table('settings')->where('key', 'theme')->value('value'));
+        $this->assertSame('"blue-hour"', DB::table('settings')->where('key', 'theme')->value('value'));
     }
 
     public function test_setting_a_value_again_replaces_it(): void
     {
         $settings = new SiteSettings;
-        $settings->set('theme', 'alpine-dusk');
-        $settings->set('theme', 'winter-birches');
+        $settings->set('theme', 'blue-hour');
+        $settings->set('theme', 'birch-shore');
 
-        $this->assertSame('winter-birches', $settings->theme());
+        $this->assertSame('birch-shore', $settings->theme());
         $this->assertSame(1, Setting::query()->count());
     }
 
@@ -110,7 +110,7 @@ class SiteSettingsTest extends TestCase
     public function test_reads_are_cached_within_the_instance_and_refreshed_by_its_own_writes(): void
     {
         $settings = new SiteSettings;
-        $settings->set('theme', 'alpine-dusk');
+        $settings->set('theme', 'blue-hour');
 
         DB::enableQueryLog();
         $settings->theme();
@@ -118,14 +118,14 @@ class SiteSettingsTest extends TestCase
         $settings->contactEmail();
         $this->assertCount(1, DB::getQueryLog(), 'one read of the table serves every key');
 
-        DB::table('settings')->where('key', 'theme')->update(['value' => '"winter-birches"']);
-        $this->assertSame('alpine-dusk', $settings->theme(), 'a write made elsewhere is not seen mid-request');
+        DB::table('settings')->where('key', 'theme')->update(['value' => '"birch-shore"']);
+        $this->assertSame('blue-hour', $settings->theme(), 'a write made elsewhere is not seen mid-request');
 
         $settings->flush();
-        $this->assertSame('winter-birches', $settings->theme());
+        $this->assertSame('birch-shore', $settings->theme());
 
-        $settings->set('theme', 'misty-lake');
-        $this->assertSame('misty-lake', $settings->theme());
+        $settings->set('theme', 'morning-mist');
+        $this->assertSame('morning-mist', $settings->theme());
     }
 
     public function test_the_container_shares_one_instance_per_request(): void
@@ -164,7 +164,7 @@ class SiteSettingsTest extends TestCase
         $this->assertNull($settings->homeHeadline());
         $this->assertSame('Stillness, painted on stone', app(Themes::class)->homeHeadline());
 
-        config(['site.default_theme' => 'alpine-dusk']);
+        config(['site.default_theme' => 'blue-hour']);
         $this->assertSame('Where the evening light lingers', app(Themes::class)->homeHeadline());
 
         $settings->set('home_headline', 'Mine');
@@ -174,18 +174,18 @@ class SiteSettingsTest extends TestCase
     public function test_the_active_theme_is_the_stored_one_else_the_configured_default(): void
     {
         $themes = app(Themes::class);
-        $this->assertSame('misty-lake', $themes->active()->slug);
+        $this->assertSame('morning-mist', $themes->active()->slug);
 
-        app(SiteSettings::class)->set('theme', 'alpine-dusk');
-        $this->assertSame('alpine-dusk', $themes->active()->slug);
+        app(SiteSettings::class)->set('theme', 'blue-hour');
+        $this->assertSame('blue-hour', $themes->active()->slug);
 
         // A stored theme that is no longer registered falls back to the default.
         DB::table('settings')->where('key', 'theme')->update(['value' => '"retired"']);
         app(SiteSettings::class)->flush();
-        $this->assertSame('misty-lake', $themes->active()->slug);
+        $this->assertSame('morning-mist', $themes->active()->slug);
 
-        config(['site.default_theme' => 'winter-birches']);
-        $this->assertSame('winter-birches', $themes->active()->slug);
+        config(['site.default_theme' => 'birch-shore']);
+        $this->assertSame('birch-shore', $themes->active()->slug);
     }
 
     public function test_the_default_theme_and_headlines_are_named_in_one_place_each(): void

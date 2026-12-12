@@ -458,8 +458,11 @@ test.describe('the studio', () => {
             .fill('A river stone');
         await page.getByRole('button', { name: 'Next: Selling' }).click();
         await page
-            .getByRole('radio', { name: 'Available', exact: true })
+            .getByRole('radio', { name: 'For sale', exact: true })
             .check();
+        await expect(
+            page.getByRole('radio', { name: 'Available', exact: true }),
+        ).toBeChecked();
         await page.getByRole('textbox', { name: /^Price/ }).fill('120');
         await page
             .getByRole('button', { name: 'Next: Check and finish' })
@@ -577,7 +580,8 @@ test.describe('the studio', () => {
         await shot(page, 'move-to-trash', { of: dialog });
         await dialog.getByRole('button', { name: 'Move to trash' }).click();
         await expect(page).toHaveURL(/\/studio\/artwork$/);
-        await page.getByRole('link', { name: /^Trash/ }).click();
+        await page.getByRole('button', { name: 'Status: All' }).click();
+        await page.getByRole('menuitemradio', { name: /^Trash/ }).click();
         await expect(page).toHaveURL(/state=trash/);
         await expect(
             page.getByRole('button', {
@@ -683,7 +687,7 @@ test.describe('the studio', () => {
         await context.setOffline(true);
         await sentence.fill('A heron standing in the shallows at first light.');
         await expect(saveState(page)).toContainText(
-            'Not saved yet Trying again…',
+            'Not saved yet. Trying again…',
         );
         await shot(page, 'save-not-saved', { of: actionBar(page) });
         await context.setOffline(false);
@@ -802,6 +806,12 @@ async function visitor(browser: Browser): Promise<Visitor> {
 
 async function addToCart(page: Page, path: string, button: string) {
     await open(page, path);
+
+    // A print's button is in the panel that "Buy a print" opens.
+    if (button.startsWith('Add print')) {
+        await page.getByRole('button', { name: 'Buy a print' }).click();
+    }
+
     await page.getByRole('button', { name: button }).click();
     await expect(
         page.locator('[data-test="cart-answer"] [role="status"]'),
@@ -987,14 +997,16 @@ async function fillQuote(page: Page, quote: QuoteWords): Promise<void> {
         .getByRole('textbox', { name: /^How long it takes/ })
         .fill(quote.leadTime);
     await form
-        .getByRole('textbox', { name: /^Anything else the buyer should know/ })
+        .getByRole('textbox', {
+            name: /^Anything else the person who asked should know/,
+        })
         .fill(quote.conditions);
 }
 
 async function sendQuote(page: Page): Promise<void> {
     await page
         .locator('[data-test="quote-form"]')
-        .getByRole('button', { name: 'Send to the buyer…' })
+        .getByRole('button', { name: 'Send the quote…' })
         .click();
     await confirm(page, 'Send the quote');
     await expect(page.locator('[data-test="request-answer"]')).toContainText(
@@ -1067,7 +1079,9 @@ test.describe('the shop', () => {
                 .selectOption({ label: title });
         }
 
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await page
+            .getByRole('button', { name: 'Save changes', exact: true })
+            .click();
         await expect(
             page.locator('[data-slot="save-state"]').first(),
         ).toHaveAttribute('data-status', 'saved', { timeout: 20_000 });
@@ -1102,7 +1116,7 @@ test.describe('the shop', () => {
         const otter = await makePiece(request, 'Sample otter stone', 11000);
         const hare = await makePiece(request, 'Sample hare stone', 13000);
         const print = (piece: ShopPiece) =>
-            `Add the A4 print of ${piece.title} to cart`;
+            `Add print (the A4 print of ${piece.title}) to cart`;
 
         const grace = await visitor(browser);
         const sam = await visitor(browser);
@@ -1483,7 +1497,9 @@ test.describe('the shop', () => {
                 name: 'Decline or close',
             });
             await ending
-                .getByRole('textbox', { name: /^A message to the requester/ })
+                .getByRole('textbox', {
+                    name: /^A message to the person who asked/,
+                })
                 .fill(
                     'Thank you for thinking of me. I am sorry: I do not paint buildings, and I would not do your lighthouse justice.',
                 );

@@ -1,5 +1,8 @@
 import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import { offerSitePageNotLoaded } from '@/components/page-problem';
+import { SitePageProblem } from '@/components/site/site-page-problem';
+import { SiteProblemNotice } from '@/components/site/site-problem-notice';
 import SiteLayout from '@/layouts/site-layout';
 import ThemedLayout from '@/layouts/themed-layout';
 import { PageTransition } from '@/motion';
@@ -10,6 +13,8 @@ import type { PageMeta, PublicPageProps } from '@/types';
 export type PublicPageConfig = {
     /** `overlay` when the page opens with scenery; otherwise `solid`. */
     header?: 'overlay' | 'solid';
+    /** Override the footer scenery register (`shoreline` on overlay, `quiet` on solid). */
+    footerScenery?: 'shoreline' | 'quiet';
     /**
      * How the page arrives and leaves (docs/motion.md). The default
      * preset when left out.
@@ -22,6 +27,9 @@ export type PublicPageConfig = {
     scenery?: SceneRest;
 };
 
+/** In a page's place when it fails while being drawn; header and footer stay. */
+const pageProblem = <SitePageProblem />;
+
 type PublicLayoutProps = PublicPageProps &
     PublicPageConfig & { children: ReactNode };
 
@@ -32,6 +40,11 @@ type PublicLayoutProps = PublicPageProps &
  * public page to the next, so the header and footer are never rebuilt;
  * only the page inside <main> changes, with its transition.
  *
+ * It also holds what a visitor is shown when something fails (D-163): a
+ * page that fails while being drawn is replaced, inside <main>, by a
+ * sentence and the ways on; a page that cannot be opened or a form that
+ * cannot be sent is said in a notice over the page, which stays as it is.
+ *
  * A page takes it with `publicPage()`, which is also the one place where
  * the page states its header, scenery and transition.
  */
@@ -39,6 +52,7 @@ export default function PublicLayout({
     site,
     meta,
     header = 'solid',
+    footerScenery,
     transition,
     scenery,
     children,
@@ -52,11 +66,17 @@ export default function PublicLayout({
                 nav={site.nav}
                 footerLinks={site.footer}
                 header={header}
+                footerScenery={footerScenery}
             >
-                <PageTransition transition={transition} scenery={scenery}>
+                <PageTransition
+                    transition={transition}
+                    scenery={scenery}
+                    fallback={pageProblem}
+                >
                     {children}
                 </PageTransition>
             </SiteLayout>
+            <SiteProblemNotice />
         </>
     );
 }
@@ -127,3 +147,16 @@ function PageHead({ site, meta }: { site: string; meta: PageMeta }) {
 export function publicPage(config: PublicPageConfig = {}) {
     return [ThemedLayout, [PublicLayout, config]] as const;
 }
+
+/**
+ * In the place of a public page whose script could not be fetched
+ * (app.tsx), in this layout: it needs only what the server sends with
+ * every public page.
+ */
+function SitePageNotLoaded() {
+    return <SitePageProblem cause="not-loaded" />;
+}
+
+SitePageNotLoaded.layout = publicPage();
+
+offerSitePageNotLoaded(SitePageNotLoaded);

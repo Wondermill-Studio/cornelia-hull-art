@@ -34,6 +34,12 @@ export default defineConfig({
     globalSetup: './tests/Browser/global-setup.ts',
     outputDir: `${output}/results`,
     fullyParallel: true,
+    // Twice Playwright's default. With eight workers the longer tests take
+    // 20 to 28 seconds on a quiet machine and a third more on a busy one;
+    // in three whole runs on 10 December 2026 five of them ran past 30
+    // with no assertion failing. What a page must do in time is asserted
+    // where it matters (`expect` keeps its 5 seconds), not by this limit.
+    timeout: 60_000,
     forbidOnly: Boolean(process.env.CI),
     retries: process.env.CI ? 1 : 0,
     reporter: [

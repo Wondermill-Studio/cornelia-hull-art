@@ -24,7 +24,7 @@ nothing that exists only there.
 | Matter             | Plan                                                                                                                                                                            | Depends on the host                       |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | Address            | `staging.corneliahull.com`                                                                                                                                                      | Rows 11 and 13; the owner's approval      |
-| What is deployed   | The Phase 4 branch, which contains Phase 3. The exercise is about the studio; the public pages come with it and let her see a piece arrive on the site                          | No                                        |
+| What is deployed   | An owner-selected commit that passes CI and includes the Studio and public gallery. The exercise lets Cornelia use the Studio and see a piece arrive on the public site         | No                                        |
 | Isolation          | Its own database and database user, its own folder and storage, its own application key, the Doppler `stg` config. Nothing shared with a future production site but the account | Whether the plan allows a second database |
 | Private            | The web server's password protection in front of the whole site, so a stranger sees nothing of the application. The studio's own sign-in is behind it                           | Row 14: that it covers every address      |
 | Search engines     | `SITE_ALLOW_INDEXING=false`: every crawler is turned away and no sitemap is offered (`D-149`). A second measure only                                                            | No                                        |
@@ -38,33 +38,21 @@ nothing that exists only there.
 
 ## 3. Deploying and going back
 
-A workflow in GitHub Actions that only a person can start, and only for a
-named branch:
+The [deployment tool proposal](plans/deployment-tool.md) describes the
+proposed procedure for staging and production. Build from an exact checked
+commit and install the verified artifact in a separate release directory.
+Staging keeps its own database, media and host configuration across deploys.
+The deployment checks the target, stops writers before backing up and
+migrating, switches the active release and verifies it. Rehearse both a
+code-only rollback against a compatible database and a backup restore into
+an isolated target. Keep the artifact digest accepted in UAT for production.
 
-1. Run the checks CI runs.
-2. Build the assets.
-3. Read what it needs from Doppler `stg` with a service token that can
-   read that config and nothing else.
-4. Upload the release into a new folder of its own over SSH.
-5. Run the migrations.
-6. Switch the site to the new folder and rebuild the cached settings.
-   It never clears the cache store: that would wipe the sign-in limits
-   (a recorded residual of checkpoint 4).
-
-Going back is switching to the folder before. A migration that cannot be
-undone is said so before it is deployed. The first deploy and one
-roll-back are rehearsed, and what was seen is written down.
-
-How the release folder becomes the web root is **not decided**: Hostinger's
-documentation suggests a main domain's root cannot be moved, and the two
-ways round it (a subdomain whose folder is the release's `public/`, or
-the application above the web root) are to be tried on the account.
-No workaround is designed before the checks say one is needed (`D-123`).
-
-The workflow needs three things in GitHub that the steward will not
-create without the owner: the Doppler service token, an SSH key that can
-reach only the staging folder, and the host's address. They are entered
-by the owner's hand, never passed in conversation.
+Probe the layout in [hosting verification](hosting-verification.md) first.
+The deploy uses the site's private, non-public root for the app and exposes
+only approved public files. The exact switch mechanism depends on the
+account. Use owner-held SSH access for the first rehearsal. Consider GitHub
+deployment credentials after verifying how narrowly the host can scope SSH
+access and approving a Doppler service token restricted to `stg`.
 
 ## 4. Mail
 
@@ -199,6 +187,19 @@ hosting-verification.md under "Observed".
   application: the home page, a photograph's address, `/studio`,
   `/up`, `/sitemap.xml`.
 - `robots.txt` turns every crawler away.
+- `php artisan site:check-mail` ends with "Nothing wrong was found": the
+  emails come from a real address on the site's domain with a real name
+  (not the framework's `hello@example.com` or "Laravel"), the mailer
+  sends them (one `config/mail.php` defines, whose transport is not `log`
+  or `array`, and which for SMTP names the provider's server, not this
+  machine or Mailpit), and replies have somewhere to go (a contact email
+  that is not an example address while the shop or commissions are on).
+  Run again after any change of mail settings, and before the live site
+  sends its first customer email. On the live site, an owner's or
+  administrator's Home says so while the host's mail settings would fail
+  it. It does not fail on `MAIL_ONLY_TO`, which staging sets on purpose;
+  it prints a line while it is set, and the live site must not have it
+  (owner's question: whether it should fail there).
 - `MAIL_ONLY_TO` is set. An invitation and a password reset arrive at an
   address on the list; mail to any other address is not sent, and the
   log says so without the address. An owner sees the line about listed
@@ -220,8 +221,10 @@ hosting-verification.md under "Observed".
 Nothing here is done or approved. The Stripe gateway is written from
 Stripe's documentation and is unverified against Stripe
 ([stripe.md](stripe.md)). Staging is where it is to be verified, in
-Stripe's test mode only. No live key is ever set on staging, and the
-application refuses one there.
+Stripe's test mode only. Because staging runs with `APP_ENV=production`,
+the application's validation accepts a matching Stripe key and configured
+mode regardless of the hostname. The proposed deployment preflight must
+enforce the staging target's test-only policy independently.
 
 In order:
 
@@ -235,9 +238,8 @@ In order:
    protection unchanged.
 3. In the staging configuration in Doppler, and nowhere else: a test-mode
    restricted key as `STRIPE_SECRET`, `STRIPE_MODE=test`, and the test
-   endpoint's signing secret as `STRIPE_WEBHOOK_SECRET`. Staging runs as
-   production, so `STRIPE_MODE` must be stated; with it missing, or with a
-   live key, the shop cannot be turned on and says so.
+   endpoint's signing secret as `STRIPE_WEBHOOK_SECRET`. Before enabling
+   the shop, check that the effective mode and key are both for testing.
 4. The test endpoint is made in the sandbox as stripe.md, section 6, has
    it: the staging address, Snapshot payloads, API version
    `2026-11-18.endive`, and the listed events only.
@@ -256,13 +258,11 @@ In order:
 
 1. This plan, once the checks are in and it is finished.
 2. The address `staging.corneliahull.com`, and making the subdomain.
-3. The three GitHub secrets of section 3, and that a Doppler service
-   token is acceptable in the current workplace (the workplace question
-   is still open, `D-078`).
+3. The CI deployment credentials if used, and that a Doppler service
+   token is acceptable in the current workplace (`D-078`).
 4. The addresses on the mail list.
 5. Where the hand-made exports are kept.
-6. Which branch is deployed (recommended: Phase 4, which contains
-   Phase 3).
+6. Which exact candidate commit is deployed for UAT.
 7. Section 8a: whether and when Stripe's test mode is used on staging,
    with whose sandbox, and letting the one webhook address through the
    password protection.

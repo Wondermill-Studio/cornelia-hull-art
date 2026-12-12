@@ -1,9 +1,13 @@
 import { Fragment } from 'react';
 import { RichTextContent } from '@/components/rich-text/rich-text-content';
 import { AddToCart } from '@/components/site/add-to-cart';
-import { ArtworkCard, StatusBadge } from '@/components/site/artwork-card';
+import { ArtworkCard } from '@/components/site/artwork-card';
 import { ArtworkViewer } from '@/components/site/artwork-viewer';
+import { Breadcrumb } from '@/components/site/breadcrumb';
+import { pageMeasure } from '@/components/site/page-measure';
+import { CommerceFlags } from '@/components/site/commerce-flags';
 import { Eyebrow } from '@/components/site/eyebrow';
+import { PrintPurchase } from '@/components/site/print-purchase';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
 import { publicPage } from '@/layouts/public-layout';
@@ -39,11 +43,32 @@ const linkStyle = cn('text-link underline-offset-4 hover:underline', focusRing);
  * One piece: the picture with its views and zoom, then whatever is known
  * about it. A detail she has not recorded is not shown at all.
  *
- * Prices, and "Add to cart", are there only while the shop is on, and only
+ * What can be bought is said as in the gallery (CommerceFlags): "Original:
+ * $85", "Original: on hold" or "Sold", and "Print: from $15". A piece that
+ * is shown only says nothing about its original.
+ *
+ * Prices, and the buttons, are there only while the shop is on, and only
  * for what the server says can be bought now (`piece.canBuy`, each print's
- * `canBuy`): a piece on hold or sold says so and has no button; a piece
- * that is shown only has neither price nor button.
+ * `canBuy`). The original keeps the main "Add to cart"; prints are behind
+ * "Buy a print", which opens their panel in place (PrintPurchase), whether
+ * or not the original can be bought. When no print can be bought (the shop
+ * is off, or every size is sold out) the sizes are only listed.
  */
+/*
+ * The strip of related pieces where it is one line of four (from `md`):
+ * each card's picture and its words sit on two rows shared by the whole
+ * line (subgrid), the picture at the foot of its row. So the pictures
+ * stand on one line and the titles start on one line, however tall a
+ * picture is and however far a title runs. A browser without subgrid
+ * stacks each card as before; on a phone the cards are as they were.
+ */
+const sharedRows = 'md:row-span-2 md:grid md:grid-rows-subgrid md:gap-y-0';
+const cardOnSharedRows = cn(
+    sharedRows,
+    'md:[&>figure]:row-span-2 md:[&>figure]:grid md:[&>figure]:grid-rows-subgrid',
+    'md:[&>figure>:first-child]:self-end',
+);
+
 export default function Artwork({
     piece,
     breadcrumbs,
@@ -54,8 +79,12 @@ export default function Artwork({
     const refused = useOwnPage().props.errors as
         | Partial<Record<'cart' | 'quantity', string>>
         | undefined;
-    const refusal = refused?.cart ?? refused?.quantity;
+    // How many prints is answered at that field, inside the print panel;
+    // anything else about the cart is answered under the buttons.
+    const refusal = refused?.cart;
     const cart = piece.cart;
+    const prints = piece.prints ?? [];
+    const printsToBuy = cart !== undefined && prints.some((p) => p.canBuy);
     const details: [string, string][] = (
         [
             ['Year', piece.year],
@@ -68,35 +97,19 @@ export default function Artwork({
     return (
         <>
             <PageMotion order={1} enter={quietly}>
-                <nav
-                    aria-label="Breadcrumb"
-                    className="px-5 pt-6 text-small text-muted-foreground sm:px-10 lg:px-20"
-                >
-                    <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {breadcrumbs.map((crumb) => (
-                            <li
-                                key={crumb.href}
-                                className="flex items-center gap-2"
-                            >
-                                <SiteLink
-                                    href={crumb.href}
-                                    className={linkStyle}
-                                >
-                                    {crumb.label}
-                                </SiteLink>
-                                <span aria-hidden="true">/</span>
-                            </li>
-                        ))}
-                        <li aria-current="page" className="text-foreground">
-                            {piece.title}
-                        </li>
-                    </ol>
-                </nav>
+                <Breadcrumb
+                    crumbs={breadcrumbs}
+                    current={piece.title}
+                    className={cn(pageMeasure, 'px-5 pt-6 sm:px-10 lg:px-20')}
+                />
             </PageMotion>
 
             <article
                 aria-labelledby="piece-title"
-                className="grid gap-10 px-5 pt-6 pb-16 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-20 lg:pt-10"
+                className={cn(
+                    pageMeasure,
+                    'grid gap-10 px-5 pt-6 pb-16 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-20 lg:pt-10',
+                )}
             >
                 <PageMotion className="lg:col-span-7">
                     <ArtworkViewer views={piece.views} title={piece.title} />
@@ -121,20 +134,11 @@ export default function Artwork({
                         )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
-                        {piece.status ? (
-                            <StatusBadge status={piece.status} />
-                        ) : (
-                            <span className="text-small text-muted-foreground">
-                                {piece.availability}
-                            </span>
-                        )}
-                        {piece.price && (
-                            <span className="text-body font-semibold">
-                                {piece.price}
-                            </span>
-                        )}
-                    </div>
+                    <CommerceFlags
+                        size="page"
+                        original={piece.original}
+                        print={piece.printFlag}
+                    />
 
                     {cart && piece.canBuy && (
                         <AddToCart
@@ -144,10 +148,28 @@ export default function Artwork({
                         />
                     )}
 
+                    {cart && printsToBuy && (
+                        <PrintPurchase
+                            href={cart.href}
+                            piece={piece.slug}
+                            title={piece.title}
+                            prints={prints}
+                            quantityMax={cart.quantityMax}
+                            quantityError={refused?.quantity}
+                        />
+                    )}
+
                     {cart && (
                         <div
                             data-test="cart-answer"
-                            className="flex min-h-6 flex-col gap-1 text-body"
+                            // With nothing to say it takes no room, and the
+                            // gap above it is taken back: the buying
+                            // buttons and the details then keep the page's
+                            // one step between them.
+                            className={cn(
+                                'flex flex-col gap-1 text-body',
+                                '[&:not(:has(p:not(:empty)))]:-mt-6 [&:not(:has(p:not(:empty)))]:gap-0',
+                            )}
                         >
                             <p
                                 role="alert"
@@ -156,7 +178,7 @@ export default function Artwork({
                                 {refusal}
                             </p>
                             <p role="status">
-                                {added && !refusal && (
+                                {added && !refusal && !refused?.quantity && (
                                     <>
                                         {added.message}{' '}
                                         <SiteLink
@@ -231,7 +253,7 @@ export default function Artwork({
                         </dl>
                     )}
 
-                    {piece.prints && piece.prints.length > 0 && (
+                    {prints.length > 0 && !printsToBuy && (
                         <section
                             aria-labelledby="prints-title"
                             className="flex flex-col gap-3 border-t border-border pt-5"
@@ -240,32 +262,18 @@ export default function Artwork({
                                 Prints
                             </h2>
                             <ul className="flex flex-col gap-1.5 text-body">
-                                {piece.prints.map((print) => (
+                                {prints.map((print) => (
                                     <li
                                         key={print.label}
-                                        className={cn(
-                                            'flex flex-col gap-2',
-                                            cart && print.canBuy && 'pb-3',
-                                        )}
+                                        className="flex flex-wrap justify-between gap-x-4"
                                     >
-                                        <div className="flex flex-wrap justify-between gap-x-4">
-                                            <span>{print.label}</span>
-                                            {(print.soldOut || print.price) && (
-                                                <span className="text-muted-foreground">
-                                                    {print.soldOut
-                                                        ? 'Sold out'
-                                                        : print.price}
-                                                </span>
-                                            )}
-                                        </div>
-                                        {cart && print.canBuy && (
-                                            <AddToCart
-                                                href={cart.href}
-                                                piece={piece.slug}
-                                                print={print.label}
-                                                quantityMax={cart.quantityMax}
-                                                what={`the ${print.label} print of ${piece.title}`}
-                                            />
+                                        <span>{print.label}</span>
+                                        {(print.soldOut || print.price) && (
+                                            <span className="text-muted-foreground">
+                                                {print.soldOut
+                                                    ? 'Sold out'
+                                                    : print.price}
+                                            </span>
                                         )}
                                     </li>
                                 ))}
@@ -294,7 +302,10 @@ export default function Artwork({
                 <PageMotion order={2} enter={quietly}>
                     <section
                         aria-labelledby="related-title"
-                        className="flex flex-col gap-6 px-5 pb-20 sm:px-10 lg:px-20"
+                        className={cn(
+                            pageMeasure,
+                            'flex flex-col gap-6 px-5 pb-20 sm:px-10 lg:px-20',
+                        )}
                     >
                         <div className="flex flex-wrap items-baseline justify-between gap-4 border-t border-foreground pt-4">
                             <h2 id="related-title" className="text-h3">
@@ -304,10 +315,11 @@ export default function Artwork({
                                 See them all
                             </MoreLink>
                         </div>
-                        <ul className="grid grid-cols-2 items-start gap-5 md:grid-cols-4 md:items-end md:gap-8">
+                        <ul className="grid grid-cols-2 items-start gap-5 md:grid-cols-4 md:items-stretch md:gap-8">
                             {related.pieces.map((card) => (
-                                <li key={card.slug}>
+                                <li key={card.slug} className={sharedRows}>
                                     <ArtworkCard
+                                        className={cardOnSharedRows}
                                         href={card.href}
                                         title={card.title}
                                         image={{

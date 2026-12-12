@@ -2,6 +2,7 @@
 
 namespace App\Photos\Conversion;
 
+use App\Photos\Thumbnails\ThumbnailCrop;
 use App\Photos\Upload\FileSniffer;
 use Imagick;
 use ImagickException;
@@ -24,6 +25,10 @@ use Throwable;
  * - stripped of every metadata block (EXIF with location, camera, serial
  *   number and software; XMP; IPTC; comments; the colour profile);
  * - written as WebP.
+ *
+ * convertCrop() makes an authored thumbnail (D-215): the one part of a
+ * photograph she chose, by the same steps, at a few widths. Nothing else
+ * here crops, and nothing is ever distorted or enlarged.
  *
  * The source file is only read. ImageMagick's resource limits come from
  * the options, set through ImageLibrary, which also makes every image
@@ -89,6 +94,78 @@ class PhotoConverter
 
             // The source's own size, oriented: the decoded image may have
             // been shrunk on load, so it comes from the header.
+            [$sourceWidth, $sourceHeight] = $this->orientedSourceSize($sourcePath, $sideways, $width, $height);
+
+            return new ConversionResult($sourceWidth, $sourceHeight, $ordered);
+        } catch (ConversionFailed $failed) {
+            throw $failed;
+        } catch (Throwable $exception) {
+            throw new ConversionFailed($this->reasonFor($exception), $exception);
+        } finally {
+            if ($current !== null && $current !== $image) {
+                $current->clear();
+            }
+
+            $image?->clear();
+        }
+    }
+
+    /**
+     * Makes an authored thumbnail: the crop, cut from the source the right
+     * way up, at each of the widths, into $directory as {name}.webp. A crop
+     * narrower than a width keeps its own size (never enlarged), and the
+     * result records the true size of each. The steps are those of
+     * convert(): orientation applied and dropped, sRGB, every metadata
+     * block stripped, WebP.
+     *
+     * @param  array<string, int>  $widths  name => pixels wide
+     *
+     * @throws ConversionFailed
+     */
+    public function convertCrop(string $sourcePath, string $kind, string $directory, ThumbnailCrop $crop, array $widths): ConversionResult
+    {
+        if (! is_file($sourcePath) || ! is_readable($sourcePath)) {
+            throw new ConversionFailed('missing');
+        }
+
+        if ($widths === []) {
+            throw new ConversionFailed('other');
+        }
+
+        $this->applyLimits();
+        $image = null;
+        $current = null;
+
+        try {
+            $image = $this->read($sourcePath, $kind, $this->boundForCrop($sourcePath, $crop, max($widths)));
+            $sideways = $this->orient($image);
+            $this->toSrgb($image);
+            $image->stripImage();
+            $image->setImageDepth(8);
+
+            $width = $image->getImageWidth();
+            $height = $image->getImageHeight();
+            $box = $crop->pixels($width, $height);
+            $image->cropImage($box['width'], $box['height'], $box['x'], $box['y']);
+            $image->setImagePage(0, 0, 0, 0);
+
+            $sizes = $widths;
+            arsort($sizes);
+            $made = [];
+            $current = $image;
+
+            // Widest first, each made from the one before: only ever shrinking.
+            foreach ($sizes as $name => $bound) {
+                $current = $this->narrowed($current, $bound, $current === $image);
+                $made[$name] = $this->writeWebp($current, rtrim($directory, '/').'/'.$name.'.webp');
+            }
+
+            $ordered = [];
+
+            foreach (array_keys($widths) as $name) {
+                $ordered[$name] = $made[$name];
+            }
+
             [$sourceWidth, $sourceHeight] = $this->orientedSourceSize($sourcePath, $sideways, $width, $height);
 
             return new ConversionResult($sourceWidth, $sourceHeight, $ordered);
@@ -236,6 +313,42 @@ class PhotoConverter
         }
 
         $result->resizeImage($newWidth, $newHeight, Imagick::FILTER_LANCZOS, 1);
+
+        return $result;
+    }
+
+    /**
+     * How large the source must be decoded (its longest side) for the crop
+     * to be at least $widest pixels wide, or as wide as it truly is. Which
+     * way up the source will be is not known yet, so the crop is taken to
+     * lie across its shorter side: never too small, sometimes larger than
+     * needed.
+     */
+    private function boundForCrop(string $path, ThumbnailCrop $crop, int $widest): int
+    {
+        $size = @getimagesize($path);
+
+        if (! is_array($size) || $size[0] < 1 || $size[1] < 1) {
+            return 0;
+        }
+
+        $longest = max($size[0], $size[1]);
+        $shortest = min($size[0], $size[1]);
+
+        return (int) min($longest, ceil($widest / max(0.000001, $crop->width * $shortest) * $longest));
+    }
+
+    private function narrowed(Imagick $image, int $bound, bool $copy): Imagick
+    {
+        $width = $image->getImageWidth();
+        $height = $image->getImageHeight();
+        $result = $copy ? clone $image : $image;
+
+        if ($width <= $bound) {
+            return $result;
+        }
+
+        $result->resizeImage($bound, max(1, (int) round($height * $bound / $width)), Imagick::FILTER_LANCZOS, 1);
 
         return $result;
     }

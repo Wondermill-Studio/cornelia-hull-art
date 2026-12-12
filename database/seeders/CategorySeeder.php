@@ -6,8 +6,9 @@ use App\Models\Category;
 use Illuminate\Database\Seeder;
 
 /**
- * The three collections. They are fixed, so running this again puts the names
- * and order back as they should be. Safe to repeat.
+ * The three starting collections. They are managed in Site settings
+ * afterwards, so this only adds one that has never existed: it never renames,
+ * reorders or brings back a collection that was removed. Safe to repeat.
  */
 class CategorySeeder extends Seeder
 {
@@ -19,13 +20,12 @@ class CategorySeeder extends Seeder
             ['slug' => 'paintings-and-drawings', 'name' => 'Paintings and drawings', 'singular' => 'Painting or drawing', 'sort_order' => 3],
         ];
 
-        Category::unguarded(function () use ($categories): void {
-            foreach ($categories as $category) {
-                Category::query()->updateOrCreate(
-                    ['slug' => $category['slug']],
-                    ['name' => $category['name'], 'singular' => $category['singular'], 'sort_order' => $category['sort_order']],
-                );
+        foreach ($categories as $category) {
+            if (Category::withTrashed()->where('slug', $category['slug'])->exists()) {
+                continue;
             }
-        });
+
+            (new Category)->forceFill($category)->save();
+        }
     }
 }

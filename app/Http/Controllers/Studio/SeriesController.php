@@ -17,6 +17,7 @@ use App\Saving\ValidationLevel;
 use App\Shop\MadeToOrder\CustomerNotes;
 use App\Site\PublicPresenter;
 use App\Support\ActivityRecorder;
+use App\Support\SiteSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,10 @@ use Inertia\Response;
  * JSON (App\Saving\RecordSaver) over App\Saving\SeriesForm; the others
  * are Inertia visits. Whoever may change artwork may change a series.
  *
+ * All of it works whether or not made to order is offered to visitors
+ * (Site settings, D-242): while it is off the list says that nothing here
+ * is on the site, and nothing else changes.
+ *
  * Nothing here deletes a series or a photograph for good (D-064).
  */
 class SeriesController extends Controller
@@ -45,7 +50,7 @@ class SeriesController extends Controller
 
     public function __construct(private readonly RecordSaver $saver, private readonly SeriesForm $form) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, SiteSettings $settings): Response
     {
         $trash = $request->query('state') === 'trash';
         $query = $trash ? Series::onlyTrashed()->latest('deleted_at')->latest('id') : Series::query()->inListOrder();
@@ -59,6 +64,10 @@ class SeriesController extends Controller
             ])->all(),
             'filters' => ['state' => $trash ? 'trash' : 'all'],
             'counts' => ['all' => Series::query()->count(), 'trash' => Series::onlyTrashed()->count()],
+            // Whether visitors are offered made to order at all (Site
+            // settings, D-242). Off, everything here still works and none
+            // of it is on the site: the list says so.
+            'offered' => $settings->madeToOrderEnabled(),
         ]);
     }
 
@@ -92,7 +101,7 @@ class SeriesController extends Controller
         return to_route('studio.series.edit', $series);
     }
 
-    public function edit(Series $series): Response
+    public function edit(Series $series, SiteSettings $settings): Response
     {
         return Inertia::render('studio/series/edit', [
             'series' => ['id' => $series->id, ...$this->saver->state($series, $this->form)],
@@ -112,10 +121,12 @@ class SeriesController extends Controller
                 'styles' => SeriesForm::STYLES_MAX,
                 'styleLabel' => SeriesForm::STYLE_LABEL_MAX,
                 'photoLabel' => (int) config('photos.label_max', 100),
+                'photoCaption' => (int) config('photos.caption_max', 200),
                 'altText' => (int) config('photos.alt_text_max', 1000),
                 'photoBytes' => (int) config('photos.upload.max_bytes'),
             ],
-            'publicHref' => $series->isOnSite() && $series->slug !== null ? PublicPresenter::seriesHref($series->slug) : null,
+            // Its page is there only while made to order is offered.
+            'publicHref' => $settings->madeToOrderEnabled() && $series->isOnSite() && $series->slug !== null ? PublicPresenter::seriesHref($series->slug) : null,
         ]);
     }
 
@@ -133,7 +144,7 @@ class SeriesController extends Controller
             fn (Series $series, int $version) => $series->publish(ifVersion: $version),
             requires: ValidationLevel::Publish,
             action: ActivityAction::Published,
-            refusal: "The series can't go on the site yet.",
+            refusal: 'The series can’t go on the site yet.',
         );
     }
 

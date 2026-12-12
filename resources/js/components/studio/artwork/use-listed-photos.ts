@@ -74,6 +74,7 @@ export function useListedPhotos<V extends ListedPhotoValues>({
                 photos[replacing] = {
                     id: photo.id,
                     label: old.label,
+                    caption: old.caption,
                     alt_text: old.alt_text,
                     replaces: old.id,
                 };
@@ -88,6 +89,7 @@ export function useListedPhotos<V extends ListedPhotoValues>({
                     {
                         id: photo.id,
                         label: photo.label ?? '',
+                        caption: photo.caption ?? '',
                         alt_text: photo.alt_text ?? '',
                         replaces: null,
                     },
@@ -146,7 +148,7 @@ export function useListedPhotos<V extends ListedPhotoValues>({
 
     const setPhotoText = (
         id: number,
-        field: 'label' | 'alt_text',
+        field: 'label' | 'caption' | 'alt_text',
         text: string,
     ) =>
         setPhotos((photos) =>
@@ -189,6 +191,7 @@ export function useListedPhotos<V extends ListedPhotoValues>({
                           {
                               id,
                               label: photo?.label ?? '',
+                              caption: photo?.caption ?? '',
                               alt_text: photo?.alt_text ?? '',
                               replaces: null,
                           },
@@ -263,6 +266,7 @@ export function useListedPhotos<V extends ListedPhotoValues>({
                         return {
                             id,
                             label: photo?.label ?? '',
+                            caption: photo?.caption ?? '',
                             alt_text: photo?.alt_text ?? '',
                             replaces: null,
                         };

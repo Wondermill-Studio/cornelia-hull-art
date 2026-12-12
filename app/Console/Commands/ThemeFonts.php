@@ -17,11 +17,27 @@ class ThemeFonts extends Command
 {
     public function handle(Themes $themes): int
     {
+        /** @var array<string, array{family: string, alias: string, weights: list<int>, styles: list<'normal'|'italic'>, preload: bool}> $definitions */
         $definitions = [];
 
         foreach ($themes->all() as $theme) {
             foreach ($theme->fontDefinitions() as $definition) {
-                $definitions[$definition['alias']] = $definition;
+                $alias = $definition['alias'];
+
+                if (! isset($definitions[$alias])) {
+                    $definitions[$alias] = $definition;
+
+                    continue;
+                }
+
+                $weights = array_values(array_unique([...$definitions[$alias]['weights'], ...$definition['weights']]));
+                sort($weights);
+
+                $styles = array_values(array_unique([...$definitions[$alias]['styles'], ...$definition['styles']]));
+
+                $definitions[$alias]['weights'] = $weights;
+                $definitions[$alias]['styles'] = $styles;
+                $definitions[$alias]['preload'] = $definitions[$alias]['preload'] || $definition['preload'];
             }
         }
 

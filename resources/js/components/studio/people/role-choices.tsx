@@ -6,9 +6,12 @@ import type { StudioRole } from '@/types';
 /** What each role may do, in her words (plan section 9, "Roles"). */
 export const roleDescriptions: Record<StudioRole, string> = {
     owner: 'Everything, including looking after owners and administrators.',
+    // An administrator may do everything an owner may, except look after
+    // owners and administrators (App\Enums\UserRole): that includes
+    // reading what buyers and visitors sent, which the sentence says.
     administrator:
-        'Artwork, pages, site settings and activity, and looking after editors.',
-    editor: 'Artwork and pages only.',
+        'Artwork, made to order, pages, site settings and activity, and looking after editors. Also messages, orders and requests, with buyers’ names, addresses and email addresses.',
+    editor: 'Artwork, made to order and pages only. No messages, orders or buyers’ details.',
 };
 
 type Props = {

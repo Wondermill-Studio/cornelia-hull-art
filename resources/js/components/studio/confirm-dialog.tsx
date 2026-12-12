@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -10,6 +10,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 export type ConfirmDialogProps = {
     /** A question in her words: "Move this piece to the trash?" */
@@ -20,7 +21,12 @@ export type ConfirmDialogProps = {
     confirmLabel: string;
     /** The safe choice, focused when the dialog opens. */
     cancelLabel?: string;
-    onConfirm: () => void;
+    /**
+     * What "yes" does. When it returns a promise (something the server has
+     * to answer), the dialog stays open, says it is working and lets
+     * nothing be pressed until the promise settles; then it closes.
+     */
+    onConfirm: () => unknown;
     /** "destructive" colours the confirm button; keep it for real losses. */
     tone?: 'default' | 'destructive';
     /** Disables both buttons while the action runs. */
@@ -35,6 +41,11 @@ export type ConfirmDialogProps = {
  * Asks before a consequential action. The safe choice has the focus, Escape
  * cancels, and the confirm button names the action. For forgiving actions,
  * follow it with an UndoMessage rather than a sterner warning.
+ *
+ * An action that waits for the server returns its promise from `onConfirm`:
+ * the dialog then waits with it, its button turning and both buttons off,
+ * so a press is never met with nothing (and never sent twice). Whatever
+ * the answer, the dialog closes and the page says what happened.
  *
  *     <ConfirmDialog
  *         trigger={<Button variant="outline">Move to trash…</Button>}
@@ -59,8 +70,25 @@ export function ConfirmDialog({
     const [openState, setOpenState] = useState(false);
     const open = openProp ?? openState;
     const cancelRef = useRef<HTMLButtonElement>(null);
+    const [waiting, setWaiting] = useState(false);
+    const mounted = useRef(true);
+    const busy = processing || waiting;
+
+    useEffect(() => {
+        mounted.current = true;
+
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
 
     const setOpen = (value: boolean) => {
+        // While the server is being asked, neither Escape, the cross nor
+        // a press beside the dialog takes it away.
+        if (!value && waiting) {
+            return;
+        }
+
         if (openProp === undefined) {
             setOpenState(value);
         }
@@ -99,7 +127,7 @@ export function ConfirmDialog({
                         type="button"
                         variant="outline"
                         size="lg"
-                        disabled={processing}
+                        disabled={busy}
                         onClick={() => setOpen(false)}
                     >
                         {cancelLabel}
@@ -110,15 +138,39 @@ export function ConfirmDialog({
                         variant={
                             tone === 'destructive' ? 'destructive' : 'default'
                         }
-                        disabled={processing}
+                        disabled={busy}
+                        aria-busy={busy || undefined}
                         onClick={() => {
-                            onConfirm();
+                            const answer = onConfirm();
+
+                            if (answer instanceof Promise) {
+                                setWaiting(true);
+
+                                const done = () => {
+                                    if (!mounted.current) {
+                                        return;
+                                    }
+
+                                    setWaiting(false);
+
+                                    if (openProp === undefined) {
+                                        setOpenState(false);
+                                    }
+
+                                    onOpenChange?.(false);
+                                };
+
+                                answer.then(done, done);
+
+                                return;
+                            }
 
                             if (openProp === undefined) {
                                 setOpen(false);
                             }
                         }}
                     >
+                        {busy && <Spinner />}
                         {confirmLabel}
                     </Button>
                 </DialogFooter>

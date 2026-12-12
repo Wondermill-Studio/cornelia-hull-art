@@ -1,5 +1,8 @@
-import { CircleCheck, CircleDashed } from 'lucide-react';
+import { CircleAlert, CircleCheck, CircleDashed } from 'lucide-react';
+import type { Ref } from 'react';
 import { RichTextContent } from '@/components/rich-text/rich-text-content';
+import { cn } from '@/lib/utils';
+import { offeringSummary } from './offering';
 import { Picture } from './photos-field';
 import type { ArtworkOptions } from './types';
 import type { ArtworkEditor, Missing } from './use-artwork-editor';
@@ -7,6 +10,11 @@ import type { ArtworkEditor, Missing } from './use-artwork-editor';
 /**
  * "Before it can go on the site": what is still missing, each a link to the
  * field. Says plainly when nothing is.
+ *
+ * When "Put on the site" has been refused, this same box is the answer: it
+ * takes the refusal's words (`refused`) and becomes the alert, and anything
+ * the server named that the list did not have (`also`) joins the one list.
+ * There is never a second list beside it.
  */
 export function MissingList<
     M extends Pick<Missing, 'key' | 'text' | 'targetId'> = Missing,
@@ -14,40 +22,80 @@ export function MissingList<
     missing,
     onGo,
     headingLevel = 3,
+    refused = null,
+    also = [],
+    alertRef,
 }: {
     missing: M[];
     onGo: (item: M) => void;
     headingLevel?: 2 | 3;
+    /** What the refusal said, once "Put on the site" has been refused. */
+    refused?: string | null;
+    /** The server's own messages; those about a control already listed are left out. */
+    also?: M[];
+    /** Where the focus goes when the refusal arrives. */
+    alertRef?: Ref<HTMLElement>;
 }) {
     const Heading = headingLevel === 2 ? 'h2' : 'h3';
+    const listed = new Set(missing.map((item) => item.targetId));
+    const lines =
+        refused === null
+            ? missing
+            : [
+                  ...missing,
+                  ...also.filter((item) => !listed.has(item.targetId)),
+              ];
+    const Mark = refused === null ? CircleDashed : CircleAlert;
 
     return (
         <section
+            ref={alertRef}
             aria-labelledby="artwork-missing"
             data-slot="missing-list"
-            className="rounded-xl border border-border bg-card p-5 text-card-foreground"
+            data-refused={refused === null ? undefined : true}
+            role={refused === null ? undefined : 'alert'}
+            tabIndex={refused === null ? undefined : -1}
+            className={cn(
+                'rounded-xl border border-border bg-card p-5 text-card-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+                refused !== null && 'border-2 border-destructive',
+            )}
         >
             <Heading id="artwork-missing" className="text-xl font-semibold">
                 Before it can go on the site
             </Heading>
-            {missing.length === 0 ? (
-                <p className="mt-2 flex items-center gap-2 text-base">
-                    <CircleCheck
-                        aria-hidden="true"
-                        className="size-5 shrink-0"
-                    />
-                    Nothing is missing. It is ready to go on the site.
+            {refused !== null && (
+                <p
+                    data-slot="missing-refusal"
+                    className="mt-2 text-base font-medium text-destructive-foreground"
+                >
+                    {refused}
                 </p>
+            )}
+            {lines.length === 0 ? (
+                refused === null && (
+                    <p className="mt-2 flex items-center gap-2 text-base">
+                        <CircleCheck
+                            aria-hidden="true"
+                            className="size-5 shrink-0"
+                        />
+                        Nothing is missing. It is ready to go on the site.
+                    </p>
+                )
             ) : (
                 <ul className="mt-3 grid gap-2">
-                    {missing.map((item) => (
+                    {lines.map((item) => (
                         <li
                             key={item.key}
                             className="flex items-start gap-2 text-base"
                         >
-                            <CircleDashed
+                            <Mark
                                 aria-hidden="true"
-                                className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+                                className={cn(
+                                    'mt-0.5 size-5 shrink-0',
+                                    refused === null
+                                        ? 'text-muted-foreground'
+                                        : 'text-destructive-foreground',
+                                )}
                             />
                             <a
                                 href={`#${item.targetId}`}
@@ -85,9 +133,6 @@ export function PieceReview({
     );
     const subjects = options.subjects.filter((subject) =>
         stored.subjects.includes(subject.id),
-    );
-    const availability = options.availability.find(
-        (choice) => choice.value === stored.availability,
     );
     const facts = [
         stored.medium,
@@ -154,11 +199,15 @@ export function PieceReview({
             <dl className="grid gap-3 text-base sm:grid-cols-[10rem_minmax(0,1fr)]">
                 <dt className="font-semibold">Collection</dt>
                 <dd>
-                    {category?.name ?? (
-                        <span className="text-muted-foreground italic">
-                            Not chosen yet
-                        </span>
-                    )}
+                    {category?.name ??
+                        (options.removedCategory &&
+                        stored.category_id === options.removedCategory.id ? (
+                            `${options.removedCategory.name} (a collection you removed in Site settings)`
+                        ) : (
+                            <span className="text-muted-foreground italic">
+                                Not chosen yet
+                            </span>
+                        ))}
                 </dd>
                 {subjects.length > 0 && (
                     <>
@@ -169,14 +218,7 @@ export function PieceReview({
                     </>
                 )}
                 <dt className="font-semibold">For sale?</dt>
-                <dd>
-                    {stored.sales_method === 'display_only'
-                        ? 'Shown only: no price and no way to buy it on your site'
-                        : (availability?.label ?? stored.availability)}
-                    {stored.sales_method !== 'display_only' &&
-                        stored.price.trim() !== '' &&
-                        `, $${stored.price}`}
-                </dd>
+                <dd>{offeringSummary(stored)}</dd>
                 {stored.prints.length > 0 && (
                     <>
                         <dt className="font-semibold">Prints</dt>

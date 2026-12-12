@@ -252,7 +252,7 @@ test.describe('saving a piece', () => {
         await titleField(page).fill('Typed while offline');
         await expect(saveState(page)).toHaveAttribute('data-status', 'unsaved');
         await expect(saveState(page)).toContainText(
-            'Not saved yet Trying again…',
+            'Not saved yet. Trying again…',
         );
         await expect(
             page.getByRole('button', { name: 'Try now' }),
@@ -309,7 +309,7 @@ test.describe('saving a piece', () => {
         await page.reload();
 
         const offer = page.getByRole('alertdialog', {
-            name: /^You have changes from \d{1,2}:\d{2} (am|pm) that weren't saved\.$/,
+            name: /^You have changes from \d{1,2}:\d{2} (am|pm) that weren’t saved\.$/,
         });
         await expect(offer).toBeVisible();
         await expect(
@@ -357,7 +357,7 @@ test.describe('saving a piece', () => {
         await titleField(page).fill('A title waiting for Save');
         await expect(saveState(page)).toHaveAttribute('data-status', 'unsaved');
         await expect(saveState(page)).toContainText(
-            "Your changes aren't on the site until you save them.",
+            'Your changes aren’t on the site until you save them.',
         );
 
         // Save changes with the connection cut: not saved, and said so.
@@ -368,7 +368,7 @@ test.describe('saving a piece', () => {
         );
         await page.getByRole('button', { name: 'Save changes' }).click();
         await expect(saveState(page)).toContainText(
-            'Not saved yet Trying again…',
+            'Not saved yet. Trying again…',
         );
         await expect.poll(saves.count).toBeGreaterThan(0);
         await expect(titleField(page)).toHaveValue('A title waiting for Save');
@@ -378,7 +378,7 @@ test.describe('saving a piece', () => {
         await page.unroute(saveUrlPattern(piece.id));
 
         const offer = page.getByRole('alertdialog', {
-            name: /^You have changes from .+ that weren't saved\.$/,
+            name: /^You have changes from .+ that weren’t saved\.$/,
         });
         await expect(offer).toBeVisible();
         await expect(titleField(page)).toHaveValue(piece.title);
@@ -590,6 +590,84 @@ test.describe('the order of photographs', () => {
 test.describe('replacing a photograph and adding one twice', () => {
     test.beforeEach(({ page: _page }, testInfo) => {
         test.skip(testInfo.project.name !== 'desktop', 'behaviour, not layout');
+    });
+
+    test('a photo has a label for her alone and a caption for the site: the caption is shown to visitors, the label never', async ({
+        page,
+        request,
+    }, testInfo) => {
+        const problems = watchForProblems(page);
+        const piece = await pieceWithPhotos(page, request, testInfo, {
+            label: 'Caption fox',
+            status: 'published',
+            seeds: [681, 682],
+        });
+        const tile = photoTiles(page).nth(0);
+        const label = tile.getByRole('combobox', {
+            name: /^Label, for you only/,
+        });
+        const caption = tile.getByRole('textbox', {
+            name: /^Caption on the site/,
+        });
+
+        // Two fields, each saying who sees it; neither is needed.
+        await expect(tile).toContainText('Visitors never see it.');
+        await expect(tile).toContainText(
+            'Visitors see these words beside the photo.',
+        );
+        await expect(caption).toHaveValue('');
+
+        // Before she writes a caption the site names the views by their
+        // place, and says nothing of hers.
+        await label.fill('crop 2, retake');
+        await page.getByRole('button', { name: 'Save changes' }).click();
+        await waitForSaved(page);
+        const slug = (await storedPiece(request, piece.id)).slug as string;
+        const site = await page.context().newPage();
+        await site.goto(`/artwork/${slug}`);
+        const line = site
+            .locator('main article figure figcaption span')
+            .first();
+        await expect(line).toHaveText('View 1 of 2');
+        await expect(site.getByRole('radio')).toHaveText(['View 1', 'View 2']);
+        await expect(site.locator('body')).not.toContainText('crop 2');
+
+        // A caption, saved with the rest.
+        await caption.fill('Seen from the left');
+        await page.getByRole('button', { name: 'Save changes' }).click();
+        await waitForSaved(page);
+        const [first, second] = photosInOrder(
+            await storedPiece(request, piece.id),
+        );
+        expect([first.label, first.caption]).toEqual([
+            'crop 2, retake',
+            'Seen from the left',
+        ]);
+        expect([second.label, second.caption]).toEqual([null, null]);
+
+        // It is still there when she comes back.
+        await page.reload();
+        await expect(
+            photoTiles(page)
+                .nth(0)
+                .getByRole('textbox', { name: /^Caption on the site/ }),
+        ).toHaveValue('Seen from the left');
+        await expect(
+            photoTiles(page)
+                .nth(0)
+                .getByRole('combobox', { name: /^Label, for you only/ }),
+        ).toHaveValue('crop 2, retake');
+
+        // The site shows the caption, and still not the label.
+        await site.reload();
+        await expect(line).toHaveText('Seen from the left · view 1 of 2');
+        await expect(site.getByRole('radio')).toHaveText(['View 1', 'View 2']);
+        await expect(site.getByRole('radio').first()).toHaveAccessibleName(
+            'View 1: Seen from the left',
+        );
+        await expect(site.locator('body')).not.toContainText('crop 2');
+        await site.close();
+        expect(problems).toEqual([]);
     });
 
     test('Replace on a piece on the site: the new photo keeps the place, label and description, and the site shows the old one until Save changes', async ({

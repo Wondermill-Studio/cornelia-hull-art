@@ -154,18 +154,37 @@ class ExitPin extends Component<{
     }
 }
 
+type PageBoundaryProps = {
+    present: boolean;
+    /** What stands in for the page of the address when it fails. */
+    fallback?: ReactNode;
+    /** The page as Inertia holds it now: another one is another try. */
+    page: unknown;
+    children: ReactNode;
+};
+
 /**
- * Catches a failure in a page that is being left: the page is taken away
- * at once and the page arriving is untouched. A leaving page is the one
- * place where a page can meet data that was never meant for it (see
- * useOwnPage), and it has nothing more to offer the visitor, so nothing
- * stands in for it. React reports the failure in the console as usual.
+ * Catches a failure in a page. React reports it in the console as usual.
  *
- * A failure in the page of the address is passed on as if this were not
- * here: what a visitor should see then is not this layer's to decide.
+ * In a page that is being left, the page is taken away at once and the
+ * page arriving is untouched. A leaving page is the one place where a page
+ * can meet data that was never meant for it (see useOwnPage), and it has
+ * nothing more to offer the visitor, so nothing stands in for it.
+ *
+ * In the page of the address, the layout's `fallback` stands in for the
+ * page, inside this page's frame: the header and footer stay, and it
+ * leaves like any page when the visitor goes on (D-163). What it says is
+ * the layout's to decide; with none given the failure is passed on as if
+ * this were not here.
+ *
+ * When the page is given new data it is built afresh, once: also when it
+ * was that data which made it fail. What a page kept from before no
+ * longer fitting what arrived is the likeliest cause, and a page built
+ * afresh keeps nothing. If it fails again, the fallback stays until the
+ * next data.
  */
-class LeavingPageBoundary extends Component<
-    { present: boolean; children: ReactNode },
+class PageBoundary extends Component<
+    PageBoundaryProps,
     { failure: { error: unknown } | null }
 > {
     state: { failure: { error: unknown } | null } = { failure: null };
@@ -174,26 +193,41 @@ class LeavingPageBoundary extends Component<
         return { failure: { error } };
     }
 
+    componentDidUpdate(previous: PageBoundaryProps) {
+        if (
+            this.state.failure &&
+            this.props.present &&
+            previous.page !== this.props.page
+        ) {
+            this.setState({ failure: null });
+        }
+    }
+
     render() {
         if (!this.state.failure) {
             return this.props.children;
         }
 
-        if (this.props.present) {
+        if (!this.props.present) {
+            return null;
+        }
+
+        if (this.props.fallback === undefined) {
             throw this.state.failure.error;
         }
 
-        return null;
+        return this.props.fallback;
     }
 }
 
 type PageFrameProps = Omit<Frame, 'hasArrived'> & {
     identity: string;
+    fallback?: ReactNode;
     children: ReactNode;
 };
 
 /** One page on the screen: arriving, there, or leaving. */
-function PageFrame({ identity, children, ...own }: PageFrameProps) {
+function PageFrame({ identity, fallback, children, ...own }: PageFrameProps) {
     const present = useIsPresent();
     const arrived = useRef(false);
     const { halves, scope, tokens, reduced, wait, scenery, sceneryFrom } = own;
@@ -246,9 +280,13 @@ function PageFrame({ identity, children, ...own }: PageFrameProps) {
                             tokens,
                         )}
                     >
-                        <LeavingPageBoundary present={present}>
+                        <PageBoundary
+                            present={present}
+                            fallback={fallback}
+                            page={current}
+                        >
                             {children}
-                        </LeavingPageBoundary>
+                        </PageBoundary>
                     </MotionDiv>
                 </OwnPageContext.Provider>
             </FrameContext.Provider>
@@ -266,6 +304,12 @@ type PageTransitionProps = {
     transition?: PageTransitionConfig;
     /** Where the page's scenery rests, if it has scenery (PageScenery). */
     scenery?: SceneRest;
+    /**
+     * What is shown in a page's place if it fails while being drawn
+     * (`PageBoundary`). Without it the failure goes on to whatever is
+     * around this.
+     */
+    fallback?: ReactNode;
     children: ReactNode;
 };
 
@@ -294,6 +338,7 @@ type Visit = {
 export function PageTransition({
     transition,
     scenery,
+    fallback,
     children,
 }: PageTransitionProps) {
     const page = usePage();
@@ -319,9 +364,18 @@ export function PageTransition({
         wait: 0,
     }));
 
+    // Whether pages are kept for their exit (`AnimatePresence` below).
+    // Decided when a page arrives, never under a page that is already
+    // there: the first page is built the same way on the server and in the
+    // browser, where only the browser knows the visitor asked for reduced
+    // motion (ids made by `useId` depend on the tree above them), and a
+    // preference changed while a page is open does not rebuild that page.
+    const [keepsLeaving, setKeepsLeaving] = useState(true);
+
     // Another page: note what it chose and what it follows. (State set
     // while rendering: React starts this render again with it.)
     if (visit.identity !== identity) {
+        setKeepsLeaving(!reduced);
         setVisit({
             identity,
             count: visit.count + 1,
@@ -361,6 +415,7 @@ export function PageTransition({
             wait={visit.wait}
             scenery={visit.scenery}
             sceneryFrom={visit.sceneryFrom}
+            fallback={fallback}
         >
             {children}
         </PageFrame>
@@ -375,14 +430,18 @@ export function PageTransition({
                      * With reduced motion no page is kept to leave: the
                      * new one replaces the old in the same frame. (So it
                      * is without the animation code: a page with nothing
-                     * to animate its exit is removed at once.)
+                     * to animate its exit is removed at once.) The page
+                     * the site was loaded on is always inside
+                     * `AnimatePresence`, which changes nothing for it: it
+                     * has no entrance, and it leaves as the preference
+                     * says when the next page arrives (`keepsLeaving`).
                      */}
-                    {reduced ? (
-                        frame
-                    ) : (
+                    {keepsLeaving ? (
                         <AnimatePresence initial={false}>
                             {frame}
                         </AnimatePresence>
+                    ) : (
+                        frame
                     )}
                 </div>
             </LazyMotion>
@@ -555,7 +614,9 @@ export function PageScenery({
 
     return (
         <MotionDiv
-            className={className}
+            className={
+                to ? (className ? `${className} hidden` : 'hidden') : className
+            }
             variants={variants}
             initial={earlier ? false : undefined}
         >

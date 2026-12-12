@@ -13,6 +13,7 @@ import type {
     ArtworkOptions,
     PieceProps,
 } from '@/components/studio/artwork/types';
+import { ViewOnSite } from '@/components/studio/artwork/view-on-site';
 import { useArtworkEditor } from '@/components/studio/artwork/use-artwork-editor';
 import type { Missing } from '@/components/studio/artwork/use-artwork-editor';
 import {
@@ -28,6 +29,7 @@ import {
     SaveProblemNotice,
 } from '@/components/studio/record-saver-dialogs';
 import { Button } from '@/components/ui/button';
+import { afterDialogs } from '@/lib/after-dialogs';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/studio/artwork';
 
@@ -45,7 +47,7 @@ type Props = {
  * keeps her changes here, photographs included, until she presses Save
  * changes; Discard changes leaves the site exactly as it was. Putting it on
  * the site, taking it off, hiding it and moving it to the trash are buttons
- * of their own.
+ * of their own. "View on site" opens its public page in another tab.
  */
 export default function EditArtwork({ piece, options, limits }: Props) {
     const editor = useArtworkEditor(piece);
@@ -54,16 +56,36 @@ export default function EditArtwork({ piece, options, limits }: Props) {
     const [confirming, setConfirming] = useState<
         'take-off' | 'hide' | 'trash' | null
     >(null);
-    const alertRef = useRef<HTMLDivElement>(null);
+    const alertRef = useRef<HTMLElement & HTMLDivElement>(null);
     const status = record.status as StudioStatus;
 
+    // A refusal met while a confirmation is open is shown once it has
+    // gone: until then the page is hidden from assistive technology, and
+    // the closing dialog would take the focus back.
+    const [message, setShownMessage] = useState(editor.message);
+
     useEffect(() => {
-        if (editor.message) {
+        if (!editor.message) {
+            setShownMessage(null);
+
+            return;
+        }
+
+        const said = editor.message;
+
+        return afterDialogs(
+            () => true,
+            () => setShownMessage(said),
+        );
+    }, [editor.message]);
+
+    useEffect(() => {
+        if (message) {
             // Centred, so the bar at the bottom never covers it.
             alertRef.current?.focus({ preventScroll: true });
             alertRef.current?.scrollIntoView({ block: 'center' });
         }
-    }, [editor.message]);
+    }, [message]);
 
     const go = (item: Missing) => goToField(item, () => setMoreOpen(true));
     const links = errorLinks(saver.errors, values);
@@ -109,14 +131,22 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                           : 'This piece is a draft, not on the site. Your changes save themselves as you work.'
                 }
                 action={
-                    <StatusLabel
-                        status={status}
-                        label={
-                            typeof record.status_label === 'string'
-                                ? record.status_label
-                                : status
-                        }
-                    />
+                    <div className="flex flex-wrap items-start justify-end gap-x-4 gap-y-3">
+                        <div className="flex min-h-11 items-center">
+                            <StatusLabel
+                                status={status}
+                                label={
+                                    typeof record.status_label === 'string'
+                                        ? record.status_label
+                                        : status
+                                }
+                            />
+                        </div>
+                        <ViewOnSite
+                            site={record.site}
+                            unsaved={onSite && saver.dirty}
+                        />
+                    </div>
                 }
             />
 
@@ -159,16 +189,21 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                         </section>
                     ))}
 
+                    {/* A refused "Put on the site" is answered in this
+                        one box, not in a second list under it. */}
                     {!onSite && (
                         <MissingList
                             missing={editor.missing}
                             onGo={go}
                             headingLevel={2}
+                            refused={editor.publishRefusal}
+                            also={links}
+                            alertRef={alertRef}
                         />
                     )}
                 </div>
 
-                {editor.message && (
+                {message && editor.publishRefusal === null && (
                     <div
                         ref={alertRef}
                         role="alert"
@@ -177,7 +212,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                         className="mt-8 space-y-3 rounded-sm border-l-4 border-destructive pl-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                     >
                         <p className="text-base font-medium text-destructive-foreground">
-                            {editor.message}
+                            {message}
                         </p>
                         {links.length > 0 && (
                             <ul className="list-disc space-y-1 pl-6 text-base">
@@ -276,7 +311,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                                 disabled={saver.dirty || editor.working}
                                 onClick={() => setConfirming('take-off')}
                             >
-                                Take off the site
+                                Take off the site…
                             </Button>
                             <Button
                                 type="button"
@@ -287,7 +322,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                                 onClick={() => setConfirming('hide')}
                             >
                                 <EyeOff aria-hidden="true" />
-                                Hide it
+                                Hide it…
                             </Button>
                         </>
                     )}
@@ -300,7 +335,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                         onClick={() => setConfirming('trash')}
                     >
                         <Trash2 aria-hidden="true" />
-                        Move to trash
+                        Move to trash…
                     </Button>
                 </div>
             </section>
@@ -311,10 +346,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                 title="Take this piece off the site?"
                 description="Visitors will no longer see it. It stays here as a draft, with everything you wrote and its photos, and you can put it back at any time."
                 confirmLabel="Take off the site"
-                onConfirm={() => {
-                    setConfirming(null);
-                    void editor.takeOffSite();
-                }}
+                onConfirm={() => editor.takeOffSite()}
             />
             <ConfirmDialog
                 open={confirming === 'hide'}
@@ -322,10 +354,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                 title="Hide this piece?"
                 description="Visitors will no longer see it. It is kept here, marked Hidden, for your records, and you can put it back on the site at any time."
                 confirmLabel="Hide it"
-                onConfirm={() => {
-                    setConfirming(null);
-                    void editor.hide();
-                }}
+                onConfirm={() => editor.hide()}
             />
             <ConfirmDialog
                 open={confirming === 'trash'}
@@ -337,10 +366,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                         : 'Nothing is deleted: you can restore it from the Trash at any time, just as it was.'
                 }
                 confirmLabel="Move to trash"
-                onConfirm={() => {
-                    setConfirming(null);
-                    void editor.trash();
-                }}
+                onConfirm={() => editor.trash()}
             />
 
             <RecordSaverDialogs saver={saver} />

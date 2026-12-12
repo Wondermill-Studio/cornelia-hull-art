@@ -44,6 +44,10 @@ import { checkSession, newSaveId, sendJson } from './transport';
  *   last heard of, so the server refuses it as a conflict rather than
  *   writing over it. The given-up request is never sent again, so nothing
  *   is applied twice.
+ * - A save answered with a refusal the contract does not name (429, 413, a
+ *   request filter's 400 or 406…) was not applied and is not sent again as
+ *   it was (`failed`): only when she changes something or asks ("Try now",
+ *   "Save changes"). A draft would otherwise ask again at once, for ever.
  * - Server messages about one row of a list (`photos.2.alt_text`) are kept
  *   with that row, by its `id` (or a new row's `key`), and shown at the
  *   place it has now, so a reorder never moves them to another row.
@@ -190,6 +194,19 @@ function rowIdentity(row: unknown): string | null {
     }
 
     return typeof key === 'string' && key !== '' ? `key:${key}` : null;
+}
+
+/** The value a message's key names: "title", "photos.2.alt_text". */
+function valueAt(values: Values, key: string): unknown {
+    return key
+        .split('.')
+        .reduce<unknown>(
+            (value, part) =>
+                typeof value === 'object' && value !== null
+                    ? (value as Record<string, unknown>)[part]
+                    : undefined,
+            values,
+        );
 }
 
 export function sameValues(a: unknown, b: unknown): boolean {
@@ -348,6 +365,7 @@ export class RecordSaveQueue<V extends Values> {
 
         this.local = values;
         this.changedAt = Date.now();
+        this.forgetAnsweredRefusals();
         this.mirror();
 
         if (this.mode === 'auto') {
@@ -356,6 +374,65 @@ export class RecordSaveQueue<V extends Values> {
 
         this.publish();
     };
+
+    /**
+     * A refusal is about the values that were sent. Once she is back at
+     * what is stored there is nothing left to refuse, and a field she has
+     * changed since is no longer the one that was refused: its message
+     * goes, and with the last message the "Couldn't save". Without this a
+     * page on the site, which sends nothing until Save changes, kept the
+     * message and the red field after she had put the old words back,
+     * with nothing to save and nothing to discard.
+     */
+    private forgetAnsweredRefusals(): void {
+        if (this.inFlight !== null || this.uncertain !== null) {
+            return;
+        }
+
+        if (!this.isDirty()) {
+            this.refused = null;
+            this.abandoned = null;
+            this.saveErrors = {};
+            this.requested = false;
+
+            if (
+                this.problem === 'invalid' ||
+                this.problem === 'failed' ||
+                this.problem === 'stuck'
+            ) {
+                this.problem = null;
+            }
+
+            return;
+        }
+
+        if (this.problem !== 'invalid' || this.refused === null) {
+            return;
+        }
+
+        const kept: FieldErrors = {};
+
+        for (const [key, messages] of Object.entries(this.saveErrors)) {
+            const placed = this.placeError(key, this.refused);
+
+            if (
+                placed !== null &&
+                sameValues(
+                    valueAt(this.refused, key),
+                    valueAt(this.local, placed),
+                )
+            ) {
+                kept[key] = messages;
+            }
+        }
+
+        this.saveErrors = kept;
+
+        if (Object.keys(kept).length === 0) {
+            this.problem = null;
+            this.refused = null;
+        }
+    }
 
     /** Sets one field. */
     set = <K extends keyof V>(field: K, value: V[K]): void => {
@@ -397,7 +474,7 @@ export class RecordSaveQueue<V extends Values> {
      * it is her asking for it to be tried again: sent as a new save.
      */
     save = (): Promise<boolean> => {
-        if (this.problem === 'stuck') {
+        if (this.problem === 'stuck' || this.problem === 'failed') {
             this.problem = null;
             this.abandoned = null;
         }
@@ -463,12 +540,9 @@ export class RecordSaveQueue<V extends Values> {
             return;
         }
 
-        if (this.problem === 'failed') {
-            this.problem = null;
-        }
-
-        // She asks for the given-up change to be tried again: as a new save.
-        if (this.problem === 'stuck') {
+        // She asks for the given-up or refused change to be tried again:
+        // as a new save.
+        if (this.problem === 'stuck' || this.problem === 'failed') {
             this.problem = null;
             this.abandoned = null;
         }
@@ -661,8 +735,9 @@ export class RecordSaveQueue<V extends Values> {
             return;
         }
 
-        // Given up after repeated server errors: not sent again as it was,
-        // only once she changes something (or presses Try now).
+        // Given up after repeated server errors, or refused outright: not
+        // sent again as it was, only once she changes something (or
+        // presses Try now).
         if (this.abandoned && sameValues(this.local, this.abandoned)) {
             this.settleWaiters(false);
             this.publish();
@@ -888,7 +963,18 @@ export class RecordSaveQueue<V extends Values> {
 
             case 'refused':
             case 'token-expired':
+                // An answer the contract does not name (too many requests,
+                // too large, a filter in front of the site…). It was not
+                // applied, and the same values would be refused the same
+                // way: they are not sent again by themselves. Without
+                // this a draft, which saves itself, asked again at once,
+                // without end.
                 this.problem = 'failed';
+
+                if (request.kind === 'save' && request.payload) {
+                    this.abandoned = request.payload;
+                }
+
                 actionResult = { ok: false, reason: 'failed' };
                 break;
         }
@@ -1220,11 +1306,14 @@ export class RecordSaveQueue<V extends Values> {
             case 'invalid':
                 return ['failed', 'Check the highlighted field.'];
             case 'forbidden':
-                return ['failed', `You can't change this ${noun}.`];
+                return ['failed', `You can’t change this ${noun}.`];
             case 'not-found':
                 return ['failed', `This ${noun} is no longer in the studio.`];
             case 'failed':
-                return ['failed', undefined];
+                return [
+                    'failed',
+                    'It is sent again when you change something, or with “Try now”.',
+                ];
             case null:
                 break;
         }
@@ -1243,7 +1332,7 @@ export class RecordSaveQueue<V extends Values> {
             ? ['saving', undefined]
             : [
                   'unsaved',
-                  "Your changes aren't on the site until you save them.",
+                  'Your changes aren’t on the site until you save them.',
               ];
     }
 }

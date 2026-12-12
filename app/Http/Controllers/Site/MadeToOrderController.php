@@ -8,6 +8,7 @@ use App\Site\PublicCatalog;
 use App\Site\PublicPage;
 use App\Site\PublicPresenter;
 use App\Site\Views\LinkView;
+use App\Support\SiteSettings;
 use Illuminate\Http\Request;
 use Inertia\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -19,11 +20,17 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * buyer's note and "Add to cart"; when Cornelia agrees each piece first,
  * the way to its request form ("Ask for one").
  *
- * Both exist only while there is something to show. With no series on the
- * site the list is "not found", like Contact before she publishes it; an
- * address that is not a public series (a draft, a hidden one, one in the
- * trash, one without a photograph that can be shown, one that never
- * existed) is not found, the same way.
+ * Whether made to order is offered at all is hers to say, in Site settings
+ * (D-242). While it is off, both pages are "not found", like Commissions
+ * while requests are not taken: no series is public then (PublicCatalog),
+ * so the menu, the sitemap and the cart follow without being told.
+ *
+ * While it is on, the list is always there. With no series on the site it
+ * says so, quietly, to someone who arrives by its address (D-234): the
+ * menu does not lead there, the sitemap does not list it and the page asks
+ * not to be listed. An address that is not a public series (a draft, a
+ * hidden one, one in the trash, one without a photograph that can be
+ * shown, one that never existed) is not found.
  *
  * With the shop off the pages are still there, as a "shown only" piece
  * is: photographs, styles and words, and neither price nor button
@@ -37,30 +44,57 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class MadeToOrderController extends Controller
 {
-    public function index(PublicCatalog $catalog, PublicPresenter $presenter, PublicPage $page): Response
+    public function index(PublicCatalog $catalog, PublicPresenter $presenter, PublicPage $page, SiteSettings $settings): Response
     {
-        $all = $catalog->seriesList();
-
-        if ($all->isEmpty()) {
+        if (! $settings->madeToOrderEnabled()) {
             throw new NotFoundHttpException;
         }
 
         $cards = [];
 
-        foreach ($all as $series) {
-            if (($card = $presenter->seriesCard($series)) !== null) {
+        foreach ($all = $catalog->seriesList() as $series) {
+            if (($card = $presenter->seriesCard($series, photos: true)) !== null) {
                 $cards[] = $card->toArray();
             }
         }
+
+        $empty = $cards === [];
 
         return $page->render(
             'site/made-to-order',
             PublicPage::MADE_TO_ORDER,
             'Pieces Cornelia makes by hand to order, from her own series.',
-            ['series' => $cards],
-            canonical: route('made-to-order', absolute: false),
+            [
+                'series' => $cards,
+                // Where else to go, only while there is nothing to show.
+                ...($empty ? ['elsewhere' => array_map(fn (LinkView $link): array => $link->toArray(), $this->elsewhere($catalog, $settings))] : []),
+            ],
+            // A list with nothing in it is no page to list: without an
+            // address of its own it is answered with "noindex" (PublicPage).
+            canonical: $empty ? null : route('made-to-order', absolute: false),
             piece: $all->first(),
         );
+    }
+
+    /**
+     * Where the empty list sends a visitor: the gallery, and the way to
+     * ask Cornelia for a piece: Commissions while requests are taken,
+     * otherwise the Contact page if it is on the site.
+     *
+     * @return list<LinkView>
+     */
+    private function elsewhere(PublicCatalog $catalog, SiteSettings $settings): array
+    {
+        $ask = match (true) {
+            $settings->commissionsEnabled() => new LinkView('Ask for a commission', route('commissions', absolute: false)),
+            $catalog->page('contact') !== null => new LinkView('Write to Cornelia', route('contact', absolute: false)),
+            default => null,
+        };
+
+        return [
+            new LinkView('Go to the gallery', route('gallery', absolute: false)),
+            ...($ask !== null ? [$ask] : []),
+        ];
     }
 
     public function show(Request $request, string $slug, PublicCatalog $catalog, PublicPresenter $presenter, PublicPage $page): Response
@@ -83,6 +117,9 @@ final class MadeToOrderController extends Controller
             'requestHref' => PublicPresenter::showsPrices() && ! $series->isOrderedDirectly()
                 ? SeriesRequestController::address($slug, $detail->style)
                 : null,
+            // With the shop off there is nothing to buy or ask for here:
+            // the page offers the Contact page instead, as a piece's does.
+            'askHref' => ! PublicPresenter::showsPrices() && $catalog->page('contact') !== null ? route('contact', absolute: false) : null,
         ], canonical: PublicPresenter::seriesHref($detail->slug), piece: $series);
     }
 }

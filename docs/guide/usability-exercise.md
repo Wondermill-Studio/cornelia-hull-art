@@ -322,7 +322,7 @@ its settings say.
 | S3  | A parcel is marked as sent with only the stone in it and the tracking number; the order still says **To send**; and she can say why.                             |
 | S4  | She says, roughly: the amount paid was not the amount of the order, the site did not mark it as paid, and she would look at the payment provider or ask her son. |
 | S5  | A series is on the site, **Bought directly**, priced 85, with two styles, the sheep adding 10, and at least one photo ticked for a style.                        |
-| S6  | A quote for 150 is sent, and the request says **Waiting for the buyer**. The owner sees the email arrive.                                                        |
+| S6  | A quote for 150 is sent, and the request says **Quote sent, not paid yet**. The owner sees the email arrive.                                                     |
 | S7  | A new quote for 180 is sent, and the first is listed as "Replaced by a newer quote". She did not look for a way to edit the sent one for long.                   |
 | S8  | The request says **Declined** and the owner sees the email. (If she closes it instead, ask what the person was told.)                                            |
 | S9  | The shop is off and saved, and the public site shows no prices.                                                                                                  |
@@ -391,7 +391,7 @@ its settings say.
   that it is kept with the order?
 - Shipping: does she notice it is filled in, and leave it or change it?
 - The last day: does she notice it, and understand it?
-- At "Send this quote to the buyer?", does she read that it cannot be
+- At "Send this quote to the person who asked?", does she read that it cannot be
   changed afterwards?
 
 **S7. Replacing a quote.**
@@ -410,7 +410,7 @@ its settings say.
 **S9. Turning the shop off.**
 
 - Does she remember where the switch is, or look in the guide?
-- Does she press **Save**?
+- Does she press **Save changes**?
 - Does she read what happens to orders already made?
 - Does she check the public site?
 

@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Support\SiteSettings;
 use App\Support\Theme;
 use App\Support\Themes;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -20,7 +23,7 @@ class ThemeTest extends TestCase
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
             ->component('site/styleguide')
-            ->where('theme.slug', 'misty-lake')
+            ->where('theme.slug', 'morning-mist')
             ->has('themes', count(config('site.themes')))
         );
     }
@@ -38,50 +41,50 @@ class ThemeTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('theme', [
-                'slug' => 'misty-lake',
-                'name' => 'Misty lake at first light',
+                'slug' => 'morning-mist',
+                'name' => 'Morning Mist & Spruce',
                 'scheme' => 'light',
-                'assetBase' => asset('themes/misty-lake'),
+                'assetBase' => asset('themes/morning-mist'),
             ])
         );
     }
 
     public function test_active_theme_comes_from_config()
     {
-        config(['site.default_theme' => 'winter-birches']);
+        config(['site.default_theme' => 'birch-shore']);
 
         $this->get(route('styleguide'))
-            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'winter-birches'));
+            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'birch-shore'));
     }
 
     public function test_query_string_previews_a_theme_outside_production()
     {
-        $this->get(route('styleguide', ['theme' => 'alpine-dusk']))
+        $this->get(route('styleguide', ['theme' => 'blue-hour']))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('theme.slug', 'alpine-dusk')
+                ->where('theme.slug', 'blue-hour')
                 ->where('theme.scheme', 'dark')
-                ->where('theme.assetBase', asset('themes/alpine-dusk'))
+                ->where('theme.assetBase', asset('themes/blue-hour'))
             );
 
-        $this->get(route('login', ['theme' => 'winter-birches']))
-            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'winter-birches'));
+        $this->get(route('login', ['theme' => 'birch-shore']))
+            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'birch-shore'));
     }
 
     public function test_query_string_is_ignored_in_production()
     {
         $this->app->detectEnvironment(fn () => 'production');
 
-        $this->get(route('login', ['theme' => 'alpine-dusk']))
-            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'misty-lake'));
+        $this->get(route('login', ['theme' => 'blue-hour']))
+            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'morning-mist'));
     }
 
     public function test_unknown_theme_falls_back_to_the_default()
     {
         $this->get(route('styleguide', ['theme' => 'no-such-theme']))
-            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'misty-lake'));
+            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'morning-mist'));
 
-        $this->get(route('styleguide', ['theme' => ['alpine-dusk']]))
-            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'misty-lake'));
+        $this->get(route('styleguide', ['theme' => ['blue-hour']]))
+            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'morning-mist'));
     }
 
     public function test_unknown_configured_theme_falls_back_to_the_first_registered()
@@ -93,10 +96,10 @@ class ThemeTest extends TestCase
 
     public function test_themed_pages_render_the_theme_on_the_root_element()
     {
-        $response = $this->get(route('styleguide', ['theme' => 'alpine-dusk']));
+        $response = $this->get(route('styleguide', ['theme' => 'blue-hour']));
 
-        $response->assertSee('data-theme="alpine-dusk" data-scheme="dark"', false);
-        $this->assertMatchesRegularExpression($this->themeStylesheetPattern('alpine-dusk'), (string) $response->getContent());
+        $response->assertSee('data-theme="blue-hour" data-scheme="dark"', false);
+        $this->assertMatchesRegularExpression($this->themeStylesheetPattern('blue-hour'), (string) $response->getContent());
     }
 
     public function test_studio_pages_keep_the_neutral_palette()
@@ -113,7 +116,7 @@ class ThemeTest extends TestCase
     {
         $studio = $this->get(route('login'))->viewData('page')['version'];
         $site = $this->get(route('styleguide'))->viewData('page')['version'];
-        $otherTheme = $this->get(route('styleguide', ['theme' => 'alpine-dusk']))->viewData('page')['version'];
+        $otherTheme = $this->get(route('styleguide', ['theme' => 'blue-hour']))->viewData('page')['version'];
 
         $this->assertNotSame($studio, $site);
         $this->assertNotSame($site, $otherTheme);
@@ -124,14 +127,45 @@ class ThemeTest extends TestCase
 
     public function test_every_registered_theme_has_its_stylesheet_and_scenery()
     {
-        foreach (app(Themes::class)->all() as $theme) {
-            $this->assertFileExists(base_path($theme->stylesheet()));
-            $this->assertStringContainsString("[data-theme='{$theme->slug}']", (string) file_get_contents(base_path($theme->stylesheet())));
+        $themes = app(Themes::class)->all();
+        $this->assertCount(5, $themes);
 
-            foreach (['hero.svg', 'shore.svg', 'cairn.svg'] as $file) {
+        foreach ($themes as $theme) {
+            $stylesheet = (string) file_get_contents(base_path($theme->stylesheet()));
+            $this->assertFileExists(base_path($theme->stylesheet()));
+            $this->assertStringContainsString("[data-theme='{$theme->slug}']", $stylesheet);
+            $this->assertStringContainsString('--scenery-logo-shadow:', $stylesheet);
+
+            foreach (['hero.webp', 'shore.webp'] as $file) {
                 $this->assertFileExists(public_path("themes/{$theme->slug}/{$file}"));
             }
         }
+
+        $signature = resource_path('images/cornelia-signature.webp');
+        $this->assertFileExists($signature);
+        $size = getimagesize($signature);
+        $this->assertIsArray($size);
+        $this->assertSame([1024, 465, IMAGETYPE_WEBP], [$size[0], $size[1], $size[2]]);
+    }
+
+    public function test_a_looks_description_names_no_typeface_and_the_styleguide_names_them()
+    {
+        foreach (app(Themes::class)->all() as $theme) {
+            $this->assertNotSame('', $theme->description);
+
+            foreach (array_keys($theme->fonts) as $family) {
+                $first = explode(' ', $family)[0];
+                $this->assertStringNotContainsString($first, $theme->description, "{$theme->slug}: Site settings shows this sentence");
+            }
+        }
+
+        $this->assertSame('Lora and Mulish', app(Themes::class)->find('morning-mist')?->typefaces());
+
+        $this->get(route('styleguide', ['theme' => 'birch-shore']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('themes.1.slug', 'birch-shore')
+                ->where('themes.1.typefaces', 'Cormorant Garamond and Source Sans 3'));
     }
 
     public function test_font_definitions_split_italics_that_differ_from_upright_weights()
@@ -160,7 +194,156 @@ class ThemeTest extends TestCase
     {
         $themes = app(Themes::class);
 
-        $this->assertSame('alpine-dusk', $themes->forRequest(Request::create('/', 'GET', ['theme' => 'alpine-dusk']))->slug);
-        $this->assertSame('misty-lake', $themes->forRequest(Request::create('/', 'GET', ['theme' => '../etc']))->slug);
+        $this->assertSame('blue-hour', $themes->forRequest(Request::create('/', 'GET', ['theme' => 'blue-hour']))->slug);
+        $this->assertSame('morning-mist', $themes->forRequest(Request::create('/', 'GET', ['theme' => '../etc']))->slug);
+    }
+
+    public function test_theme_fonts_merges_weights_when_multiple_themes_share_a_family()
+    {
+        config(['site.themes' => [
+            'a' => ['name' => 'A', 'scheme' => 'light', 'background' => '#fff', 'description' => '', 'fonts' => ['Source Sans 3' => ['normal' => [400]]]],
+            'b' => ['name' => 'B', 'scheme' => 'dark', 'background' => '#000', 'description' => '', 'fonts' => ['Source Sans 3' => ['normal' => [400, 600]]]],
+        ]]);
+
+        $this->artisan('theme:fonts')
+            ->expectsOutputToContain('"weights": [')
+            ->expectsOutputToContain('600')
+            ->assertSuccessful();
+    }
+
+    public function test_retired_theme_migration_remaps_legacy_slugs_and_reverses(): void
+    {
+        /** @var Migration $migration */
+        $migration = require database_path('migrations/2026_12_09_100000_remap_retired_theme_setting.php');
+
+        foreach ([
+            'misty-lake' => 'morning-mist',
+            'alpine-dusk' => 'blue-hour',
+            'winter-birches' => 'birch-shore',
+        ] as $retired => $replacement) {
+            DB::table('settings')->updateOrInsert(
+                ['key' => 'theme'],
+                ['value' => json_encode($retired, JSON_THROW_ON_ERROR)],
+            );
+
+            $migration->up();
+
+            $this->assertSame(
+                json_encode($replacement, JSON_THROW_ON_ERROR),
+                DB::table('settings')->where('key', 'theme')->value('value'),
+            );
+
+            $migration->down();
+
+            $this->assertSame(
+                json_encode($retired, JSON_THROW_ON_ERROR),
+                DB::table('settings')->where('key', 'theme')->value('value'),
+            );
+        }
+
+        // Non-retired themes are left untouched.
+        DB::table('settings')->updateOrInsert(
+            ['key' => 'theme'],
+            ['value' => json_encode('rose-dawn', JSON_THROW_ON_ERROR)],
+        );
+        $migration->up();
+        $this->assertSame(
+            json_encode('rose-dawn', JSON_THROW_ON_ERROR),
+            DB::table('settings')->where('key', 'theme')->value('value'),
+        );
+    }
+
+    public function test_visitor_cookie_selects_theme_while_site_settings_stays_default_for_new_visitors(): void
+    {
+        app(SiteSettings::class)->set('theme', 'meadow-stone');
+
+        // A new visitor with no cookie sees the Site settings default.
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('data-theme="meadow-stone" data-scheme="light"', false)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('theme.slug', 'meadow-stone')
+                ->has('siteThemes', 5)
+                ->where('siteThemes.0.slug', 'morning-mist')
+                ->has('siteThemes.0.swatch')
+            );
+
+        // A visitor with a valid site_theme cookie sees their chosen theme, even in production.
+        $this->app->detectEnvironment(fn () => 'production');
+        $this->withUnencryptedCookie(Themes::COOKIE, 'blue-hour')
+            ->get('/')
+            ->assertOk()
+            ->assertSee('data-theme="blue-hour" data-scheme="dark"', false)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('theme.slug', 'blue-hour')
+                ->where('hero.headline', 'Where the evening light lingers')
+            );
+
+        // An invalid or retired cookie falls back safely to the Site settings default.
+        $this->withUnencryptedCookie(Themes::COOKIE, '../etc')
+            ->get('/')
+            ->assertOk()
+            ->assertSee('data-theme="meadow-stone"', false);
+
+        // Studio pages ignore the visitor cookie and share no public picker options.
+        $this->withUnencryptedCookie(Themes::COOKIE, 'blue-hour')
+            ->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('data-theme=', false)
+            ->assertInertia(fn (Assert $page) => $page->where('siteThemes', []));
+    }
+
+    public function test_preview_query_overrides_visitor_cookie_outside_production(): void
+    {
+        $this->withUnencryptedCookie(Themes::COOKIE, 'blue-hour')
+            ->get(route('home', ['theme' => 'rose-dawn']))
+            ->assertOk()
+            ->assertSee('data-theme="rose-dawn" data-scheme="light"', false);
+    }
+
+    public function test_theme_manifest_serves_assets_and_respects_custom_home_headline(): void
+    {
+        $response = $this->getJson(route('themes.manifest', ['slug' => 'blue-hour']));
+
+        $response
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex')
+            ->assertJsonPath('slug', 'blue-hour')
+            ->assertJsonPath('scheme', 'dark')
+            ->assertJsonPath('headline', 'Where the evening light lingers')
+            ->assertJsonPath('assetBase', asset('themes/blue-hour'))
+            ->assertJsonStructure([
+                'slug',
+                'name',
+                'scheme',
+                'background',
+                'assetBase',
+                'headline',
+                'stylesheetUrl',
+                'fonts' => [['alias', 'family', 'css']],
+            ]);
+
+        app(SiteSettings::class)->set('home_headline', 'A custom studio welcome');
+
+        $this->getJson(route('themes.manifest', ['slug' => 'blue-hour']))
+            ->assertOk()
+            ->assertJsonPath('headline', 'A custom studio welcome');
+
+        $this->getJson(route('themes.manifest', ['slug' => 'no-such-theme']))
+            ->assertNotFound();
+    }
+
+    public function test_cookie_theme_switches_share_the_public_inertia_version(): void
+    {
+        $morning = $this->withUnencryptedCookie(Themes::COOKIE, 'morning-mist')
+            ->get(route('home'))
+            ->viewData('page')['version'];
+        $blue = $this->withUnencryptedCookie(Themes::COOKIE, 'blue-hour')
+            ->get(route('gallery'))
+            ->viewData('page')['version'];
+        $studio = $this->get(route('login'))->viewData('page')['version'];
+
+        $this->assertSame($morning, $blue);
+        $this->assertNotSame($morning, $studio);
     }
 }

@@ -10,6 +10,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\HtmlString;
 
 /**
  * To the buyer, when the studio marks a parcel as sent and chooses to
@@ -73,7 +74,10 @@ final class OrderSent extends Notification implements ShouldQueue, TiedToItsReco
 
         return OrderMail::repliesToTheStudio($mail)
             ->action(__('See your order'), OrderMail::orderUrl($order))
-            ->line(MailText::line('If it has not arrived when you expect it, reply to this email.'))
+            ->when(WritingBack::line(
+                'If it has not arrived when you expect it, reply to this email.',
+                'If it has not arrived when you expect it, write to Cornelia through the website: :url',
+            ), fn (MailMessage $mail, HtmlString $line): MailMessage => $mail->line($line))
             ->salutation(MailText::signOff());
     }
 }

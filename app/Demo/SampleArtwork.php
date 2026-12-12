@@ -5,6 +5,7 @@ namespace App\Demo;
 use App\Enums\Availability;
 use App\Enums\ListingStatus;
 use App\Enums\PhotoState;
+use App\Enums\SalesMethod;
 use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\Photograph;
@@ -63,7 +64,7 @@ final class SampleArtwork
      */
     public function load(int $count = self::DEFINED): array
     {
-        $collections = Category::query()->pluck('id', 'slug');
+        $collections = Category::withTrashed()->pluck('id', 'slug');
         $subjects = Subject::query()->pluck('id', 'slug');
 
         if ($collections->count() < 3 || $subjects->isEmpty()) {
@@ -97,7 +98,7 @@ final class SampleArtwork
             throw new RuntimeException('An extra piece cannot carry the mark of the samples.');
         }
 
-        $piece = $this->create($reference, $sample, Category::query()->pluck('id', 'slug'), Subject::query()->pluck('id', 'slug'));
+        $piece = $this->create($reference, $sample, Category::withTrashed()->pluck('id', 'slug'), Subject::query()->pluck('id', 'slug'));
         $piece->publish();
 
         return $piece->refresh();
@@ -180,6 +181,9 @@ final class SampleArtwork
                 'summary' => $sample['summary'] ?? null,
                 'description' => $sample['description'] ?? null,
                 'availability' => $sample['availability'] ?? Availability::NotForSale,
+                // The samples with a price are offered at it; said outright,
+                // since a new piece otherwise starts as shown only.
+                'sales_method' => SalesMethod::FixedPrice,
                 'price_cents' => $sample['price'] ?? null,
                 'year' => $sample['year'] ?? null,
                 'medium' => $sample['medium'] ?? null,
@@ -211,11 +215,11 @@ final class SampleArtwork
             return $piece;
         });
 
-        /** @var list<array{0: string|null, 1: int, 2: int, 3?: string}> $photos */
+        /** @var list<array{0: string|null, 1: int, 2: int, 3?: string, 4?: string}> $photos */
         $photos = $sample['photos'];
 
         foreach ($photos as $position => $photo) {
-            $this->addPhoto($piece, $reference.'-'.($position + 1), $position, $photo[0], $photo[1], $photo[2], $photo[3] ?? 'jpeg');
+            $this->addPhoto($piece, $reference.'-'.($position + 1), $position, $photo[0], $photo[1], $photo[2], $photo[3] ?? 'jpeg', caption: $photo[4] ?? null);
         }
 
         // A photograph she removed: in the trash, never on the site.
@@ -264,6 +268,7 @@ final class SampleArtwork
         int $height,
         string $format,
         PhotoState $state = PhotoState::Live,
+        ?string $caption = null,
     ): Photograph {
         $format = $format === 'png' ? 'png' : 'jpeg';
         $file = $this->painter->paint($reference, $width, $height, $format);
@@ -280,6 +285,7 @@ final class SampleArtwork
                 'state' => $state,
                 'position' => $position,
                 'label' => $label,
+                'caption' => $caption,
                 'alt_text' => 'Sample picture of painted shapes, standing in for '.$piece->title.($label !== null ? ', '.mb_strtolower($label) : ''),
                 'source_path' => $sourcePath,
                 'original_name' => $name,
@@ -303,7 +309,9 @@ final class SampleArtwork
     /**
      * The samples. Collections: stones, painted-objects,
      * paintings-and-drawings. Subjects: landscapes, wildlife,
-     * animals-and-pets, whimsy. Photos: [label, width, height, format].
+     * animals-and-pets, whimsy. Photos: [label, width, height, format,
+     * caption]: the label is the studio's working word, never shown on the
+     * site; only two samples have a caption, which is (D-241).
      *
      * @return list<array<string, mixed>>
      */
@@ -316,7 +324,7 @@ final class SampleArtwork
                 'summary' => 'A grey heron waits in the shallows as the mist lifts.',
                 'description' => $p('A sample piece. The shapes stand in for a heron on a smooth river stone.').$p('Turn it over for the reeds on the back.'),
                 'availability' => Availability::Available, 'price' => 14500, 'year' => '2025', 'medium' => 'Acrylic', 'support' => 'River stone', 'dimensions' => '9 × 7 cm',
-                'photos' => [['Front', 2400, 1600], ['Reverse', 2200, 1650], ['Detail', 1500, 1500]],
+                'photos' => [['Front', 2400, 1600], ['Reverse', 2200, 1650, 'jpeg', 'The reeds on the back'], ['Detail', 1500, 1500]],
                 'prints' => [['A4 giclée print', 4500], ['A3 giclée print', 6500, 0], ['Old poster', 2000, null, false]]],
             ['title' => 'Moose in the Morning Fog', 'collection' => 'paintings-and-drawings', 'subjects' => ['wildlife'], 'state' => 'published', 'featured' => true, 'age' => 3,
                 'summary' => 'A sample painting: a tall shape in a pale field.',
@@ -341,7 +349,7 @@ final class SampleArtwork
                 'photos' => [['Front', 240, 180, 'png']]],
             ['title' => 'Painted Ostrich Egg', 'collection' => 'painted-objects', 'subjects' => ['wildlife'], 'state' => 'published', 'age' => 9,
                 'availability' => Availability::Available, 'price' => 68000, 'medium' => 'Acrylic', 'support' => 'Ostrich egg', 'dimensions' => '15 cm tall',
-                'photos' => [['Front', 1400, 1900], ['Reverse', 1400, 1900], ['Top', 1600, 1600], ['Detail', 2000, 1400]],
+                'photos' => [['Front', 1400, 1900], ['Reverse', 1400, 1900], ['Top', 1600, 1600], ['Detail', 2000, 1400, 'jpeg', 'A closer look at the feathers']],
                 'prints' => [['Small print', 3500], ['Large print', 7500]]],
             ['title' => 'Sand Dollar Sea', 'collection' => 'painted-objects', 'subjects' => ['landscapes'], 'state' => 'published', 'age' => 10,
                 'availability' => Availability::Sold, 'price' => 8000, 'support' => 'Sand dollar',

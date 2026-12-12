@@ -155,7 +155,7 @@ class StudioRequestsTest extends TestCase
         $this->assertSame('Made to order', $page['requests'][0]['kindLabel']);
         $this->assertSame('Farmyard Animals, Sheep × 2', $page['requests'][0]['what']);
         $this->assertSame('Read it and write to them by email if you need to. Then write a quote, or decline.', $page['requests'][0]['status']['next']);
-        $this->assertSame('Waiting for the buyer', $page['requests'][2]['status']['label']);
+        $this->assertSame('Quote sent, not paid yet', $page['requests'][2]['status']['label']);
 
         $done = $this->actingAs($this->owner)->get('/studio/requests?show=done')->viewData('page')['props'];
         $this->assertSame(['Paid Person', 'Declined Person'], array_column($done['requests'], 'name'));
@@ -313,19 +313,19 @@ class StudioRequestsTest extends TestCase
         $this->assertSame('Quote being withdrawn', $screen['status']['label']);
         $this->assertTrue($screen['status']['toDo']);
         $this->assertSame(['writeQuote' => false, 'replaces' => false, 'withdraw' => true, 'decline' => false, 'close' => false, 'reopen' => false], $screen['can']);
-        $this->assertContains('The quote was closed to new payments. A payment page the buyer had open could not be closed at once.', array_column($screen['history'], 'text'));
+        $this->assertContains('The quote was closed to new payments. A payment page open for it could not be closed at once.', array_column($screen['history'], 'text'));
 
         Control::behave();
         $this->actingAs($this->owner)->post("/studio/requests/{$request->id}/quote/withdraw")->assertRedirect();
 
         $screen = $this->screen($request);
         // Once it is finished, the history no longer says it is waiting.
-        $this->assertNotContains('The quote was closed to new payments. A payment page the buyer had open could not be closed at once.', array_column($screen['history'], 'text'));
+        $this->assertNotContains('The quote was closed to new payments. A payment page open for it could not be closed at once.', array_column($screen['history'], 'text'));
         $this->assertSame('withdrawn', $screen['status']['key']);
         $this->assertSame('withdrawn', $screen['quote']['state']);
         $this->assertSame(['writeQuote' => true, 'replaces' => false, 'withdraw' => false, 'decline' => true, 'close' => true, 'reopen' => false], $screen['can']);
         $this->assertContains('Cornelia withdrew the quote. It can no longer be paid.', array_column($screen['history'], 'text'));
-        $this->assertContains('The requester was emailed that the quote was withdrawn.', array_column($screen['history'], 'text'));
+        $this->assertContains('The person who asked was emailed that the quote was withdrawn.', array_column($screen['history'], 'text'));
         Notification::assertSentTimes(QuoteWithdrawn::class, 1);
         $this->assertNotNull($order->refresh()->cancelled_at);
     }
@@ -343,7 +343,7 @@ class StudioRequestsTest extends TestCase
         $this->assertCount(1, $screen['earlier']);
         $this->assertSame('$192.50', $screen['earlier'][0]['total']);
         $this->assertSame('Replaced by a newer quote', $screen['earlier'][0]['state']);
-        $this->assertContains('Cornelia sent a quote to the buyer, replacing the earlier one.', array_column($screen['history'], 'text'));
+        $this->assertContains('Cornelia sent a quote to the person who asked, replacing the earlier one.', array_column($screen['history'], 'text'));
         $this->assertContains('Cornelia withdrew the earlier quote, to replace it.', array_column($screen['history'], 'text'));
     }
 
@@ -443,7 +443,7 @@ class StudioRequestsTest extends TestCase
         $this->assertStringContainsString('its email was not sent', $answer['message']);
         $this->assertMatchesRegularExpression('#/quote/[A-Za-z0-9]{64}$#', $answer['copy']);
         $this->assertSame(OrderEmails::WITHHELD, RequestEmail::query()->where('kind', 'invitation')->value('outcome'));
-        $this->assertContains('An email to the requester was withheld: this test site only writes to listed addresses. It was the quote, with its link to pay.', array_column($this->screen($request)['history'], 'text'));
+        $this->assertContains('An email to the person who asked was withheld: this test site only writes to listed addresses. It was the quote, with its link to pay.', array_column($this->screen($request)['history'], 'text'));
 
         // The link works, and is not shown a second time.
         $this->get((string) parse_url($answer['copy'], PHP_URL_PATH))->assertOk();
@@ -490,7 +490,7 @@ class StudioRequestsTest extends TestCase
         $this->assertTrue($screen['detailsRemoved']);
         $this->assertNull($screen['email']);
         $this->assertSame('Details removed', $screen['name']);
-        $this->assertContains('Cornelia removed the requester’s name and email address from the request.', array_column($screen['history'], 'text'));
+        $this->assertContains('Cornelia removed the name and email address of the person who asked from the request.', array_column($screen['history'], 'text'));
         $this->assertSame('Commission request', ActivityLogEntry::query()->where('action', ActivityAction::RequesterDetailsRemoved)->sole()->summary);
         $this->assertStringNotContainsString('rita', (string) json_encode($screen));
 

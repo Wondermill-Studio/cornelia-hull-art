@@ -22,6 +22,8 @@ export type ArtworkListRow = ArtworkSummary & {
     availability: string | null;
     /** "$120", when a price is recorded. */
     price: string | null;
+    /** She marked it "Featured on homepage". */
+    featured: boolean;
     /** The cover's small size, at the studio's private address. */
     cover: { url: string; width: number; height: number } | null;
     trashed: boolean;
@@ -72,6 +74,16 @@ export type SubjectRow = {
     id: number;
     name: string;
     /** How many pieces (not in the trash) are tagged with it. */
+    pieces: number;
+};
+
+/** One collection of the gallery on the Site settings screen. */
+export type CollectionRow = {
+    id: number;
+    name: string;
+    /** What one piece of it is called: "Stone". */
+    singular: string;
+    /** How many pieces (not in the trash) are in it. */
     pieces: number;
 };
 
@@ -210,6 +222,11 @@ export type OrderLine = {
     pieceUrl: string | null;
     canSend: boolean;
     canDecline: boolean;
+    /**
+     * What saying it will not be sent would leave to refund, this item
+     * and any other counted; null when earlier refunds cover it.
+     */
+    owedIfDeclined: string | null;
     canUndecline: boolean;
     canPutBack: boolean;
 };
@@ -264,6 +281,8 @@ export type OrderDetail = {
         at: string | null;
     } | null;
     can: { send: boolean; cancel: boolean; end: boolean; check: boolean };
+    /** Why "Cancel this order" is not offered, when it would only be refused. */
+    cannotCancel: string | null;
     technical: { label: string; value: string }[];
 };
 

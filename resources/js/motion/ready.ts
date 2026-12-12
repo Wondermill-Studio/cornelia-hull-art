@@ -1,4 +1,4 @@
-import type { FeatureBundle } from 'motion/react';
+import type { animate, FeatureBundle } from 'motion/react';
 import { useSyncExternalStore } from 'react';
 
 /*
@@ -12,6 +12,7 @@ import { useSyncExternalStore } from 'react';
  */
 
 let ready = false;
+let animator: typeof animate | null = null;
 let asked: Promise<FeatureBundle> | null = null;
 const listeners = new Set<() => void>();
 
@@ -20,6 +21,7 @@ export function loadMotionFeatures(): Promise<FeatureBundle> {
     asked ??= import('./features').then(
         (features) => {
             ready = true;
+            animator = features.animate;
             listeners.forEach((listener) => listener());
 
             return features.default;
@@ -45,4 +47,13 @@ export function useMotionReady(): boolean {
         () => ready,
         () => false,
     );
+}
+
+/**
+ * Motion's `animate`, for a value a script animates itself (a gesture
+ * settling: `photoReveal`). Nothing until the animation code has arrived:
+ * the caller then goes to the end at once, as under reduced motion.
+ */
+export function motionAnimate(): typeof animate | null {
+    return animator;
 }

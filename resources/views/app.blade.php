@@ -1,10 +1,11 @@
 @php
     /*
-     * $siteTheme is shared by the `themed` route middleware (public pages).
-     * Themed pages take colours, fonts and light/dark from the theme; studio
-     * pages keep the neutral palette and the visitor's appearance setting.
+     * $siteTheme comes from the current request via the `themed` route
+     * middleware (public pages). Reading from the request rather than sticky
+     * View::share ensures a public page never leaks its theme onto a later
+     * studio request in the same process.
      */
-    $siteTheme ??= null;
+    $siteTheme = \App\Http\Middleware\ApplySiteTheme::themeOf(request());
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}"

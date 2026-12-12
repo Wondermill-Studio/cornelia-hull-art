@@ -76,14 +76,17 @@ class SeedersTest extends TestCase
         $this->assertSame(3, Subject::query()->count());
     }
 
-    public function test_the_collections_are_put_back_if_changed(): void
+    public function test_running_it_again_leaves_the_collections_as_she_arranged_them(): void
     {
         $this->seed(DatabaseSeeder::class);
         Category::query()->where('slug', 'stones')->update(['name' => 'Rocks', 'sort_order' => 9]);
+        Category::query()->where('slug', 'painted-objects')->firstOrFail()->delete();
 
         $this->seed(DatabaseSeeder::class);
 
         $stones = Category::query()->where('slug', 'stones')->firstOrFail();
-        $this->assertSame(['Stones', 1], [$stones->name, $stones->sort_order]);
+        $this->assertSame(['Rocks', 9], [$stones->name, $stones->sort_order]);
+        $this->assertSame(1, Category::onlyTrashed()->count(), 'a removed collection is not brought back or duplicated');
+        $this->assertSame(2, Category::query()->count());
     }
 }

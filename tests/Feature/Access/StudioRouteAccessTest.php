@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureCanUseStudio;
 use App\Http\Middleware\EnsureSecondFactor;
 use App\Http\Middleware\SignOutDisabledAccounts;
 use App\Models\Artwork;
+use App\Models\Category;
 use App\Models\Inquiry;
 use App\Models\Invitation;
 use App\Models\Order;
@@ -83,6 +84,10 @@ class StudioRouteAccessTest extends TestCase
         'studio.site-settings.subjects.move' => ['subject' => 'subject'],
         'studio.site-settings.subjects.destroy' => ['subject' => 'subject'],
         'studio.site-settings.subjects.restore' => ['subject' => 'trashed subject'],
+        'studio.site-settings.collections.update' => ['collection' => 'collection'],
+        'studio.site-settings.collections.move' => ['collection' => 'collection'],
+        'studio.site-settings.collections.destroy' => ['collection' => 'collection'],
+        'studio.site-settings.collections.restore' => ['collection' => 'trashed collection'],
         'trusted-devices.destroy' => ['device' => 'trusted device'],
         'studio.people.invitations.resend' => ['invitation' => 'invitation'],
         'studio.people.invitations.cancel' => ['invitation' => 'invitation'],
@@ -106,6 +111,8 @@ class StudioRouteAccessTest extends TestCase
         'studio.artwork.photos.try-again' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
         'studio.artwork.photos.source' => ['artwork' => 'artwork', 'photo' => 'artwork photo'],
         'studio.artwork.photos.size' => ['artwork' => 'artwork', 'photo' => 'artwork photo', 'size' => '=full'],
+        'studio.artwork.thumbnail.show' => ['artwork' => 'artwork'],
+        'studio.artwork.thumbnail.try-again' => ['artwork' => 'artwork'],
         'studio.series.edit' => ['series' => 'series'],
         'studio.series.save' => ['series' => 'series'],
         'studio.series.publish' => ['series' => 'series'],
@@ -188,10 +195,13 @@ class StudioRouteAccessTest extends TestCase
         'studio.pages.publish' => ['lock_version' => 0],
         'studio.pages.unpublish' => ['lock_version' => 0],
         'studio.pages.discard' => ['lock_version' => 0],
-        'studio.site-settings.update' => ['theme' => 'alpine-dusk', 'home_headline' => 'Changed', 'home_text' => 'Changed', 'contact_email' => 'changed@example.com'],
+        'studio.site-settings.update' => ['theme' => 'blue-hour', 'home_headline' => 'Changed', 'home_text' => 'Changed', 'contact_email' => 'changed@example.com'],
         'studio.site-settings.subjects.store' => ['name' => 'Changed by a refused request'],
         'studio.site-settings.subjects.update' => ['name' => 'Changed by a refused request'],
         'studio.site-settings.subjects.move' => ['direction' => 'down'],
+        'studio.site-settings.collections.store' => ['name' => 'Changed by a refused request'],
+        'studio.site-settings.collections.update' => ['name' => 'Changed by a refused request'],
+        'studio.site-settings.collections.move' => ['direction' => 'down'],
         'studio.people.invitations.store' => ['name' => 'Invited By A Refused Request', 'email' => 'refused-invite@example.com', 'role' => 'editor'],
         'studio.people.role' => ['role' => 'administrator'],
         'studio.artwork.store' => ['step' => 'about'],
@@ -253,6 +263,8 @@ class StudioRouteAccessTest extends TestCase
             'studio/pages/trash', 'studio/pages/about', 'studio/session',
             'studio/signed-in-again', 'studio/site-settings/subjects', 'studio/site-settings/subjects/{subject}',
             'studio/site-settings/subjects/{subject}/move', 'studio/site-settings/subjects/{subject}/restore',
+            'studio/site-settings/collections', 'studio/site-settings/collections/{collection}',
+            'studio/site-settings/collections/{collection}/move', 'studio/site-settings/collections/{collection}/restore',
             'studio/secure-your-account', 'studio/account/email', 'studio/account/trusted-devices',
             'studio/account/trusted-devices/{device}', 'studio/people/invitations',
             'studio/people/invitations/{invitation}', 'studio/people/invitations/{invitation}/resend',
@@ -558,6 +570,8 @@ class StudioRouteAccessTest extends TestCase
             'trashed page' => Page::factory()->trashed()->create(),
             'subject' => Subject::factory()->create(),
             'trashed subject' => Subject::factory()->trashed()->create(),
+            'collection' => Category::factory()->create(),
+            'trashed collection' => Category::factory()->trashed()->create(),
             'trusted device' => TrustedDevice::factory()->create(),
             'invitation' => Invitation::factory()->create(),
             'person' => User::factory()->editor()->create(),
@@ -630,6 +644,7 @@ class StudioRouteAccessTest extends TestCase
             'activity' => (string) DB::table('activity_log')->count(),
             'pages' => DB::table('pages')->orderBy('id')->get()->toJson(),
             'subjects' => DB::table('subjects')->orderBy('id')->get()->toJson(),
+            'collections' => DB::table('categories')->orderBy('id')->get()->toJson(),
             'settings' => DB::table('settings')->orderBy('key')->get()->toJson(),
             'trusted devices' => DB::table('trusted_devices')->orderBy('id')->get()->toJson(),
             'invitations' => DB::table('invitations')->orderBy('id')->get()->toJson(),

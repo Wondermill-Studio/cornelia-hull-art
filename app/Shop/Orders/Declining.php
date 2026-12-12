@@ -67,7 +67,7 @@ final class Declining
                 ActivityRecorder::record(
                     $decline ? ActivityAction::OrderItemDeclined : ActivityAction::OrderItemNotDeclined,
                     $order,
-                    sprintf('Order %s: said “%s” %s', $order->number, $item->title, match (true) {
+                    sprintf('Order %s: said %s %s', $order->number, $item->named(), match (true) {
                         $item->isMadeToOrder() => $decline ? 'will not be made' : 'will be made after all',
                         default => $decline ? 'will not be sent' : 'will be sent after all',
                     }),

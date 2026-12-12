@@ -84,7 +84,7 @@ brings the list back.
 | **Partly refunded**      | Paid and sent, and part of the money was given back.                                        | It names the amount, then "Nothing more to do."                                                                                                                                                                                                    |
 | **Refunded**             | All of the money was given back.                                                            | "The whole payment was refunded. Nothing more to do."                                                                                                                                                                                              |
 | **Cancelled**            | It was cancelled before it was paid, by the buyer or by you. Nothing was charged.           | "Nothing more to do."                                                                                                                                                                                                                              |
-| **Not completed**        | The payment page closed without a payment. Nothing was charged.                             | "The buyer did not pay. Nothing to do."                                                                                                                                                                                                            |
+| **Never paid**           | The payment page closed without a payment. Nothing was charged.                             | "The buyer did not pay. Nothing to do."                                                                                                                                                                                                            |
 
 The first three ask something of you. The others are only telling you
 where things stand.
@@ -110,6 +110,10 @@ From the top:
 - **The payment**: a few things you will rarely need. They are explained
   further down.
 - **Your own note**.
+
+Whatever you press on this page, the studio's answer appears beside the
+button you pressed, so you never have to look for it.
+
 - **What has happened**: the order's story in sentences, oldest first.
 
     ![What has happened: the order was started, paid, the studio and the buyer were emailed, and one item was marked as sent](images/order-history.png)
@@ -171,7 +175,9 @@ The site writes to the buyer by itself, once for each of these:
 | You cancel an order that was not paid | That it was cancelled and nothing was charged. Only when the site knows their address.                           |
 
 If the buyer replies to one of these emails, the reply comes to your email
-address for messages.
+address for messages. Without one, the emails do not ask them to reply:
+they point to your Contact page if it is on the site, and otherwise say
+nothing about writing back.
 
 **What has happened**, on the order, says for each email whether it went:
 for example "The buyer was emailed the order confirmation." On a practice
@@ -227,6 +233,12 @@ This cannot be undone; the buyer would have to order again." Press
 
 The button is there only while the order is **Waiting for payment**. A
 paid order cannot be cancelled; it can be refunded.
+
+If the order needs your attention because the amount or the currency of
+its payment does not match the order, the button is not there either.
+The studio says why in its place: "This order cannot be cancelled here
+while its payment does not add up". Follow the steps under **Needs your
+attention** first.
 
 **If the studio answers something else**
 
@@ -288,14 +300,19 @@ made…**
 
 ![The question the studio asks before marking an item as "will not be sent"](images/order-will-not-be-sent.png)
 
+The studio checks with you. Its question names the item exactly, with its
+kind after the title, such as "(Original)" or "(Print, A4)", so an
+original and a print of the same piece are never mixed up. It also says
+how much there will be to refund for it.
+
 Press **It will not be sent** (or **It will not be made**). What happens:
 
 - That item is marked **Will not be sent** (or **Will not be made**). The
   rest of the order is not affected.
-- **No money moves, and the buyer is not told.** The studio says so: "No
-  money has moved: refund it at the payment provider, and this page will
-  show the refund when the provider confirms it. The buyer has not been
-  told; write to them yourself."
+- **No money moves, and the buyer is not told.** The studio says so, and
+  names the amount: "No money has moved: refund $45.00 at the payment
+  provider, and this page will show the refund when the provider confirms
+  it. The buyer has not been told; write to them yourself."
 - If nothing else in the order is waiting to be sent, the order becomes
   **To refund**, with the amount.
 

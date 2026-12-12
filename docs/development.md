@@ -320,16 +320,22 @@ What to know:
   or medium where the ledger states one without a doubt attached.
 - **Inferred for demonstration, not confirmed:** the collection (from the
   category) and the subjects (from a short table of tags), both the
-  steward's mapping; photograph labels and descriptions, made from the
-  title and the ledger's name for the view; that the piece is on the
+  steward's mapping; photograph labels, from the ledger's name for the
+  view, and descriptions, from the title alone (a label stays in the
+  studio, `D-241`; pieces imported before 11 December 2026 still have
+  the view's name in brackets in their descriptions, for Atelier
+  Catalog's content preparation to revise, `D-279`); that the piece is on the
   site, not for sale, and that three are featured. Each piece's private
   note lists which is which. No date, size, price or description of the
   work is invented.
 - **Nothing is committed.** The pieces live in your local database and the
   files under `storage/`, which git ignores. The tests use a made-up
   archive painted in code. The reading of the ledgers and the mapping
-  tables are in `app/Catalog/Archive`, kept apart from this command for
-  the real import in Phase 6, which will bring everything as drafts.
+  tables are in `app/Catalog/Archive`, kept apart from this command. It
+  is a local demonstration only: the catalog reaches staging and
+  production as a reviewed Atelier Catalog export bundle, applied through
+  a receiving mechanism on the website that is not yet designed
+  (`D-277`), and a general archive importer on the website is deferred.
 
 ### Payments while the shop is being built
 
@@ -417,6 +423,16 @@ dev stack:
   with Stripe's keys set, whether Stripe can be reached, in which mode,
   with which API version, and how far the clocks differ. It only reads,
   and prints no secret.
+- **`php artisan site:check-mail`** says whether the site's email is fit
+  for the live site (`App\Support\MailReadiness`): a real sender and
+  name, a mailer that sends (defined, not `log` or `array` by its
+  transport, and for SMTP not this machine or Mailpit), and a reply
+  destination meant to receive replies. It judges every machine as the live site, so here, with the
+  log mailer and the example sender, it fails on purpose. It only reads
+  and sends nothing. Buyers' emails ask for a reply only when the site
+  has a contact email (their Reply-To); without one they point to the
+  Contact page if it is on the site, else ask nothing
+  (`App\Notifications\Shop\WritingBack`).
 - **`php artisan shop:reconcile`** runs each minute in the `scheduler`
   service. It delivers what is still to be told about orders, applies
   stored messages that were never applied, recovers payment pages that
@@ -451,7 +467,7 @@ Usable now, locally:
 - **Signing in** with a password and a code, a trusted device or a
   passkey; people and invitations; the activity list; My account.
 - **Artwork in the studio:** the list, the editor and the guided "Add a
-  piece"; photographs (upload, order, labels, descriptions, replace,
+  piece"; photographs (upload, order, labels, captions, descriptions, replace,
   remove and restore); print sizes; publish, hide, trash and restore.
 - **Pages** with rich text and pictures, autosave for drafts and explicit
   Save for published pages; site settings and subjects.

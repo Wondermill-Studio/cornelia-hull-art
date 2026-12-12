@@ -320,18 +320,18 @@ class ContactFormTest extends TestCase
 
     public function test_a_theme_being_previewed_is_kept_through_sending_and_never_in_production(): void
     {
-        $this->get('/contact?theme=alpine-dusk')->assertInertia(fn (Assert $page) => $page->where('form.action', '/contact?theme=alpine-dusk'));
+        $this->get('/contact?theme=blue-hour')->assertInertia(fn (Assert $page) => $page->where('form.action', '/contact?theme=blue-hour'));
         $this->get('/contact?theme=nonsense')->assertInertia(fn (Assert $page) => $page->where('form.action', '/contact'));
 
-        $post = fn (array $fields) => $this->post('/contact?theme=alpine-dusk', [
+        $post = fn (array $fields) => $this->post('/contact?theme=blue-hour', [
             'name' => 'Vera Visitor', 'email' => 'vera@example.test', 'message' => 'Hello', 'topic' => '', 'started' => $this->stamp(), 'piece' => '', ...$fields,
         ]);
 
-        $post(['name' => ''])->assertRedirect('/contact?theme=alpine-dusk');
-        $post([])->assertRedirect('/contact?theme=alpine-dusk');
+        $post(['name' => ''])->assertRedirect('/contact?theme=blue-hour');
+        $post([])->assertRedirect('/contact?theme=blue-hour');
 
-        $asked = Request::create('/contact?theme=alpine-dusk');
-        $this->assertSame('alpine-dusk', ContactController::preview($asked));
+        $asked = Request::create('/contact?theme=blue-hour');
+        $this->assertSame('blue-hour', ContactController::preview($asked));
         $this->app->detectEnvironment(fn () => 'production');
         $this->assertNull(ContactController::preview($asked));
     }

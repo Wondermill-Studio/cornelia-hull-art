@@ -10,8 +10,8 @@ import {
 } from './support';
 
 /**
- * The gallery with the sample pieces (public.setup.ts): filters as links,
- * worked by keyboard; batches that load as she scrolls and by "More
+ * The gallery with the sample pieces (public.setup.ts): filters as icon
+ * buttons that open menus of links, worked by keyboard and by pointer; batches that load as she scrolls and by "More
  * pieces"; whole pictures. Other tests add pieces meanwhile, so counts are
  * read from the page rather than fixed.
  */
@@ -22,7 +22,7 @@ async function total(status: Locator): Promise<number> {
     return Number(/(\d+) pieces?/.exec(text)?.[1] ?? NaN);
 }
 
-test('the filters are links, worked by keyboard, and say what is shown', async ({
+test('the filters are menus of links, worked by keyboard, and say what is shown', async ({
     page,
 }) => {
     const problems = watchForProblems(page);
@@ -30,38 +30,82 @@ test('the filters are links, worked by keyboard, and say what is shown', async (
     await page.goto('/gallery');
     await settle(page);
 
-    const collections = page.getByRole('navigation', { name: 'Collections' });
-    const subjects = page.getByRole('navigation', { name: 'Subjects' });
+    // Three compact buttons beside the title, each opening a menu of links.
+    const filters = page.getByRole('group', { name: 'Filter the gallery' });
+    const collection = filters.getByRole('button', { name: /^Collection/ });
+    const subject = filters.getByRole('button', { name: /^Subject/ });
     const status = page.getByRole('status');
+    const clear = page.getByRole('link', { name: 'Clear filters' });
 
-    await expect(
-        collections.getByRole('link', { name: /^All/ }),
-    ).toHaveAttribute('aria-current', /page|true/);
+    await expect(collection).toHaveAccessibleName('Collection: All');
+    await expect(subject).toHaveAccessibleName('Subject: All');
+    // The shop is off: nothing can be bought, so no purchasing filter.
+    await expect(filters.getByRole('button')).toHaveCount(2);
+    await expect(clear).toHaveCount(0);
+    // To a hundredth of a pixel: Firefox reports 44 as 43.99998.
+    for (const button of [collection, subject]) {
+        const box = await button.boundingBox();
+        expect(
+            Math.round((box?.width ?? 0) * 100) / 100,
+        ).toBeGreaterThanOrEqual(44);
+        expect(
+            Math.round((box?.height ?? 0) * 100) / 100,
+        ).toBeGreaterThanOrEqual(44);
+    }
     const everything = await total(status);
     expect(everything).toBeGreaterThan(24);
 
-    // Keyboard: reach the "Stones" pill and follow it.
-    const stones = collections.getByRole('link', { name: /^Stones/ });
-    await stones.focus();
+    // The pointer resting on a button says what it filters and what is chosen.
+    await collection.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Collection: All');
+    await page.mouse.move(0, 0);
+
+    // Keyboard: open the menu, go down to "Stones" and follow it.
+    await collection.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(collection).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+        menu.getByRole('menuitemradio', { name: /^All/ }),
+    ).toBeChecked();
+    const stones = menu.getByRole('menuitemradio', { name: /^Stones/ });
+    await expect(stones).toHaveAttribute('href', '/gallery?collection=stones');
+    await page.keyboard.press('ArrowDown');
     await expect(stones).toBeFocused();
     await page.keyboard.press('Enter');
 
     await expect(page).toHaveURL(/\/gallery\?collection=stones$/);
+    await expect(menu).toHaveCount(0);
     await expect(status).toContainText('Stones');
-    await expect(
-        collections.getByRole('link', { name: /^Stones/ }),
-    ).toHaveAttribute('aria-current', /page|true/);
+    // The filter that is on is marked, and shows its choice in words.
+    await expect(collection).toHaveAccessibleName('Collection: Stones');
+    await expect(collection).toHaveAttribute('data-active', 'true');
+    await expect(collection).toContainText('Stones');
+    await expect(subject).not.toHaveAttribute('data-active');
+    await expect(clear).toHaveAttribute('href', '/gallery');
     await expect(page).toHaveTitle('Stones · Gallery · Cornelia Hull');
     expect(await total(status)).toBeLessThan(everything);
 
-    const wildlife = subjects.getByRole('link', { name: /^Wildlife/ });
-    await wildlife.focus();
+    // Escape closes a menu and changes nothing.
+    await subject.focus();
     await page.keyboard.press('Enter');
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(subject).toBeFocused();
+    await expect(page).toHaveURL(/\/gallery\?collection=stones$/);
+
+    // The subject by pointer; the collection stays chosen.
+    await subject.click();
+    await menu.getByRole('menuitemradio', { name: /^Wildlife/ }).click();
 
     await expect(page).toHaveURL(
         /\/gallery\?collection=stones&subject=wildlife$/,
     );
     await expect(status).toContainText('Stones, Wildlife');
+    await expect(subject).toHaveAccessibleName('Subject: Wildlife');
+    await expect(collection).toHaveAccessibleName('Collection: Stones');
     const cards = page.locator('main a[href^="/artwork/"]');
     await expect(cards.filter({ hasText: 'Heron at First Light' })).toHaveCount(
         1,
@@ -77,6 +121,14 @@ test('the filters are links, worked by keyboard, and say what is shown', async (
     // fault: the problems were checked above.)
     await page.goto('/gallery?collection=stones&subject=wildlife');
     await expect(status).toContainText('Stones, Wildlife');
+    await expect(collection).toHaveAccessibleName('Collection: Stones');
+
+    // "Clear filters" takes them all off.
+    await settle(page);
+    await clear.click();
+    await expect(page).toHaveURL(/\/gallery$/);
+    await expect(collection).toHaveAccessibleName('Collection: All');
+    await expect(clear).toHaveCount(0);
 });
 
 test('more pieces load near the end of the page, and by "More pieces"', async ({
@@ -136,6 +188,192 @@ test('more pieces load near the end of the page, and by "More pieces"', async ({
     expect(problems).toEqual([]);
 });
 
+// The next batch is asked for a window and a half ahead, not a fixed 600
+// pixels: in a tall window the footer used to come into view and be pushed
+// out again at every batch (AU-35). One batch only, and no sooner in a
+// short window than before.
+test('the next batch is asked for sooner in a tall window, and only once', async ({
+    page,
+}) => {
+    const asked: string[] = [];
+    page.on('request', (request) => {
+        const address = new URL(request.url());
+
+        if (
+            address.pathname === '/gallery' &&
+            address.searchParams.has('page')
+        ) {
+            asked.push(address.search);
+        }
+    });
+
+    /** Scrolls until "More pieces" is this far below the foot of the window. */
+    const leaveBelow = (distance: number) =>
+        page.evaluate((distance) => {
+            const link = Array.from(document.querySelectorAll('main a')).find(
+                (one) => one.textContent?.trim() === 'More pieces',
+            );
+
+            if (!link) {
+                throw new Error('No "More pieces" link.');
+            }
+
+            const top = link.getBoundingClientRect().top + window.scrollY;
+            window.scrollTo(
+                0,
+                Math.max(0, top - window.innerHeight - distance),
+            );
+        }, distance);
+
+    const cards = page.locator('main a[href^="/artwork/"]');
+
+    // A short window: a window and a half is 750 pixels. A link 1,100
+    // below the window is left alone; one 700 below is not.
+    await page.setViewportSize({ width: 1366, height: 500 });
+    await page.goto('/gallery');
+    await settle(page);
+    await expect(cards).toHaveCount(24);
+    await leaveBelow(1100);
+    await page.waitForTimeout(600);
+    expect(asked).toEqual([]);
+    await leaveBelow(700);
+    await expect.poll(() => cards.count()).toBeGreaterThan(40);
+    expect(asked).toEqual(['?page=2']);
+
+    // A tall window: 1,500 pixels ahead is within its reach (it was not
+    // within 600), and the batch that arrives does not call for another.
+    asked.length = 0;
+    await page.setViewportSize({ width: 1366, height: 1200 });
+    await page.goto('/gallery');
+    await settle(page);
+    await expect(cards.first()).toBeVisible();
+    await leaveBelow(1500);
+    await expect.poll(() => cards.count()).toBeGreaterThan(40);
+    await page.waitForTimeout(600);
+    expect(asked).toEqual(['?page=2']);
+});
+
+test('a batch that does not come is asked for once, said beside "More pieces", and tried again when she chooses', async ({
+    page,
+}) => {
+    let failing = true;
+    let asked = 0;
+
+    await page.route(/\/gallery\?page=2$/, async (route) => {
+        if (failing) {
+            asked += 1;
+            await route.fulfill({
+                status: 500,
+                contentType: 'text/html',
+                body: '<!DOCTYPE html><title>Server Error</title>',
+            });
+
+            return;
+        }
+
+        await route.continue();
+    });
+
+    await page.goto('/gallery');
+    await settle(page);
+    await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(24);
+
+    const more = page.getByRole('link', { name: 'More pieces' });
+    await more.scrollIntoViewIfNeeded();
+
+    // Asked for once, with the link still in view. (Before, it was asked
+    // for again every time the last answer came back: without end.)
+    await expect.poll(() => asked).toBe(1);
+    await page.waitForTimeout(3_000);
+    await expect(more).toBeInViewport();
+    expect(asked).toBe(1);
+
+    const failed = page.locator('[data-test="gallery-more-failed"]');
+    await expect(failed).toBeVisible();
+    await expect(failed).toHaveText(
+        'The next pieces could not be loaded. Choose “More pieces” to try again.',
+    );
+    await expect(failed).toHaveAttribute('role', 'alert');
+    // Said here, not by the notice for a page she asked for; and the
+    // pieces already shown are untouched.
+    await expect(page.locator('[data-test="visit-problem"]')).toHaveCount(0);
+    await expect(page.locator('dialog, body > iframe')).toHaveCount(0);
+    await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(24);
+    await expect(more).toHaveAttribute('href', '/gallery?page=2');
+
+    // Chosen again while it still fails: once more, and no more.
+    await more.click();
+    await expect.poll(() => asked).toBe(2);
+    await expect(
+        page.locator('[data-test="gallery-more-failed"]'),
+    ).toBeVisible();
+    await page.waitForTimeout(1_500);
+    expect(asked).toBe(2);
+
+    // And when it works, the pieces arrive and the words go.
+    failing = false;
+    await more.click();
+    await expect
+        .poll(() => page.locator('main a[href^="/artwork/"]').count())
+        .toBeGreaterThan(40);
+    await expect(page.locator('[data-test="gallery-more-failed"]')).toHaveCount(
+        0,
+    );
+});
+
+test('a choice nothing matches offers no "Earlier pieces"', async ({
+    page,
+}) => {
+    // The sample pieces leave no pair of choices without a piece, so
+    // the page is given none: as when the last matching piece has
+    // gone and someone follows a kept address.
+    await page.route(
+        (url) => url.pathname === '/gallery',
+        async (route) => {
+            if (route.request().resourceType() !== 'document') {
+                await route.continue();
+
+                return;
+            }
+
+            const response = await route.fetch();
+            const html = await response.text();
+            const emptied = html.replace(
+                /(<script[^>]*data-page[^>]*>)([\s\S]*?)(<\/script>)/,
+                (_whole, open: string, data: string, close: string) => {
+                    const held = JSON.parse(data);
+                    held.props.pieces = [];
+                    held.props.pagination = {
+                        ...held.props.pagination,
+                        total: 0,
+                        nextHref: null,
+                        previousHref: null,
+                    };
+
+                    return (
+                        open +
+                        JSON.stringify(held).replace(/</g, '\\u003c') +
+                        close
+                    );
+                },
+            );
+            expect(emptied).not.toBe(html);
+            await route.fulfill({ response, body: emptied });
+        },
+    );
+
+    await page.goto('/gallery?collection=stones&subject=wildlife');
+    await settle(page);
+
+    await expect(page.getByText('No pieces match this choice.')).toBeVisible();
+    await expect(
+        page.getByRole('link', { name: 'Clear filters' }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('link', { name: /Earlier pieces/ }),
+    ).toHaveCount(0);
+});
+
 test('a later page is an address of its own, with a way back', async ({
     page,
 }) => {
@@ -156,7 +394,7 @@ test('every picture in the gallery is whole and the page fits', async ({
 }) => {
     const problems = watchForProblems(page);
 
-    await page.goto(themed('/gallery', 'alpine-dusk'));
+    await page.goto(themed('/gallery', 'blue-hour'));
     await settle(page);
     await loadEverything(page);
 
@@ -256,6 +494,103 @@ test('the grid tells the browser the width its pictures are really drawn at', as
         expect(Math.abs(said - drawn)).toBeLessThanOrEqual(10);
     }
 });
+
+// A window wider than the panel (88rem, reached at 1552 pixels): the place
+// stops growing there, and `sizes` has to say so. On 10 December 2026 a
+// 1920-pixel window fetched the 1,200-pixel file for a place of 386 (AU-33).
+// On a dense screen the file is still at least as wide as the place in
+// the screen's own pixels, or the widest there is.
+for (const { width, height, dpr } of [
+    { width: 1920, height: 1080, dpr: 1 },
+    { width: 2560, height: 1440, dpr: 1 },
+    { width: 1920, height: 1080, dpr: 2 },
+    { width: 390, height: 844, dpr: 3 },
+]) {
+    test(`the grid's pictures are sized for their place in a ${width}-pixel window at ${dpr}x`, async ({
+        browser,
+    }) => {
+        const context = await browser.newContext({
+            viewport: { width, height },
+            deviceScaleFactor: dpr,
+        });
+        const page = await context.newPage();
+
+        try {
+            await page.goto('/gallery');
+            await settle(page);
+            await expect
+                .poll(() =>
+                    page.evaluate(() =>
+                        Array.from(
+                            document.querySelectorAll<HTMLImageElement>(
+                                'main ul[aria-label^="Pieces"] img',
+                            ),
+                        )
+                            .slice(0, 6)
+                            .every(
+                                (image) =>
+                                    image.complete && image.naturalWidth > 0,
+                            ),
+                    ),
+                )
+                .toBe(true);
+
+            const pictures = await page.evaluate(() =>
+                Array.from(
+                    document.querySelectorAll<HTMLImageElement>(
+                        'main ul[aria-label^="Pieces"] img',
+                    ),
+                )
+                    .filter((image) => image.complete && image.naturalWidth > 0)
+                    .map((image) => {
+                        const files = (image.getAttribute('srcset') ?? '')
+                            .split(',')
+                            .map((entry) => entry.trim().split(/\s+/))
+                            .map(([address, wide]) => ({
+                                address: new URL(address, location.href).href,
+                                wide: Number.parseInt(wide, 10),
+                            }));
+
+                        return {
+                            drawn: image.getBoundingClientRect().width,
+                            said: image.naturalWidth,
+                            chosen:
+                                files.find(
+                                    ({ address }) =>
+                                        address === image.currentSrc,
+                                )?.wide ?? 0,
+                            widest: Math.max(...files.map(({ wide }) => wide)),
+                            narrower: files
+                                .map(({ wide }) => wide)
+                                .filter((wide) => wide > 0),
+                        };
+                    }),
+            );
+            expect(pictures.length).toBeGreaterThanOrEqual(6);
+
+            const column = Math.max(...pictures.map(({ drawn }) => drawn));
+            const filling = pictures.filter(({ drawn }) => drawn > column - 1);
+            expect(filling.length).toBeGreaterThanOrEqual(3);
+
+            for (const { drawn, said, chosen, widest, narrower } of filling) {
+                expect(Math.abs(said - drawn)).toBeLessThanOrEqual(10);
+                // Sharp: as many pixels as the place has on this screen,
+                // unless no file is that wide.
+                expect(chosen).toBeGreaterThanOrEqual(
+                    Math.min(Math.floor(drawn * dpr) - 10 * dpr, widest),
+                );
+                // And not wastefully large: no narrower file would also
+                // have been enough.
+                const enough = narrower
+                    .filter((wide) => wide >= (drawn + 10) * dpr)
+                    .sort((a, b) => a - b)[0];
+                expect(chosen).toBeLessThanOrEqual(enough ?? widest);
+            }
+        } finally {
+            await context.close();
+        }
+    });
+}
 
 test('the grid has no hole where one batch of pieces meets the next', async ({
     page,
@@ -574,6 +909,91 @@ test.describe('the places of the pieces', () => {
             .poll(async () => moved(await tiles(page), first, 1))
             .toEqual([]);
     });
+
+    // AU-44. Two pieces side by side from a 360-pixel phone, where a tile
+    // is still wide enough for its picture and its name; one below that.
+    // Where two share a phone's width the names take a quieter step, and
+    // no name is ever cut short to make them fit.
+    for (const { width, columns, title } of [
+        { width: 320, columns: 1, title: 19 },
+        { width: 360, columns: 2, title: 16 },
+        { width: 375, columns: 2, title: 16 },
+        { width: 390, columns: 2, title: 16 },
+        { width: 414, columns: 2, title: 16 },
+        { width: 768, columns: 2, title: 19 },
+        { width: 1366, columns: 3, title: 19 },
+    ]) {
+        test(`the gallery has ${columns} column${columns === 1 ? '' : 's'} in a ${width}-pixel window, and every name whole`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 844 });
+            await page.goto('/gallery');
+            await settle(page);
+            await expect(page.locator('main a[href^="/artwork/"]')).toHaveCount(
+                24,
+            );
+
+            const grid = await page.evaluate(() => {
+                const cards = Array.from(
+                    document.querySelectorAll<HTMLElement>(
+                        'main a[href^="/artwork/"]',
+                    ),
+                );
+                const titles = Array.from(
+                    document.querySelectorAll<HTMLElement>(
+                        'main [data-tile-title]',
+                    ),
+                );
+
+                return {
+                    lefts: new Set(
+                        cards.map((card) =>
+                            Math.round(card.getBoundingClientRect().left),
+                        ),
+                    ).size,
+                    narrowest: Math.min(
+                        ...cards.map(
+                            (card) => card.getBoundingClientRect().width,
+                        ),
+                    ),
+                    names: titles.length,
+                    sizes: Array.from(
+                        new Set(
+                            titles.map((one) =>
+                                Math.round(
+                                    parseFloat(getComputedStyle(one).fontSize),
+                                ),
+                            ),
+                        ),
+                    ),
+                    cut: titles
+                        .filter((one) => {
+                            const style = getComputedStyle(one);
+
+                            return (
+                                one.scrollWidth > one.clientWidth + 1 ||
+                                one.scrollHeight > one.clientHeight + 1 ||
+                                style.textOverflow === 'ellipsis' ||
+                                style.whiteSpace === 'nowrap' ||
+                                style.webkitLineClamp !== 'none'
+                            );
+                        })
+                        .map((one) => one.textContent),
+                    sideways:
+                        document.documentElement.scrollWidth -
+                        document.documentElement.clientWidth,
+                };
+            });
+
+            expect(grid.lefts).toBe(columns);
+            expect(grid.names).toBe(24);
+            expect(grid.sizes).toEqual([title]);
+            expect(grid.cut).toEqual([]);
+            expect(grid.sideways).toBeLessThanOrEqual(0);
+            // A tile never narrower than is comfortable for its picture.
+            expect(grid.narrowest).toBeGreaterThanOrEqual(140);
+        });
+    }
 
     test('the grid: reading order against what the eye sees', async ({
         page,

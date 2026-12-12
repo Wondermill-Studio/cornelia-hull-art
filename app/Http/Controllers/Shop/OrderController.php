@@ -20,6 +20,7 @@ use App\Shop\Checkout\Reconcile;
 use App\Shop\Checkout\StartCheckout;
 use App\Shop\Checkout\StartStatus;
 use App\Shop\Money;
+use App\Shop\Orders\OrderEmails;
 use App\Shop\PolicyPages;
 use App\Site\PublicCatalog;
 use App\Site\PublicPage;
@@ -86,6 +87,7 @@ final class OrderController extends Controller
         $state = self::state($order);
         $paid = $order->payment_state->wasPaid();
         $pieces = $this->piecesOnSite($order, $catalog);
+        $quote = $order->quote_id !== null ? $order->quote : null;
 
         $response = $page->render('site/order', 'Your order', null, [
             'order' => array_filter([
@@ -110,7 +112,7 @@ final class OrderController extends Controller
                         'declined' => $item->declined_at !== null ? true : null,
                         // Only of a piece that is on the site today.
                         'href' => $piece?->slug !== null ? PublicPresenter::pieceHref($piece->slug) : null,
-                        'image' => $piece !== null ? ($presenter->images($piece)[0] ?? null)?->decorative()->toArray() : null,
+                        'image' => $piece !== null ? $presenter->cover($piece)?->decorative()->toArray() : null,
                     ], fn (mixed $value): bool => $value !== null);
                 })->all()),
                 'totals' => array_filter([
@@ -123,6 +125,12 @@ final class OrderController extends Controller
                 // What she typed at the payment page, as she typed it.
                 'sendTo' => $paid ? self::sendTo($order) : null,
                 'email' => $paid ? $order->email : null,
+                // Said only when the site recorded handing the buyer's
+                // confirmation to the mail queue (App\Shop\Orders\OrderEmails):
+                // not while it waits, and not when it was held back,
+                // withheld on a test site, given up, or had no address.
+                'confirmationSent' => $paid && $order->email !== null && $order->emails()
+                    ->where('kind', 'confirmed')->where('recipient', OrderEmails::BUYER)->where('outcome', OrderEmails::SENT)->exists() ? true : null,
                 'shipments' => $paid ? array_values($order->shipments
                     ->filter(fn (Shipment $shipment): bool => $shipment->sent_at !== null)
                     ->map(fn (Shipment $shipment): array => array_filter([
@@ -141,7 +149,14 @@ final class OrderController extends Controller
             'cancelHref' => $state === 'confirming' ? route('order.cancel', ['token' => $order->public_token], absolute: false) : null,
             // Said once, after "Cancel this order" could not do it.
             'notice' => is_string($notice = $request->session()->get(self::NOTICE)) ? $notice : null,
-            'cartHref' => $settings->shopEnabled() ? route('cart', absolute: false) : null,
+            // An order begun from a quote never had a cart: its page says
+            // where the quote stands instead. The quote's own address is
+            // not kept anywhere (Quote), so it cannot be given here.
+            'cartHref' => $order->quote_id === null && $settings->shopEnabled() ? route('cart', absolute: false) : null,
+            'quote' => $order->quote_id !== null ? [
+                // While it can still be paid: its last day.
+                'openUntil' => $quote !== null && $quote->isOpen() ? $quote->lastDay()->format('F j, Y') : null,
+            ] : null,
             'galleryHref' => route('gallery', absolute: false),
             'contactHref' => $catalog->page('contact') !== null ? route('contact', absolute: false) : null,
             'policies' => array_map(fn (LinkView $link): array => $link->toArray(), $policies->links()),
@@ -292,7 +307,9 @@ final class OrderController extends Controller
             trim(implode(', ', array_filter([$order->shipping_city, $order->shipping_state]))),
             $order->shipping_postal_code,
         ])));
-        $lines = array_values(array_filter([$order->shipping_line1, $order->shipping_line2, $place !== '' ? $place : null, $order->shipping_country]));
+        // The country by its name, as the order's emails have it.
+        $country = $order->shipping_country === 'US' ? 'United States' : $order->shipping_country;
+        $lines = array_values(array_filter([$order->shipping_line1, $order->shipping_line2, $place !== '' ? $place : null, $country]));
 
         return $lines === [] && $order->shipping_name === null ? null : ['name' => $order->shipping_name ?? $order->name, 'lines' => $lines];
     }

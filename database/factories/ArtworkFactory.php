@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\Availability;
+use App\Enums\SalesMethod;
 use App\Models\Artwork;
 use App\Models\Category;
 use Carbon\CarbonInterface;
@@ -33,6 +34,10 @@ class ArtworkFactory extends Factory
             'medium' => 'Acrylic',
             'support' => 'Stone',
             'dimensions' => '8 x 6 cm',
+            // Said outright, so that a test's piece means what it always
+            // has whatever a new piece in the studio starts as: available()
+            // and sold() are pieces offered at a set price.
+            'sales_method' => SalesMethod::FixedPrice,
         ];
     }
 

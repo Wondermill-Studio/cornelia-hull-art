@@ -1,6 +1,8 @@
 import { Head } from '@inertiajs/react';
 import { ArtworkImage } from '@/components/site/artwork-image';
 import { CategoryCard } from '@/components/site/category-card';
+import { FeaturedPieces } from '@/components/site/featured-pieces';
+import type { FeaturedPieceData } from '@/components/site/featured-pieces';
 import { Panel } from '@/components/site/panel';
 import { QuoteBlock } from '@/components/site/quote-block';
 import { SceneryHero } from '@/components/site/scenery-hero';
@@ -9,9 +11,11 @@ import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { TurnItOver } from '@/components/site/turn-it-over';
 import {
     placeholderImages,
+    sampleArtworks,
     sampleCategories,
     sampleSiteName,
 } from '@/components/styleguide/sample-content';
+import type { SampleArtwork } from '@/components/styleguide/sample-content';
 import SiteLayout from '@/layouts/site-layout';
 import { cn } from '@/lib/utils';
 import { useOwnPage } from '@/motion';
@@ -77,21 +81,60 @@ function ReviewBar({
 }
 
 export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
-    const { theme } = useOwnPage().props;
+    const { props, url } = useOwnPage();
+    const { theme } = props;
     const query = { query: { theme: theme.slug } };
     const galleryHref = `${styleguide.url(query)}#gallery`;
+    // For the browser tests of the header: `?nav=full` gives the longest
+    // navigation the site itself can have, and `?cart=2` a cart holding
+    // that many things.
+    const asked = new URLSearchParams(url.split('?')[1] ?? '');
+    const inCart = Number(asked.get('cart') ?? 0);
 
     const nav: SiteNavLink[] = [
         { label: 'Home', href: styleguideHome.url(query) },
         { label: 'Gallery', href: galleryHref },
-        { label: 'About', href: '#about' },
+        ...(asked.get('nav') === 'full'
+            ? [
+                  { label: 'Made to order', href: '#made-to-order' },
+                  { label: 'Commissions', href: '#commissions' },
+                  { label: 'Artist Bio', href: '#about' },
+              ]
+            : [{ label: 'About', href: '#about' }]),
         { label: 'Contact', href: '#contact' },
+        ...(inCart > 0
+            ? [{ label: `Cart (${inCart})`, href: '#cart', count: inCart }]
+            : []),
     ];
 
+    // Several, of different shapes, with descriptions of different lengths
+    // or none and some with something to buy: the section keeps one size
+    // whichever is chosen.
+    const featuredPiece = (
+        { id, title, image, original, print }: SampleArtwork,
+        summary?: string,
+    ): FeaturedPieceData => ({
+        slug: `sample-${id}`,
+        href: galleryHref,
+        title,
+        summary,
+        original,
+        print,
+        image,
+        picture: image,
+    });
     const featured = [
-        placeholderImages.paintingPortrait,
-        placeholderImages.stoneRound,
-        placeholderImages.stoneTall,
+        featuredPiece(
+            sampleArtworks[1],
+            'Placeholder description of the featured piece, two sentences or so long. It says where the scene is and what it is painted on.',
+        ),
+        featuredPiece(sampleArtworks[0]),
+        featuredPiece(sampleArtworks[6], 'A second placeholder sentence.'),
+        featuredPiece(
+            sampleArtworks[2],
+            'The longest placeholder description, of three sentences and some sixty words, as long as she is likely to write for a piece on the home page. It says where the scene is, what it is painted on and how the piece came about. The last sentence is there so that the words reach as far down their column as they ever will.',
+        ),
+        featuredPiece(sampleArtworks[5]),
     ];
 
     return (
@@ -101,41 +144,20 @@ export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
                 siteName={sampleSiteName}
                 homeHref={styleguideHome.url(query)}
                 nav={nav}
-                footerLinks={nav.slice(1)}
+                footerLinks={nav
+                    .slice(1)
+                    .filter((link) => link.count === undefined)}
                 notice={<ReviewBar themes={themes} current={theme.slug} />}
             >
                 <SceneryHero
+                    bleedBottom
                     eyebrow="Placeholder tagline · objects · paintings"
                     title="A sample headline, painted on stone"
                     action={{ label: 'Enter the gallery', href: galleryHref }}
                 />
 
-                <div className="relative z-10 -mt-10 px-4 sm:px-10 lg:px-24">
-                    <Panel asChild>
-                        <section
-                            aria-labelledby="featured-title"
-                            className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10"
-                        >
-                            <div className="flex flex-col gap-4 lg:col-span-4">
-                                <SectionHeading
-                                    id="featured-title"
-                                    eyebrow="Featured"
-                                    title="A sample featured piece"
-                                    lead="Placeholder description of the featured piece, a sentence or so long."
-                                />
-                                <MoreLink href={galleryHref}>
-                                    View the piece
-                                </MoreLink>
-                            </div>
-                            <ul className="grid grid-cols-3 items-end gap-4 sm:gap-7 lg:col-span-8">
-                                {featured.map((image) => (
-                                    <li key={image.src}>
-                                        <ArtworkImage image={image} />
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    </Panel>
+                <div className="relative z-10 -mt-14 px-4 sm:px-10 lg:px-24">
+                    <FeaturedPieces pieces={featured} />
                 </div>
 
                 <section
@@ -175,7 +197,11 @@ export default function StyleguideHome({ themes }: { themes: ThemeOption[] }) {
                 </section>
 
                 <div className="px-4 sm:px-10 lg:px-24">
-                    <Panel variant="solid" asChild>
+                    <Panel
+                        variant="solid"
+                        asChild
+                        className="mx-auto max-w-[84rem]"
+                    >
                         <section
                             aria-labelledby="turn-title"
                             className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12 lg:p-16"

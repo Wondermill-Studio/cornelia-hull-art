@@ -132,6 +132,19 @@ into `docs/` and commit it. Do not commit the output folders.
   storage on first use.
 - A full run uses a few hundred megabytes of memory per worker. If the
   machine struggles, pass `ARGS="--workers=2"`.
+- A test has 60 seconds (`playwright.config.ts`, `D-236`); a few long
+  ones give themselves more. With eight workers the processor, not
+  memory, is what runs short: a whole run takes 16 to 27 minutes on the
+  owner's machine depending on what else it is doing.
+- **No request to the instance should take long.** `e2e-app` is PHP's
+  built-in server with four workers. A connection belongs to the worker
+  that accepted it, and a worker answers one request at a time, so a
+  browser connection opened to a worker and not yet used waits for
+  whatever that worker is doing. One request of 80 to 110 seconds (all
+  the sample pieces at once) made a test beside it spend its whole budget
+  on one page load, twice in six runs. The samples are now made four per
+  request (`public-samples.ts`). Keep any new fixture to a few seconds a
+  request.
 
 ## Viewports
 
@@ -197,7 +210,7 @@ shop pictures alone.
 [axe-core](https://github.com/dequelabs/axe-core) (Deque's
 `@axe-core/playwright`, a development dependency only, never shipped) on
 every kind of public page and on the studio's main screens, against WCAG
-2.1 levels A and AA. `accessibilityFindings(page)` in `a11y-support.ts`
+2.2 levels A and AA. `accessibilityFindings(page)` in `a11y-support.ts`
 runs it on the page as it is at that moment and returns one line per
 failing element; a test expects that list to be empty.
 
@@ -279,7 +292,12 @@ rule below exists because breaking it caused a real failure.
   `animals()` in `shop-support.ts` (`POST /e2e/fixtures/shop/series`:
   generated photographs, styles, and which photographs show which
   style). Made to order with the shop off is looked at in
-  `shop.teardown.ts`, after the shop is closed, for the same reason. The
+  `shop.teardown.ts`, after the shop is closed, for the same reason.
+  "Offer made to order" (Site settings) is switched off and on again
+  there too, last of all: off takes every series off the site, which no
+  shop test expects, and nothing else is running by then. The list with
+  no series on the site is looked at in `public-empty.spec.ts`, before
+  any series exists. The
   studio's series editor is driven in `shop-made-to-order.spec.ts` too,
   since putting its series on the site changes the menu. A refused note
   is tried with `xxx`, an entry of `config/shop.php`'s `notes.refused`.
@@ -339,6 +357,15 @@ rule below exists because breaking it caused a real failure.
   helper holds the photo at the window's edge until the page has scrolled,
   as a person must. The page keeps moving while the photo is held: the
   helper drops only where the target is at that moment.
+- **Pressing something that is still opening.** When a press finds its
+  target covered, Playwright tries again, and from the second try on it
+  scrolls the page itself to get at the target (its lower edge to the
+  window's, then its middle, then its top). A test that checks where the
+  page is scrolled must therefore press only what has finished opening.
+  The theme picker's pill grows out of its dot behind a clip; `opened()`
+  in `public-theme-picker.spec.ts` waits for that to end. Before it, "the
+  scroll stays where it was" failed now and then on a busy machine, by
+  the 62 px that brought a look's lower edge to the window's.
 
 ## Firefox and WebKit
 
@@ -346,7 +373,10 @@ rule below exists because breaking it caused a real failure.
 (`ENGINES="webkit"` for one): every public page's test, and the studio
 journeys most likely to differ between engines (signing in, a piece with
 photographs including upload and drag and drop, a page, the save states,
-the accessibility check). Both engines are already in the browser image;
+the accessibility check, the keyboard focus after dialogs and actions, a
+page that cannot be shown, and the home page of an empty site, whose line
+of phrases is laid out with container units). Both engines are already in
+the browser image;
 nothing is installed. It is never part of `make e2e` or of CI.
 
 - `playwright.browsers.config.ts` holds the selection. One engine per run,
@@ -379,10 +409,51 @@ nothing is installed. It is never part of `make e2e` or of CI.
       Whether WebKit or Playwright's hold loses the file is not known. To
       be tried in real Safari: start a large photo, press "All pieces",
       choose to stay, and see that the photo arrives.
+      Seen again on 10 December 2026 in a test that is not skipped, the
+      one that begins "the wizard: a double click starts one piece" in
+      `artwork.spec.ts`, which also holds an upload while a leave is
+      refused: once in two WebKit runs the released photo never arrived.
+      Left running, so the next occurrence is seen.
+      Narrowed on 11 December 2026, with that test alone in WebKit: ten
+      times with four at once, 5 failed (the first four, started
+      together, all of them); six times one at a time, none failed. So
+      one page holding one upload delivers it; the photo is lost when
+      several WebKit pages hold uploads at the same moment. That points
+      at the held requests of the test engine more than at the site, but
+      it is not a cause, and the check in real Safari stands.
     - The two tests that rely on a trusted device are skipped in WebKit:
       its cookie is `Secure`, and WebKit keeps such a cookie only over
       HTTPS, where Chromium and Firefox also keep it for
       `http://localhost`. To be checked in real Safari on staging.
+- Found by the final refinement's run on 11 December 2026, and settled
+  without skipping anything:
+    - **A defect, in every engine; seen first in Firefox.** A sideways
+      drag across a one-photograph tile let go outside the tile left the
+      tile believing it had been dragged, so the next press on its name,
+      or Enter, did not open the piece. Firefox showed it because a
+      keyboard's click there has `detail` 1 (0 in Chromium and WebKit),
+      so the rule meant to let the keyboard through did not. The tile now
+      forgets a drag at the next key or press (`useDragIsNotAClick`); the
+      test presses the name after such a drag.
+    - **Where text may be selected** is inherited: an element says `auto`
+      and takes its parent's `none`. Chromium reports the inherited
+      value in the element's own computed style; Firefox and WebKit report
+      `auto`. The home page's test reads up the tree, and drags across the
+      line above the title as well as the title, which selects nothing in
+      all three.
+    - **Heights in pixels differ by engine and window.** WebKit's phone is
+      393 pixels wide, Chromium's 412, and the fonts differ, so the same
+      four footer links make a different number of rows. The footer test
+      tells a plain footer by its having nothing over its words but its
+      low floor, not by a height.
+    - **A picture is fetched as it nears the window**, and how near is the
+      engine's choice: the test of the home page's picture sizes brings
+      each picture into view before asking whether it has loaded.
+    - **Headless WebKit in the test container may draw three or four
+      frames a second while it is busy.** The photograph's sweep still
+      runs its length (its amount went 0.08, 0.95 over about 700 ms), but
+      a test that looked once a frame could see only its start and end.
+      The sweep test now watches every amount the tile writes.
 - A failure here is one of three things: a defect in the application in
   that engine (repair or record it), a test written to Chromium's
   behaviour (make it engine-neutral, or skip it for that engine with the

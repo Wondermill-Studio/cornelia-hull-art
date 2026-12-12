@@ -5,6 +5,7 @@ namespace App\Shop;
 use App\Enums\ReservationState;
 use App\Models\PrintOption;
 use App\Models\Reservation;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -125,5 +126,23 @@ final class PrintStock
     public static function isSoldOut(PrintOption $option, array $reserved): bool
     {
         return $option->stock !== null && $option->stock - ($reserved[$option->id] ?? 0) <= 0;
+    }
+
+    /**
+     * Narrows a query of print sizes to those isSoldOut() would not call
+     * sold out, in the database: for listing and counting, never for
+     * deciding.
+     *
+     * @param  Builder<PrintOption>  $prints
+     */
+    public static function whereNotSoldOut(Builder $prints): void
+    {
+        $prints->where(function (Builder $some): void {
+            $some->whereNull('print_options.stock')
+                ->orWhereRaw(
+                    'print_options.stock > (select coalesce(sum(reservations.quantity), 0) from reservations where reservations.print_option_id = print_options.id and reservations.state in (?, ?))',
+                    [ReservationState::Held->value, ReservationState::Taken->value],
+                );
+        });
     }
 }

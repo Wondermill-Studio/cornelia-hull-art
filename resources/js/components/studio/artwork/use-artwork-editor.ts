@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { UploadTask as Task } from '@/components/studio/photos/use-photo-uploads';
 import { showUndoMessage } from '@/components/studio/undo-message';
+import { useClearWhenResolved } from '@/hooks/use-clear-when-resolved';
 import { useRecordSaver } from '@/hooks/use-record-saver';
 import { cents, priceProblem } from '@/lib/price';
 import { discardRefusal } from '@/lib/saving/discard-refusal';
 import type { ActionResult } from '@/lib/saving/save-queue';
 import type { RecordState } from '@/lib/saving/transport';
 import { ACTION_NOT_CONFIRMED, submission } from '@/lib/submission';
+import { refit } from '@/lib/thumbnail/crop';
 import {
     archive,
     discard,
@@ -29,6 +31,7 @@ import type {
     ArtworkValues,
     PieceProps,
     PrintRow,
+    ThumbnailValue,
 } from './types';
 
 /**
@@ -264,6 +267,56 @@ export function useArtworkEditor(piece: PieceProps) {
         }
     }, [addFiles, piece.id]);
 
+    // ---- Thumbnail -------------------------------------------------------
+
+    const setThumbnail = (thumbnail: ThumbnailValue | null) =>
+        saver.setValues((current) => ({ ...current, thumbnail }));
+
+    // The photograph the thumbnail is cut from was replaced: the thumbnail
+    // goes to the new photograph with it, the same part of the picture
+    // brought back to its proportions, and she is asked to look at it.
+    // Like the replacement itself, it reaches the site only at Save.
+    const [thumbnailMoved, setThumbnailMoved] = useState(false);
+    const sourceId = values.thumbnail?.photo_id ?? null;
+    const replacement =
+        sourceId === null
+            ? undefined
+            : values.photos.find((item) => item.replaces === sourceId);
+    const replacementId = replacement?.id ?? null;
+
+    useEffect(() => {
+        if (replacementId === null) {
+            return;
+        }
+
+        const size = known.get(replacementId);
+
+        saver.setValues((current) => {
+            const thumbnail = current.thumbnail;
+            const item = current.photos.find(
+                (photo) => photo.id === replacementId,
+            );
+
+            if (!thumbnail || !item || item.replaces !== thumbnail.photo_id) {
+                return current;
+            }
+
+            return {
+                ...current,
+                thumbnail: {
+                    ...thumbnail,
+                    photo_id: replacementId,
+                    crop:
+                        size && size.width > 0 && size.height > 0
+                            ? refit(thumbnail.crop, thumbnail.preset, size)
+                            : thumbnail.crop,
+                },
+            };
+        });
+        setThumbnailMoved(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [replacementId]);
+
     // ---- Prints ----------------------------------------------------------
 
     const setPrints = (change: (prints: PrintRow[]) => PrintRow[]) =>
@@ -368,8 +421,24 @@ export function useArtworkEditor(piece: PieceProps) {
 
     // ---- Explicit actions ------------------------------------------------
 
-    const [message, setMessage] = useState<string | null>(null);
+    // What an action answered when it was refused. A refused "Put on the
+    // site" is told apart: the screens answer it in the "Before it can go
+    // on the site" box, not in a message of its own.
+    const [message, setMessageText] = useState<string | null>(null);
+    const [publishRefused, setPublishRefused] = useState(false);
     const [working, setWorking] = useState(false);
+    const setMessage = (next: string | null) => {
+        setPublishRefused(false);
+        setMessageText(next);
+    };
+
+    // Put right, the refusal has nothing left to say.
+    useClearWhenResolved(
+        message,
+        Object.keys(saver.errors).length +
+            (publishRefused ? missing.length : 0),
+        () => setMessage(null),
+    );
 
     const title = (record.values.title || '').trim() || 'Untitled piece';
 
@@ -390,8 +459,9 @@ export function useArtworkEditor(piece: PieceProps) {
     const putOnSite = async ({ quiet = false }: { quiet?: boolean } = {}) => {
         const ok = await run(
             publish.url(piece.id),
-            "The piece can't go on the site yet.",
+            'The piece can’t go on the site yet.',
         );
+        setPublishRefused(!ok);
 
         if (ok && !quiet) {
             const name =
@@ -482,39 +552,44 @@ export function useArtworkEditor(piece: PieceProps) {
 
         const sent = submission();
 
-        router.delete(moveToTrash.url(piece.id), {
-            headers: sent.headers,
-            onSuccess: () => {
-                if (!sent.confirmed()) {
-                    toast.error(ACTION_NOT_CONFIRMED);
+        // Settles when the server has answered, so the dialog that asked
+        // can wait with it (ConfirmDialog).
+        await new Promise<void>((answered) => {
+            router.delete(moveToTrash.url(piece.id), {
+                headers: sent.headers,
+                onFinish: () => answered(),
+                onSuccess: () => {
+                    if (!sent.confirmed()) {
+                        toast.error(ACTION_NOT_CONFIRMED);
 
-                    return;
-                }
+                        return;
+                    }
 
-                showUndoMessage({
-                    message: `“${title}” was moved to the trash.`,
-                    onUndo: () => {
-                        const back = submission();
-                        router.post(
-                            restore.url(piece.id),
-                            {},
-                            {
-                                headers: back.headers,
-                                preserveScroll: true,
-                                onSuccess: () => {
-                                    if (back.confirmed()) {
-                                        toast.success(
-                                            `“${title}” is back with your pieces.`,
-                                        );
-                                    } else {
-                                        toast.error(ACTION_NOT_CONFIRMED);
-                                    }
+                    showUndoMessage({
+                        message: `“${title}” was moved to the trash.`,
+                        onUndo: () => {
+                            const back = submission();
+                            router.post(
+                                restore.url(piece.id),
+                                {},
+                                {
+                                    headers: back.headers,
+                                    preserveScroll: true,
+                                    onSuccess: () => {
+                                        if (back.confirmed()) {
+                                            toast.success(
+                                                `“${title}” is back with your pieces.`,
+                                            );
+                                        } else {
+                                            toast.error(ACTION_NOT_CONFIRMED);
+                                        }
+                                    },
                                 },
-                            },
-                        );
-                    },
-                });
-            },
+                            );
+                        },
+                    });
+                },
+            });
         });
     };
 
@@ -567,8 +642,14 @@ export function useArtworkEditor(piece: PieceProps) {
         removed,
         waiting,
         setPrints,
+        userId,
+        setThumbnail,
+        thumbnailMoved,
+        thumbnailChecked: () => setThumbnailMoved(false),
         missing,
         message,
+        /** The same words, only when they answer "Put on the site". */
+        publishRefusal: publishRefused ? message : null,
         setMessage,
         working,
         putOnSite,

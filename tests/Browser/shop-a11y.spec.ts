@@ -2,12 +2,19 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { accessibilityFindings } from './a11y-support';
 import { whole } from './public-support';
-import { animals, makePiece, openShop, titleFor } from './shop-support';
+import {
+    addPrint,
+    animals,
+    makePiece,
+    openPrints,
+    openShop,
+    titleFor,
+} from './shop-support';
 import { settle, themed, themes } from './support';
 import type { ThemeSlug } from './support';
 
 /**
- * The automated accessibility check (axe-core, WCAG 2.1 A and AA) on the
+ * The automated accessibility check (axe-core, WCAG 2.2 A and AA) on the
  * shop's pages, as public-a11y.spec.ts does it for the others: in each
  * theme on the laptop window, and in the first theme on the phone. It
  * supplements the review by a person; it does not replace it.
@@ -51,28 +58,34 @@ for (const theme of themes) {
         await page.goto(themed('/cart', theme));
         await check(page, theme);
 
+        // The gallery with the shop on: what can be bought noted on each
+        // card, a purchasing filter on, and its menu open.
+        await page.goto(themed('/gallery', theme) + '&purchase=for-sale');
+        await check(page, theme);
+        await page
+            .getByRole('group', { name: 'Filter the gallery' })
+            .getByRole('button', { name: 'Purchasing: For sale' })
+            .click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await check(page, theme);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('menu')).toHaveCount(0);
+
         // A piece with its price, "Add to cart" for it and for a print.
         await page.goto(themed(`/artwork/${piece.slug}`, theme));
         await check(page, theme);
 
-        // A refusal (more prints than a cart may hold), then what was added.
-        await page.getByLabel('How many').fill('999');
-        await page
-            .getByRole('button', {
-                name: `Add the A4 print of ${title} to cart`,
-            })
-            .click();
+        // The print panel, open; a refusal (more prints than a cart may
+        // hold), then what was added.
+        await openPrints(page);
+        await check(page, theme);
+        await addPrint(page, title, 'A4', 999);
         await expect(
-            page.locator('[data-test="cart-answer"] [role="alert"]'),
+            page.locator('[data-test="print-quantity-error"]'),
         ).not.toBeEmpty();
         await check(page, theme);
 
-        await page.getByLabel('How many').fill('2');
-        await page
-            .getByRole('button', {
-                name: `Add the A4 print of ${title} to cart`,
-            })
-            .click();
+        await addPrint(page, title, 'A4', 2);
         // One answer at a time, as a person reads them: the print's first.
         await expect(
             page.locator('[data-test="cart-answer"] [role="status"]'),
@@ -244,7 +257,7 @@ for (const theme of themes) {
         await check(page, theme);
         await line.getByRole('textbox').fill('A blue ribbon, please.');
         await line.getByRole('button', { name: /^Save note/ }).click();
-        await expect(line.getByRole('status')).toHaveText(
+        await expect(line.locator('[data-test="cart-note-status"]')).toHaveText(
             'Your note is saved.',
         );
         await check(page, theme);
@@ -267,3 +280,37 @@ for (const theme of themes) {
         await check(page, theme);
     });
 }
+
+test("the commission form's choices show the site's ring to the keyboard", async ({
+    page,
+}, testInfo) => {
+    test.skip(
+        testInfo.project.name !== 'shop-desktop',
+        'one window is enough for a focus ring',
+    );
+
+    for (const theme of ['morning-mist', 'blue-hour'] as const) {
+        await page.goto(themed('/commissions', theme));
+        await settle(page);
+        const first = page.getByLabel('A painted stone');
+        const ring = await page.evaluate(() => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--ring)';
+            document.body.append(probe);
+            const colour = getComputedStyle(probe).color;
+            probe.remove();
+
+            return colour;
+        });
+
+        // By the keyboard, from the field before it.
+        await first.focus();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('ArrowUp');
+        await expect(first).toBeFocused();
+        // The whole ring, not the half-strength default outline.
+        await expect(first).toHaveCSS('outline-style', 'solid');
+        await expect(first).toHaveCSS('outline-width', '2px');
+        await expect(first).toHaveCSS('outline-color', ring);
+    }
+});

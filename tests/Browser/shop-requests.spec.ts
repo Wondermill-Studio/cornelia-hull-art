@@ -6,6 +6,7 @@ import { latestEmailTo, linkIn } from './mailpit';
 import { whole } from './public-support';
 import {
     animals,
+    expectAnswerInView,
     expectNoSidewaysScroll,
     expectPaid,
     open,
@@ -42,6 +43,10 @@ test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
 test.beforeAll(async ({ request }) => {
     await openShop(request);
+    // The Contact page, which a paid order's page links to. On already
+    // in a whole run (public.setup.ts), where asking again changes
+    // nothing; asked so that this file can be run alone.
+    expect((await request.post('/e2e/fixtures/contact')).ok()).toBe(true);
 });
 
 const SHOTS = 'storage/app/browser/screenshots/requests';
@@ -186,6 +191,54 @@ async function confirm(page: Page, label: string, path: RegExp): Promise<void> {
     expect(response.status(), `the answer to "${label}"`).toBeLessThan(400);
 }
 
+/**
+ * Presses `label` in the open question while the server's answer to `path`
+ * is held back: the question stays, says it is working and cannot be sent
+ * twice or sent away. Then the answer is let through and the question goes.
+ */
+async function confirmWhileItWaits(
+    page: Page,
+    label: string,
+    path: RegExp,
+    cancelLabel = 'Cancel',
+): Promise<void> {
+    const question = page.getByRole('alertdialog');
+    const yes = question.getByRole('button', { name: label });
+    let letThrough = () => {};
+    const held = new Promise<void>((resolve) => {
+        letThrough = resolve;
+    });
+    await page.route(path, async (route) => {
+        await held;
+        await route.continue();
+    });
+    const answered = page.waitForResponse(
+        (response) =>
+            response.request().method() !== 'GET' &&
+            path.test(new URL(response.url()).pathname),
+        { timeout: 60_000 },
+    );
+
+    await yes.click();
+    await expect(yes).toHaveAttribute('aria-busy', 'true');
+    await expect(yes).toBeDisabled();
+    await expect(
+        question.getByRole('button', { name: cancelLabel }),
+    ).toBeDisabled();
+    // Neither Escape, the cross nor a press beside it takes it away.
+    await page.keyboard.press('Escape');
+    await question.getByRole('button', { name: 'Close' }).click();
+    await page.mouse.click(4, 4);
+    await expect(question).toBeVisible();
+    await expect(yes).toHaveAttribute('aria-busy', 'true');
+
+    letThrough();
+    const response = await answered;
+    expect(response.status(), `the answer to "${label}"`).toBeLessThan(400);
+    await page.unroute(path);
+    await expect(question).toHaveCount(0);
+}
+
 /** Fills the quote's form and presses "Send to the buyer", then confirms. */
 async function sendQuote(
     page: Page,
@@ -202,13 +255,64 @@ async function sendQuote(
     await form
         .getByRole('textbox', { name: /^Shipping, in dollars/ })
         .fill('12');
-    await form.getByRole('button', { name: 'Send to the buyer…' }).click();
+    await form.getByRole('button', { name: 'Send the quote…' }).click();
     await confirm(page, 'Send the quote', /\/quote\/send$/);
     await expect(page.locator('[data-test="request-answer"]')).toContainText(
         'The quote has been sent to',
         { timeout: 20_000 },
     );
     await settle(page);
+}
+
+/**
+ * An order's page that waits for its payment asks the site about it by
+ * itself, after 2, 3, 4, 6 and more seconds: a POST to its "check"
+ * address, answered with the page again. Leaving for the payment page
+ * while one of those is on its way cancels it, and watchShop() counts a
+ * cancelled request, as it should. So a test that stays on that page for
+ * a while and then leaves it watches the page's looks from before it
+ * arrives, and leaves just after one has come back, when the next is
+ * seconds away.
+ */
+function watchLooks(page: Page): { justBack: () => Promise<void> } {
+    const own = /^\/order\/[A-Za-z0-9]{64}(\/check)?$/;
+    const underWay = new Set<unknown>();
+    let back = 0;
+    let waiting: (() => void)[] = [];
+
+    page.on('request', (request) => {
+        if (
+            request.resourceType() !== 'document' &&
+            own.test(new URL(request.url()).pathname)
+        ) {
+            underWay.add(request);
+        }
+    });
+
+    // The question, then the page it is answered with: a look is back
+    // when neither is under way any more.
+    const ended = (request: unknown) => {
+        if (underWay.delete(request) && underWay.size === 0) {
+            back += 1;
+            const told = waiting;
+            waiting = [];
+            told.forEach((tell) => tell());
+        }
+    };
+    page.on('requestfinished', ended);
+    page.on('requestfailed', ended);
+
+    return {
+        /**
+         * Comes back the moment the page's next look has, and not before
+         * its second: after that one the page waits four seconds or more.
+         */
+        justBack: async () => {
+            do {
+                await new Promise<void>((resolve) => waiting.push(resolve));
+            } while (back < 2);
+        },
+    };
 }
 
 const SECRET = /^\/(request|quote)\/[A-Za-z0-9]{64}$/;
@@ -422,7 +526,9 @@ test.describe('as the artist', () => {
                 .click();
             await expect(
                 page.locator('[data-test="request-answer"]'),
-            ).toContainText('The buyer has not been sent anything yet.');
+            ).toContainText(
+                'Nothing has been sent to the person who asked yet.',
+            );
             await expect(
                 page.locator('[data-slot="request-status"]'),
             ).toHaveText('Quote not sent yet');
@@ -436,13 +542,13 @@ test.describe('as the artist', () => {
             });
             await expect(
                 page.locator('[data-slot="request-status"]'),
-            ).toHaveText('Waiting for the buyer');
+            ).toHaveText('Quote sent, not paid yet');
             await expect(
                 page.locator('[data-test="sent-quote-total"]'),
             ).toContainText('$192.00');
             await expect(
                 page.locator('[data-test="sent-quote"]'),
-            ).toContainText('The buyer has not opened it yet.');
+            ).toContainText('The person who asked has not opened it yet.');
             await expectNoSidewaysScroll(page);
             expect(await accessibilityFindings(page)).toEqual([]);
             await shot(page, 'studio-request-quoted', project);
@@ -493,6 +599,47 @@ test.describe('as the artist', () => {
             await expect(
                 asker.page.locator('[data-test="fake-total"]'),
             ).toHaveText('$192.00');
+
+            // She leaves without paying, and arrives at the order's page.
+            // It began from a quote, not a cart: it speaks of the quote
+            // and how to get back to it, and offers no cart (design
+            // audit AU-29).
+            const looks = watchLooks(asker.page);
+            await asker.page
+                .getByRole('button', { name: 'Leave without paying' })
+                .click();
+            await asker.page.waitForURL(/\/order\/[A-Za-z0-9]{64}$/);
+            await settle(asker.page);
+            await whole(asker.page);
+            await expect(asker.page.locator('main article')).toHaveAttribute(
+                'data-state',
+                'confirming',
+            );
+            await expect(
+                asker.page.locator('[data-test="order-quote"]'),
+            ).toHaveText(
+                /^Your quote from Cornelia stays open until [A-Z][a-z]+ \d{1,2}, \d{4}\. The link in her email takes you back to your quote\.$/,
+            );
+            await expect(
+                asker.page.getByRole('link', { name: 'Back to your cart' }),
+            ).toHaveCount(0);
+            await expect(asker.page.locator('main')).not.toContainText(
+                'your cart',
+            );
+            await expectFits(asker.page);
+            expect(await accessibilityFindings(asker.page)).toEqual([]);
+            await shot(asker.page, 'order-from-quote-waiting', project);
+            // On to the payment page between two of the page's own looks,
+            // so that none is cut off on its way (watchLooks()).
+            const toPayment = asker.page.getByRole('button', {
+                name: 'Go to the payment page',
+            });
+            await expect(toPayment).toBeEnabled();
+            await looks.justBack();
+            await toPayment.click();
+            await asker.page.waitForURL(/\/fake-gateway\/pay\//);
+            await settle(asker.page);
+
             await asker.page
                 .getByRole('button', { name: 'Pay $192.00 (test)' })
                 .click();
@@ -507,12 +654,48 @@ test.describe('as the artist', () => {
             await expect(
                 asker.page.locator('[data-test="order-total"]'),
             ).toHaveText('$192.00');
-            await expectFits(asker.page);
-            await shot(asker.page, 'order-from-quote', project);
-            const number = /Order (\d{4}-\d{4})/.exec(
-                await asker.page.locator('main article').innerText(),
-            )?.[1] as string;
+            // Paid: the country by its name, and the one link for when
+            // something is not right.
+            await expect(
+                asker.page.locator('[data-test="order-help"]'),
+            ).toHaveText('Something not right? Write to Cornelia.');
+            await expect(asker.page.locator('main')).toContainText(
+                'United States',
+            );
+            await expect(
+                asker.page.locator('[data-test="order-quote"]'),
+            ).toHaveCount(0);
+            const paidPage = await asker.page
+                .locator('main article')
+                .innerText();
+            const number = /Order (\d{4}-\d{4})/.exec(paidPage)?.[1] as string;
             expect(number).toBeTruthy();
+            const buyer = /Email address given: (\S+@\S+)/.exec(
+                paidPage,
+            )?.[1] as string;
+            expect(buyer).toBeTruthy();
+
+            // That a confirmation was emailed is said once the site has
+            // recorded sending it, which the queue does a moment after
+            // the payment: so when she looks at the page again. The
+            // email itself is waited for first (it is recorded before it
+            // leaves, and its subject has the order's number), and then
+            // the page is loaded again, once.
+            await latestEmailTo(
+                buyer,
+                new RegExp(`^Your order ${number} from `),
+            );
+            await asker.page.reload();
+            await settle(asker.page);
+            await whole(asker.page);
+            await expect(
+                asker.page.locator('[data-test="order-confirmation-sent"]'),
+            ).toHaveText(
+                'A confirmation was emailed to that address. If you cannot find it, look in your spam folder.',
+            );
+            await expectFits(asker.page);
+            expect(await accessibilityFindings(asker.page)).toEqual([]);
+            await shot(asker.page, 'order-from-quote', project);
 
             // The studio sees that it was paid, and the order leads back.
             await page.reload();
@@ -637,7 +820,9 @@ test.describe('as the artist', () => {
             await shot(page, 'studio-commission-new', project);
 
             await page
-                .getByRole('textbox', { name: /^A message to the requester/ })
+                .getByRole('textbox', {
+                    name: /^A message to the person who asked/,
+                })
                 .fill('I am sorry: my year is full.');
             await page
                 .getByRole('button', { name: 'Decline this request…' })
@@ -649,7 +834,7 @@ test.describe('as the artist', () => {
             await expect(
                 page.locator('[data-test="request-answer"]'),
             ).toContainText(
-                'The request is declined, and the requester has been emailed with your message.',
+                'The request is declined, and the person who asked has been emailed with your message.',
             );
             await expect(
                 page.locator('[data-slot="request-status"]'),
@@ -686,6 +871,246 @@ test.describe('as the artist', () => {
         } finally {
             await asker.context.close();
         }
+    });
+
+    test('the quote’s total shows while she writes it and is read back before it is sent, and each answer shows where she pressed', async ({
+        page,
+        browser,
+    }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'shop-desktop',
+            'at a laptop screen: what is asserted is where things are on it',
+        );
+        test.setTimeout(180_000);
+        // A short laptop screen: a request's page is several screens long.
+        await page.setViewportSize({ width: 1366, height: 768 });
+        const problems = watchForProblems(page);
+        const who = requester(testInfo, 'Tess Asker');
+        const asker = await visitor(browser);
+
+        try {
+            await askForACommission(
+                asker.page,
+                who,
+                'A heron on a flat river stone.',
+            );
+            expect(asker.problems).toEqual([]);
+        } finally {
+            await asker.context.close();
+        }
+
+        await openInStudio(page, who.name);
+        const form = page.locator('[data-test="quote-form"]');
+        const price = form.getByRole('textbox', { name: /^Price, in dollars/ });
+        const total = form.locator('[data-test="quote-total"]');
+        const quoteTitle = `Heron stone for ${who.name}`;
+
+        await form.getByRole('textbox', { name: /^Title/ }).fill(quoteTitle);
+        await form
+            .getByRole('textbox', { name: /^What you will make/ })
+            .fill('A heron painted on a flat river stone, about five inches.');
+        await form
+            .getByRole('textbox', { name: /^Shipping, in dollars/ })
+            .fill('12.5');
+
+        // The total follows what she types, read as the server reads it.
+        await price.fill('1,500');
+        await expect(total).toHaveText(
+            'Total to pay: $1,512.50, before any tax the payment page adds.',
+        );
+        await total.scrollIntoViewIfNeeded();
+        await page.screenshot({
+            path: `${SHOTS}/studio-quote-total-laptop.png`,
+        });
+        // A decimal comma is not guessed at: no total, here or below.
+        await price.fill('12,50');
+        await expect(total).toHaveText(
+            'The total to pay shows here once the price and the shipping are both amounts.',
+        );
+        await expectNoSidewaysScroll(page);
+        expect(await accessibilityFindings(page)).toEqual([]);
+
+        const send = form.getByRole('button', { name: 'Send the quote…' });
+        const question = page.getByRole('alertdialog');
+        await send.click();
+        await expect(
+            question.locator('[data-test="quote-read-back"]'),
+        ).toContainText(
+            'The price or the shipping is not an amount yet, so there is no total to read back.',
+        );
+        // The question waits for the server's answer and leaves after it:
+        // while it leaves it still holds the focus, and gives it to "Send
+        // to the buyer…" once it has gone. The field at fault has to have
+        // the focus after that, not before.
+        await confirm(page, 'Send the quote', /\/quote\/send$/);
+
+        // Refused: the field at fault has the focus and is on the screen,
+        // with the reason above it. Nothing was sent.
+        await expect(form).toContainText(
+            'Use a point before the cents, such as 12.50.',
+        );
+        await expect(question).toHaveCount(0);
+        await expect(price).toBeFocused();
+        await expect(price).toBeInViewport({ ratio: 1 });
+        await expect(form).toContainText(
+            'Use a point before the cents, such as 12.50.',
+        );
+        await expect(page.locator('[data-test="sent-quote"]')).toHaveCount(0);
+
+        // Put right: the question reads the piece and the amounts back.
+        await price.fill('1,500');
+        await send.click();
+        const readBack = question.locator('[data-test="quote-read-back"]');
+        await expect(readBack).toContainText(`“${quoteTitle}”`);
+        await expect(readBack).toContainText(
+            '$1,500.00 + $12.50 shipping = $1,512.50, before any tax the payment page adds.',
+        );
+        await expect(question).toContainText(`It is emailed to ${who.email}`);
+        expect(await accessibilityFindings(page)).toEqual([]);
+        await page.screenshot({
+            path: `${SHOTS}/studio-quote-read-back-laptop.png`,
+        });
+        // While the server is asked, the question stays and says so.
+        await confirmWhileItWaits(page, 'Send the quote', /\/quote\/send$/);
+
+        // The answer is in the quote's own part of the page, in view,
+        // and what was sent is what was read back.
+        const quote = page.getByRole('region', { name: 'The quote' });
+        await expectAnswerInView(page, 'The quote has been sent to', quote);
+        await expect(
+            quote.locator('[data-test="sent-quote-total"]'),
+        ).toHaveText(
+            '$1,500.00 + $12.50 shipping = $1,512.50, before any tax the payment page adds.',
+        );
+        await page.screenshot({
+            path: `${SHOTS}/studio-quote-answer-in-place-laptop.png`,
+        });
+
+        // The private note, at the foot of the page.
+        const own = page.getByRole('region', { name: 'Your own note' });
+        await own
+            .getByRole('textbox', { name: /^A note about this request/ })
+            .fill('Wants it by June.');
+        await own.getByRole('button', { name: 'Save the note' }).click();
+        await expectAnswerInView(page, 'The note is saved.', own);
+
+        // Withdrawing, from the sent quote's own box.
+        await quote
+            .getByRole('button', { name: 'Withdraw this quote…' })
+            .click();
+        await confirm(page, 'Withdraw the quote', /\/quote\/withdraw$/);
+        await expectAnswerInView(page, /withdrawn/, quote);
+
+        // Closing, from "Decline or close".
+        const ending = page.getByRole('region', { name: 'Decline or close' });
+        await ending
+            .getByRole('button', { name: 'Close without telling them' })
+            .click();
+        await expectAnswerInView(page, /closed/i, ending);
+        await expectNoSidewaysScroll(page);
+        expect(await accessibilityFindings(page)).toEqual([]);
+
+        expect(problems).toEqual([]);
+    });
+
+    test('an unsent quote is discarded only once she has said so: keeping it changes nothing', async ({
+        page,
+        browser,
+    }, testInfo) => {
+        test.setTimeout(180_000);
+        const problems = watchForProblems(page);
+        const who = requester(testInfo, 'Dora Asker');
+        const asker = await visitor(browser);
+
+        try {
+            await askForACommission(
+                asker.page,
+                who,
+                'A wren on a round grey stone.',
+            );
+            expect(asker.problems).toEqual([]);
+        } finally {
+            await asker.context.close();
+        }
+
+        await openInStudio(page, who.name);
+        const form = page.locator('[data-test="quote-form"]');
+        const title = form.getByRole('textbox', { name: /^Title/ });
+        const status = page.locator('[data-slot="request-status"]');
+        const quoteTitle = `Wren stone for ${who.name}`;
+
+        await title.fill(quoteTitle);
+        await form
+            .getByRole('textbox', { name: /^What you will make/ })
+            .fill('A wren painted on a round grey stone.');
+        await form
+            .getByRole('textbox', { name: /^Price, in dollars/ })
+            .fill('1,500');
+        await form
+            .getByRole('textbox', { name: /^Shipping, in dollars/ })
+            .fill('12.5');
+        await form
+            .getByRole('button', { name: 'Save without sending' })
+            .click();
+        await expect(
+            page.locator('[data-test="request-answer"]'),
+        ).toContainText('Nothing has been sent to the person who asked yet.');
+        await expect(status).toHaveText('Quote not sent yet');
+
+        // Asked first, in words that name what would be lost.
+        const discard = form.getByRole('button', {
+            name: 'Discard this draft…',
+        });
+        const question = page.getByRole('alertdialog');
+        await discard.click();
+        await expect(question).toContainText('Discard this unsent quote?');
+        const lost = question.locator('[data-test="quote-to-discard"]');
+        await expect(lost).toContainText(`“${quoteTitle}”`);
+        await expect(lost).toContainText(
+            '$1,500.00 + $12.50 shipping = $1,512.50',
+        );
+        await expect(question).toContainText(
+            'its price, its shipping and everything you wrote for it',
+        );
+        await expect(question).toContainText('This cannot be undone');
+        expect(await accessibilityFindings(page)).toEqual([]);
+        await shot(
+            page,
+            'studio-quote-discard-question',
+            testInfo.project.name,
+        );
+
+        // "Keep the draft": nothing is asked of the server, and the draft
+        // is still there after the page is read again.
+        await question.getByRole('button', { name: 'Keep the draft' }).click();
+        await expect(question).toHaveCount(0);
+        await expect(discard).toBeFocused();
+        await expect(title).toHaveValue(quoteTitle);
+        await page.reload();
+        await settle(page);
+        await expect(title).toHaveValue(quoteTitle);
+        await expect(status).toHaveText('Quote not sent yet');
+
+        // "Discard the draft": the question waits for the server, then
+        // the answer is in the quote's own part of the page.
+        await discard.click();
+        await confirmWhileItWaits(
+            page,
+            'Discard the draft',
+            /\/quote$/,
+            'Keep the draft',
+        );
+        await expectAnswerInView(
+            page,
+            'The unsent quote is discarded. Nothing was sent to the person who asked.',
+            page.getByRole('region', { name: 'The quote' }),
+        );
+        await expect(discard).toHaveCount(0);
+        await expect(title).not.toHaveValue(quoteTitle);
+        await expect(status).not.toHaveText('Quote not sent yet');
+        await expectNoSidewaysScroll(page);
+
+        expect(problems).toEqual([]);
     });
 
     test('a quote that is replaced or withdrawn can no longer be paid, and its page says only that', async ({
@@ -731,9 +1156,7 @@ test.describe('as the artist', () => {
             await settle(page);
             await expect(
                 page.locator('[data-test="sent-quote"]'),
-            ).toContainText(
-                'The buyer has started paying and has not finished.',
-            );
+            ).toContainText('They have started paying and have not finished.');
             await page
                 .getByRole('button', {
                     name: 'Write a new quote to replace it',

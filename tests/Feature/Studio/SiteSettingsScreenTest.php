@@ -39,7 +39,7 @@ class SiteSettingsScreenTest extends TestCase
     private function form(array $changes = []): array
     {
         return [
-            'theme' => 'misty-lake',
+            'theme' => 'morning-mist',
             'home_headline' => '',
             'home_text' => '',
             'contact_email' => '',
@@ -47,10 +47,10 @@ class SiteSettingsScreenTest extends TestCase
         ];
     }
 
-    public function test_it_shows_the_three_themes_the_saved_values_and_the_limits(): void
+    public function test_it_shows_the_five_themes_the_saved_values_and_the_limits(): void
     {
         app(SiteSettings::class)->setMany([
-            'theme' => 'alpine-dusk',
+            'theme' => 'blue-hour',
             'home_headline' => 'Quiet things',
             'contact_email' => 'cornelia@example.com',
         ]);
@@ -60,18 +60,20 @@ class SiteSettingsScreenTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('studio/site-settings')
                 ->where('settings', [
-                    'theme' => 'alpine-dusk',
+                    'theme' => 'blue-hour',
                     'homeHeadline' => 'Quiet things',
                     'homeText' => '',
                     'contactEmail' => 'cornelia@example.com',
                 ])
-                ->has('themes', 3)
-                ->where('themes.0.slug', 'misty-lake')
+                ->has('themes', 5)
+                ->where('themes.0.slug', 'morning-mist')
                 ->where('themes.0.headline', 'Stillness, painted on stone')
-                ->where('themes.1.headline', 'Where the evening light lingers')
-                ->where('themes.2.headline', 'Small wild worlds, painted on stone')
-                ->where('themes.1.scheme', 'dark')
-                ->where('themes.1.picture', asset('themes/alpine-dusk/hero.svg'))
+                ->where('themes.1.headline', 'Quiet water, painted on stone')
+                ->where('themes.2.headline', 'First light over quiet water')
+                ->where('themes.3.headline', 'Small wild worlds, painted on stone')
+                ->where('themes.4.headline', 'Where the evening light lingers')
+                ->where('themes.4.scheme', 'dark')
+                ->where('themes.4.picture', asset('themes/blue-hour/hero.webp'))
                 ->where('canPreview', true)
                 ->where('limits.homeHeadline', 100)
                 ->where('limits.homeText', 600)
@@ -91,14 +93,14 @@ class SiteSettingsScreenTest extends TestCase
     public function test_saving_stores_every_value_and_the_site_reads_them_back(): void
     {
         $this->put('/studio/site-settings', $this->form([
-            'theme' => 'winter-birches',
+            'theme' => 'birch-shore',
             'home_headline' => '  Little worlds  ',
             'home_text' => "A few words.\nA second line.",
             'contact_email' => 'cornelia@example.com',
         ]))->assertRedirect('/studio/site-settings');
 
         $settings = new SiteSettings;
-        $this->assertSame('winter-birches', $settings->theme());
+        $this->assertSame('birch-shore', $settings->theme());
         $this->assertSame('Little worlds', $settings->homeHeadline());
         $this->assertSame("A few words.\nA second line.", $settings->homeText());
         $this->assertSame('cornelia@example.com', $settings->contactEmail());
@@ -123,7 +125,7 @@ class SiteSettingsScreenTest extends TestCase
             'no theme' => ['theme', '', 'Choose one of the looks.'],
             'long headline' => ['home_headline', str_repeat('x', 101), 'The headline can be up to 100 characters.'],
             'long text' => ['home_text', str_repeat('x', 601), 'The words under the headline can be up to 600 characters.'],
-            'not an email' => ['contact_email', 'not-an-email', "That doesn't look like an email address. It should look like name@example.com."],
+            'not an email' => ['contact_email', 'not-an-email', 'That doesn’t look like an email address. It should look like name@example.com.'],
             'long email' => ['contact_email', str_repeat('a', 250).'@example.com', 'That email address is too long.'],
         ];
 
@@ -148,14 +150,14 @@ class SiteSettingsScreenTest extends TestCase
 
     public function test_a_list_where_text_belongs_is_refused_not_a_server_error(): void
     {
-        $this->put('/studio/site-settings', $this->form(['home_headline' => ['a'], 'theme' => ['misty-lake']]))
+        $this->put('/studio/site-settings', $this->form(['home_headline' => ['a'], 'theme' => ['morning-mist']]))
             ->assertSessionHasErrors(['home_headline', 'theme']);
     }
 
     public function test_each_change_is_logged_by_name_without_the_words_or_the_address(): void
     {
         $this->put('/studio/site-settings', $this->form([
-            'theme' => 'alpine-dusk',
+            'theme' => 'blue-hour',
             'home_headline' => 'A secret headline',
             'home_text' => 'Secret paragraph',
             'contact_email' => 'private@example.com',
@@ -166,7 +168,7 @@ class SiteSettingsScreenTest extends TestCase
         $this->assertTrue($entry->user->is($this->admin));
         $this->assertNull($entry->subject_type);
         $this->assertSame(
-            'Theme: Misty lake at first light to Alpine dusk; Home headline changed; Home text changed; Contact email changed',
+            'Theme: Morning Mist & Spruce to Blue Hour & Deep Pines; Home headline changed; Home text changed; Contact email changed',
             $entry->summary,
         );
         $this->assertStringNotContainsString('secret', strtolower($entry->summary));
@@ -183,58 +185,58 @@ class SiteSettingsScreenTest extends TestCase
         $this->put('/studio/site-settings', $this->form(['contact_email' => ' a@example.com ']))->assertSessionHasNoErrors();
         $this->assertSame($before, ActivityLogEntry::query()->count(), 'a save that changes nothing is not a change');
 
-        $this->put('/studio/site-settings', $this->form(['contact_email' => 'a@example.com', 'theme' => 'winter-birches']));
+        $this->put('/studio/site-settings', $this->form(['contact_email' => 'a@example.com', 'theme' => 'birch-shore']));
         $this->assertSame(
-            'Theme: Misty lake at first light to Winter birches',
+            'Theme: Morning Mist & Spruce to Birch Shore & Quiet Water',
             ActivityLogEntry::query()->latest('id')->first()->summary,
         );
     }
 
     public function test_a_save_stores_all_four_values_or_none(): void
     {
-        $this->put('/studio/site-settings', $this->form(['theme' => 'alpine-dusk', 'contact_email' => 'bad']))
+        $this->put('/studio/site-settings', $this->form(['theme' => 'blue-hour', 'contact_email' => 'bad']))
             ->assertSessionHasErrors('contact_email');
 
-        $this->assertSame('misty-lake', (new SiteSettings)->theme());
+        $this->assertSame('morning-mist', (new SiteSettings)->theme());
     }
 
     public function test_the_saved_theme_drives_the_public_pages(): void
     {
-        $this->get('/styleguide/home')->assertSee('data-theme="misty-lake" data-scheme="light"', false);
+        $this->get('/styleguide/home')->assertSee('data-theme="morning-mist" data-scheme="light"', false);
 
-        $this->put('/studio/site-settings', $this->form(['theme' => 'alpine-dusk']));
+        $this->put('/studio/site-settings', $this->form(['theme' => 'blue-hour']));
 
         $this->get('/styleguide/home')
-            ->assertSee('data-theme="alpine-dusk" data-scheme="dark"', false)
-            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'alpine-dusk'));
-        $this->get('/styleguide')->assertSee('data-theme="alpine-dusk"', false);
+            ->assertSee('data-theme="blue-hour" data-scheme="dark"', false)
+            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'blue-hour'));
+        $this->get('/styleguide')->assertSee('data-theme="blue-hour"', false);
     }
 
     public function test_the_studio_keeps_its_neutral_palette_whatever_the_theme(): void
     {
-        $this->put('/studio/site-settings', $this->form(['theme' => 'alpine-dusk']));
+        $this->put('/studio/site-settings', $this->form(['theme' => 'blue-hour']));
 
         $this->get('/studio/site-settings')->assertDontSee('data-theme=', false);
     }
 
     public function test_the_query_string_still_previews_another_theme_outside_production_without_saving_it(): void
     {
-        $this->put('/studio/site-settings', $this->form(['theme' => 'alpine-dusk']));
+        $this->put('/studio/site-settings', $this->form(['theme' => 'blue-hour']));
 
-        $this->get('/styleguide/home?theme=winter-birches')->assertSee('data-theme="winter-birches"', false);
-        $this->assertSame('alpine-dusk', (new SiteSettings)->theme());
+        $this->get('/styleguide/home?theme=birch-shore')->assertSee('data-theme="birch-shore"', false);
+        $this->assertSame('blue-hour', (new SiteSettings)->theme());
     }
 
     public function test_in_production_the_query_string_cannot_override_the_saved_theme(): void
     {
-        $this->put('/studio/site-settings', $this->form(['theme' => 'alpine-dusk']));
+        $this->put('/studio/site-settings', $this->form(['theme' => 'blue-hour']));
 
         $this->app->detectEnvironment(fn () => 'production');
 
-        $this->get('/?theme=winter-birches')
-            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'alpine-dusk'));
+        $this->get('/?theme=birch-shore')
+            ->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'blue-hour'));
         // And the sample pages that would show it are not served at all.
-        $this->get('/styleguide/home?theme=winter-birches')->assertNotFound();
+        $this->get('/styleguide/home?theme=birch-shore')->assertNotFound();
     }
 
     public function test_a_stale_saved_theme_does_not_break_the_screen_or_the_site(): void
@@ -243,8 +245,8 @@ class SiteSettingsScreenTest extends TestCase
 
         $this->get('/studio/site-settings')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('settings.theme', 'misty-lake'));
-        $this->get('/styleguide/home')->assertOk()->assertSee('data-theme="misty-lake"', false);
+            ->assertInertia(fn (Assert $page) => $page->where('settings.theme', 'morning-mist'));
+        $this->get('/styleguide/home')->assertOk()->assertSee('data-theme="morning-mist"', false);
     }
 
     public function test_an_editor_can_neither_see_nor_change_the_settings(): void
@@ -252,7 +254,7 @@ class SiteSettingsScreenTest extends TestCase
         $this->actingAs(User::factory()->editor()->create());
 
         $this->get('/studio/site-settings')->assertForbidden();
-        $this->put('/studio/site-settings', $this->form(['theme' => 'alpine-dusk']))->assertForbidden();
+        $this->put('/studio/site-settings', $this->form(['theme' => 'blue-hour']))->assertForbidden();
 
         $this->assertSame(0, Setting::query()->count());
         $this->assertSame(0, ActivityLogEntry::query()->count());

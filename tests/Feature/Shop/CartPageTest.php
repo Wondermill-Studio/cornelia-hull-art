@@ -47,7 +47,7 @@ class CartPageTest extends TestCase
         $this->assertSame([], $page['lines']);
         $this->assertNull($page['totals']);
         $this->assertNull($page['checkout']);
-        $this->assertSame('Cart', collect($page['site']['nav'])->last()['label']);
+        $this->assertNotContains('/cart', collect($page['site']['nav'])->pluck('href')->all(), 'an empty cart has no link in the navigation');
     }
 
     public function test_an_original_goes_in_once_with_the_servers_price_and_holds_nothing(): void
@@ -149,6 +149,85 @@ class CartPageTest extends TestCase
         }
 
         $this->assertSame($most, $this->cartPage()['lines'][0]['quantity']);
+    }
+
+    /**
+     * The number in the box is always a number the shop could send
+     * (design audit AU-28): the field's ceiling is what is left of a print
+     * when that is fewer than a line may hold, a number above it is
+     * refused with that reason and the cart keeps what it had, and a
+     * print with none left offers only "Remove".
+     */
+    public function test_how_many_of_a_print_is_limited_by_what_is_left_and_the_refusal_says_so(): void
+    {
+        $piece = $this->sellable(5000, 'Printed Stone');
+        $print = $this->printOf($piece, 4500, stock: 3, label: 'A4');
+        $this->printOf($piece, 9000, label: 'A3');
+        $this->addPrint($piece, 'A4', 1);
+        $this->addPrint($piece, 'A3', 1);
+
+        $lines = collect($this->cartPage()['lines'])->keyBy('detail');
+        $line = $lines['Print, A4'];
+        $this->assertSame(3, $line['quantityMax'], 'what is left, not the limit for a line');
+        $this->assertSame(Cart::maxQuantity(), $lines['Print, A3']['quantityMax'], 'a print with no count of stock has the limit for a line');
+
+        // More than are left, and more than a line may hold: both are
+        // more than are left, and say so.
+        foreach ([4, Cart::maxQuantity() + 1] as $tooMany) {
+            $this->patch($line['updateHref'], ['quantity' => $tooMany])->assertRedirect('/cart')
+                ->assertSessionHasErrors(['quantity.'.$line['line'] => 'Only 3 of the A4 print of “Printed Stone” are left. Please change how many you would like.']);
+        }
+
+        // Without stock to count, only the limit for a line.
+        $this->patch($lines['Print, A3']['updateHref'], ['quantity' => Cart::maxQuantity() + 1])
+            ->assertSessionHasErrors(['quantity.'.$lines['Print, A3']['line'] => 'Choose how many, from 1 to '.Cart::maxQuantity().'.']);
+
+        $page = $this->cartPage();
+        $this->assertSame([1, 1], array_column($page['lines'], 'quantity'), 'a refused number changes nothing');
+        $this->assertFalse($page['checkout']['blocked']);
+
+        $this->patch($line['updateHref'], ['quantity' => 3])->assertSessionHasNoErrors();
+        $line = collect($this->cartPage()['lines'])->firstWhere('detail', 'Print, A4');
+        $this->assertSame(3, $line['quantity']);
+        $this->assertArrayNotHasKey('problem', $line);
+
+        // Someone else is paying for two: fewer are left than her cart
+        // holds. Said at the field, whose ceiling follows.
+        $this->orderAtThePaymentPage(LineRequest::print($print->id, 2));
+        $line = collect($this->cartPage()['lines'])->firstWhere('detail', 'Print, A4');
+        $this->assertSame(CartWords::fewerLeft('The A4 print of “Printed Stone”', 1), $line['problem']);
+        $this->assertTrue($line['problemAtQuantity']);
+        $this->assertSame(1, $line['quantityMax']);
+
+        $this->patch($line['updateHref'], ['quantity' => 2])
+            ->assertSessionHasErrors(['quantity.'.$line['line'] => 'Only 1 of the A4 print of “Printed Stone” is left. Please change how many you would like.']);
+        $this->patch($line['updateHref'], ['quantity' => 1])->assertSessionHasNoErrors();
+        $this->assertArrayNotHasKey('problem', collect($this->cartPage()['lines'])->firstWhere('detail', 'Print, A4'));
+
+        // And the last one: nothing to choose, only to remove.
+        $this->orderAtThePaymentPage(LineRequest::print($print->id, 1));
+        $line = collect($this->cartPage()['lines'])->firstWhere('detail', 'Print, A4');
+        $this->assertSame(CartWords::soldOut('The A4 print of “Printed Stone”'), $line['problem']);
+        $this->assertArrayNotHasKey('problemAtQuantity', $line);
+        $this->assertArrayNotHasKey('quantityMax', $line);
+        $this->assertArrayNotHasKey('updateHref', $line);
+        $this->assertArrayHasKey('removeHref', $line);
+    }
+
+    /**
+     * Conditional on the tax decision (design audit AU-53, D-168): with
+     * the default strategy the cart's total is the amount charged and says
+     * nothing of tax; only if the payment provider is to work tax out is
+     * the cart told that its total is before tax.
+     */
+    public function test_the_cart_says_its_total_is_before_tax_only_when_the_payment_page_adds_tax(): void
+    {
+        $this->addOriginal($this->sellable());
+
+        $this->assertArrayNotHasKey('taxAtPayment', $this->cartPage()['totals']);
+
+        config(['shop.tax.strategy' => 'gateway']);
+        $this->assertTrue($this->cartPage()['totals']['taxAtPayment']);
     }
 
     public function test_only_what_the_site_offers_now_can_be_put_in_a_cart(): void
@@ -342,14 +421,14 @@ class CartPageTest extends TestCase
         $page = '/artwork/'.$piece->slug;
 
         // With the query she had, when she came from that very page on this site.
-        $this->from(url($page).'?theme=alpine-dusk')->post('/cart/items', ['piece' => $piece->slug])->assertRedirect($page.'?theme=alpine-dusk');
+        $this->from(url($page).'?theme=blue-hour')->post('/cart/items', ['piece' => $piece->slug])->assertRedirect($page.'?theme=blue-hour');
         $line = $this->cartPage()['lines'][0];
-        $this->from(url('/cart').'?theme=alpine-dusk')->delete($line['removeHref'])->assertRedirect('/cart?theme=alpine-dusk');
+        $this->from(url('/cart').'?theme=blue-hour')->delete($line['removeHref'])->assertRedirect('/cart?theme=blue-hour');
 
         // From anywhere else, or with a query that is not plain: the page itself, and only ever the page.
         foreach ([
-            'https://elsewhere.example.test'.$page.'?theme=alpine-dusk',
-            url('/gallery').'?theme=alpine-dusk',
+            'https://elsewhere.example.test'.$page.'?theme=blue-hour',
+            url('/gallery').'?theme=blue-hour',
             url($page).'?next=//elsewhere.example.test/<script>',
             url($page).'/../../studio?x=1',
             'not an address',

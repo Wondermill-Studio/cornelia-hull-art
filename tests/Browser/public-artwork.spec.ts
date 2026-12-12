@@ -14,7 +14,9 @@ import {
  * that is not on the site.
  */
 
-test('the views are chosen by their labels, by keyboard', async ({ page }) => {
+test('the views are chosen by keyboard and named by their place; a caption is shown and read out, her labels never', async ({
+    page,
+}) => {
     const problems = watchForProblems(page);
 
     await page.goto('/artwork/heron-at-first-light');
@@ -27,12 +29,20 @@ test('the views are chosen by their labels, by keyboard', async ({ page }) => {
 
     const views = page.getByRole('radiogroup', { name: 'Views of this piece' });
     const radios = views.getByRole('radio');
-    await expect(radios).toHaveText(['Front', 'Reverse', 'Detail']);
+    // Her working labels for these photographs ("Front", "Reverse",
+    // "Detail") stay in the studio. A view is named by its place; the
+    // second has a caption she wrote for visitors, read out with it.
+    await expect(radios).toHaveText(['View 1', 'View 2', 'View 3']);
+    await expect(radios.nth(1)).toHaveAccessibleName(
+        'View 2: The reeds on the back',
+    );
+    await expect(page.locator('main')).not.toContainText('Reverse');
 
     const viewer = page.locator('main article figure').first();
     const main = viewer.locator('img');
     const caption = viewer.locator('figcaption');
-    await expect(caption).toContainText('Front · view 1 of 3');
+    // Without a caption the line says only which view this is, once.
+    await expect(caption.locator('span').first()).toHaveText('View 1 of 3');
     const frontSrc = await main.getAttribute('src');
 
     // Tab reaches the chosen view; the arrows, Home and End choose.
@@ -40,16 +50,18 @@ test('the views are chosen by their labels, by keyboard', async ({ page }) => {
     await page.keyboard.press('ArrowRight');
     await expect(radios.nth(1)).toBeFocused();
     await expect(radios.nth(1)).toHaveAttribute('aria-checked', 'true');
-    await expect(caption).toContainText('Reverse · view 2 of 3');
+    await expect(caption.locator('span').first()).toHaveText(
+        'The reeds on the back · view 2 of 3',
+    );
     await expect(main).not.toHaveAttribute('src', frontSrc ?? '');
     await expect(main).toHaveAttribute('alt', /reverse/i);
 
     await page.keyboard.press('End');
-    await expect(caption).toContainText('Detail · view 3 of 3');
+    await expect(caption.locator('span').first()).toHaveText('View 3 of 3');
     await page.keyboard.press('ArrowRight');
-    await expect(caption).toContainText('Front · view 1 of 3');
+    await expect(caption.locator('span').first()).toHaveText('View 1 of 3');
     await page.keyboard.press('ArrowLeft');
-    await expect(caption).toContainText('Detail');
+    await expect(caption).toContainText('View 3 of 3');
     await page.keyboard.press('Home');
     await expect(radios.first()).toHaveAttribute('aria-checked', 'true');
 
@@ -72,10 +84,12 @@ test('zoom shows the largest size at its own size, and closes with Escape', asyn
         'href',
         /\/storage\/photos\/[0-9a-f]+\/full\.webp$/,
     );
+    // Named by the piece and which view it is: this one has no caption.
+    await expect(zoom).toHaveAccessibleName('Zoom in: view 1 of 3');
     await zoom.click();
 
     const dialog = page.getByRole('dialog', {
-        name: /Heron at First Light, Front/,
+        name: 'Heron at First Light, view 1 of 3',
     });
     await expect(dialog).toBeVisible();
     const picture = dialog.getByRole('img');
@@ -114,7 +128,7 @@ for (const [title, slug] of [
     }) => {
         const problems = watchForProblems(page);
 
-        await page.goto(themed(`/artwork/${slug}`, 'winter-birches'));
+        await page.goto(themed(`/artwork/${slug}`, 'birch-shore'));
         await settle(page);
         await loadEverything(page);
 
@@ -146,6 +160,203 @@ for (const [title, slug] of [
     });
 }
 
+for (const size of [
+    { width: 390, height: 844 },
+    { width: 1366, height: 768 },
+]) {
+    test(`the full-size picture opens on its middle, and stays where she scrolls it (${size.width} wide)`, async ({
+        page,
+    }) => {
+        await page.setViewportSize(size);
+        await page.goto('/artwork/heron-at-first-light');
+        await settle(page);
+        await page.getByRole('link', { name: /Zoom in/ }).click();
+
+        const dialog = page.getByRole('dialog', {
+            name: 'Heron at First Light, view 1 of 3',
+        });
+        const region = dialog.getByRole('region');
+        const place = () =>
+            region.evaluate((element) => ({
+                left: element.scrollLeft,
+                top: element.scrollTop,
+                middleLeft: (element.scrollWidth - element.clientWidth) / 2,
+                middleTop: (element.scrollHeight - element.clientHeight) / 2,
+            }));
+
+        // Larger than the window both ways, and opened on its middle:
+        // not on its top left corner.
+        await expect
+            .poll(async () => {
+                const at = await place();
+
+                return (
+                    at.middleLeft > 100 &&
+                    at.middleTop > 100 &&
+                    Math.abs(at.left - at.middleLeft) <= 1 &&
+                    Math.abs(at.top - at.middleTop) <= 1
+                );
+            })
+            .toBe(true);
+
+        // Once the file has arrived, a place she scrolls to is kept.
+        await expect
+            .poll(() =>
+                dialog
+                    .getByRole('img')
+                    .evaluate((image: HTMLImageElement) => image.complete),
+            )
+            .toBe(true);
+        await region.evaluate((element) => element.scrollTo(40, 30));
+        await page.waitForTimeout(300);
+        expect(await place()).toMatchObject({ left: 40, top: 30 });
+
+        // Opened again, it is on its middle again.
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        await page.getByRole('link', { name: /Zoom in/ }).click();
+        await expect
+            .poll(async () => {
+                const at = await place();
+
+                return Math.abs(at.left - at.middleLeft) <= 1;
+            })
+            .toBe(true);
+    });
+}
+
+test('on a very wide screen the page keeps the header’s measure; up to an ordinary desktop it fills the window as before', async ({
+    page,
+}) => {
+    const boxes = () =>
+        page.evaluate(() => {
+            const inner = (element: Element | null) => {
+                const box = element!.getBoundingClientRect();
+                const style = getComputedStyle(element!);
+
+                return {
+                    left: box.left + parseFloat(style.paddingLeft),
+                    right: box.right - parseFloat(style.paddingRight),
+                };
+            };
+            const signature = document
+                .querySelector('header a')!
+                .getBoundingClientRect();
+            const row = document
+                .querySelector('header > div')!
+                .getBoundingClientRect();
+
+            return {
+                header: { left: signature.left, right: row.right },
+                crumb: inner(
+                    document.querySelector('nav[aria-label="Breadcrumb"]'),
+                ),
+                article: inner(document.querySelector('main article')),
+                related: inner(
+                    document.querySelector(
+                        'section[aria-labelledby="related-title"]',
+                    ),
+                ),
+                sideways:
+                    document.documentElement.scrollWidth -
+                    document.documentElement.clientWidth,
+            };
+        });
+
+    // An ordinary desktop: the page's own padding from each edge, as ever.
+    for (const width of [1366, 1680]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/artwork/heron-at-first-light');
+        await settle(page);
+        const at = await boxes();
+
+        for (const part of [at.crumb, at.article, at.related]) {
+            expect(part).toEqual({ left: 80, right: width - 80 });
+        }
+    }
+
+    // Very wide: breadcrumb, piece and related pieces start under the
+    // signature and end under the header's last link.
+    for (const width of [2560, 3440]) {
+        await page.setViewportSize({ width, height: 1200 });
+        await page.goto('/artwork/heron-at-first-light');
+        await settle(page);
+        const at = await boxes();
+
+        expect(at.sideways).toBe(0);
+        expect(at.header.right - at.header.left).toBeCloseTo(1664, 0);
+
+        for (const part of [at.crumb, at.article, at.related]) {
+            expect(part.left).toBeCloseTo(at.header.left, 0);
+            expect(part.right).toBeCloseTo(at.header.right, 0);
+        }
+    }
+});
+
+test('on a phone four views share one line; in the line of related pieces the pictures stand on one line', async ({
+    page,
+}) => {
+    for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/artwork/painted-ostrich-egg');
+        await settle(page);
+        const views = page
+            .getByRole('radiogroup', { name: 'Views of this piece' })
+            .getByRole('radio');
+        await expect(views).toHaveCount(4);
+        const places = await views.evaluateAll((buttons) =>
+            buttons.map((button) => {
+                const box = button.getBoundingClientRect();
+
+                return { top: Math.round(box.top), right: box.right };
+            }),
+        );
+
+        expect(new Set(places.map((at) => at.top)).size).toBe(1);
+        expect(Math.max(...places.map((at) => at.right))).toBeLessThanOrEqual(
+            width,
+        );
+    }
+
+    // Four related pieces in a line: whatever their shapes and however
+    // far a title runs, the pictures' lower edges are level and so are the
+    // first lines of the titles.
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/artwork/heron-at-first-light');
+    await settle(page);
+    const cards = page.locator('section[aria-labelledby="related-title"] li');
+    await expect(cards).toHaveCount(4);
+    await cards.last().scrollIntoViewIfNeeded();
+    await settle(page);
+    // One title made to run to a second line.
+    await cards
+        .first()
+        .locator('figcaption span')
+        .first()
+        .evaluate((title) => {
+            title.textContent =
+                'A title long enough to run on to a second line of its card';
+        });
+    const edges = await cards.evaluateAll((items) =>
+        items.map((item) => ({
+            picture: Math.round(
+                item.querySelector('img')!.getBoundingClientRect().bottom,
+            ),
+            words: Math.round(
+                item.querySelector('figcaption')!.getBoundingClientRect().top,
+            ),
+            height: Math.round(
+                item.querySelector('img')!.getBoundingClientRect().height,
+            ),
+        })),
+    );
+
+    // The sample stones are of several shapes: the test means something.
+    expect(new Set(edges.map((edge) => edge.height)).size).toBeGreaterThan(1);
+    expect(new Set(edges.map((edge) => edge.picture)).size).toBe(1);
+    expect(new Set(edges.map((edge) => edge.words)).size).toBe(1);
+});
+
 test('details appear only when known; prices are not shown', async ({
     page,
 }) => {
@@ -155,9 +366,18 @@ test('details appear only when known; prices are not shown', async ({
     await expect(details).toContainText('Year');
     await expect(details).toContainText('2025');
     await expect(details).toContainText('River stone');
+    // With the shop off: that the original can be had, without its price,
+    // and the print sizes as a plain list with nothing to press.
     await expect(
-        page.locator('main article').getByText('Available', { exact: true }),
-    ).toBeVisible();
+        page.locator('main article [data-flag="original"]'),
+    ).toHaveText('Original available');
+    await expect(page.locator('main article [data-flag="print"]')).toHaveCount(
+        0,
+    );
+    await expect(page.getByRole('button', { name: 'Buy a print' })).toHaveCount(
+        0,
+    );
+    await expect(page.getByRole('heading', { name: 'Prints' })).toBeVisible();
     await expect(page.getByText('A4 giclée print')).toBeVisible();
     await expect(page.getByText('Sold out')).toBeVisible();
     // An inactive print is not offered; prices stay hidden by default.
@@ -167,7 +387,8 @@ test('details appear only when known; prices are not shown', async ({
     await page.goto('/artwork/three-pebbles-one-tide');
     await expect(page.locator('dl')).not.toContainText('Year');
     await expect(page.locator('dl')).not.toContainText('Medium');
-    await expect(page.getByText('Not for sale')).toBeVisible();
+    // Not for sale: nothing is said about buying the original.
+    await expect(page.locator('[data-test="commerce-flags"]')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Prints' })).toHaveCount(0);
     // One view: no choice of views.
     await expect(page.getByRole('radiogroup')).toHaveCount(0);
@@ -186,7 +407,7 @@ test('a staged or removed photograph is never offered as a view', async ({
     page,
 }) => {
     await page.goto('/artwork/sleeping-fox');
-    await expect(page.getByRole('radio')).toHaveText(['Front', 'Reverse']);
+    await expect(page.getByRole('radio')).toHaveText(['View 1', 'View 2']);
 
     await page.goto('/artwork/lighthouse-path');
     await expect(page.getByRole('radiogroup')).toHaveCount(0);
@@ -205,13 +426,13 @@ for (const [what, slug] of [
         });
 
         const response = await page.goto(
-            themed(`/artwork/${slug}`, 'alpine-dusk'),
+            themed(`/artwork/${slug}`, 'blue-hour'),
         );
         expect(response?.status()).toBe(404);
 
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
-            'alpine-dusk',
+            'blue-hour',
         );
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(
             'This page is not here',
@@ -236,4 +457,54 @@ test('her pages are served at their own address', async ({ page }) => {
     await expect(page).toHaveTitle('Sample workshops page · Cornelia Hull');
     await expect(page.locator('form')).toHaveCount(0);
     expect(problems).toEqual([]);
+});
+
+test('a word too long for its line in the title or the breadcrumb breaks, and the page does not move sideways', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/artwork/heron-at-first-light');
+    await settle(page);
+    const sideways = () =>
+        page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+    const long = 'Llanfairpwllgwyngyllgogerychwyrndrobwll';
+
+    expect(await sideways()).toBe(0);
+    // The title as it is breaks only between its words.
+    const title = page.getByRole('heading', { level: 1 });
+    expect(
+        await title.evaluate((heading) => {
+            const before = heading.getBoundingClientRect().height;
+            (heading as HTMLElement).style.overflowWrap = 'normal';
+            const after = heading.getBoundingClientRect().height;
+            (heading as HTMLElement).style.overflowWrap = '';
+
+            return before === after;
+        }),
+    ).toBe(true);
+
+    await title.evaluate((heading, word) => {
+        heading.textContent = `Heron of ${word}`;
+    }, long);
+    expect(await sideways()).toBe(0);
+
+    await page
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .locator('li')
+        .last()
+        .evaluate((crumb, word) => {
+            const text = Array.from(crumb.querySelectorAll('*'))
+                .concat(crumb)
+                .find(
+                    (node) =>
+                        node.childElementCount === 0 &&
+                        (node.textContent ?? '').trim() !== '',
+                )!;
+            text.textContent = `Heron of ${word}${word}`;
+        }, long);
+    expect(await sideways()).toBe(0);
 });

@@ -1,4 +1,6 @@
+import { DollarSign, Layers } from 'lucide-react';
 import { useState } from 'react';
+import { FilterMenu } from '@/components/filter-menu';
 import { ArtworkCard } from '@/components/site/artwork-card';
 import { ArtworkImage } from '@/components/site/artwork-image';
 import { CategoryCard } from '@/components/site/category-card';
@@ -11,7 +13,7 @@ import { SceneryImage } from '@/components/site/scenery-image';
 import { SectionHeading } from '@/components/site/section-heading';
 import { SiteFooter } from '@/components/site/site-footer';
 import { SiteHeader } from '@/components/site/site-header';
-import { MoreLink } from '@/components/site/site-link';
+import { MoreLink, SiteLink } from '@/components/site/site-link';
 import { TurnItOver } from '@/components/site/turn-it-over';
 import {
     placeholderImages,
@@ -20,6 +22,8 @@ import {
     sampleSiteName,
     sampleTotal,
 } from '@/components/styleguide/sample-content';
+import { selectSiteTheme } from '@/lib/site-theme';
+import { useOwnPage } from '@/motion';
 import type { SiteNavLink } from '@/types';
 
 /*
@@ -44,8 +48,8 @@ export function SiteHeaderDemo() {
             <div className="flex flex-col gap-3">
                 <div className="relative isolate h-56 overflow-hidden rounded-panel">
                     <SceneryImage
-                        file="hero.svg"
-                        className="absolute inset-0 -z-10 size-full object-cover object-top"
+                        file="hero.webp"
+                        className="absolute inset-0 -z-10 size-full object-cover object-center"
                     />
                     <SiteHeader siteName={sampleSiteName} links={demoNav} />
                 </div>
@@ -90,8 +94,8 @@ export function PanelDemo() {
         <div className="flex flex-col gap-8">
             <div className="relative isolate overflow-hidden rounded-panel p-4 sm:p-10">
                 <SceneryImage
-                    file="hero.svg"
-                    className="absolute inset-0 -z-10 size-full object-cover"
+                    file="hero.webp"
+                    className="absolute inset-0 -z-10 size-full object-cover object-center"
                 />
                 <Panel className="pt-24 sm:pt-32">
                     <SectionHeading
@@ -179,14 +183,66 @@ export function FilterPillsDemo() {
     );
 }
 
+export function FilterMenuDemo() {
+    const options = [
+        { value: 'all', label: 'All', count: sampleTotal },
+        ...sampleCategories.map((category) => ({
+            value: category.value,
+            label: category.label,
+            count: category.count,
+        })),
+    ].map((option) => ({ ...option, href: '#filter-menu' }));
+
+    return (
+        <div className="flex flex-col gap-3">
+            <div
+                role="group"
+                aria-label="Sample filters"
+                className="flex flex-wrap items-center gap-2"
+            >
+                <FilterMenu
+                    label="Collection"
+                    icon={Layers}
+                    options={options}
+                    value="stones"
+                    link={SiteLink}
+                />
+                <FilterMenu
+                    label="Purchasing"
+                    icon={DollarSign}
+                    value="all"
+                    link={SiteLink}
+                    options={[
+                        { value: 'all', label: 'All', href: '#filter-menu' },
+                        {
+                            value: 'for-sale',
+                            label: 'For sale',
+                            href: '#filter-menu',
+                        },
+                        {
+                            value: 'prints',
+                            label: 'Has prints',
+                            href: '#filter-menu',
+                        },
+                    ]}
+                />
+            </div>
+            <Caption>
+                A filter that is on is filled and shows its choice; one that is
+                off is its icon alone. Each opens a menu of links.
+            </Caption>
+        </div>
+    );
+}
+
 export function ArtworkCardDemo() {
     const [full, , minimal, , , , , , linked] = sampleArtworks;
 
     return (
-        <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-5">
             <div className="flex flex-col gap-3">
                 <ArtworkCard {...full} />
-                <Caption>Every detail: meta, status and price.</Caption>
+                <Caption>Every detail: meta, the original and prints.</Caption>
             </div>
             <div className="flex flex-col gap-3">
                 <ArtworkCard image={minimal.image} title={minimal.title} />
@@ -195,6 +251,23 @@ export function ArtworkCardDemo() {
             <div className="flex flex-col gap-3">
                 <ArtworkCard {...linked} href="#artwork-card" />
                 <Caption>With href: the whole card is one link.</Caption>
+            </div>
+            <div className="flex flex-col gap-3">
+                <ArtworkCard
+                    {...linked}
+                    href="#artwork-card"
+                    photos={[
+                        placeholderImages.stoneRound,
+                        placeholderImages.stoneWide,
+                    ].map((photo) => ({
+                        ...photo,
+                        srcSet: `${photo.src} ${photo.width}w`,
+                    }))}
+                />
+                <Caption>
+                    With photos: a dot for each, by click, drag or arrow keys;
+                    the others cover the first one&apos;s frame.
+                </Caption>
             </div>
             <div className="flex flex-col gap-3">
                 <ArtworkCard {...sampleArtworks[3]} surface="plain" />
@@ -315,6 +388,8 @@ export function QuoteBlockDemo() {
 }
 
 export function SiteFooterDemo() {
+    const { theme, siteThemes } = useOwnPage().props;
+
     return (
         <div className="flex flex-col gap-10">
             <div className="flex flex-col gap-3">
@@ -322,6 +397,11 @@ export function SiteFooterDemo() {
                     <SiteFooter
                         siteName={sampleSiteName}
                         links={demoNav.slice(1)}
+                        themes={siteThemes}
+                        activeTheme={theme.slug}
+                        onSelectTheme={(slug) =>
+                            selectSiteTheme(slug, theme.slug)
+                        }
                     />
                 </div>
                 <Caption>scenery=&quot;shoreline&quot; (default).</Caption>
@@ -331,10 +411,17 @@ export function SiteFooterDemo() {
                     <SiteFooter
                         siteName={sampleSiteName}
                         links={demoNav.slice(1)}
-                        scenery="cairn"
+                        scenery="quiet"
+                        themes={siteThemes}
+                        activeTheme={theme.slug}
+                        onSelectTheme={(slug) =>
+                            selectSiteTheme(slug, theme.slug)
+                        }
                     />
                 </div>
-                <Caption>scenery=&quot;cairn&quot;.</Caption>
+                <Caption>
+                    scenery=&quot;quiet&quot; (content-page colophon shoreline).
+                </Caption>
             </div>
         </div>
     );

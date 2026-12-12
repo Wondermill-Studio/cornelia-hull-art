@@ -238,7 +238,7 @@ class PhotoActionsTest extends TestCase
         $first = $this->upload($this->editor, $this->piece);
         $old = $this->upload($this->editor, $this->piece);
         $last = $this->upload($this->editor, $this->piece);
-        $old->forceFill(['label' => 'Reverse', 'alt_text' => 'The back of the stone'])->save();
+        $old->forceFill(['label' => 'Reverse', 'alt_text' => 'The back of the stone', 'caption' => 'Signed on the back'])->save();
         $new = $this->upload($this->editor, $this->piece);
         $new->forceFill(['state' => PhotoState::Staged])->save();
 
@@ -253,6 +253,7 @@ class PhotoActionsTest extends TestCase
 
         $new->refresh();
         $this->assertSame(['Reverse', 'The back of the stone', PhotoState::Live, 1], [$new->label, $new->alt_text, $new->state, $new->position]);
+        $this->assertSame('Signed on the back', $new->caption, 'the caption visitors were shown goes with the place');
         $this->assertTrue($old->refresh()->trashed());
         $this->assertSame($new->id, $old->replaced_by_id);
         $this->assertSame(ActivityAction::PhotoReplaced, ActivityLogEntry::query()->latest('id')->firstOrFail()->action);
@@ -301,6 +302,22 @@ class PhotoActionsTest extends TestCase
 
         app(DescribePhoto::class)($this->piece, $this->version(), $photo, '', null);
         $this->assertSame([null, null], [$photo->refresh()->label, $photo->alt_text]);
+    }
+
+    public function test_the_caption_is_kept_unless_one_is_given(): void
+    {
+        $photo = $this->upload($this->editor, $this->piece);
+
+        app(DescribePhoto::class)($this->piece, $this->version(), $photo, 'crop 2', 'A hare', "  Seen from \n the left ");
+        $this->assertSame(['crop 2', 'Seen from the left'], [$photo->refresh()->label, $photo->caption]);
+
+        // Relabelled and described again without a caption: it stays.
+        app(DescribePhoto::class)($this->piece, $this->version(), $photo, 'keeper', 'A hare on a stone');
+        $this->assertSame(['keeper', 'Seen from the left'], [$photo->refresh()->label, $photo->caption]);
+
+        // Given as nothing: it goes, and the label does not.
+        app(DescribePhoto::class)($this->piece, $this->version(), $photo, 'keeper', 'A hare on a stone', '');
+        $this->assertSame(['keeper', null], [$photo->refresh()->label, $photo->caption]);
     }
 
     public function test_a_stale_version_changes_nothing(): void

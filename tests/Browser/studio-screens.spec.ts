@@ -70,14 +70,30 @@ test('Artwork lists every piece with its status in words', async ({ page }) => {
         await expect(pieces.filter({ hasText: title })).toContainText(status);
     }
 
+    // The seeded piece without a title is a draft. Other tests leave
+    // drafts of their own, newest first, so it may be a page or two on.
     await page.goto('/studio/artwork?state=draft');
-    await expect(
-        page
-            .getByRole('list', { name: 'Pieces' })
-            .getByRole('listitem')
-            .filter({ hasText: 'Untitled piece' })
-            .first(),
-    ).toContainText('Draft');
+    const untitled = page
+        .getByRole('list', { name: 'Pieces' })
+        .getByRole('listitem')
+        .filter({ hasText: 'Untitled piece' });
+    const next = page.getByRole('link', { name: 'Next page' });
+
+    for (let turns = 0; turns < 10; turns += 1) {
+        await expect(
+            page.getByRole('list', { name: 'Pieces' }).getByRole('listitem'),
+        ).not.toHaveCount(0);
+
+        if ((await untitled.count()) > 0 || (await next.count()) === 0) {
+            break;
+        }
+
+        const from = page.url();
+        await next.click();
+        await expect(page).not.toHaveURL(from);
+    }
+
+    await expect(untitled.first()).toContainText('Draft');
 
     // Each row leads to its piece.
     await page.goto('/studio/artwork?search=Sample');

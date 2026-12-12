@@ -42,6 +42,8 @@ type Props = {
     series: Row[];
     filters: { state: 'all' | 'trash' };
     counts: { all: number; trash: number };
+    /** Whether visitors are offered made to order at all (Site settings). */
+    offered: boolean;
 };
 
 const TOUCH = 'min-h-11 text-base';
@@ -50,9 +52,15 @@ const TOUCH = 'min-h-11 text-base';
  * What Cornelia makes to order: her series, in the order the site's "Made
  * to order" page shows them, which Move up and Move down change. "Add a
  * series" makes an untitled draft and opens it; series moved to the trash
- * are in the Trash, where each can be restored.
+ * are in the Trash, where each can be restored. While made to order is off
+ * in Site settings the list says so first: none of it is on the site.
  */
-export default function SeriesIndex({ series, filters, counts }: Props) {
+export default function SeriesIndex({
+    series,
+    filters,
+    counts,
+    offered,
+}: Props) {
     const inTrash = filters.state === 'trash';
     const [busy, setBusy] = useState(false);
     // Names the draft this press means to make, so a second press, or an
@@ -132,6 +140,19 @@ export default function SeriesIndex({ series, filters, counts }: Props) {
                 }
                 action={inTrash ? undefined : addButton}
             />
+
+            {!offered && (
+                <p
+                    data-test="made-to-order-off"
+                    className="mb-6 max-w-3xl rounded-xl border-2 border-foreground bg-card p-4 text-base font-semibold text-card-foreground"
+                >
+                    Made to order is off, so visitors see none of this: your
+                    site has no Made to order page and no series can be ordered.
+                    You can still work on your series here. Turn it back on in
+                    Site settings, and every series that is on the site is shown
+                    again.
+                </p>
+            )}
 
             {series.length === 0 ? (
                 inTrash ? (

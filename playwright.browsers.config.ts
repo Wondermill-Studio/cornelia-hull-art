@@ -55,6 +55,12 @@ const studio = [
     'pages',
     'autosave',
     'a11y-studio',
+    // Where the engines differ most in what they do themselves: the
+    // keyboard focus after a dialog, and a page that could not be shown.
+    'studio-focus',
+    'problems',
+    // The home page's line of phrases is laid out with container units.
+    'site-home',
 ].map((name) => new RegExp(`(^|/)${name}\\.spec\\.ts$`));
 
 export default defineConfig({

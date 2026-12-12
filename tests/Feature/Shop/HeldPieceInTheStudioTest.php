@@ -73,7 +73,7 @@ class HeldPieceInTheStudioTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('piece.values.availability', 'on_hold'));
         $this->get('/artwork/'.$piece->refresh()->slug)->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('piece.availability', 'On hold'));
+            ->assertInertia(fn (Assert $page) => $page->where('piece.original.state', 'on-hold'));
 
         // An editor that was open before the hold is told the piece changed
         // somewhere else; it does not save its old "Available" over it.

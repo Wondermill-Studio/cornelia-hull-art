@@ -1,3 +1,4 @@
+import { PageFrame, PageTitle } from '@/components/site/page-frame';
 import { Panel } from '@/components/site/panel';
 import { MoreLink } from '@/components/site/site-link';
 import { publicPage } from '@/layouts/public-layout';
@@ -77,11 +78,7 @@ export default function Request({
     const state = words[request.state];
 
     return (
-        <article
-            aria-labelledby="page-title"
-            data-state={request.state}
-            className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pt-12 pb-20 sm:px-10 lg:pt-20"
-        >
+        <PageFrame data-state={request.state}>
             <div className="flex flex-col gap-3">
                 <p className="text-small text-muted-foreground">
                     {request.commission
@@ -89,9 +86,7 @@ export default function Request({
                         : 'Your made-to-order request'}
                     {request.sent ? ` · sent ${request.sent}` : ''}
                 </p>
-                <h1 id="page-title" className="text-h1 text-balance">
-                    {state.title}
-                </h1>
+                <PageTitle>{state.title}</PageTitle>
                 <p role="status" className="text-lead text-muted-foreground">
                     {state.text}
                     {request.state === 'quoted' && request.payUntil
@@ -162,7 +157,7 @@ export default function Request({
                     Go to the gallery
                 </MoreLink>
             </div>
-        </article>
+        </PageFrame>
     );
 }
 

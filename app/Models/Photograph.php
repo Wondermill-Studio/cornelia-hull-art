@@ -35,7 +35,8 @@ use LogicException;
  * @property int|null $series_id
  * @property PhotoState $state
  * @property int $position
- * @property string|null $label
+ * @property string|null $label Her working word for it; seen only in the studio (D-241).
+ * @property string|null $caption What visitors are shown beside it, if she wrote anything.
  * @property string|null $alt_text
  * @property string $source_path Relative to the originals disk.
  * @property string $original_name

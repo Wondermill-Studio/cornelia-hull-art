@@ -151,7 +151,7 @@ test.describe('as administrator', () => {
         ).toHaveAttribute('aria-current', 'page');
     });
 
-    test('View the site goes to the public site', async ({
+    test('View the site opens the public site in a new tab', async ({
         page,
     }, testInfo) => {
         test.skip(
@@ -160,10 +160,16 @@ test.describe('as administrator', () => {
         );
 
         await page.goto('/studio');
+        // In a tab of its own, as "View on site" opens (AU-24): her place
+        // in the studio stays where it was.
+        const opened = page.waitForEvent('popup');
         await studioMenu(page)
             .getByRole('link', { name: 'View the site' })
             .click();
-        await expect(page).toHaveURL(/:\d+\/$/);
+        const site = await opened;
+        await expect(site).toHaveURL(/:\d+\/$/);
+        await expect(page).toHaveURL(/\/studio$/);
+        await site.close();
     });
 
     test('on a phone the menu opens from the Menu button and closes after choosing', async ({

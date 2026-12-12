@@ -17,7 +17,7 @@ type SiteLinkProps = Omit<
     onClick?: (event: MouseEvent<Element>) => void;
     /**
      * Render a plain anchor even for a same-site path, so following it is a
-     * full page load (e.g. a theme switch).
+     * full page load (e.g. a development `?theme=` preview).
      */
     native?: boolean;
 };

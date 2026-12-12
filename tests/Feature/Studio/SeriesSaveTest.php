@@ -202,7 +202,8 @@ class SeriesSaveTest extends TestCase
                 ->where('series.values.lead_time', 'Three weeks')
                 ->where('series.values.accepts_notes', true)
                 ->where('series.values.note_prompt', '')
-                ->where('series.values.photos', [['id' => $photo->id, 'label' => 'Pig', 'alt_text' => 'A pig', 'replaces' => null]])
+                ->where('series.values.photos', [['id' => $photo->id, 'label' => 'Pig', 'caption' => '', 'alt_text' => 'A pig', 'replaces' => null]])
+                ->where('limits.photoCaption', 200)
                 ->where('series.values.styles', [['id' => $style->id, 'label' => 'Pig', 'price' => '-2.50', 'photos' => [$photo->id]]])
                 ->where('options.orderModes', [['value' => 'direct', 'label' => 'Bought directly'], ['value' => 'approved_first', 'label' => 'Approved by you first']])
                 ->where('limits.customerNote', 500)
@@ -370,7 +371,7 @@ class SeriesSaveTest extends TestCase
         $series = Series::factory()->orderedDirectly()->create(['title' => '', 'base_price_cents' => null]);
 
         $this->act($series, 'publish')->assertStatus(422)
-            ->assertJsonPath('message', "The series can't go on the site yet.")
+            ->assertJsonPath('message', 'The series can’t go on the site yet.')
             ->assertJsonPath('errors.title.0', 'Give the series a title.')
             ->assertJsonPath('errors.photos.0', 'Add at least one photo of the series.')
             ->assertJsonPath('errors.price.0', 'Give a price, because a piece from this series is bought directly.');

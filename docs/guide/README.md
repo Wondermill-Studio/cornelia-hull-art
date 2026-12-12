@@ -80,6 +80,14 @@ again. That is normal, and nothing you typed is lost.
 - **Needs your attention** lists the pieces you have started and not yet
   put on the site. Press one to carry on with it. Orders and requests are
   not listed here: look under **Orders** and **Requests** for those.
+  If your site takes orders or requests and has no email address for
+  messages, that is said here first: without one you are not emailed when
+  an order is paid or a request arrives, and a buyer who replies to one of
+  the site's emails may reach nobody. Press it to go to **Site settings**
+  and enter one under **Contact email**.
+  On the live site, if the site's own email is not set up properly yet,
+  that is said here too. You cannot put it right yourself: tell the
+  person who looks after the site.
 - **What would you like to do?** has the three things you will do most:
   **Add a piece**, **Edit my About page** and **Find a piece**.
 - The menu on the left is always there: **Home**, **Artwork** (all your
@@ -111,8 +119,13 @@ in a box of its own:
 ![One photo with its label and description](images/add-photo.png)
 
 - The first photo is marked **Cover**. It is the one visitors see first.
-- **Label** says which view this is: Front, Reverse, Detail. You can leave
-  it empty.
+- **Label, for you only** is a working name to tell your photos apart:
+  Front, Reverse, Detail, or anything that helps you. Visitors never see
+  it. You can leave it empty.
+- **Caption on the site** is for visitors: a few words shown beside the
+  photo on the piece's page, such as "The reeds on the back". Leave it
+  empty and the photo has no caption; the site then says only "View 2 of
+  3". Nothing you wrote as a label is ever used as a caption.
 - **What the photo shows** is one sentence describing the photo in words.
   Some visitors cannot see pictures, and their computer reads this
   sentence aloud to them instead. Describe what is there, as you would to
@@ -125,14 +138,15 @@ picture.
 **Then the words.** Press **Next** at the bottom to move on:
 
 - **What it is**: its **Title**, which **Collection** it belongs to, its
-  **Subjects**, and **A sentence about it**.
+  **Subjects**, **A sentence about it**, and **Featured on homepage**
+  (see [Featuring a piece on the home page](#featuring-a-piece-on-the-home-page)).
 - **Details**: **Year**, **Size**, **Made with**, **Painted on**, and a
   longer **Description** if you want to tell its story. Leave empty
   whatever you do not know; empty things are simply not shown.
-- **Selling**: under **How is it offered?** choose **For sale at a set
-  price** or **Shown only**, and under **For sale?** choose **Not for
-  sale**, **Available** or **Sold**. A piece that is for sale at a set
-  price and **Available** needs a **Price**.
+- **Selling**: under **Is the original for sale?** a new piece is
+  **Shown only / Not for sale**. Choose **For sale** and the studio asks
+  whether it is **Available** or **Sold**, and for its **Price**. A piece
+  that is for sale and **Available** needs a **Price**.
   [Chapter 13](selling.md#putting-a-piece-up-for-sale) says what each
   choice does once the shop is on.
 
@@ -204,15 +218,34 @@ To take a piece off later, open it and go to the bottom of the page:
 
 ![Taking it off the site](images/take-off-site.png)
 
-- **Take off the site** makes it a draft again, so you can work on it
+- **Take off the site…** makes it a draft again, so you can work on it
   unseen.
-- **Hide it** keeps it in the studio for your records without showing it.
+- **Hide it…** keeps it in the studio for your records without showing it.
   It is marked **Hidden**.
 
 Either way, nothing you wrote and none of its photos are lost, and **Put
 on the site** (for a hidden piece, **Put back on the site**) brings it
 back. If these buttons are grey, you have changes waiting: save or discard
 them first.
+
+### Featuring a piece on the home page
+
+Near the top of your site's home page is a part called **Featured**. It
+shows one piece at a time, large, with its title, and visitors press a
+small picture to see another of your featured pieces.
+
+To put a piece there, open it, and under **What it is** tick **Featured
+on homepage**. Untick it to take the piece out again. In your **Artwork**
+list, a featured piece says **Featured on homepage** under its title.
+
+- Featuring a piece does not put it on the site. A draft, a piece you
+  took off the site, or one in the trash is never shown to visitors,
+  featured or not; it appears under Featured once it is on the site.
+- Featured pieces are shown in the order of your Artwork list. The home
+  page shows the first six; if you feature more, the studio tells you so
+  beside the tick box.
+- While no piece is featured, the home page shows your three newest
+  pieces there instead.
 
 ## 6. Changing the photographs
 
@@ -224,7 +257,8 @@ Open the piece. Each photo has its own row of buttons.
   the **Cover**. You can also drag a photo by its picture and drop it on
   another one.
 - **Replace** swaps the photograph for a better one of the same view. The
-  new one keeps the place, the label and the description of the old one.
+  new one keeps the place, the label, the caption and the description of
+  the old one.
 - **Choose photos**, at the top, adds more.
 
 On a piece that is on the site, a new or replaced photo is marked **Not
@@ -232,6 +266,59 @@ on the site until you save**. Press **Save changes** when you are happy.
 
 If you add a photograph the piece already has, the studio asks **Keep
 both?** so you do not end up with the same picture twice by accident.
+
+### The thumbnail
+
+The thumbnail is the small picture that stands for a piece in the gallery
+and on the home page. If you do nothing, it is the Cover photo, whole.
+You can choose a part of any of the piece's photos instead.
+
+1. Under the photo you want, press **Use as thumbnail**. A window opens
+   with the whole photo on one side and the thumbnail on the other.
+2. On the photo, drag the box to the part you want. Drag a corner or an
+   edge to make it larger or smaller. You can also drag the picture in the
+   thumbnail itself. Both sides always show the same thing.
+3. **Shape** sets the proportions: **Square**, **Wide**, **Tall**, **Same
+   as photo**, or **Free** for any shape you like. With **Free**, hold
+   Shift while you drag a corner to keep the shape it has.
+4. **Mask** shows the thumbnail through a shape. **Oval** suits a round
+   stone; **No mask** leaves it a rectangle.
+5. Press **Use this thumbnail**. **Reset** puts the box back as it was
+   when the window opened, and **Cancel** closes it with nothing changed.
+
+The three buttons stay at the bottom of the window. If you have changed
+something and press the Escape key or the cross in the corner, the studio
+asks **Discard your changes to the thumbnail?** first: **Keep editing**
+goes on where you were, and **Discard changes** closes the window with
+nothing changed.
+
+Without a mouse: the arrow keys move the box (hold Shift for bigger
+steps), the Tab key goes to each corner and edge in turn, and under
+**Exact position and size** you can type numbers.
+
+Afterwards the **Thumbnail** box under your photos shows what you chose.
+**Edit thumbnail** opens the window again, and **Remove thumbnail** goes
+back to the Cover photo. If you remove it by mistake, press **Put it
+back** in the message that appears.
+
+**Leave this photo out of the piece's photos** is for a photo you took
+only to make the thumbnail from. Visitors then see the thumbnail in the
+gallery, and do not see that photo among the piece's other photos. The
+piece itself stays on the site. If it is the piece's only photo, it is
+still shown on the piece's own page.
+
+Three more things:
+
+- Your photograph is never changed. The thumbnail is only a note of
+  which part to show, and you can change it as often as you like.
+- The piece's own page always shows your photos whole.
+- If you **Replace** the photo a thumbnail was cut from, the thumbnail
+  moves to the new photo. The studio asks you to look at it, since the
+  new picture may sit differently. If you remove that photo, the site
+  shows the Cover photo again until you restore it or choose another.
+
+As with photos, on a piece that is on the site the thumbnail is marked
+**Not on the site until you save**.
 
 ## 7. Removing things, and getting them back
 
@@ -241,13 +328,15 @@ you replaced waits there too.
 
 ![Removed photos, with Restore](images/removed-photos.png)
 
-**A whole piece.** Open the piece and press **Move to trash** at the
+**A whole piece.** Open the piece and press **Move to trash…** at the
 bottom of the page. The studio checks with you first:
 
 ![Move this piece to the trash?](images/move-to-trash.png)
 
-To get it back, open **Artwork**, press **Trash**, and press **Restore**
-beside the piece. It comes back just as it was.
+To get it back, open **Artwork** and press **Trash** under the list (it
+says how many pieces are in it), then press **Restore** beside the piece.
+It comes back just as it was. The same Trash is the last choice behind
+the first of the small round buttons above the list (**Status**).
 
 ![The trash, with Restore](images/trash.png)
 
@@ -300,9 +389,19 @@ Open **Site settings**.
 
 ![Choosing the look of the site](images/site-settings-look.jpg)
 
-**Choose the look of your site** offers three looks. Press one to choose
+**Choose the look of your site** offers five looks. Press one to choose
 it; **See it on the site** under each opens a sample home page in that
 look, in a new tab, so you can compare them first.
+
+To try a look on your real site before you choose it, press **open your
+site** above the looks, then press the coloured dot at the foot of any
+page and pick a look. That changes the look for you alone, in that
+browser. Visitors see nothing different until you choose a new default
+here and press **Save changes**.
+
+The links at the top of Site settings take you straight to each part of
+the page. The first row is saved with **Save changes**; **Collections**
+and **Subjects**, in the second row, are saved the moment you change them.
 
 Below that, **Words on the home page** holds the **Headline** visitors
 read first, and **A few words under the headline**. Leave the headline
@@ -310,11 +409,15 @@ empty to use the one that comes with the look.
 
 ![The headline](images/site-settings-words.png)
 
-Nothing on this page changes your site until you press **Save** at the
-bottom.
+Nothing on this page changes your site until you press **Save changes** at
+the bottom.
 
 Further down the same page, **Shop** is where the shop is turned on and
-off ([chapter 13](selling.md#turning-the-shop-on-and-off)).
+off ([chapter 13](selling.md#turning-the-shop-on-and-off)), where made to
+order is offered or not
+([chapter 15](made-to-order.md#turning-made-to-order-off-and-on-again)),
+and where commission requests are taken or not
+([chapter 16](requests-and-commissions.md#taking-commission-requests)).
 
 ## 11. What the save messages mean
 
@@ -324,10 +427,10 @@ The bottom of every piece and page tells you where your work stands.
 | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ![Saved](images/save-saved.png)                                                                                   | **Saved.** Everything is stored. You can close the window.                                                                                                                                                                                                                                    |
 | **Saving…**                                                                                                       | It is being stored right now. Give it a second.                                                                                                                                                                                                                                               |
-| **Not saved yet** Your changes aren't on the site until you save them.                                            | The piece is on the site and is waiting for you to press **Save changes**.                                                                                                                                                                                                                    |
+| **Not saved yet** Your changes aren’t on the site until you save them.                                            | The piece is on the site and is waiting for you to press **Save changes**.                                                                                                                                                                                                                    |
 | ![Not saved yet. Trying again…](images/save-not-saved.png)                                                        | **Not saved yet. Trying again…** The studio cannot reach the internet. Keep the window open and carry on; it saves by itself when the connection is back. **Try now** makes it try at once.                                                                                                   |
 | ![This piece was changed somewhere else.](images/save-changed-elsewhere.png)                                      | The same piece was saved in another window, or by someone else, after you opened it. **Show me the latest** shows you that newer version (and then offers **Bring mine back**). **Keep my version** saves yours over it. If you are not sure, choose **Show me the latest**; nothing is lost. |
-| "You have changes from 3:42 pm that weren't saved."                                                               | Last time, the window was closed before something could be saved. The studio kept it. **Restore them** brings it back; **Discard** forgets it.                                                                                                                                                |
+| "You have changes from 3:42 pm that weren’t saved."                                                               | Last time, the window was closed before something could be saved. The studio kept it. **Restore them** brings it back; **Discard** forgets it.                                                                                                                                                |
 | "You were signed out, so your changes are not saved yet."                                                         | Press **Sign in again**. A new tab opens; sign in there, come back, and your changes are saved.                                                                                                                                                                                               |
 | ![This change could not be saved. Please tell the person who looks after the site.](images/save-tell-someone.png) | Something is wrong that you cannot fix. What you typed is still safe in the window. Please tell the person who looks after the site what you were doing when it appeared. You can go on working in the meantime.                                                                              |
 

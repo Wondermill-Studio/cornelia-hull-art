@@ -6,6 +6,7 @@ use App\Models\Quote;
 use App\Notifications\MailText;
 use App\Notifications\Shop\KeepsTrying;
 use App\Notifications\Shop\TiedToItsRecord;
+use App\Notifications\Shop\WritingBack;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -40,7 +41,11 @@ final class QuoteWithdrawn extends Notification implements ShouldQueue, TiedToIt
             ->subject(__('Your quote from :site has been withdrawn', ['site' => MailText::site()]))
             ->greeting(RequestMail::greeting($quote->request))
             ->line(MailText::line('The quote Cornelia sent you for “:title” has been withdrawn, and its link can no longer be used to pay. Nothing was charged.', ['title' => $quote->title]))
-            ->line(MailText::line('If she is preparing a new quote for you, it will arrive in an email of its own. If you have a question, reply to this email.'));
+            ->line(WritingBack::line(
+                'If she is preparing a new quote for you, it will arrive in an email of its own. If you have a question, reply to this email.',
+                'If she is preparing a new quote for you, it will arrive in an email of its own. If you have a question, write to Cornelia through the website: :url',
+                'If she is preparing a new quote for you, it will arrive in an email of its own.',
+            ));
 
         return RequestMail::repliesToTheStudio($mail)->salutation(MailText::signOff());
     }

@@ -26,7 +26,7 @@ If both say nothing is waiting, you are done.
 | **Quote ran out**, **Quote withdrawn** | **Requests** | Write a new quote, or close the request.                                                                              |
 
 Everything else (**Waiting for payment**, **Sent**, **Refunded**,
-**Waiting for the buyer**, **Paid** and the rest) asks nothing of you.
+**Quote sent, not paid yet**, **Paid** and the rest) asks nothing of you.
 
 ## Things to remember
 
@@ -43,7 +43,7 @@ Everything else (**Waiting for payment**, **Sent**, **Refunded**,
 
 ## Going away
 
-Open **Site settings**, go to **Shop**, press **Off**, then **Save**
+Open **Site settings**, go to **Shop**, press **Off**, then **Save changes**
 ([chapter 13](selling.md#turning-the-shop-on-and-off)). Prices and the cart
 leave the site at once; your pieces stay. Send what is already **To
 send** before you go, or write to those buyers. Turn the shop on again the

@@ -8,7 +8,38 @@ import {
 import type { ComponentProps, CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 
-type MasonryGridProps = ComponentProps<'ul'>;
+type MasonryGridProps = ComponentProps<'ul'> & {
+    /**
+     * The most columns there are, however wide the grid: 3 unless there
+     * are fewer items than that to show, when a list may ask for as many
+     * columns as it has items so that none stands beside an empty place.
+     */
+    columns?: 1 | 2 | 3;
+    /**
+     * For items with sentences in them: one column until the grid is
+     * 28rem wide, so a phone shows them one under another. Left out, the
+     * second column comes at 18.75rem (a 360-pixel phone), which suits a
+     * picture and a line of words.
+     */
+    roomy?: boolean;
+};
+
+/**
+ * How many columns at which width of the container, by the most allowed:
+ * the second from 18.75rem, the third from 48rem.
+ */
+const columnsUpTo = {
+    1: '[--masonry-columns:1]',
+    2: '[--masonry-columns:1] @[18.75rem]:[--masonry-columns:2]',
+    3: '[--masonry-columns:1] @[18.75rem]:[--masonry-columns:2] @3xl:[--masonry-columns:3]',
+};
+
+/** The same for `roomy` items: the second column from 28rem. */
+const roomyColumnsUpTo = {
+    1: '[--masonry-columns:1]',
+    2: '[--masonry-columns:1] @md:[--masonry-columns:2]',
+    3: '[--masonry-columns:1] @md:[--masonry-columns:2] @3xl:[--masonry-columns:3]',
+};
 
 type Layout = {
     /** Each item's column and its distance from the top, in pixels. */
@@ -48,10 +79,11 @@ const columnWidth =
     'calc((100% - (var(--masonry-columns) - 1) * var(--masonry-gap)) / var(--masonry-columns))';
 
 /**
- * A masonry of whole items: one column in a very narrow space, two on a
- * phone, three from 48rem of available width. The columns follow the width
- * of the grid's container, not the window, so the grid fits a panel or a
- * sidebar too.
+ * A masonry of whole items: one column in a very narrow space, two from
+ * 18.75rem of available width (a 360-pixel phone; from 28rem with `roomy`),
+ * three from 48rem (or fewer, with `columns`).
+ * The columns follow the width of the grid's container, not the window, so
+ * the grid fits a panel or a sidebar too.
  *
  * Each child becomes a list item, in the order given, and goes to the
  * column that is shortest so far. Reading and tab order therefore run
@@ -65,6 +97,8 @@ const columnWidth =
  * later fade in.
  */
 export function MasonryGrid({
+    columns = 3,
+    roomy = false,
     className,
     children,
     ...props
@@ -143,7 +177,8 @@ export function MasonryGrid({
             <ul
                 ref={list}
                 className={cn(
-                    '[--masonry-columns:1] [--masonry-gap:--spacing(3.5)] @xs:[--masonry-columns:2] @3xl:[--masonry-columns:3] @3xl:[--masonry-gap:--spacing(7)]',
+                    (roomy ? roomyColumnsUpTo : columnsUpTo)[columns],
+                    '[--masonry-gap:--spacing(3.5)] @3xl:[--masonry-gap:--spacing(7)]',
                     'gap-x-(--masonry-gap)',
                     // Until the places are known (in HTML rendered on the
                     // server, where there is any, and for the first

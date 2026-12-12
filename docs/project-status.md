@@ -6,18 +6,18 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 7 December 2026
+**Last updated:** 11 December 2026
 
 ## Summary
 
-|                    |                                                                                                                       |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | 3, Studio and catalog: plan approved as amended on 5 December 2026 (`D-060`); in progress                             |
-| Working branch     | `phase-3-studio-and-catalog`                                                                                          |
-| `main`             | Phases 1 and 2; CI green                                                                                              |
-| Open pull requests | #10 and #11, both draft                                                                                               |
-| Next gate          | Phase 3 acceptance, which needs Cornelia's remote usability exercise (`D-079`)                                        |
-| Blocked on         | The photo pipeline and staging wait on the owner's [hosting checks](hosting-verification.md). Nothing else is blocked |
+|                    |                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | Deployment engineering, host-independent parts (`D-281`); the engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
+| Working branch     | `deployment-engineering`, from the accepted `design-refinement-themes` (on `phase-5-shop`; pushed 11 December)                                                                        |
+| `main`             | Phases 1 and 2; CI green                                                                                                                                                              |
+| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #9, Dependabot                                                                                                                    |
+| Next gate          | The deployment tool's host-independent checkpoint, where the Hostinger investigation's findings are taken in; then private staging, and on it Cornelia's usability exercise (`D-079`) |
+| Blocked on         | Activation, process management, recovery and staging wait on the read-only Hostinger investigation (a separate session) and the owner's approvals. Nothing local is blocked           |
 
 Do not merge Phase 3 without the owner's say. The hosting checks no
 longer block local work (`D-123`): they gate staging, production and any
@@ -26,16 +26,16 @@ branch of their own (`D-124`).
 
 ## Phase progress
 
-| Phase                 | State                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 1. Foundation         | Done and merged                                                                                                                |
-| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                          |
-| 3. Studio and catalog | In progress; see below                                                                                                         |
-| 4. Public site        | In progress; see below                                                                                                         |
-| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop` |
-| Design refinement     | Not started; follows Phase 5 (`D-158`)                                                                                         |
-| 6. Launch             | Not started                                                                                                                    |
-| After launch          | Not started                                                                                                                    |
+| Phase                 | State                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Foundation         | Done and merged                                                                                                                                                                                                                                                                                                                                                                           |
+| 2. Design system      | Accepted (`D-059`) and merged on 5 December (`D-080`)                                                                                                                                                                                                                                                                                                                                     |
+| 3. Studio and catalog | In progress; see below                                                                                                                                                                                                                                                                                                                                                                    |
+| 4. Public site        | In progress; see below                                                                                                                                                                                                                                                                                                                                                                    |
+| 5. Shop               | Approved as amended for local work on the fake gateway ([plan](plans/phase-5-shop.md), `D-164`); in progress on `phase-5-shop`                                                                                                                                                                                                                                                            |
+| Design refinement     | Themes, navigation and signature approved by eye; the next pass built (`D-214` to `D-232`) and verified on 10 December; **the final refinement accepted as the candidate and closed out on 11 December** (`D-237` to `D-268`; see below): independent review done, final verification on the closing tree; the engineering acceptance assessed on 11 December (below). Accepted (`D-280`) |
+| 6. Launch             | Deployment plan approved (`D-281`); host-independent tooling in progress on `deployment-engineering`                                                                                                                                                                                                                                                                                      |
+| After launch          | Not started                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## What stands in the way (7 December)
 
@@ -59,6 +59,798 @@ start of Phase 5.** What stands in the way is verification and decisions:
 
 The owner's visual and interaction feedback is held for the design
 refinement milestone after Phase 5 and blocks nothing (`D-158`).
+
+## Design refinement — the next implementation pass (`D-214` to `D-224`)
+
+On `design-refinement-themes`, after the signature logo (`a79b562`). The
+owner's brief of 9 December asked for four work packages. All four are
+built and committed; **none is merged, pushed or deployed, and `make ci`
+and a whole `make e2e` have not been run since** (the owner asked for the
+full verification after his visual review).
+
+| Commit    | Package                                                                           |
+| --------- | --------------------------------------------------------------------------------- |
+| `627a230` | 1. Public: cart link, subtitle, gallery filter menus, commerce flags, print panel |
+| `00dd95d` | 2. Studio: collections, one selling question, View on site, list filters          |
+| `0c93e37` | 3. Photographs cycled inside a gallery tile                                       |
+| `c8501ca` | 4. Authored thumbnails ([design and as built](plans/thumbnail-authoring.md))      |
+
+Two migrations were added and run on the development database, both only
+adding: `categories.deleted_at` and the table `artwork_thumbnails`. No
+stored piece was changed. No thumbnail has been authored on a real piece.
+
+- **Verified by the steward (10 December):** Pint, Larastan, `vp check`
+  and `tsc` over the whole tree. One run of the PHP groups Shop, Site,
+  Studio, Photos, Saving, Catalog, Console, Settings, Testing and Unit:
+  1,646 passed. One browser run of the theme picker, shop-studio,
+  public-home, public-artwork, public-shop-off, shop-buy, site-navigation,
+  tile photographs and list filters with the projects they depend on: 669
+  passed, 425 skipped by design, 1 failed (below). The development site
+  answers on ports 8000 and 5173 and has no pending migration.
+  Screenshots made by each package's builder were looked at: gallery,
+  artwork page and print panel (morning-mist and blue-hour, 1440 and 390
+  pixels); the studio's selling section, list filters and collections;
+  cycled tiles on real photographs; the thumbnail editor, field and a
+  masked tile on the browser-testing instance.
+- **Verified by each package's builder, not repeated:** the targeted PHP
+  and browser tests of each package, the automated accessibility check on
+  the changed pages in all five themes, and for package 3 that loading the
+  gallery requests no photograph but each tile's first.
+- **Fails:** `public-theme-picker.spec.ts:17` when it runs after the
+  studio's page tests in one run. Those publish a dozen pages, the footer's
+  links wrap, and the test expects the theme dots to the right of the
+  links. On a fresh instance and on the development site the dots are
+  where it expects. The test's assumption is the fault, not the footer;
+  it is not yet corrected.
+- **Not verified:** `make ci`; a whole `make e2e`; `make e2e-gate`;
+  Firefox and WebKit; real Safari, real Firefox, phones, a screen reader;
+  birch-shore, rose-dawn and meadow-stone by eye for the new parts;
+  `guide-screenshots.spec.ts` (selectors updated, not run); the row of
+  dots for a piece with more than five photographs; the thumbnail job's
+  second run when a definition changes during a render.
+- **Out of date:** the guide's pictures of the selling screen, the
+  Artwork list and the Trash; `guide/usability-exercise.md` where it names
+  the two old selling questions and the Trash link; the places that still
+  say the three collections are fixed (`development.md`,
+  `catalog-assessment.md`, the brief's data model, two doc comments).
+- **For the owner to decide:** the steward's choices listed in `D-217`,
+  `D-221` and `D-224`, chiefly: all 142 imported pieces now read "Shown
+  only / Not for sale" (stored as before); a sold piece changed to shown
+  only no longer says "Sold"; a left-out source photograph labelled
+  Reverse takes its piece out of "Turn it over"; an oval mask clips a
+  tile's other photographs too; whether the studio's filter buttons need
+  visible labels for Cornelia.
+
+## Final design refinement (10 and 11 December)
+
+The owner accepted `fa80ccb` as the baseline (`D-237`), reviewed the
+[design audit](design-audit.md) with the steward and approved a register
+of refinements (`D-238` to `D-243`). The plan, the disposition of every
+recommendation and the record of each package are in
+[plans/final-refinement.md](plans/final-refinement.md); the steward's
+decisions on the way are `D-245` to `D-257` (`D-244`, the catalog
+direction, is the owner's). **Built and verified on
+`design-refinement-themes`; waiting for the owner's review. Nothing is
+pushed, merged or deployed.**
+
+**What became of the register.** Every approved item is done, except:
+
+- **AU-32 dropped:** a hero preload was built, measured on the compiled
+  site and removed: the painting came a second sooner and the page's first
+  words a second later (`D-248`).
+- **AU-42:** the owner adopted alternative B at the closeout (`D-259`);
+  the comparison page is gone.
+- **AU-41 kept,** because it came out simple: one data attribute, one CSS
+  variant, no measuring. The owner set the threshold at six and seven at
+  the closeout (`D-258`).
+- **AU-29 partly:** no link back to the quote from a paid order, because
+  the site keeps a quote's address only as a hash (`D-254`).
+- **AU-39 partly:** four wording questions are the owner's.
+- **AU-15** stays deferred, a prelaunch requirement. AU-47 is content.
+  AU-62 to AU-69 were not built.
+
+**Choices to look at** (all recorded as the steward's): two gallery
+columns on phones from 358 px, so at 360 too (`D-247`); the menu, not the
+row, wherever the row does not fit, tablets included (`D-249`); made to
+order switched off works as if every series were taken off the site, so a
+line already in a cart becomes unavailable (`D-253`).
+
+**Schema and data.** One additive migration, `photographs.caption`,
+applied to the development database; no label was copied into it (labels
+and alternative text unchanged, by checksum). One new setting,
+`made_to_order_enabled`, in the existing table. No dependency and no
+polyfill added.
+
+**Verified on 11 December (the final tree):** `make ci` passed (2,228 PHP
+tests); a whole `make e2e` 1,097 passed and 1 failed, a picture cancelled
+by the test leaving a page, allowed by the shop's existing rule
+(`b21da72`), after which the whole run passed (1,098, none failed); `make
+e2e-browsers`: Firefox 291 passed, WebKit 448 passed and 1 failed (the
+documented held upload). Earlier whole runs, what each found and what was
+changed are in the plan's C3 record. Forty-five guide pictures retaken.
+
+**Not verified:** real Safari, iOS and Firefox; real phones and touch; a
+screen reader; contrast of words over scenery; Windows High Contrast;
+browsers at the support floor; real mail programs; the payment provider.
+See [browser-support.md](browser-support.md).
+
+**Before staging or launch:** AU-15 with the payment provider;
+`MAIL_FROM_ADDRESS` (its default is an example address, and buyers' replies
+go there when the site has no contact email); the Studio over HTTPS
+(uploads use `crypto.randomUUID()`); the held upload tried in real Safari;
+the browser support policy confirmed.
+
+**Decided by the owner at the closeout** (11 December, `D-258` to
+`D-265`): every point that was listed here. See below.
+
+## Final engineering acceptance and deployment preparation (11 December)
+
+The owner's assignment of 11 December: consolidate the closeout, conclude
+the refinement milestone, and prepare the deployment work, without
+starting it. **Nothing pushed, merged or deployed.**
+
+**Repository.** `design-refinement-themes`, not pushed, on `phase-5-shop`
+(draft #12), which stacks on #11 and #10; `origin/main` has Phases 1 and 2. The deployment strategy session's uncommitted proposal was committed
+as it was, formatted only, on its own (`1ca193a`). The owner's direction
+on it is in `D-270` to `D-273`, the plan in
+[plans/deployment-engineering.md](plans/deployment-engineering.md).
+
+**The verification record, reconciled.**
+
+- **Four or five failures.** The closeout's final run had five failures;
+  its record in [plans/final-refinement.md §8](plans/final-refinement.md#final-verification)
+  lists all five. The handback's opening sentence counted four because it
+  left out the tile drag, which failed once in a test unchanged by the
+  closeout and passed six times when run again.
+- **Fewer tests passed than before, without less coverage.** The whole
+  run at `5e08e20` passed 1,098 of 1,623 tests; the run at `8be9f6d`
+  passed 970 of 1,641. The suite grew by 18 tests (the review's three
+  Studio tests on three viewports, six for the footer and nine for the
+  home page, less the six of the removed comparison page). The
+  difference in passes is the **172 tests that did not run**: the shop's
+  three projects and its set-up depend on the public projects, and the
+  footer test's failure on the tablet stopped them. The closeout's
+  record of that run left this out. The gate below runs the whole suite
+  again.
+- **The timing corrections still catch what they are for.** With the
+  narrow panel's height made to jump instead of easing, the home test
+  fails; with the removal question's words made faint (3.11:1), the
+  Studio's accessibility check fails, after waiting for the fade. The
+  footer correction only lets go of pages still loading after a test has
+  ended; none of its assertions changed.
+- **WebKit's held upload** stays a requirement for real Safari before
+  launch (checklist below).
+
+**Final verification gate**, on the integration candidate (the code of
+`4ab243e`, with the "Turn it over" squares; `efd2402` after it changes
+one test), without repeating what was already established: Firefox and
+WebKit were run whole at `8be9f6d`, so only the specs changed since were
+run in them.
+
+- `make ci` on `4ab243e`: passed; 2,239 PHP tests (51,286 assertions),
+  formatting, lint, types and the build.
+- A whole `make e2e` on `4ab243e`: **1,107 passed, 534 skipped, none
+  failed and none left unrun**, the 1,641 tests with the shop's 172. The
+  first attempt, on the code of `774bdfa`, failed two tests that judged
+  by a fixed time on a loaded machine, which again stopped the shop;
+  both were corrected (`fc5919d`): the narrow home page's recording
+  waits for the change to begin, and the tile drag's photographs are held
+  until the test lets them through, not for 1.2 seconds.
+- Firefox, on the changed specs (the home page, the tile photographs, the
+  styleguide's home components): 82 passed, none failed.
+- WebKit, on the same specs: at `4ab243e` one failure, the narrow
+  featured section's ease. Its recorded timings showed headless WebKit in
+  the test container drawing one frame in 300 to 700 milliseconds while
+  the section eases, so a single frame could span the whole
+  420-millisecond ease; and the ease's slow start and end put a frame
+  between within a pixel of either end, which the test's rounding hid.
+  The test now counts a frame strictly between the two heights, and does
+  not judge a change during which the browser drew no frame (`efd2402`):
+  a narrower check, stated plainly. With the ease made instant it still
+  fails in Chromium. WebKit then passed 123, none failed, and the ease
+  test eight times of eight.
+- The styleguide's "Turn it over" check counted three faces, as on a
+  laptop; a phone shows two, and every face shown is still checked
+  (`4ab243e`).
+- The squares seen in pictures at 390, 834, 1,100, 1,280 and 1,536
+  pixels (synthetic pieces, not committed): square, of one size, the
+  photograph covering, the file chosen as tall as the square.
+
+**Engineering acceptance assessment.** The refinement milestone is
+ready for the owner's engineering acceptance on `efd2402`: every test in
+the suite runs and passes in Chromium, the changed specs pass in Firefox
+and WebKit, and the corrections made to tests are each stated with what
+they changed and shown still to catch the fault they are for. What
+remains is not a defect found but what this verification cannot reach:
+
+- Real Safari, iOS, Firefox and Android, a screen reader and the other
+  launch checks below. Real Safari should include the held upload and the
+  featured section's ease, since headless WebKit here draws slowly while
+  it eases (likely the container, not established).
+- Six tests have needed timing corrections in two rounds; others like
+  them may show only on a loaded machine. A whole run is a gate only
+  when it reports **nothing left unrun**, since one public failure hides
+  the shop's 172.
+- Phase acceptance (Phases 3 to 5, `D-079`) still waits on staging and
+  Cornelia's exercise; this is the branch's engineering acceptance, and
+  the owner's to give.
+
+**The owner's addendum (11 December).** After reviewing the website he
+accepted the visual direction (`D-275`), with one last adjustment: the
+two faces of "Turn it over" in squares of one size, each covered by its
+photograph (`D-274`), built with the existing thumbnail frame and checked
+by tests that the squares are square, equal, covered and never
+stretched, while every other picture on the home page is still checked
+whole. He asked that the deployment tool serve this site first (`D-270`),
+and that server rendering be decided from what Hostinger's Node.js
+support can actually do: its documentation is read, the account is not
+([deployment plan §9](plans/deployment-engineering.md#9-server-side-rendering-on-hostinger),
+`D-272`). He accepted the steward's other recommendations (`D-275`).
+
+**Atelier Catalog** (`D-276` to `D-279`): the owner's catalog tool, renamed,
+owns archive organisation, export preparation, destination mapping,
+synchronisation and publication review; its first goal is a reviewed
+export bundle applied to each target on its own. The website keeps its
+authority over validation, photographs, identifiers, publication, slugs
+and Studio edits. A bundle can be applied only through a bounded
+receiving and application mechanism on the website, which comes first;
+the authenticated synchronisation API follows. Neither is designed until
+the Atelier integration proposal; a general importer on the website is
+deferred. The workstream runs apart from the deployment work
+([plan §7](plans/deployment-engineering.md#7-the-atelier-catalog-workstream)).
+
+The featured panel's cross-fade on a quick second choice was not raised
+in his review; nothing in the code shows a defect, so nothing was
+changed.
+
+### Readiness checklist for staging and production
+
+| Before  | What                                                                                                                                                                                                      | State                                            |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Staging | The read-only discovery of the host ([deployment-engineering.md §5.1](plans/deployment-engineering.md#51-read-only-discovery))                                                                            | Not done; owner                                  |
+| Staging | The activation experiment, separately authorised (§5.2 there)                                                                                                                                             | Not done; owner's authorisation                  |
+| Staging | The deployment tool built and rehearsed locally (workstreams 2, 4 to 8)                                                                                                                                   | Planned (`D-270`); not approved                  |
+| Staging | Target identity apart from `APP_ENV`, with the mail and Stripe rules for each target (`D-271`)                                                                                                            | Not built                                        |
+| Staging | The [staging plan](staging-plan.md) approved                                                                                                                                                              | Draft                                            |
+| Staging | HTTPS for the whole site (uploads and the Series list need a secure context)                                                                                                                              | Planned                                          |
+| Staging | Mail: a real sender on the site's domain and its name, a sending mailer, `MAIL_ONLY_TO` set; `site:check-mail` passes                                                                                     | Check built; mail not configured (as instructed) |
+| Staging | A rollback and a restore rehearsed on the host, with a backup copied off it                                                                                                                               | Not done                                         |
+| Staging | Stripe in test mode end to end (payment, webhook, refund)                                                                                                                                                 | Not done; only the fake gateway locally          |
+| Staging | Link previews with WebP pictures checked (`D-265`)                                                                                                                                                        | Not done                                         |
+| Staging | Cornelia's usability exercise (Phase 3 acceptance, `D-079`)                                                                                                                                               | Waits on staging                                 |
+| Staging | Server rendering in production: kept, adapted or off, once the account has been read (`D-272`; recommended: off at first)                                                                                 | Documentation read; the account not yet          |
+| Launch  | AU-15 with the payment provider, and Stripe's test mode verified (`D-273`)                                                                                                                                | **Mandatory, not done**                          |
+| Launch  | Real Safari, including the held upload; real Firefox; iOS and Android phones; a screen reader (including notices after dialogs); contrast over the scenery; Windows High Contrast; a browser at the floor | Not done                                         |
+| Launch  | Email in real mail programs, and delivery (SPF, DKIM, DMARC)                                                                                                                                              | Not done                                         |
+| Launch  | `MAIL_ONLY_TO` unset on the production target; `site:check-mail` passes there and fails while it is set (`D-271`)                                                                                         | At launch                                        |
+| Launch  | Archive-generated alternative text with internal labels revised through Atelier's content preparation; descriptions written on purpose kept (`D-279`)                                                     | Atelier workstream                               |
+| Launch  | Live Stripe keys, tax, printing, retention and policy text (`D-168`)                                                                                                                                      | Owner                                            |
+| Launch  | Backups off the host, their destination, retention and recovery targets (`D-077`)                                                                                                                         | Owner                                            |
+
+**Readiness assessment.** Not ready for staging, and not expected to
+be: of the staging rows only the documentation reading is done. In
+order: the read-only discovery (the owner, changing nothing); approval
+of the deployment plan (`D-270`), whose local work needs no host (the
+artifact, the tool, a rehearsal on a disposable stack); the activation
+experiment, separately authorised; then the staging install. Production
+further waits on AU-15 and Stripe's test mode (`D-273`), the real-device
+checks, mail delivery, and the owner's launch decisions.
+
+## Final refinement: acceptance and engineering closeout (11 December)
+
+The owner accepted the final refinement as the candidate for final
+acceptance and asked for the last adjustments, an independent review and
+a final verification. The record, the review's findings and what became
+of each, and the verification are in
+[plans/final-refinement.md §8](plans/final-refinement.md#8-acceptance-and-engineering-closeout-11-december).
+**Nothing pushed, merged or deployed.**
+
+- **Built:** AU-41 at six and seven; AU-42 alternative B; the wording
+  decisions; the cart's made-to-order explanation proven; the email
+  readiness check (`php artisan site:check-mail`); the two Radix
+  packages removed; the browser support policy documented with sources;
+  the importer's alternative text from the title.
+- **Independent review:** nothing critical; one high (a trash
+  confirmation that could not be closed while an upload was running) and
+  four medium findings fixed, each with a test that failed on the old
+  code; the rest recorded with their dispositions.
+- **Verified (on `8be9f6d`):** `make ci` passed (2,239 PHP tests); a
+  whole `make e2e` 970 passed and 2 failed, **and 172 did not run**: the
+  shop's tests depend on the public projects, and the failure on the
+  tablet stopped them (corrected on 11 December, below; the first record
+  of this run left them out). Firefox 293 passed, none failed; WebKit
+  453 passed and 3 failed. Of the five failures, three were tests that
+  judged too early or too late, corrected in `774bdfa` and run again
+  without a failure (Chromium 160, WebKit 75); one was the documented
+  WebKit upload limitation; one, a tile drag, did not happen again in six
+  runs. The guide's pictures were retaken (`1a9a4ae`).
+- **Development data preserved:** 274 photographs, 142 pieces and 2 in
+  the trash, alternative text and labels as they were, no pending
+  migration.
+
+**Left to the owner at the closeout**, and settled on 11 December (see the
+section above): `MAIL_ONLY_TO` fails the production target (`D-271`); the
+server-rendering check is deferred (`D-272`). Still open: rewriting the
+imported alternative text that ends with labels before archive data is
+published, now Atelier's content preparation (`D-279`); the featured
+panel's cross-fade on a quick second choice (seen in code, not judged by
+eye).
+
+## Baseline verification of `design-refinement-themes` (10 December)
+
+Authorised by the owner on 10 December, lifting the ban on automated
+checks for this purpose: establish a verified baseline of the branch as it
+stands (everything up to the audit's commit `789fb74`) before any audit
+recommendation is chosen. Verification and regression repair only: **no
+recommendation of the audit was built**, and nothing was pushed.
+
+### Result
+
+| Check                                                            | Result on the finished tree                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make ci`: build, `vp check`, `tsc`, Pint, PHPStan, PHP tests    | Pass. Build; 344 files formatted, 293 lint-clean; `tsc`; Pint; PHPStan no errors; 2177 PHP tests passed (50,353 assertions)                                                                                                                                                             |
+| `make e2e`: the whole browser suite in Chromium, 1270 tests      | Pass on `d7a9f9f`: 810 passed, 460 skipped by design, none failed (27 minutes on a busy machine). Also all green earlier in the day on `9e2dc54` (17 minutes)                                                                                                                           |
+| `make e2e-gate`                                                  | Not run on its own: its tests are part of the whole suite                                                                                                                                                                                                                               |
+| `make e2e-browsers`: the focused selection in Firefox and WebKit | On `c746807`. Firefox: 183 passed, 60 skipped, none failed. WebKit: 301 passed, 62 skipped, 1 failed (the held upload, below). After the last changes to shared test code, the specs touched and the sample set-up again on `d7a9f9f`: Firefox 38 passed, WebKit 53 passed, none failed |
+| `make guide-screenshots`, `make screenshots`                     | Not run: the first rewrites the committed pictures of the guide. Its spec's selectors were changed with package 5 and have never been run                                                                                                                                               |
+
+Eight whole runs of the Chromium suite were needed. Two were green; in
+the other six, between one and four tests failed, different ones each
+time. Every failure was traced to a cause before anything was changed.
+
+### What failed, and what was done
+
+| Failure                                                                                                                                        | What it was                                                                                                                                                                                                                                                                                                                                 | Commit                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `vp check`: 11 files not formatted                                                                                                             | Formatting. The refinement commits and the audit documents were written by hand under the ban. The formatter changed wrapping, class order and table padding only                                                                                                                                                                           | `2679d89`                                  |
+| PHPStan: `PublicPage.php:89` calls `featured(1)`                                                                                               | **Implementation defect**, harmless in use: `D-228` took the parameter away and one caller kept its argument, which PHP ignores                                                                                                                                                                                                             | `be63f95`                                  |
+| `StudioRouteAccessTest`, three tests                                                                                                           | Test definition: the two thumbnail routes of `D-216` were missing from the test's table of route parameters                                                                                                                                                                                                                                 | `be63f95`                                  |
+| `PublicSiteTest`: featured picture 3000 wide expected, 2400 given                                                                              | Outdated expectation: the featured stage is given the largest public size, never the photograph as uploaded                                                                                                                                                                                                                                 | `be63f95`                                  |
+| `artwork-thumbnail.spec.ts:436`: no authored thumbnail in Home's featured section                                                              | Outdated expectation: since `D-228` the authored thumbnail is in the picker's chips only, and the stage shows the whole photograph. The test now checks exactly that                                                                                                                                                                        | `6ecc1d0`                                  |
+| `shop-studio.spec.ts:28`, phone: the artwork editor scrolls sideways by 118 pixels                                                             | **Implementation defect**, a real one. On a 412 pixel screen a published piece with unsaved changes shows the "View on site" note of `D-222`, and the page header's action could not shrink below the note's width. The action is now held to the header's width; seen afterwards at 412 pixels, the note wraps                             | `f566b82`                                  |
+| `shop-made-to-order.spec.ts:538`, `shop-motion.spec.ts:157` (twice), phone                                                                     | Test targeting: the test clicked the middle of a series tile's link, which on a two-column phone tile is the row of photograph dots (the design of `D-223`). It now clicks the title                                                                                                                                                        | `f566b82`                                  |
+| `artwork-filters.spec.ts:35`: two cancelled thumbnail requests; `artwork-thumbnail.spec.ts:436`: a 403 for another piece's photograph          | Test isolation. The first: the test's own next page load cancelled thumbnails still arriving, and the watcher forgave only fonts. The second: a photograph of another test's piece, withdrawn by that test between this page's render and the picture's request. This piece's own photographs are still required to arrive                  | `9e2dc54`                                  |
+| Firefox `public-gallery.spec.ts:25` and `public-home.spec.ts:247`; WebKit `public-home.spec.ts:247` and `public-tile-photos.spec.ts:753`       | Test definitions that read differently in another engine: 44 pixels reported as 43.99998; a whole computed style compared where two properties were meant; `user-select` under its prefixed name; a sweep timed from before the press instead of from its first frame. The limits themselves are unchanged                                  | `c746807`                                  |
+| `account-security.spec.ts:376`, phone, twice: one page load took the whole 30 seconds                                                          | Test infrastructure (`D-236`). PHP's built-in server ties a connection to one of four workers; the request that made all sixty samples kept a worker for 80 to 110 seconds, and a browser connection opened to it beforehand waited. Shown on the instance with idle connections: 4 of 16 waited. The samples are now made four per request | `445675d`                                  |
+| `public-tile-photos.spec.ts:420`, `pages.spec.ts:185`, `public-motion.spec.ts:598`, `autosave.spec.ts:1109`, `public-theme-picker.spec.ts:389` | Time, not behaviour: long tests that take 20 to 28 of Playwright's 30 seconds with eight workers and ran past it with no assertion failing. A probe of the drag found no long script task: the time is painting in a browser with no graphics card. A test now has 60 seconds (`D-236`); three have 90                                      | `6ecc1d0`, `32a6600`, `445675d`, `d7a9f9f` |
+| `artwork-filters.spec.ts:35`: "Drafts" chosen by keyboard, "All" applied                                                                       | Test race: arrow keys pressed before the opened menu had taken the focus; one was lost. The test now waits for the menu's focus. Nobody presses an arrow within a frame of opening a menu                                                                                                                                                   | `d7a9f9f`                                  |
+
+No assertion was removed or loosened to get a pass. Where an expectation
+changed it was replaced by what the approved design now does (`D-228`),
+and the two forgiven request failures are named exactly: resources of the
+test's own page left behind by its own next page load, and photographs
+that are not this test's.
+
+### The footer theme picker
+
+The failure reported before this work was `public-theme-picker.spec.ts`
+expecting the old row of five dots to the right of a single line of footer
+links. That was **an invalid test assumption, not a layout defect**: the
+test was rewritten with `D-225`'s single dot ("level with the last line of
+links, however many lines they take") and passes in every whole run. The
+footer was also measured on the test instance with sixteen links: at 1440,
+1024 and 768 pixels the dot is level with the last line of links (3, 4 and
+6 lines) and to the right of them; at 412 and 360 it is centred below
+them; the open pill stays inside the window and nothing scrolls sideways
+at any of the five widths.
+
+### Development data
+
+- **Not touched by the checks.** The development database and storage
+  were fingerprinted before the first run and after the last (row count
+  and checksum of every table but sessions, cache and jobs; file count
+  and bytes of the public and private storage). Storage is identical (826
+  public files). Of 44 tables, 31 are identical, among them photographs,
+  series, pages, settings and people.
+- **Thirteen tables changed, and not by a test.** Orders, shipments,
+  payments, reservations, the activity log and three rows of artworks
+  changed. The Studio's own activity log accounts for every change: in a
+  signed-in Studio session from desktop Chrome on Windows, at 17:10 to
+  17:23 and at 19:52 local time, order 2 was marked sent, two orders were
+  placed (one cancelled by its buyer, one sent), and two untitled pieces
+  were moved to the trash. The tests cannot sign in to the development
+  Studio (it needs the second factor) and never address the development
+  site. This is taken to be the owner's own use of the site that
+  afternoon; that is an inference, for him to confirm.
+- **Isolation, read in the code and configuration:** the PHP tests use
+  the database `cornelia_test` and `tests/TestCase.php` refuses any
+  database whose name does not end in `_test`; the browser instance reads
+  `.env.e2e` (database `cornelia_e2e_test`, a database user with rights on
+  that database only, its own storage volume) and
+  `BrowserTestingInstance` refuses the same way.
+
+### What remains
+
+- **WebKit, `artwork.spec.ts:333` (the wizard's held upload):** failed
+  once in two WebKit runs: the photograph released after a refused leave
+  never arrived. It is the case
+  [browser-testing.md](browser-testing.md#firefox-and-webkit) already
+  records as unexplained in Playwright's WebKit, in a second test. Not
+  changed. To be tried in real Safari.
+- **WebKit, `public-theme-picker.spec.ts:389`:** the logo button was
+  still disabled after 3 seconds once; passed three times of three when
+  repeated. Counted as a slow run of a GPU-less engine, on that evidence
+  only.
+- **The machine.** The same suite took 16 to 17 minutes in the first five
+  runs and 27 in the last, with tasks waiting for a processor a third of
+  the time (pressure sampled during the run; memory was not short). Why
+  the machine was slower is not known. The 60 second budget is what makes
+  the suite indifferent to it; on a still slower machine use
+  `ARGS="--workers=4"`.
+- **Other keyboard steps like the one corrected:** `public-gallery.spec.ts:74`
+  and `shop-buy.spec.ts:622` press an arrow soon after a menu opens and
+  check the focus afterwards. Neither has failed. Left alone.
+- **Not verified:** real Safari, real Firefox, a real phone or tablet, a
+  screen reader, the real payment page, the guide's screenshots. The
+  React hydration warning about ids under reduced motion, seen before
+  this work, was not looked into and no test reports it.
+
+### Where this meets the audit
+
+- `AU-16` (check the unverified commits): done; its suggested guard was
+  not added.
+- `AU-44` (the phone caption of a made-to-order tile is as tall as its
+  picture) is why the centre of that tile is a dot. Only the test was
+  changed.
+- `AU-66` (the cost of blur): the slow painting of drags and sweeps in a
+  browser without a graphics card is consistent with it and proves
+  nothing about real devices.
+- The sideways scroll in the artwork editor is not in the audit. It was a
+  regression against the Studio's own rule and was repaired.
+
+## Design refinement — featured picker, exhibition components, made to order (`D-229` to `D-232`)
+
+On `design-refinement-themes`, after `c5b5f43`. The owner's brief of 10
+December. Built while every test, lint, format, static-analysis and
+type-check command was forbidden; **checked since, in the
+[baseline verification](#baseline-verification-of-design-refinement-themes-10-december)
+above.** The notes below are as they stood when the work was handed
+over.
+
+| Commit    | What                                                          |
+| --------- | ------------------------------------------------------------- |
+| `6a8905e` | The featured picker at the section's lower left (`D-229`)     |
+| `aaa570b` | Shared exhibition components; the gallery unchanged (`D-231`) |
+| `c265e5c` | Made to order laid out as the gallery's companion (`D-232`)   |
+
+- **Development data changed, as asked:** a sample short description on
+  each of the three featured pieces (`D-230`). Provisional; not hers.
+- **Seen in a headless Chromium by the builders:** the featured panel on
+  the real Home at 1440, 1024, 3440, 768, 390 and 360 pixels; the gallery,
+  a filtered gallery and an artwork page before and after the extraction,
+  sixteen screenshots identical; made to order with its one real series at
+  1440, 3440, 1024, 768 and 390, and with none, two and six series
+  emulated in the page's data. The steward looked at five screenshots.
+- **Not seen:** birch-shore, rose-dawn and meadow-stone for the new
+  parts; the shop off; Firefox and Safari; a real phone.
+- **Test definitions changed and not run then:** `site-home`,
+  `public-home`, `shop-made-to-order` specs; `MadeToOrderTest`. All run
+  in the baseline verification.
+- **The design skill:** Anthropic's `frontend-design` skill was read from
+  its public repository and followed for this work, within the approved
+  design; it is not installed anywhere.
+
+### The whole-site design audit: delivered, nothing implemented
+
+Asked for by the owner on 10 December 2026 and delivered the same day:
+[design-audit.md](design-audit.md) (`D-235`). It rates each area, lists
+what should be kept as it is, and proposes 69 recommendations (`AU-01` to
+`AU-69`) in six groups with a sequence of batches. It includes the
+owner's adaptive footer scenery requirement (`D-233`, `AU-41`) and his
+direction for made to order with nothing public (`D-234`, `AU-43`),
+both evaluated and neither built.
+
+- **Nothing in the audit has been implemented.** No source file changed.
+  The next step is the owner's review; he chooses what is adopted.
+- **How it was made:** eight auditors read the source and looked at the
+  running site in a headless Chromium with their own scripts; the steward
+  read all eight reports and re-checked the most consequential findings
+  against screenshots or source. The public site was seen read-only on
+  the development site; the Studio and the flows that write on the
+  browser-testing instance, whose compiled scripts predate `a094f40`.
+- **Not run for the audit:** any test, the linter, the formatter, the
+  type-checker, a build, CI, or an accessibility scanner. Contrast figures
+  are spot calculations. The ratings are judgements, not measurements.
+- **Not seen:** a real phone or tablet, Safari, Firefox, a screen
+  reader's speech, the development Studio (it needs the owner's second
+  factor), the real payment page. The audit's section 9 has the full list.
+- **Findings worth knowing before the review**, all unfixed: a quantity or
+  note typed in the cart but not saved is left out of the order
+  (`AU-01`); failures other than not-found have no presentation, wider
+  than `D-163` (`AU-02`); the gallery's loader and the Studio's save queue
+  can each retry without pause on a failure (`AU-03`); the answer to an
+  action on an order or request can appear off-screen (`AU-04`); the
+  header navigation wraps at 768 pixels (`AU-12`).
+- **`AU-16` is done as far as the checks go:** the owner gave his word
+  on 10 December and commits `a094f40` to `959d413` have been through the
+  project's checks (the baseline verification above). The guard on
+  `slides[shown]` that `AU-16` also suggests was not added: no check
+  showed the fault, and it stays a proposal.
+- **Revised by the owner on 10 December:** adaptive footer scenery
+  (`AU-41`, `D-233`) is to be explored as an optional capability of the
+  shared exhibition composition, from displayed item counts, thresholds
+  and responsive CSS, not from measured page heights; he will drop it if
+  it proves disproportionate. Not designed, not built.
+- **Evidence:** the eight reports, their scripts and screenshots are in
+  the owner's checkout only, under `storage/app/design-audit/2026-12/`
+  (git-ignored, about 890 MB). They show artwork and must not be
+  committed.
+- **Left on the browser-testing instance:** fixtures named "Audit …"
+  (pieces, a series, orders, requests, messages, people). Throw-away; the
+  next `make e2e` removes them. Its shop settings were put back as found.
+  The development database was only read.
+- **A correction to the record:** the four decisions `D-229` to `D-232`
+  and this document gave the owner's brief as 11 December; the commits
+  that carried it out are dated 10 December. The dates now say 10
+  December.
+
+## Design refinement — packages 5 to 7 (`D-225` to `D-228`)
+
+On `design-refinement-themes`, after `093642a`. The owner's brief of 10
+December asked for three more packages and one correction, and forbade
+every test, lint, format, static-analysis and type-check command until he
+says otherwise. The code was written and formatted by hand; the only
+feedback was the development site in a headless browser and its console.
+**Checked since, in the
+[baseline verification](#baseline-verification-of-design-refinement-themes-10-december)
+above.** The notes below are as they stood when the work was handed
+over.
+
+| Commit    | Package                                                                   |
+| --------- | ------------------------------------------------------------------------- |
+| `a094f40` | 5. The footer theme picker is one dot that opens the pill (`D-225`)       |
+| `d2fe2df` | The phone menu's close button: no ring for mouse and touch (`D-226`)      |
+| `a023657` | 7. The home page's featured pieces as a carousel; studio mark (`D-228`)   |
+| `6d21f5a` | 6. A drag sweeps the next photograph in behind a feathered edge (`D-227`) |
+
+No migration and no change to stored data.
+
+- **Seen in a headless Chromium by each package's builder** (the steward
+  looked at a few of their screenshots, no more): the picker closed and
+  open on Home and Contact at 1440, 3440, 390 and 360 pixels in
+  morning-mist and blue-hour, by keyboard, under reduced motion, and with
+  twelve footer links; the phone menu opened by mouse, touch and keyboard;
+  the featured carousel on the real Home at 1440, 3440 and 390 pixels in
+  both themes; the tile sweep on the real gallery by mouse at 1440 and
+  touch at 390, both directions, below and above the threshold, reversal,
+  wraparound, cancel, a slow neighbour, dots and keys.
+- **Written and not seen:** the studio's "Featured on homepage" checkbox,
+  its hint and the mark on the Artwork list (the studio needs the owner's
+  second factor); a home page with no featured piece; the sweep on a tile
+  with a masked thumbnail; birch-shore, rose-dawn and meadow-stone;
+  Firefox and Safari; a real phone.
+- **Test definitions changed and not run:** `public-theme-picker`,
+  `site-navigation`, `public-tile-photos`, `site-home`, `public-home` and
+  `artwork` specs; `PublicSiteTest`, `PieceThumbnailTest`,
+  `PublicBoundaryTest`, `ArtworkScreensTest`.
+  `artwork-thumbnail.spec.ts` was left alone and its home-page check may
+  need changing, since the thumbnail now appears there only as a chip.
+- **Seen and not looked into:** a React hydration warning about ids under
+  reduced motion on `/contact` and `/gallery`, believed older than this
+  work.
+- **Run on 10 December with the owner's approval:** `make ci`, then
+  `make e2e`; see the baseline verification.
+
+## Design refinement — five painterly themes (`D-208`, `D-209`)
+
+On branch `design-refinement-themes`, branched from `phase-5-shop`. Replaced
+the three legacy vector SVG themes (`misty-lake`, `alpine-dusk`,
+`winter-birches`) and `cairn.svg` with five painterly themes
+(`morning-mist`, `birch-shore`, `rose-dawn`, `meadow-stone`, `blue-hour`),
+`2424 × 756` (`3.21:1`) WebP panoramas (`hero.webp`, `shore.webp`,
+195–468 KB each, down from ~930 KB uncompressed `hero.svg`), `SceneryStage`
+Extended + Mist ultrawide dissolution via `@container scenery-stage`, the
+quieter content-page shoreline footer (`scenery="quiet"`), Studio Site
+settings support for five or more themes, and a reversible migration
+remapping stored retired theme slugs.
+
+- **Verified (automated):** `make ci` passes cleanly with only the five new
+  themes (`2,058` PHP tests, `45,834` assertions; production build + WOFF2
+  Bunny fonts, Pint, Larastan, `vp check`, `tsc`). `make e2e-gate` passes
+  (`82` passed, `17` skipped by design, `0` failed, including smoke checks
+  across all five themes and three viewports plus `pages.spec.ts:185 @gate`).
+  `tests/Browser/shop-a11y.spec.ts` passes (`12` passed, `8` skipped by
+  design, `0` failed; zero axe-core WCAG 2.1 A/AA findings across all five
+  themes). An earlier full `make e2e` run passed `611` tests across all five
+  themes (including `fonts.spec.ts`, `site-settings.spec.ts`,
+  `site-home.spec.ts`, `public-empty.spec.ts`, `public-gallery.spec.ts`, and
+  `public-a11y.spec.ts` with zero WCAG violations); its single failure was a
+  transient 30s timeout in `pages.spec.ts:185` under 8-worker concurrency
+  (subsequently green in `make e2e-gate`).
+- **Verified visually (headless Chromium on `http://corneliahull.localhost:8000`):**
+  Home in all five themes at `1440×900` (and `morning-mist` and `blue-hour`
+  at `3440×1100` ultrawide), Gallery in `morning-mist` (`1440×900`,
+  `3440×1100`) and `blue-hour` (`1440×900`), Contact content page with solid
+  header and `quiet` shoreline footer (`1440×900`), and `/styleguide`. Two
+  visual defects spotted during live inspection — Birch Shore's rectangular
+  header blur edge and a 1px bottom-edge hairline on Gallery's scaled
+  `<PageScenery>` wrapper — were fixed and confirmed gone in follow-up
+  screenshots.
+- **Not verified:** real Safari, real Firefox, physical mobile devices,
+  screen-reader speech, and a full `make e2e` re-run after the two final
+  visual polish lines (`birch-shore.css` header fade and `gallery.tsx`
+  bottom-edge blend, both covered by `make ci` and live screenshot re-check).
+
+### Public theme picker & home-logo cycling (`D-210`)
+
+Added on branch `design-refinement-themes` (following commit `4da22d4`).
+Studio -> Site settings now configures the **default theme** that new
+visitors see first, while visitors can choose any theme from a compact
+horizontal pill of coloured dots (`SiteThemePicker`) at the right end of
+the footer links (`site_theme` unencrypted same-site cookie, validated
+against registered slugs; `?theme=` still overrides outside production).
+Clicking the Cornelia Hull wordmark navigates to `/` from other pages and
+cycles through themes when already on `/`, throttled to at most once per
+second via `sessionStorage` + an in-memory guard. `app.blade.php` now reads
+`$siteTheme` from the current request (`ApplySiteTheme::themeOf(request())`)
+instead of sticky `View::share`, closing a cross-request leak caught by the
+new cookie test.
+
+- **Verified (automated):** `make ci` ran all `2,060` PHP tests (`2,058`
+  passed alongside clean `vp build`, Pint, Larastan, `vp check`, and `tsc`;
+  the two failures were `ShopOffTest` expecting the earlier shared prop list
+  without `siteThemes`, now updated, and a transient concurrency flake in
+  `QuotesAtOnceTest` — both `ShopOffTest` and `QuotesAtOnceTest` then passed
+  together: `11` passed, `443` assertions). In Playwright:
+  `public-theme-picker.spec.ts` (`16` passed including `public-empty` and
+  `public-samples`), `site-settings.spec.ts` (`9/9` passed), `site-home.spec.ts`
+  and `site-navigation.spec.ts` across desktop/tablet/mobile (`125` passed
+  including Tab focus indicators across the new footer dot buttons and 360px
+  phone width), and `public-a11y.spec.ts` (zero axe-core WCAG 2.1 A/AA
+  findings across all five themes and mobile).
+- **Verified visually (headless Chromium on `http://corneliahull.localhost:8000`):**
+  Inspected screenshots of the full shoreline footer pill picker on
+  `morning-mist` (`1440×900`) and `blue-hour` (`1440×900`), the quiet
+  content-page shoreline footer on `/contact` (`1440×900`), mobile footer
+  wrapping at `390×844` (`final_step_106.png`, zero overflow), cookie
+  persistence across `/contact`, and logo navigation (`/gallery` → `/`)
+  followed by home-logo cycling (`morning-mist` → `birch-shore` →
+  `rose-dawn`).
+- **Not verified:** real Safari, real Firefox, physical phones, and
+  screen-reader speech.
+
+### Hero fade, Gallery → Home scenery transition, and logo cooldown UX (`D-211`)
+
+Committed on branch `design-refinement-themes` (following commit `e9803e4`):
+
+- **Gradual Home hero bottom fade & Gallery seam fix:** `SceneryHero`
+  (`bleedBottom`) and `SceneryStage` (`extendedFade`) keep every `hero.webp`
+  untouched and uncropped at its exact height while extending a `10rem`
+  pixel-aligned mirrored reflection tail plus a `1rem` transparent safety pad
+  below the hero (`container-type: size` / `100cqh - 11rem`) and dissolving the
+  entire stage to true `transparent` via a multi-stop alpha `mask-image`
+  (`--scenery-fade-h: 25rem`, starting at the same vertical position and
+  extending softly behind `Featured`). Ending at `alpha = 0` `1rem` before the
+  box edge eliminates the 1px GPU subpixel hairline that appeared at the bottom
+  of Gallery's `scale(1.035)` backdrop.
+- **Gallery → Home scenery transition fix:** Aligned Gallery's backdrop height
+  and framing (`clamp(34rem, 54vw, 56rem)`, `SceneryStage variant="hero"
+  extendedFade`) with Home, removed the outer un-faded gradient div, and hid
+  leaving `PageScenery` immediately whenever both pages share scenery
+  (`buildSceneryVariants` instant exit + synchronous `hidden` in `PageScenery`)
+  so two hero backdrops never appear simultaneously.
+- **Disabled home-logo cooldown with pre-paint cursor feedback:** Off the home
+  page, the Cornelia Hull wordmark is always an enabled `SiteLink`
+  (`cursor-pointer`). On the home page, it renders as a
+  `<button data-brand-switcher>` backed by `useHomeLogoCooldown()`
+  (`useSyncExternalStore` + one-shot `sessionStorage` marker) and a tiny
+  pre-paint inline `<style>`/`<script>` in `app.blade.php` that sets
+  `html[data-theme-cooldown]` before first paint, keeping the cursor a steady
+  arrow (`cursor-default`) across SSR reloads without flashing `pointer` before
+  hydration, then re-enabling with `cursor-pointer` once the cooldown expires.
+
+- **Verified (automated):** `make ci` passes in a single run (`2,060` PHP tests,
+  `47,215` assertions; production `vp build` + WOFF2 fonts, Pint, Larastan,
+  `vp check`, `tsc`). Playwright (`make e2e` on `public-theme-picker.spec.ts`,
+  `public-motion.spec.ts`, `public-home.spec.ts`, `site-home.spec.ts`, and
+  `public-a11y.spec.ts`, plus `public-empty` setup project): `211` passed, `91`
+  skipped by project filter, `0` failed — including `domcontentloaded`
+  pre-paint checks on `html[data-theme-cooldown]`, `disabled` +
+  `cursor: default` → enabled + `cursor: pointer`, always-enabled
+  `cursor: pointer` link on `/gallery`, and frame-by-frame overlap checks
+  confirming Gallery ↔ Home never draws two visible `.scenery-stage` layers.
+- **Verified visually (headless Chromium on `http://corneliahull.localhost:8000`):**
+  Directly inspected screenshots of `/gallery` scrolled to the backdrop bottom
+  edge beside row 2 (`morning-mist` at `1440×900` and `1920×1080`, `blue-hour`
+  at `1440×900`) confirming zero horizontal hairline, plus Home alpha-masked
+  fade behind `Featured` (`morning-mist` at `1440×900` and `3440×1100`
+  ultrawide, and earlier `birch-shore`, `blue-hour`, and `390×844` mobile),
+  live single-scenery Gallery → Home handoff, and `data-theme-cooldown` /
+  `disabled` lifecycle across reload.
+- **Not verified:** visual screenshots of `rose-dawn` and `meadow-stone` after
+  the extended fade edit (they share the identical token-driven `SceneryStage`
+  component and passed `public-home.spec.ts`, `site-home.spec.ts`, and
+  `public-a11y.spec.ts`), `make e2e-gate` / studio specs unrelated to these
+  edits, real Safari, real Firefox, physical mobile devices, and screen-reader
+  speech.
+
+### Zero-reload smooth theme switching & refined desktop nav (`D-212`)
+
+Committed on branch `design-refinement-themes` (alongside `D-211`, following
+commit `e9803e4`):
+
+- **Zero-reload, scroll-preserving theme switching:** Added
+  `GET /themes/{slug}/manifest` (`ThemeManifestController`), returning the
+  target theme's stylesheet URL, per-alias WOFF2 font CSS, scenery base,
+  background colour, and resolved Home headline. `selectSiteTheme` in
+  `resources/js/lib/site-theme.ts` preloads CSS, fonts, and visible WebP
+  scenery before committing `site_theme` and swapping `<html>` + React state
+  (`useActiveSiteTheme`, `useActiveSiteHeadline`) inside a `320ms`
+  `document.startViewTransition` cross-fade (skipped under
+  `prefers-reduced-motion`, with automatic reload fallback on network failure).
+  `HandleInertiaRequests::version()` shares `|site` across public visitor
+  themes so subsequent Inertia navigations keep smooth transitions while
+  Studio ↔ Site and `?theme=` dev previews still force full loads. Removing the
+  reload also removes the need for any `<head>` cooldown script and keeps the
+  Home logo `disabled` (`cursor-default`) cleanly with zero cursor flicker.
+- **Refined desktop navigation (`SiteNav`):** Replaced the static active
+  underline in `SiteHeader` with a feathered radial glow behind the active page
+  that fades from the old link, glides to the newly selected link, and blooms
+  briefly on arrival (`@keyframes site-nav-bloom`), paired with a slightly
+  thicker, fuzzy charcoal-textured SVG underline rail driven by a
+  velocity-preserving spring (`requestAnimationFrame`) that glides fluidly to
+  whichever nav item is hovered or keyboard-focused (and serves as the keyboard
+  focus indicator on desktop nav links with no rectangular focus box). Pure
+  theme tokens; respects `prefers-reduced-motion`.
+
+- **Verified (automated):** Full `make ci` passes in a single run (`2,062` PHP
+  tests, `47,241` assertions; production `vp build` + WOFF2 fonts, Pint `691`
+  files, `vp check` `272` files with `0` warnings, Larastan `496` files, and
+  `tsc --noEmit`). Playwright (`make e2e` on `public-theme-picker.spec.ts`,
+  `site-home.spec.ts`, and `public-a11y.spec.ts`, plus `public-empty` and
+  `public-samples` setup): `154` passed, `67` skipped by project filter, `0`
+  failed (zero axe-core WCAG findings across all five themes, charcoal nav
+  underline verified as the desktop Tab focus indicator with `outline-style:
+  none`, zero-reload footer switching and scroll anchoring verified, and
+  single-scenery Gallery ↔ Home handoff verified). Earlier Playwright runs on
+  the same branch also passed `fonts.spec.ts`, `public-motion.spec.ts`,
+  `public-home.spec.ts`, and `site-navigation.spec.ts`.
+- **Verified visually (headless Chromium on `http://corneliahull.localhost:8000`):**
+  Inspected live `1440×900` screenshots of the feathered active nav glow,
+  charcoal-textured hover/focus underline (including keyboard `Tab` focus on
+  `Commissions` with no focus box), `morning-mist` overlay and solid `/contact`
+  headers, `blue-hour` dark Home, and `rose-dawn` `/gallery`; verified
+  zero-reload footer theme switching preserves scroll position at the footer
+  (`0–1px` delta) and Home logo cooldown stays `disabled` (`cursor-default`)
+  without flashing pointer.
+- **Not verified:** real Safari, real Firefox, physical mobile devices, and
+  screen-reader speech.
+
+### Artist signature header logo (`D-213`)
+
+Added on branch `design-refinement-themes` (following commit `a357722`):
+
+- Replaced the text wordmark in `SiteHeader` with Cornelia Hull's actual
+  brushstroke signature (`resources/images/cornelia-signature.webp`, `1024 × 465`
+  lossless WebP alpha mask, `24.6 kB`, bundled and content-hashed by Vite)
+  using CSS `mask-image` filled with `var(--foreground)` and `sr-only`
+  `siteName` text for screen readers and accessible link/button names.
+- Added `--scenery-logo-shadow` to all five theme stylesheets (`morning-mist`,
+  `birch-shore`, `rose-dawn`, `meadow-stone`, `blue-hour`), `:root` fallback
+  and `.site-brand-signature*` component classes in `resources/css/app.css`
+  (with `forced-colors: active` support), styleguide token readout in
+  `colour-swatches.tsx`, and documentation in [theming.md](theming.md). Overlay
+  headers apply the contour-hugging `drop-shadow(...)` halo matching each
+  theme's `--scenery-text-shadow`; solid content-page headers render cleanly
+  with no glow.
+
+- **Verified (automated):** `make fix && make types && make build` (Pint `691`
+  files, `vp check` `272` files with 0 warnings, Larastan `496` files,
+  `tsc --noEmit`, Vite build bundling `cornelia-signature-*.webp` at
+  `24.63 kB`), PHP tests (`ThemeTest`, `ReservedPathsTest`: `26` passed, `253`
+  assertions), and Playwright (`public-theme-picker.spec.ts`, `site-home.spec.ts`,
+  `site-navigation.spec.ts`, `public-home.spec.ts`, `public-a11y.spec.ts`: `189`
+  passed, `71` skipped by project filter, `0` failed — including theme ink
+  recolouring, overlay `drop-shadow` vs solid `filter: none`, Tab focus
+  indicators, 360px overflow, and zero axe-core WCAG 2.1 A/AA findings across
+  all five themes).
+- **Verified visually (headless Chromium on `http://corneliahull.localhost:8000`):**
+  Inspected live screenshots of Home (`morning-mist`, `birch-shore`, `blue-hour`
+  dark at `1440×900`), Contact solid header (`blue-hour` at `1440×900`), and
+  Home mobile (`rose-dawn` at `390×844`) with zero console or page errors.
+- **Not verified:** full `make ci` (intentionally skipped at owner's request
+  before handing off remaining edits), real Safari, real Firefox, physical
+  mobile devices, and screen-reader speech.
 
 ## Phase 5 progress
 
@@ -1232,6 +2024,14 @@ the documented differences from the boards, when he accepted the phase
 
 ## Hosting capabilities
 
+The [deployment tool proposal](plans/deployment-tool.md) is ready for review
+(`D-269`). It draws on Flow Life Commons' immutable release and rollback
+procedure and Intechral Client Portal's paired backup and restore drills.
+Repository behaviour and public provider documentation were reviewed.
+Implementation and account checks are pending. The review also found that
+`APP_ENV=production` allows a matched Stripe live key and mode on staging,
+so target-specific deployment validation is part of the proposal.
+
 Tracked in [hosting-verification.md](hosting-verification.md): what the
 site needs, what Hostinger documents, and what has been observed on the
 owner's account. **Nothing has been observed yet.**
@@ -1249,9 +2049,10 @@ approved `D-114` to `D-120` on 5 December 2026 (`D-122`). The residual
 limits listed under "Not verified, or accepted, after the remediation"
 are to be revisited on staging and in the Phase 6 deployment review.
 
-1. **Hosting checks.** Run the steps in
-   [hosting-verification.md](hosting-verification.md#2-how-to-check) and
-   pass back the output. Gates the photo pipeline and staging.
+1. **Hosting checks.** The minimal read-only discovery in
+   [deployment-engineering.md §5.1](plans/deployment-engineering.md#51-read-only-discovery),
+   which draws on [hosting-verification.md](hosting-verification.md#2-how-to-check);
+   pass back the output. Gates staging.
 2. **Staging plan.** To be written once the host is known, then approved
    by the owner before anything external is created (`D-071`). Includes
    whether `staging.corneliahull.com` is the address.
@@ -1260,10 +2061,12 @@ are to be revisited on staging and in the Phase 6 deployment review.
    home for this project? Not to be changed without approval (`D-078`).
 5. **Branch protection** for `main`: described in `CONTRIBUTING.md` but
    not configured. Not to be changed without approval (`D-078`).
-6. **Category mapping for the import** (`D-085`): confirm before Phase 6.
+6. **Category mapping for the import:** no longer the website's to
+   confirm; it is Atelier Catalog's mapping (`D-278`).
 7. **Launch date:** is there a target?
-8. **Backups:** where should off-host backups go? Needed for Phase 6, and
-   informally for staging (`D-077`).
+8. **Backups:** where should off-host backups go, how long are sets kept,
+   and what recovery point and time are wanted? Needed before staging
+   holds real work (`D-077`, deployment plan workstream 7).
 9. **Wording** of the sign-in screens and emails: being reviewed for
    plain language; what needs watching in person goes to the usability
    exercise.
@@ -1282,8 +2085,12 @@ are to be revisited on staging and in the Phase 6 deployment review.
 11. **Pages without JavaScript** (`D-151`): the host renders nothing on
     the server, so a browser without scripts gets a notice, not the
     page. Server rendering needs Node on the host; prerendering at
-    deploy time is the alternative. Neither is built. Related, for
-    Phase 6: public pages preload some studio code.
+    deploy time is the alternative. Hostinger's Node.js web apps were
+    read about on 11 December: separate websites, stopped when idle,
+    deployed by Hostinger; production without server rendering at first
+    is recommended, to be decided once the account has been read
+    (`D-272`, [deployment plan §9](plans/deployment-engineering.md#9-server-side-rendering-on-hostinger)).
+    Related, for Phase 6: public pages preload some studio code.
 
 Decided by the owner on 5 December 2026 and no longer pending: "Remember
 me" and the two-hour session (`D-098`), signing in again in a new tab
@@ -1298,21 +2105,36 @@ administrators (`D-105`), a passkey for Cornelia (`D-106`), CI traces
     before work can start. Then the plan's approval.
 13. **The draft [staging plan](staging-plan.md#9-for-the-owner-to-approve-or-decide):**
     six points, once the hosting checks are in.
+14. **The final refinement:** the visual direction is accepted
+    (`D-275`); its engineering acceptance, on the assessment in "Final
+    engineering acceptance and deployment preparation" above.
+15. **The [deployment engineering plan](plans/deployment-engineering.md#8-for-the-owner-to-decide):**
+    the plan and PHP for its CLI; the read-only discovery; later, the
+    activation experiment; backups (item 8); server rendering in
+    production (§9 there).
+16. **Branch integration** ([plan §6](plans/deployment-engineering.md#6-branch-integration)):
+    pushing `design-refinement-themes`, then how Phases 3 to 5 reach
+    `main`.
 
 ## Next steps
 
-1. The owner runs the hosting checks.
+1. The owner runs the read-only discovery of the host
+   ([deployment plan §5.1](plans/deployment-engineering.md#51-read-only-discovery)).
 2. The [staging plan](staging-plan.md) is drafted; it is finished from
-   the checks' answers, then private staging (package 14) once the
-   owner approves.
+   the discovery's answers, then private staging once the owner
+   approves.
 3. Cornelia's usability exercise on staging, from the prepared
    [sheet](guide/usability-exercise.md); then the fixes it calls for.
    Phase 3 is not accepted before it (`D-079`).
 
 4. The owner's decisions on the [Phase 5 plan](plans/phase-5-shop.md);
    Phase 5 starts only on his word (`D-159`).
-5. After Phase 5, the design refinement milestone (`D-158`); then
-   Phase 6.
+5. The owner reviews the engineering acceptance and the
+   [deployment engineering plan](plans/deployment-engineering.md), and
+   says what to push. On his approval the deployment work starts on its
+   own branch: the read-only discovery of the host first, the artifact
+   and the CLI locally meanwhile; private staging when they and the
+   staging plan are ready.
 
 Requirements the owner has set for later phases are listed in the
 [brief](project-brief.md#requirements-set-during-review).

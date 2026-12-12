@@ -37,7 +37,11 @@ final class OrderCancelled extends Notification implements ShouldQueue, TiedToIt
             ->subject(__('Your order :number was cancelled', ['number' => $order->number]))
             ->greeting(OrderMail::greeting($order))
             ->line(MailText::line('Your order :number had not been paid for, and it has been cancelled. Nothing was charged.', ['number' => $order->number]))
-            ->line(MailText::line('If you would still like what you chose, you are welcome to order it again on the website, or to reply to this email.'));
+            ->line(WritingBack::line(
+                'If you would still like what you chose, you are welcome to order it again on the website, or to reply to this email.',
+                'If you would still like what you chose, you are welcome to order it again on the website, or to write to Cornelia there: :url',
+                'If you would still like what you chose, you are welcome to order it again on the website.',
+            ));
 
         return OrderMail::repliesToTheStudio($mail)->salutation(MailText::signOff());
     }

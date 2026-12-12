@@ -3,6 +3,7 @@
 namespace Tests\Feature\Shop;
 
 use App\Enums\OrderItemKind;
+use App\Enums\PhotoState;
 use App\Enums\SeriesOrderMode;
 use App\Enums\SettingKey;
 use App\Models\Order;
@@ -83,22 +84,29 @@ class MadeToOrderTest extends TestCase
         return [$series->refresh(), $styles, [$all->id, $pig->id, $both->id]];
     }
 
-    /** @return list<string> */
+    /**
+     * Which photographs the page shows, in order, by her working labels:
+     * found on the server, since a label is never sent (D-241).
+     *
+     * @return list<string|null>
+     */
     private function labels(array $props): array
     {
-        return array_column($props['series']['views'], 'label');
+        return $this->labelsOf($props['series']['views']);
     }
 
     // The public pages ---------------------------------------------------
 
-    public function test_the_list_and_the_navigation_are_there_only_while_a_series_is_on_the_site(): void
+    public function test_the_list_shows_and_the_navigation_offers_only_series_that_are_on_the_site(): void
     {
-        $this->get('/made-to-order')->assertNotFound();
+        // With none the list is answered and says so (D-234; MadeToOrderSettingTest has the whole of it).
+        $this->assertSame([], $this->get('/made-to-order')->assertOk()->viewData('page')['props']['series']);
         $this->assertNotContains('Made to order', array_column($this->get('/')->viewData('page')['props']['site']['nav'], 'label'));
 
         $draft = $this->publicSeries(['title' => 'Draft Series'], publish: false);
         $this->publicSeries(['title' => 'No Photograph Yet'], photos: 0);
-        $this->get('/made-to-order')->assertNotFound();
+        $this->assertSame([], $this->get('/made-to-order')->assertOk()->viewData('page')['props']['series']);
+        $this->assertNotContains('Made to order', array_column($this->get('/')->viewData('page')['props']['site']['nav'], 'label'));
 
         $second = $this->publicSeries(['title' => 'Second Series', 'sort_order' => 2, 'order_mode' => SeriesOrderMode::ApprovedFirst]);
         $first = $this->publicSeries(['title' => 'First Series', 'sort_order' => 1, 'summary' => 'A sentence about the first.']);
@@ -112,6 +120,8 @@ class MadeToOrderTest extends TestCase
         $this->assertSame('A sentence about the first.', $props['series'][0]['summary']);
         $this->assertSame('$85', $props['series'][0]['price']);
         $this->assertSame('From $85', $props['series'][1]['price'], 'one that is asked for says where prices start');
+        $this->assertArrayNotHasKey('byRequest', $props['series'][0], 'bought directly: nothing more is said');
+        $this->assertTrue($props['series'][1]['byRequest'], 'asked for first: the list can say so beside the price');
         $this->assertStringEndsWith('/made-to-order', $props['meta']['canonical']);
 
         $nav = array_column($props['site']['nav'], 'href', 'label');
@@ -120,6 +130,43 @@ class MadeToOrderTest extends TestCase
 
         $this->get('/made-to-order/'.$second->slug)->assertOk();
         $this->assertNull($draft->slug);
+    }
+
+    public function test_the_list_sends_a_series_other_photographs_for_its_tile_in_her_order(): void
+    {
+        [$series] = $this->animals();
+        $one = $this->publicSeries(['title' => 'One Photograph', 'sort_order' => 99]);
+
+        $list = $this->get('/made-to-order')->assertOk()->viewData('page')['props']['series'];
+        $cards = array_column($list, null, 'title');
+        $card = $cards['Felted Animals'];
+
+        // The first photograph is the tile's picture, whole; the others
+        // follow in her order, whichever style they show: the list chooses
+        // no style, as the series' page with none chosen.
+        $this->assertSame(['All together'], $this->labelsOf([$card['image']]));
+        $this->assertSame(['Pig', 'Pig and sheep'], $this->labelsOf($card['photos']));
+        $this->assertSame(
+            array_slice(array_column($this->seriesPage($series)['series']['views'], 'src'), 1),
+            array_column($card['photos'], 'src'),
+            'the same photographs, in the same order, as its page with no style chosen',
+        );
+
+        foreach ($card['photos'] as $photo) {
+            $this->assertSame(['src', 'srcSet', 'width', 'height', 'alt'], array_keys($photo), 'a tile photograph and nothing else');
+            $this->assertStringContainsString('/storage/photos/', $photo['src']);
+        }
+
+        // One photograph: a tile with nothing to go through.
+        $this->assertArrayNotHasKey('photos', $cards[$one->title]);
+
+        // A photograph that may not be shown is in neither.
+        $this->seriesPhoto($series, 'Not ready', ['state' => PhotoState::Staged]);
+        $again = array_column($this->get('/made-to-order')->assertOk()->viewData('page')['props']['series'], null, 'title')['Felted Animals'];
+        $this->assertSame(['Pig', 'Pig and sheep'], $this->labelsOf($again['photos']));
+
+        // No record's number reaches the page.
+        $this->assertStringNotContainsString('"id"', (string) json_encode($list));
     }
 
     public function test_an_address_that_is_not_a_public_series_is_not_found(): void
@@ -263,6 +310,17 @@ class MadeToOrderTest extends TestCase
         $list = $this->get('/made-to-order')->assertOk()->viewData('page')['props'];
         $this->assertArrayNotHasKey('price', $list['series'][0]);
         $this->assertContains('Made to order', array_column($list['site']['nav'], 'label'));
+
+        // Nor how a piece is come by: with the shop off none is bought either way.
+        $this->publicSeries(['title' => 'Asked For First', 'order_mode' => SeriesOrderMode::ApprovedFirst, 'base_price_cents' => null]);
+        $cards = array_column($this->get('/made-to-order')->assertOk()->viewData('page')['props']['series'], null, 'title');
+        $this->assertArrayNotHasKey('byRequest', $cards['Asked For First']);
+        $this->assertArrayNotHasKey('price', $cards['Asked For First']);
+        app(SiteSettings::class)->setMany([SettingKey::ShopEnabled->value => true]);
+        $cards = array_column($this->get('/made-to-order')->assertOk()->viewData('page')['props']['series'], null, 'title');
+        $this->assertTrue($cards['Asked For First']['byRequest'], 'with the shop on and no price, the note stands in the price\'s place');
+        $this->assertArrayNotHasKey('price', $cards['Asked For First']);
+        app(SiteSettings::class)->setMany([SettingKey::ShopEnabled->value => false]);
 
         $response = $this->get('/made-to-order/'.$series->slug.'?style=highland-cow')->assertOk();
         $page = $response->viewData('page')['props'];

@@ -95,7 +95,7 @@ class ActivityController extends Controller
     private function who(ActivityLogEntry $entry): array
     {
         if ($entry->user_id === null) {
-            return ['name' => 'The system', 'note' => null];
+            return ['name' => 'The site', 'note' => null];
         }
 
         $user = $entry->user;

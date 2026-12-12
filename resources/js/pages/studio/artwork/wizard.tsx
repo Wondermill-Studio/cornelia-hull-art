@@ -325,7 +325,7 @@ function WizardForPiece({
     const { saver, values } = editor;
     const [step, setStep] = useState<WizardStep>(initialStep);
     const [moreOpen, setMoreOpen] = useState(false);
-    const alertRef = useRef<HTMLDivElement>(null);
+    const alertRef = useRef<HTMLElement & HTMLDivElement>(null);
     const at = WIZARD_STEPS.findIndex((item) => item.id === step);
     const section = ARTWORK_SECTIONS.find((item) => item.id === step) ?? null;
 
@@ -370,6 +370,17 @@ function WizardForPiece({
     };
 
     const links = errorLinks(saver.errors, values);
+    const listFirst =
+        editor.missing.length > 0 || editor.publishRefusal !== null;
+    const missingList = (
+        <MissingList
+            missing={editor.missing}
+            onGo={go}
+            refused={editor.publishRefusal}
+            also={links}
+            alertRef={alertRef}
+        />
+    );
 
     return (
         <>
@@ -432,12 +443,17 @@ function WizardForPiece({
                                 Anything you left empty is simply not shown.
                             </p>
                         </div>
+                        {/* What is missing comes before the picture, so
+                            it is the first thing she reads; with nothing
+                            missing the piece itself comes first. A refused
+                            "Put on the site" is answered in this one box. */}
+                        {listFirst && missingList}
                         <PieceReview editor={editor} options={options} />
-                        <MissingList missing={editor.missing} onGo={go} />
+                        {!listFirst && missingList}
                     </section>
                 )}
 
-                {editor.message && (
+                {editor.message && editor.publishRefusal === null && (
                     <div
                         ref={alertRef}
                         role="alert"

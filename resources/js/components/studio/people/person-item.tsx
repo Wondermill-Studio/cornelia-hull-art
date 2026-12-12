@@ -52,31 +52,38 @@ export function PersonItem({ person, busy, onBusy, onRefused }: Props) {
         done: string,
         sent = submission(),
     ) =>
-        router.visit(url, {
-            method,
-            data: data as Record<string, string>,
-            errorBag: PEOPLE_ERROR_BAG,
-            headers: sent.headers,
-            preserveScroll: true,
-            // router.visit, unlike router.post, does not keep the page's
-            // state by default: People would be drawn afresh and the refusal
-            // shown above the list ("That was not done.") would be lost.
-            preserveState: true,
-            onStart: () => onBusy(true),
-            onFinish: () => onBusy(false),
-            onError: (errors) =>
-                onRefused(
-                    Object.values(errors)[0] ??
-                        'That could not be done. Please try again.',
-                ),
-            onSuccess: (page) => {
-                if (!sent.confirmed()) {
-                    onRefused(ACTION_NOT_CONFIRMED);
-                } else if (!serverSpoke(page)) {
-                    toast.success(done);
-                }
-            },
-        });
+        // Settles when the server has answered: the question that was
+        // asked waits with it (ConfirmDialog).
+        new Promise<void>((answered) =>
+            router.visit(url, {
+                method,
+                data: data as Record<string, string>,
+                errorBag: PEOPLE_ERROR_BAG,
+                headers: sent.headers,
+                preserveScroll: true,
+                // router.visit, unlike router.post, does not keep the page's
+                // state by default: People would be drawn afresh and the refusal
+                // shown above the list ("That was not done.") would be lost.
+                preserveState: true,
+                onStart: () => onBusy(true),
+                onFinish: () => {
+                    onBusy(false);
+                    answered();
+                },
+                onError: (errors) =>
+                    onRefused(
+                        Object.values(errors)[0] ??
+                            'That could not be done. Please try again.',
+                    ),
+                onSuccess: (page) => {
+                    if (!sent.confirmed()) {
+                        onRefused(ACTION_NOT_CONFIRMED);
+                    } else if (!serverSpoke(page)) {
+                        toast.success(done);
+                    }
+                },
+            }),
+        );
 
     const reasons = Array.from(
         new Set(

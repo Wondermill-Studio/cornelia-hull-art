@@ -170,7 +170,7 @@ export function RichTextDemo() {
                     Live preview (RichTextContent)
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                    This is how the default editor's text looks on the site. In
+                    This is how the default editor’s text looks on the site. In
                     real use the HTML is sanitized on the server first.
                 </p>
                 <div className="rounded-md border border-border bg-background p-4">

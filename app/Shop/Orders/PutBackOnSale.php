@@ -80,10 +80,9 @@ final class PutBackOnSale
             }
 
             ActivityRecorder::record(ActivityAction::OrderPutBackOnSale, $order, sprintf(
-                'Order %s: put “%s” (%s) back on sale',
+                'Order %s: put %s back on sale',
                 $order->number,
-                $item->title,
-                mb_strtolower($item->kindInWords()),
+                $item->named(),
             ), $by);
 
             return true;

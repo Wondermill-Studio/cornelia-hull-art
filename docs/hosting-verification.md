@@ -65,6 +65,11 @@ column has been filled in yet.**
 Nothing here changes the account. Do not paste passwords or keys anywhere;
 none of these commands prints one.
 
+For the deployment work, the minimal read-only discovery (A, B without its
+`symlinks` line, the readable items of D, and a few additions) and the
+separately authorised activation experiment are listed in
+[deployment-engineering.md §5](plans/deployment-engineering.md#5-minimal-hostinger-capability-discovery).
+
 ### A. In the control panel (hPanel)
 
 1. **Hosting → Plan details:** the plan name and the plan version (row 1).
@@ -406,7 +411,7 @@ what the application itself sees on staging before the form is relied on.
   seventh unpaid order in the shop would be refused whoever started it,
   and one buyer leaving a piece unpaid would make every other buyer wait
   ten minutes for it;
-- how often "Go on to payment", "Pay for this" and "Cancel this order"
+- how often "Go to the payment page", "Pay for this" and "Cancel this order"
   may be pressed in a minute (12, 12 and 10 from one address);
 - the request forms, which have the Contact form's numbers.
 
@@ -417,6 +422,31 @@ and the trusted-proxy setting cannot be made right at once, set
 by browser only, as before the review, which a visitor who clears her
 cookies escapes. That is weaker, and for the owner to accept knowingly;
 the limits on pressing stay as they are and would need the same fix.
+
+## Deployment rehearsal checks
+
+For the [deployment tool proposal](plans/deployment-tool.md), the existing
+checks above establish the runtime prerequisites. During an approved host
+rehearsal, also record the following observations for that account.
+
+- A same-filesystem A/B release switch and switch back. Check the first
+  uncached PHP and static responses over HTTPS after each switch, including
+  assets from an open page on the previous release. Check how the server
+  resolves a private application path from the fixed web root and whether
+  staging's auth rules apply to the static and dynamic surface and aliases.
+- Whether SSH credentials can restrict changes to one target. Record the
+  limits for same-account isolation, observed CLI and web PHP versions,
+  cron's PHP path and cadence, file locks visible to web and cron, and the
+  available bytes and file count with rollback and backup headroom.
+- A maintenance window with an in-flight request and a cron job. Check that
+  new writes get 503, the existing writers finish before the backup starts,
+  and cron resumes on the selected release. Confirm media and private paths
+  still follow the intended access rules after both switch directions.
+- A dump with the target DB user's actual grants, a paired encrypted media
+  backup retrieved from the proposed off-host destination, and a verified
+  restore into separately provisioned rehearsal storage and DB. Record
+  elapsed capture and recovery time and keep credentials and data out of the
+  record.
 
 ## 3. Sources
 

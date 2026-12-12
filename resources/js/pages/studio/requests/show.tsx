@@ -1,14 +1,16 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Copy, Mail, Save, Send } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ConfirmDialog, Field, PageHeader } from '@/components/studio';
 import { RequestStatusLabel } from '@/components/studio/requests/request-status';
+import { Section } from '@/components/studio/section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { ANSWER_AT_TOP, useActionAnswer } from '@/hooks/use-action-answer';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { friendlyDate, friendlyDateInSentence } from '@/lib/friendly-date';
+import { cents, dollarsExact } from '@/lib/price';
 import { submission } from '@/lib/submission';
 import { cn } from '@/lib/utils';
 import {
@@ -45,28 +47,7 @@ const linkClass =
     'rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
 
 const NOT_CONFIRMED =
-    'We could not confirm that was done. Look at the request below, and try again if it has not changed.';
-
-function Section({
-    id,
-    title,
-    children,
-    className,
-}: {
-    id: string;
-    title: string;
-    children: ReactNode;
-    className?: string;
-}) {
-    return (
-        <section aria-labelledby={id} className={cn('grid gap-4', className)}>
-            <h2 id={id} className="text-2xl font-semibold">
-                {title}
-            </h2>
-            {children}
-        </section>
-    );
-}
+    'The studio could not confirm that was done. Look at the request below, and try again if it has not changed.';
 
 /**
  * One request, with everything that can be done to it: what was asked,
@@ -74,6 +55,11 @@ function Section({
  * changed), declining or closing, the private note, and the request's
  * history in sentences. She writes to the requester from her own email;
  * nothing here takes money.
+ *
+ * The answer to an action is shown where its button is, not at the top of
+ * a long page (useActionAnswer). The quote's total is shown while she
+ * writes it and read back in the question before it is sent, worked out
+ * from what she typed exactly as the server reads it (lib/price).
  */
 export default function RequestShow({ request, limits }: Props) {
     const answer = usePage().flash?.requestAnswer;
@@ -95,8 +81,45 @@ export default function RequestShow({ request, limits }: Props) {
     const set = (field: keyof QuoteForm, value: string) =>
         setForm((now) => ({ ...now, [field]: value }));
 
-    /** Every action: sent, answered on this page in the server's words. */
+    const quote = request.quote;
+    const formShown = request.can.writeQuote && writing;
+    const endShown =
+        request.can.decline ||
+        request.can.close ||
+        request.can.reopen ||
+        Boolean(request.declineNote);
+    // Where an answer can be shown on the page as it now stands.
+    const places = new Set<string>([
+        'quote',
+        'note',
+        ...(formShown ? ['quote-form'] : []),
+        ...(quote ? ['sent-quote'] : []),
+        ...(endShown ? ['end'] : []),
+    ]);
+    const answers = useActionAnswer((place) => places.has(place));
+
+    // The amounts as the server will read them; null while one is not an
+    // amount (the server then refuses it at its field).
+    const priceCents = cents(form.price);
+    const shippingCents = cents(form.shipping);
+    const amounts =
+        priceCents !== null && shippingCents !== null
+            ? {
+                  price: dollarsExact(priceCents),
+                  shipping: dollarsExact(shippingCents),
+                  total: dollarsExact(priceCents + shippingCents),
+              }
+            : null;
+
+    /**
+     * Every action: sent, answered on this page in the server's words,
+     * at the first of `at` that the page still has. What it returns
+     * settles when the server has answered, whatever the answer: a
+     * question that was asked first waits with it (ConfirmDialog), then
+     * goes, and the answer or the refused field takes the focus.
+     */
     const act = (
+        at: string[],
         method: 'post' | 'put' | 'delete',
         url: string,
         data: Record<string, unknown> = {},
@@ -104,32 +127,42 @@ export default function RequestShow({ request, limits }: Props) {
     ) => {
         const sent = submission();
 
-        router.visit(url, {
-            method,
-            data: data as never,
-            headers: sent.headers,
-            preserveScroll: true,
-            // What she typed and what was refused stay on the page.
-            preserveState: true,
-            onStart: () => {
-                setBusy(true);
-                setErrors({});
-                setRefusal(null);
-            },
-            onFinish: () => setBusy(false),
-            onError: (found) => setErrors(found as Errors),
-            onSuccess: (page) => {
-                if (!sent.confirmed()) {
-                    setRefusal(NOT_CONFIRMED);
+        return new Promise<void>((finished) =>
+            router.visit(url, {
+                method,
+                data: data as never,
+                headers: sent.headers,
+                preserveScroll: true,
+                // What she typed and what was refused stay on the page.
+                preserveState: true,
+                onStart: () => {
+                    setBusy(true);
+                    setErrors({});
+                    setRefusal(null);
+                },
+                onFinish: () => {
+                    setBusy(false);
+                    finished();
+                },
+                onError: (found) => {
+                    setErrors(found as Errors);
+                    answers.refused();
+                },
+                onSuccess: (page) => {
+                    answers.answered(at);
 
-                    return;
-                }
+                    if (!sent.confirmed()) {
+                        setRefusal(NOT_CONFIRMED);
 
-                const now = (page.props as unknown as Props).request;
-                setNote(now.note ?? '');
-                done?.(now);
-            },
-        });
+                        return;
+                    }
+
+                    const now = (page.props as unknown as Props).request;
+                    setNote(now.note ?? '');
+                    done?.(now);
+                },
+            }),
+        );
     };
 
     /** After the quote's form was sent somewhere: show what the server now holds. */
@@ -138,11 +171,81 @@ export default function RequestShow({ request, limits }: Props) {
         setWriting(now.draft !== null || now.quote === null);
     };
 
-    const quote = request.quote;
     const mailto = request.email
         ? `mailto:${encodeURIComponent(request.email)}?subject=${encodeURIComponent(request.mailSubject)}`
         : null;
     const storedNote = request.note ?? '';
+
+    /** What came of the last action, drawn at `place` when that is where it belongs. */
+    const said = (place: string) =>
+        answers.place === place &&
+        (answer || refusal) && (
+            <div
+                ref={answers.ref}
+                tabIndex={-1}
+                data-test="action-answer"
+                data-place={place}
+                className="grid scroll-mt-24 scroll-mb-6 gap-3 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            >
+                {answer && (
+                    <div
+                        role="status"
+                        data-test="request-answer"
+                        data-type={answer.type}
+                        className={cn(
+                            'grid gap-3 rounded-xl border-2 bg-card p-4 text-lg text-card-foreground',
+                            answer.type === 'warning'
+                                ? 'border-foreground font-semibold'
+                                : 'border-border',
+                        )}
+                    >
+                        <p>{answer.message}</p>
+                        {answer.copy && (
+                            <div className="grid gap-3 font-normal">
+                                <Field label="The quote’s link, for the person who asked">
+                                    <Input
+                                        readOnly
+                                        data-test="quote-link"
+                                        value={answer.copy}
+                                        onFocus={(event) =>
+                                            event.target.select()
+                                        }
+                                    />
+                                </Field>
+                                <div>
+                                    <Button
+                                        type="button"
+                                        size="lg"
+                                        variant="outline"
+                                        className="text-base"
+                                        onClick={() =>
+                                            copy(answer.copy as string)
+                                        }
+                                    >
+                                        <Copy aria-hidden="true" />
+                                        Copy the link
+                                    </Button>
+                                </div>
+                                {copied !== null && copied === answer.copy && (
+                                    <p className="text-base text-muted-foreground">
+                                        The link is copied.
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {refusal && (
+                    <p
+                        role="alert"
+                        className="text-base font-medium text-destructive-foreground"
+                    >
+                        {refusal}
+                    </p>
+                )}
+            </div>
+        );
 
     return (
         <>
@@ -172,7 +275,7 @@ export default function RequestShow({ request, limits }: Props) {
                 action={<RequestStatusLabel status={request.status} />}
             />
 
-            <div className="grid max-w-3xl gap-10">
+            <div ref={answers.root} className="grid max-w-3xl gap-10">
                 <div className="grid gap-3">
                     <p
                         data-test="request-next"
@@ -181,68 +284,7 @@ export default function RequestShow({ request, limits }: Props) {
                         {request.status.next}
                     </p>
 
-                    {answer && (
-                        <div
-                            role="status"
-                            data-test="request-answer"
-                            data-type={answer.type}
-                            className={cn(
-                                'grid gap-3 rounded-xl border-2 bg-card p-4 text-lg text-card-foreground',
-                                answer.type === 'warning'
-                                    ? 'border-foreground font-semibold'
-                                    : 'border-border',
-                            )}
-                        >
-                            <p>{answer.message}</p>
-                            {answer.copy && (
-                                <div className="grid gap-3 font-normal">
-                                    <Field label="The buyer’s link to the quote">
-                                        <Input
-                                            readOnly
-                                            data-test="quote-link"
-                                            value={answer.copy}
-                                            onFocus={(event) =>
-                                                event.target.select()
-                                            }
-                                        />
-                                    </Field>
-                                    <div>
-                                        <Button
-                                            type="button"
-                                            size="lg"
-                                            variant="outline"
-                                            className="text-base"
-                                            onClick={() =>
-                                                copy(answer.copy as string)
-                                            }
-                                        >
-                                            <Copy aria-hidden="true" />
-                                            Copy the link
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    <p
-                        role="status"
-                        className="text-base text-muted-foreground"
-                    >
-                        {copied !== null &&
-                            (copied === request.email
-                                ? 'The email address is copied.'
-                                : 'The link is copied.')}
-                    </p>
-
-                    {refusal && (
-                        <p
-                            role="alert"
-                            className="text-base font-medium text-destructive-foreground"
-                        >
-                            {refusal}
-                        </p>
-                    )}
+                    {said(ANSWER_AT_TOP)}
                 </div>
 
                 <Section id="request-asked" title="What they asked for">
@@ -295,8 +337,8 @@ export default function RequestShow({ request, limits }: Props) {
                 <Section id="request-who" title="Who asked">
                     {request.detailsRemoved ? (
                         <p className="text-base text-muted-foreground">
-                            The requester’s name and email address have been
-                            removed from this request.
+                            The name and email address of the person who asked
+                            have been removed from this request.
                         </p>
                     ) : (
                         <>
@@ -330,6 +372,14 @@ export default function RequestShow({ request, limits }: Props) {
                                     </Button>
                                 </div>
                             )}
+                            <p
+                                role="status"
+                                className="text-base text-muted-foreground"
+                            >
+                                {copied !== null &&
+                                    copied === request.email &&
+                                    'The email address is copied.'}
+                            </p>
                             <p className="text-base text-muted-foreground">
                                 “Reply by email” opens your own email program.
                                 Talk the piece over there, and ask for
@@ -364,13 +414,13 @@ export default function RequestShow({ request, limits }: Props) {
                                 .{' '}
                                 {quote.state === 'sent' &&
                                     (quote.opened
-                                        ? `The buyer first opened it ${friendlyDateInSentence(quote.opened)}. `
-                                        : 'The buyer has not opened it yet. ')}
+                                        ? `The person who asked first opened it ${friendlyDateInSentence(quote.opened)}. `
+                                        : 'The person who asked has not opened it yet. ')}
                                 {quote.state === 'sent' &&
                                     `It can be paid until the end of ${quote.payUntil}.`}
                                 {quote.state === 'sent' &&
                                     quote.paying &&
-                                    ' The buyer has started paying and has not finished.'}
+                                    ' They have started paying and have not finished.'}
                             </p>
                             <div className="grid gap-1">
                                 <p className="text-lg font-semibold wrap-anywhere">
@@ -390,7 +440,8 @@ export default function RequestShow({ request, limits }: Props) {
                             )}
                             {quote.conditions && (
                                 <p className="text-base wrap-anywhere whitespace-pre-line">
-                                    Your notes to the buyer: {quote.conditions}
+                                    Your notes to the person who asked:{' '}
+                                    {quote.conditions}
                                 </p>
                             )}
                             <p
@@ -423,10 +474,10 @@ export default function RequestShow({ request, limits }: Props) {
                                 >
                                     <p>
                                         {quote.invitation === 'failed'
-                                            ? 'The email with this quote’s link could not be sent, so the buyer does not have it.'
-                                            : 'The email with this quote’s link has not gone out, so the buyer does not have it yet.'}{' '}
-                                        You can send it now. The buyer gets a
-                                        new link.
+                                            ? 'The email with this quote’s link could not be sent, so the person who asked does not have it.'
+                                            : 'The email with this quote’s link has not gone out, so the person who asked does not have it yet.'}{' '}
+                                        You can send it now. They get a new
+                                        link.
                                     </p>
                                     <Button
                                         type="button"
@@ -436,6 +487,7 @@ export default function RequestShow({ request, limits }: Props) {
                                         disabled={busy || !request.canBePaid}
                                         onClick={() =>
                                             act(
+                                                ['sent-quote'],
                                                 'post',
                                                 invite.url(request.id),
                                                 {},
@@ -443,7 +495,7 @@ export default function RequestShow({ request, limits }: Props) {
                                             )
                                         }
                                     >
-                                        Send the invitation again
+                                        Send the quote’s email again
                                     </Button>
                                 </div>
                             )}
@@ -469,11 +521,12 @@ export default function RequestShow({ request, limits }: Props) {
                                             </Button>
                                         }
                                         title="Withdraw this quote?"
-                                        description="The buyer will no longer be able to pay it, and is emailed a short note saying that it was withdrawn. If they have a payment page open, the site closes it first. If they pay at that very moment, the payment stands and you are told."
+                                        description="The person who asked will no longer be able to pay it, and is emailed a short note saying that it was withdrawn. If they have a payment page open, the site closes it first. If they pay at that very moment, the payment stands and you are told."
                                         confirmLabel="Withdraw the quote"
                                         processing={busy}
                                         onConfirm={() =>
                                             act(
+                                                ['sent-quote', 'quote'],
                                                 'post',
                                                 withdraw.url(request.id),
                                                 {},
@@ -485,6 +538,7 @@ export default function RequestShow({ request, limits }: Props) {
                             )}
                         </div>
                     )}
+                    {said('sent-quote')}
 
                     {request.earlier.length > 0 && (
                         <div className="grid gap-1">
@@ -523,13 +577,14 @@ export default function RequestShow({ request, limits }: Props) {
                         </div>
                     )}
 
-                    {request.can.writeQuote && writing && (
+                    {formShown && (
                         <form
                             data-test="quote-form"
                             className="grid gap-5"
                             onSubmit={(event) => {
                                 event.preventDefault();
-                                act(
+                                void act(
+                                    ['quote-form', 'sent-quote', 'quote'],
                                     'put',
                                     saveQuote.url(request.id),
                                     form,
@@ -539,8 +594,8 @@ export default function RequestShow({ request, limits }: Props) {
                         >
                             <p className="text-base text-muted-foreground">
                                 {request.can.replaces
-                                    ? 'This new quote replaces the one above. When you send it, the earlier quote can no longer be paid, and the buyer’s email says so.'
-                                    : 'Write what you will make and what it costs, as you agreed it with the buyer. You can save it and come back; the buyer sees nothing until you send it.'}
+                                    ? 'This new quote replaces the one above. When you send it, the earlier quote can no longer be paid, and the email to the person who asked says so.'
+                                    : 'Write what you will make and what it costs, as you agreed it with the person who asked. You can save it and come back; they see nothing until you send it.'}
                             </p>
                             <Field
                                 label="Title"
@@ -559,7 +614,7 @@ export default function RequestShow({ request, limits }: Props) {
                             </Field>
                             <Field
                                 label="What you will make"
-                                hint="In your words: the piece, its size, colours, anything you agreed. The buyer reads this before paying, and it is kept with the order."
+                                hint="In your words: the piece, its size, colours, anything you agreed. The person who asked reads this before paying, and it is kept with the order."
                                 error={errors.description}
                                 required
                             >
@@ -604,6 +659,23 @@ export default function RequestShow({ request, limits }: Props) {
                                         }
                                     />
                                 </Field>
+                                <p
+                                    data-test="quote-total"
+                                    className="text-base text-muted-foreground sm:col-span-2"
+                                >
+                                    {amounts ? (
+                                        <>
+                                            Total to pay:{' '}
+                                            <span className="font-semibold text-foreground tabular-nums">
+                                                {amounts.total}
+                                            </span>
+                                            , before any tax the payment page
+                                            adds.
+                                        </>
+                                    ) : (
+                                        'The total to pay shows here once the price and the shipping are both amounts.'
+                                    )}
+                                </p>
                             </div>
                             <Field
                                 label="How long it takes"
@@ -621,7 +693,7 @@ export default function RequestShow({ request, limits }: Props) {
                                 />
                             </Field>
                             <Field
-                                label="Anything else the buyer should know"
+                                label="Anything else the person who asked should know"
                                 optional
                                 hint="For example that a made-to-order piece cannot be returned, or what you need from them first."
                                 error={errors.conditions}
@@ -638,7 +710,7 @@ export default function RequestShow({ request, limits }: Props) {
                             </Field>
                             <Field
                                 label="Last day the quote can be paid"
-                                hint="After this day the buyer can no longer pay it, and you can write a new one."
+                                hint="After this day the quote can no longer be paid, and you can write a new one."
                                 error={errors.valid_until}
                                 required
                                 className="max-w-xs"
@@ -659,9 +731,9 @@ export default function RequestShow({ request, limits }: Props) {
                                     className="rounded-xl border-2 border-foreground bg-card p-4 text-base font-semibold text-card-foreground"
                                 >
                                     The shop is off, so a quote cannot be sent
-                                    yet: the buyer could not pay it. You can
-                                    save it. Turn the shop on in Site settings
-                                    to send it.
+                                    yet: it could not be paid. You can save it.
+                                    Turn the shop on in Site settings to send
+                                    it.
                                 </p>
                             )}
 
@@ -676,23 +748,61 @@ export default function RequestShow({ request, limits }: Props) {
                                             }
                                         >
                                             <Send aria-hidden="true" />
-                                            Send to the buyer…
+                                            Send the quote…
                                         </Button>
                                     }
                                     title={
                                         request.can.replaces
                                             ? 'Send this quote, replacing the earlier one?'
-                                            : 'Send this quote to the buyer?'
+                                            : 'Send this quote to the person who asked?'
                                     }
                                     description={
-                                        request.email
-                                            ? `It is emailed to ${request.email} with a link to pay. Once sent it cannot be changed, only replaced or withdrawn.`
-                                            : 'This request has no email address any more, so nobody is emailed: you are shown the link to send yourself. Once written it cannot be changed, only replaced or withdrawn.'
+                                        <>
+                                            <span
+                                                data-test="quote-read-back"
+                                                className="mb-3 block text-foreground"
+                                            >
+                                                <span className="block font-semibold wrap-anywhere">
+                                                    {form.title.trim()
+                                                        ? `“${form.title.trim()}”`
+                                                        : 'No title yet'}
+                                                </span>
+                                                {amounts ? (
+                                                    <span className="block tabular-nums">
+                                                        {amounts.price} +{' '}
+                                                        {amounts.shipping}{' '}
+                                                        shipping ={' '}
+                                                        <span className="font-semibold">
+                                                            {amounts.total}
+                                                        </span>
+                                                        , before any tax the
+                                                        payment page adds.
+                                                    </span>
+                                                ) : (
+                                                    <span className="block">
+                                                        The price or the
+                                                        shipping is not an
+                                                        amount yet, so there is
+                                                        no total to read back.
+                                                        The quote is not sent
+                                                        until both are right.
+                                                    </span>
+                                                )}
+                                            </span>
+                                            {request.email
+                                                ? `It is emailed to ${request.email} with a link to pay. Once sent it cannot be changed, only replaced or withdrawn.`
+                                                : 'This request has no email address any more, so nobody is emailed: you are shown the link to send yourself. Once written it cannot be changed, only replaced or withdrawn.'}
+                                        </>
                                     }
                                     confirmLabel="Send the quote"
                                     processing={busy}
                                     onConfirm={() =>
                                         act(
+                                            [
+                                                'quote-form',
+                                                'sent-quote',
+                                                'quote',
+                                            ],
                                             'post',
                                             sendQuote.url(request.id),
                                             form,
@@ -710,32 +820,76 @@ export default function RequestShow({ request, limits }: Props) {
                                     Save without sending
                                 </Button>
                                 {request.draft !== null && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="lg"
-                                        disabled={busy}
-                                        onClick={() =>
+                                    <ConfirmDialog
+                                        trigger={
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="lg"
+                                                disabled={busy}
+                                            >
+                                                Discard this draft…
+                                            </Button>
+                                        }
+                                        title="Discard this unsent quote?"
+                                        description={
+                                            <>
+                                                <span
+                                                    data-test="quote-to-discard"
+                                                    className="mb-3 block text-foreground"
+                                                >
+                                                    <span className="block font-semibold wrap-anywhere">
+                                                        {form.title.trim()
+                                                            ? `“${form.title.trim()}”`
+                                                            : 'No title yet'}
+                                                    </span>
+                                                    {amounts && (
+                                                        <span className="block tabular-nums">
+                                                            {amounts.price} +{' '}
+                                                            {amounts.shipping}{' '}
+                                                            shipping ={' '}
+                                                            {amounts.total}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                The saved draft is thrown away:
+                                                its price, its shipping and
+                                                everything you wrote for it,
+                                                with anything typed here since
+                                                you saved. Nothing was sent to
+                                                the person who asked, and
+                                                nothing is sent now. This cannot
+                                                be undone; you would write the
+                                                quote again.
+                                            </>
+                                        }
+                                        confirmLabel="Discard the draft"
+                                        cancelLabel="Keep the draft"
+                                        tone="destructive"
+                                        processing={busy}
+                                        onConfirm={() =>
                                             act(
+                                                [
+                                                    'quote-form',
+                                                    'sent-quote',
+                                                    'quote',
+                                                ],
                                                 'delete',
                                                 discard.url(request.id),
                                                 {},
                                                 afterQuote,
                                             )
                                         }
-                                    >
-                                        Discard this draft
-                                    </Button>
+                                    />
                                 )}
                             </div>
+                            {said('quote-form')}
                         </form>
                     )}
+                    {said('quote')}
                 </Section>
 
-                {(request.can.decline ||
-                    request.can.close ||
-                    request.can.reopen ||
-                    request.declineNote) && (
+                {endShown && (
                     <Section id="request-end" title="Decline or close">
                         {request.declineNote && (
                             <div className="grid gap-1">
@@ -754,7 +908,7 @@ export default function RequestShow({ request, limits }: Props) {
                                 onSubmit={(event) => event.preventDefault()}
                             >
                                 <Field
-                                    label="A message to the requester"
+                                    label="A message to the person who asked"
                                     optional
                                     hint="If you decline, they are emailed that you cannot take the request, with these words if you write any."
                                     error={errors.message}
@@ -784,11 +938,12 @@ export default function RequestShow({ request, limits }: Props) {
                                             </Button>
                                         }
                                         title="Decline this request?"
-                                        description="The requester is emailed that you cannot take it. This cannot be undone: if you change your mind, they would have to ask again."
+                                        description="The person who asked is emailed that you cannot take it. This cannot be undone: if you change your mind, they would have to ask again."
                                         confirmLabel="Decline and email them"
                                         processing={busy}
                                         onConfirm={() =>
                                             act(
+                                                ['end', 'quote'],
                                                 'post',
                                                 decline.url(request.id),
                                                 { message: declineMessage },
@@ -807,9 +962,9 @@ export default function RequestShow({ request, limits }: Props) {
                             <div className="grid gap-2 border-t border-border pt-4">
                                 <p className="text-base text-muted-foreground">
                                     Closing puts the request away without
-                                    telling the requester anything: for one that
-                                    came to nothing, or that you settled by
-                                    email. You can open it again.
+                                    telling the person who asked anything: for
+                                    one that came to nothing, or that you
+                                    settled by email. You can open it again.
                                 </p>
                                 <div>
                                     <Button
@@ -820,6 +975,7 @@ export default function RequestShow({ request, limits }: Props) {
                                         disabled={busy}
                                         onClick={() =>
                                             act(
+                                                ['end', 'quote'],
                                                 'post',
                                                 close.url(request.id),
                                                 {},
@@ -843,6 +999,7 @@ export default function RequestShow({ request, limits }: Props) {
                                     disabled={busy}
                                     onClick={() =>
                                         act(
+                                            ['end', 'quote'],
                                             'post',
                                             reopen.url(request.id),
                                             {},
@@ -854,6 +1011,7 @@ export default function RequestShow({ request, limits }: Props) {
                                 </Button>
                             </div>
                         )}
+                        {said('end')}
                     </Section>
                 )}
 
@@ -862,16 +1020,21 @@ export default function RequestShow({ request, limits }: Props) {
                         className="grid gap-4"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            act('put', saveNoteRoute.url(request.id), {
-                                note,
-                                was: storedNote,
-                            });
+                            void act(
+                                ['note'],
+                                'put',
+                                saveNoteRoute.url(request.id),
+                                {
+                                    note,
+                                    was: storedNote,
+                                },
+                            );
                         }}
                     >
                         <Field
                             label="A note about this request"
                             optional
-                            hint="Only people who can see requests in the studio see this. The requester never does. It is saved when you press “Save the note”."
+                            hint="Only people who can see requests in the studio see this. The person who asked never does. It is saved when you press “Save the note”."
                             error={errors.note}
                         >
                             <Textarea
@@ -897,6 +1060,7 @@ export default function RequestShow({ request, limits }: Props) {
                             </Button>
                         </div>
                     </form>
+                    {said('note')}
                 </Section>
 
                 <Section id="request-history" title="What has happened">

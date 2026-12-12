@@ -4,6 +4,7 @@ import {
     ArrowRight,
     CircleCheck,
     Mail,
+    MailWarning,
     PenLine,
     Plus,
     Search,
@@ -20,6 +21,7 @@ import {
     index as artworkIndex,
 } from '@/routes/studio/artwork';
 import { index as messagesIndex } from '@/routes/studio/inquiries';
+import { siteSettings } from '@/routes/studio';
 import { about as editAbout } from '@/routes/studio/pages';
 import type { ArtworkSummary, StudioPermissions } from '@/types';
 
@@ -28,6 +30,13 @@ type Props = {
     drafts: { count: number; recent: ArtworkSummary[] } | null;
     /** Null when the person may not read visitors' messages. */
     messages: { waiting: number } | null;
+    /**
+     * Null when the person may not change Site settings. `noContactEmail`:
+     * the site takes orders or requests and has no contact email address.
+     * `mailNotReady`: on the live site, the host's mail settings are not
+     * fit to go live (`php artisan site:check-mail`).
+     */
+    settings: { noContactEmail: boolean; mailNotReady: boolean } | null;
 };
 
 type HomeAction = {
@@ -71,7 +80,7 @@ function firstName(name: string): string {
     return name.trim().split(/\s+/)[0] ?? name;
 }
 
-export default function StudioHome({ drafts, messages }: Props) {
+export default function StudioHome({ drafts, messages, settings }: Props) {
     const { auth } = usePage().props;
     const available = actions.filter(
         (action) => action.href !== null && auth.permissions[action.permission],
@@ -87,8 +96,15 @@ export default function StudioHome({ drafts, messages }: Props) {
             />
 
             <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-                {(drafts || messages) && (
-                    <NeedsAttention drafts={drafts} messages={messages} />
+                {(drafts ||
+                    messages ||
+                    settings?.noContactEmail ||
+                    settings?.mailNotReady) && (
+                    <NeedsAttention
+                        drafts={drafts}
+                        messages={messages}
+                        settings={settings}
+                    />
                 )}
 
                 {available.length > 0 && (
@@ -113,7 +129,9 @@ export default function StudioHome({ drafts, messages }: Props) {
     );
 }
 
-function NeedsAttention({ drafts, messages }: Props) {
+function NeedsAttention({ drafts, messages, settings }: Props) {
+    const noContactEmail = settings?.noContactEmail ?? false;
+    const mailNotReady = settings?.mailNotReady ?? false;
     const waiting = messages?.waiting ?? 0;
     const unfinished = drafts?.count ?? 0;
 
@@ -139,8 +157,58 @@ function NeedsAttention({ drafts, messages }: Props) {
                 </p>
             )}
 
+            {noContactEmail && (
+                <p className="mb-6 text-lg" data-test="home-no-contact-email">
+                    <Link
+                        href={`${siteSettings().url}#contact-heading`}
+                        className="flex min-h-16 items-center gap-4 rounded-xl border-2 border-border bg-card px-5 py-4 text-card-foreground outline-none hover:border-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
+                    >
+                        <MailWarning
+                            aria-hidden="true"
+                            className="size-6 shrink-0"
+                        />
+                        <span>
+                            <span className="block font-semibold">
+                                The site has no contact email address.
+                            </span>
+                            <span className="block text-base text-muted-foreground">
+                                Nobody is emailed when an order is paid or a
+                                request arrives, and a buyer’s reply to one of
+                                the site’s emails may reach nobody. Enter one in
+                                Site settings.
+                            </span>
+                        </span>
+                    </Link>
+                </p>
+            )}
+
+            {mailNotReady && (
+                <div
+                    className="mb-6 flex min-h-16 items-center gap-4 rounded-xl border-2 border-border bg-card px-5 py-4 text-lg text-card-foreground"
+                    data-test="home-mail-not-ready"
+                >
+                    <MailWarning
+                        aria-hidden="true"
+                        className="size-6 shrink-0"
+                    />
+                    <p>
+                        <span className="block font-semibold">
+                            The site’s email is not set up for the live site.
+                        </span>
+                        <span className="block text-base text-muted-foreground">
+                            Its emails may not be sent, or may come from an
+                            address nobody reads. Please tell the person who
+                            looks after the site: “site:check-mail” says what is
+                            wrong.
+                        </span>
+                    </p>
+                </div>
+            )}
+
             {unfinished === 0 || !drafts ? (
-                waiting === 0 && (
+                waiting === 0 &&
+                !noContactEmail &&
+                !mailNotReady && (
                     <EmptyState
                         level={3}
                         icon={CircleCheck}

@@ -18,6 +18,7 @@ One mechanism per responsibility, the simplest that does the job.
 | Hover, colour, focus and other changes of state                       | CSS transitions (`transition-*` utilities) on the tokens                            |
 | Dialogs, sheets, menus, tooltips, the zoom, a view of a piece, a grid | CSS animations from `tw-animate-css` (`animate-in`, `animate-out`) on the tokens    |
 | Transitions between public pages                                      | [Motion for React](https://motion.dev) (`motion` 15), in `resources/js/motion`      |
+| A photograph swept in over another in a gallery tile, under a drag    | A CSS mask on one custom property; Motion's `animate` carries it when the drag ends |
 | The presets and playground in the styleguide                          | The same Motion code                                                                |
 | Moving between pages, history, scroll                                 | Inertia, unchanged                                                                  |
 | Reduced motion                                                        | CSS: the global rule in `app.css` (`D-050`). Script: an explicit gate, applied last |
@@ -99,6 +100,7 @@ own stylesheet. Easings must be written as `cubic-bezier()`, durations in
 | `--motion-duration-base`                               | 220ms                            | Dialogs, a picture changing; a page leaving             |
 | `--motion-duration-slow`                               | 420ms                            | A page arriving                                         |
 | `--motion-duration-slower`                             | 640ms                            | Long travel: the gallery rising, scenery settling       |
+| `--motion-duration-theme`                              | 320ms                            | A change of look: the page fading to the new theme      |
 | `--motion-stagger`                                     | 80ms                             | Between parts of a page that arrive in turn             |
 | `--motion-ease-standard`                               | `cubic-bezier(0.4, 0, 0.2, 1)`   | Colour, opacity, changes in place                       |
 | `--motion-ease-enter`                                  | `cubic-bezier(0.2, 0.7, 0.2, 1)` | Arriving (from the approved boards)                     |
@@ -126,6 +128,34 @@ shorter, as asked ("relatively brief"); the easings are the boards'.
 `@/motion` gives the same values as numbers. They are not written a second
 time in TypeScript: where a token cannot be read, the fallback is "nothing
 moves", not a copy of the design's values.
+
+### The navigation's own timings
+
+One component keeps timings that are not tokens, on purpose: the public
+header's navigation (`SiteNav`). Its glow, bloom and charcoal rail were
+tuned together by eye and approved as they are (`D-212`), and their values
+fit none of the four durations nor the default spring. They are listed
+here so that they are written down once; every easing is a token's.
+
+| What                                               | Value                                | Where                                                                  |
+| -------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| The rail's spring, worked out by hand each frame   | stiffness 220, damping 24            | `SPRING_STIFFNESS`, `SPRING_DAMPING` in `components/site/site-nav.tsx` |
+| The rail showing and going                         | opacity 220ms                        | `.site-nav__hover-rail`                                                |
+| The glow fading where it stands                    | opacity 320ms                        | `.site-nav__active-aura`                                               |
+| The glow gliding to the page just opened           | place and width 380ms, opacity 260ms | `.site-nav__active-aura--glide`                                        |
+| The bloom on arrival, of the glow and of the words | 720ms                                | `.site-nav__bloom-pulse`, `.site-nav__link--arrived`                   |
+| A link's words                                     | shadow 320ms, opacity 220ms          | `.site-nav__link`                                                      |
+| The small glow behind the current link             | 360ms arriving, 320ms leaving        | `.site-nav__link--current::before`, `.site-nav__link::before`          |
+
+The rules are in `resources/css/app.css`. Change a value there (or in
+`site-nav.tsx`) and here together. Under reduced motion none of it moves.
+
+The whole page fading from one look to the next, when a visitor changes
+the theme, is not the navigation's: it is the browser's View Transition
+API (`document.startViewTransition`, where the browser has it; without it
+the look simply changes), timed by `--motion-duration-theme` above.
+`tests/Browser/site-theme-fade.spec.ts` reads the time the browser
+actually gives the old and the new page: 320 ms each.
 
 ## Presets
 
@@ -285,15 +315,14 @@ them and finds the marks after five page changes).
 - **Focus:** if focus was in the page that left, it moves to `<main>`, so
   the keyboard and a screen reader go on from the top of the new page.
   Focus in the header or footer stays put.
-- **Scenery.** Home and gallery both open with the theme's `hero.svg`.
-  Between two pages with scenery, the arriving scenery starts exactly
-  where the leaving one rests and both settle to the new resting place
-  while the old one fades from in front of it; on a wide screen the two
-  are the same pixels, so the scenery appears to stay and only draw a
-  little nearer behind the gallery (scale 1.035, raised 18px, as on the
-  boards). On a phone the two pages draw the scenery at different sizes,
-  so there it is a soft cross-fade. Arriving after a page without scenery
-  it fades in; leaving for one it fades out with the page.
+- **Scenery.** Home and gallery both open with the theme's `hero.webp`
+  inside `SceneryStage` at matching framing and height (`clamp(34rem, 54vw, 56rem)`).
+  Between two pages with scenery, the leaving scenery hides at once so only
+  one copy of the scene is ever drawn, while the arriving scenery starts at
+  the leaving one's resting place and settles smoothly to its own (drawing
+  slightly nearer behind the gallery: scale 1.035, raised 18px, as on the
+  boards). Arriving after a page without scenery it fades in; leaving for
+  one it fades out with the page.
 
 Page transitions exist on the public site only. The studio's layouts do
 not load Motion, and its saving and unsaved-changes safeguards are
@@ -317,21 +346,32 @@ back), and held as it last was from the moment it is left.
 `useOwnPage()` gives that page, with the same type as `usePage()`. In the
 layout around the pages (header, footer) and outside a page transition it
 is the current page, so a shared part can use it wherever it is placed.
-The linter refuses `usePage` imported under `resources/js/pages/site` and
-`resources/js/components/site` (`no-restricted-imports`, in
-`vite.config.ts`) and names this hook. A real exception says why on the
+The linter refuses `usePage` imported under `resources/js/pages/site`,
+`resources/js/components/site` and `resources/js/components/exhibition`
+(`no-restricted-imports`, in `vite.config.ts`) and names this hook. A real exception says why on the
 line above: `// oxlint-disable-next-line no-restricted-imports -- reason`.
 The only one is the sample page that makes the mistake on purpose.
 `PageTransition` itself, the themed layout and the styleguide's own
 sections are outside those folders and read the current page.
 
 **A leaving page that fails is taken away, alone.** Each frame catches a
-failure in its page while that page is leaving (an error boundary,
-`LeavingPageBoundary`): the page is removed at once, React reports the
-error in the console, and the page arriving, the header and the footer
-are untouched. Without it one such failure emptied the whole document. A
-failure in the page of the address is passed on unchanged: there is no
-error page, and this layer does not invent one.
+failure in its page (an error boundary, `PageBoundary`). While the page
+is leaving, it is removed at once, React reports the error in the
+console, and the page arriving, the header and the footer are untouched.
+Without it one such failure emptied the whole document.
+
+**A page of the address that fails is replaced inside its frame.** The
+same boundary then shows what the layout gave `PageTransition` as
+`fallback`: for public pages a sentence and the ways on
+(`SitePageProblem`, [components.md](components.md)), so the header and
+footer stay (`D-163`). The fallback sits in the page's own frame: it
+leaves with the page's transition when the visitor goes on. When new
+data arrives for the page it is built afresh, once: also when it was that
+data which made it fail, since what a page kept from before no longer
+fitting what arrived is the likeliest cause. If it fails again the
+fallback stays. What it says
+is the layout's to decide, not this layer's; without a `fallback` the
+failure is passed on unchanged.
 
 **A leaving page must start no visit.** It is `inert`, so a visitor
 cannot press anything in it, but its scripts still run: an observer, a
@@ -364,17 +404,85 @@ Inertia cancels the batch by itself once the page has changed.
 
 These take their timing from the tokens. None was rewritten.
 
-| Component                                             | Motion                                                                |
-| ----------------------------------------------------- | --------------------------------------------------------------------- |
-| Dialog, sheet (the phone menu, studio dialogs)        | Radix with `animate-in` / `animate-out`; `base`, sheet opening `slow` |
-| Dropdown menu, select, tooltip                        | The same, `fast`                                                      |
-| Zoom on the artwork page                              | Fades in and out, `base`                                              |
-| Choosing another view of a piece; "Turn it over"      | The picture fades in, `base`                                          |
-| Gallery after a filter; pieces added by "More pieces" | The grid, or the new tiles, fade in, `slow`                           |
-| Filter pills, links, buttons, category cards          | Transitions at the default (`fast`, `standard`)                       |
+| Component                                                  | Motion                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dialog, sheet (the phone menu, studio dialogs)             | Radix with `animate-in` / `animate-out`; `base`, sheet opening `slow`                                                                                                                                                                                                 |
+| Dropdown menu, select, tooltip                             | The same, `fast`                                                                                                                                                                                                                                                      |
+| Zoom on the artwork page                                   | Fades in and out, `base`                                                                                                                                                                                                                                              |
+| Choosing another view of a piece; "Turn it over"           | The picture fades in, `base`                                                                                                                                                                                                                                          |
+| Another featured piece on the home page                    | The picture fades in while the one before fades out; the words fade in, rising 8px; `base`                                                                                                                                                                            |
+| The same, narrower than `lg`, to a taller or shorter piece | Put in order (components.md): taller, the panel eases to its height (`slow`), cross-fading meanwhile if the new picture fits, else after, then the words rise; shorter, the cross-fade, then the panel eases up (`slow`) as the words rise. Height by `motionAnimate` |
+| Another photograph inside a gallery tile                   | A sweep that follows the drag: Motion, on one value, by `photoReveal` (see "A reveal that follows a drag")                                                                                                                                                            |
+| Gallery after a filter; pieces added by "More pieces"      | The grid, or the new tiles, fade in, `slow`                                                                                                                                                                                                                           |
+| Filter pills, links, buttons, category cards               | Transitions at the default (`fast`, `standard`)                                                                                                                                                                                                                       |
+| The print panel on the artwork page ("Buy a print")        | Radix Collapsible with `animate-collapsible-down` / `-up`: the panel unfolds in place, `base`, `ease-enter`                                                                                                                                                           |
+| The theme picker in the footer                             | A CSS transition: the pill grows from the dot (`clip-path`) as it fades in, `base`; back, `fast`                                                                                                                                                                      |
 
 Not changed: toasts (Sonner animates itself with its own timing), the
 spinner and the caret in the code field.
+
+The theme picker's pill is the one piece here that script removes after a
+CSS transition: it waits for the transition to end, and where the
+element has no transition (reduced motion) it does not wait at all.
+
+## A reveal that follows a drag
+
+A gallery tile's photographs change by a sweep, not a fade
+(`resources/js/components/exhibition/tile-photos.tsx`; what a visitor can
+do is in [components.md](components.md), "Photographs inside a tile"). The
+photograph coming in is laid over the one on show and seen through a
+mask, `.photo-reveal` in `app.css`: a linear gradient whose soft edge
+crosses the frame, from the right for the next photograph and from the
+left for the previous.
+
+How far it has crossed is **one number**, from 0 (nothing of it) to 1
+(all of it): a Motion `MotionValue` that writes itself to the frame as
+the custom property `--photo-reveal`. The edge travels the frame's width
+and the feather's, so nothing of the photograph shows at 0 and nothing
+of the feather is left at 1.
+
+- **While a pointer drags**, the number is the pointer's distance from
+  where it went down, as a part of the frame's width. It is set from the
+  pointer's own events. React draws only when a photograph joins or
+  leaves the frame (the drag recognised, the neighbour changing as the
+  drag goes back through where it began, the end), never for a movement.
+- **When the drag is let go**, Motion's `animate` carries the same number
+  on to 1, or back to 0, from wherever it is.
+- **A dot or a key** is the same sweep from 0 to 1.
+- **A sweep still under way** when another begins (a key, a dot, a new
+  drag) is finished at once: there is never more than one photograph
+  coming in over the one on show.
+
+Its numbers are `photoReveal`, in `resources/js/motion/presets.ts`
+beside the presets (it is not a page transition, so it is not one of
+them):
+
+| Setting     | Value   | Meaning                                                                                                                                  |
+| ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `softness`  | 0.3     | The feathered edge's width, as a part of the frame's width. Sent to CSS as `--photo-reveal-soft`.                                        |
+| `threshold` | 0.3     | How far across the frame a drag must go to be kept.                                                                                      |
+| `flick`     | 0.5     | Pixels a millisecond. Let go this fast or faster, a drag is kept however short; this fast the other way, it is undone however long.      |
+| `duration`  | `slow`  | A whole sweep, edge to edge: a duration token, or seconds. A settle takes the part of it that is left to cross.                          |
+| `least`     | 0.5     | The least part of `duration` a settle takes, so that a short way left is not a jump.                                                     |
+| `easing`    | `enter` | An easing token, or the four numbers of a cubic Bézier.                                                                                  |
+| `catchUp`   | `fast`  | A photograph that arrives after the drag began comes up to the pointer over this long instead of appearing under it: a token or seconds. |
+
+The 10 pixels that make a movement a drag, and the 100 ms a pointer may
+rest before it is let go and still count as flicked, are the gesture's
+own and stay in the component. A gallery tile with one photograph uses the
+same 10 pixels: a sideways drag across its picture is not a click there
+either, though nothing moves (`useDragIsNotAClick`).
+
+`animate` is part of the animation features loaded after the page
+(`motionAnimate()` from `@/motion` gives it, or nothing until it has
+arrived). Until then, and under reduced motion, a photograph changes at
+once: a drag far enough changes it when it is let go, with nothing drawn
+in between.
+
+This is the one gesture, written where it is used. There is no gesture
+engine, and `photoReveal` is not a layer of the page transitions'
+inheritance: a theme changes its timing through the `--motion-*` tokens
+it names.
 
 ## Reduced motion
 
@@ -389,6 +497,18 @@ For a visitor who asks for reduced motion nothing animates (`D-050`):
   page replaces the old in the same frame. A browser test watches every
   frame of three page changes under `prefers-reduced-motion` and finds no
   page dimmed, moved or kept.
+- The first page is built as the server built it. The server cannot know
+  the visitor's preference, so it wraps the page in `AnimatePresence`;
+  the browser does the same for that first page whatever the preference,
+  and drops the wrapper only when the next page arrives. Deciding at once
+  made the two trees differ by one level, which changed every generated
+  id below it (`useId`): React reported a hydration mismatch and, until
+  it had repaired the page, labels pointed at ids that were not there
+  (the design audit's AU-56). Nothing animates either way: with one page
+  inside, the wrapper does nothing.
+- A gallery tile's photographs: no sweep. A drag draws nothing in while
+  it is held and, if it went far enough, changes the photograph when it
+  is let go; a dot or a key changes it at once.
 
 ## Server rendering, and no scripts
 
@@ -456,6 +576,12 @@ working; a page that reads `useOwnPage()`, which is seen leaving and
 reads its own address and props throughout; three steps in one `group`,
 through which what was typed, the frame and the count of transitions
 stay as they were (on Back: the frame and the count).
+
+The reveal inside a gallery tile has its own tests,
+`tests/Browser/public-tile-photos.spec.ts`: the side a photograph comes
+from and how far it has crossed under a drag, a drag kept, undone, taken
+back through its start and cancelled, a sweep finished when another
+begins, a neighbour that arrives late, and reduced motion.
 
 Not checked in a browser: the About page's `turn-left` on the real About
 page (the test instance's About is a draft that other tests rely on; the

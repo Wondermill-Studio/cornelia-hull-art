@@ -359,6 +359,39 @@ class QuotesTest extends TestCase
         );
     }
 
+    /**
+     * Design audit AU-29: an order begun from a quote never had a cart, so
+     * its page does not lead to one; it says how long the quote stays
+     * open, and never gives the quote's address, which the site does not
+     * keep.
+     */
+    public function test_the_page_of_an_order_begun_from_a_quote_speaks_of_the_quote_and_never_of_a_cart(): void
+    {
+        $quote = $this->sentQuote();
+        $token = $this->quoteTokens[$quote->id];
+        $order = $this->startPayingQuote($quote);
+        $page = fn (): array => $this->get('/order/'.$order->public_token)->assertOk()->viewData('page')['props'];
+
+        // Waiting for its payment: no cart, and the quote's last day.
+        $waiting = $page();
+        $this->assertSame('confirming', $waiting['order']['state']);
+        $this->assertNull($waiting['cartHref']);
+        $this->assertSame(['openUntil' => $quote->lastDay()->format('F j, Y')], $waiting['quote']);
+        $this->assertStringNotContainsString($token, (string) json_encode($waiting));
+        $this->assertStringNotContainsString($quote->token_hash, (string) json_encode($waiting));
+
+        // Cancelled from the order's own page: still no cart; the quote is open.
+        $this->post('/order/'.$order->public_token.'/cancel')->assertRedirect('/order/'.$order->public_token);
+        $cancelled = $page();
+        $this->assertContains($cancelled['order']['state'], ['cancelled', 'not-completed']);
+        $this->assertNull($cancelled['cartHref']);
+        $this->assertSame($quote->lastDay()->format('F j, Y'), $cancelled['quote']['openUntil']);
+
+        // Once the quote is over, no last day is named.
+        $this->quotes()->withdraw($quote->refresh(), $this->owner);
+        $this->assertSame(['openUntil' => null], $page()['quote']);
+    }
+
     public function test_a_buyer_who_cancels_her_payment_leaves_the_quote_open_to_pay_again(): void
     {
         $quote = $this->sentQuote();

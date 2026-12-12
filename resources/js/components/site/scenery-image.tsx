@@ -1,16 +1,16 @@
 import type { ComponentProps } from 'react';
+import { useActiveSiteTheme } from '@/lib/site-theme';
 import { themeAsset } from '@/lib/theme';
 import { useOwnPage } from '@/motion';
 import type { ThemeAsset } from '@/types';
 
 /**
- * The canvas every theme draws its scenery on (docs/theming.md). The
- * components place and crop the files by these proportions.
+ * The panoramic canvas every theme paints its scenery on (docs/theming.md).
+ * The components frame and mask the files by these proportions (3.21:1).
  */
 const canvas: Record<ThemeAsset, { width: number; height: number }> = {
-    'hero.svg': { width: 1440, height: 940 },
-    'shore.svg': { width: 1440, height: 300 },
-    'cairn.svg': { width: 1440, height: 200 },
+    'hero.webp': { width: 2424, height: 756 },
+    'shore.webp': { width: 2424, height: 756 },
 };
 
 type SceneryImageProps = Omit<
@@ -27,10 +27,11 @@ type SceneryImageProps = Omit<
  */
 export function SceneryImage({ file, ...props }: SceneryImageProps) {
     const { theme } = useOwnPage().props;
+    const activeTheme = useActiveSiteTheme(theme);
 
     return (
         <img
-            src={themeAsset(theme, file)}
+            src={themeAsset(activeTheme, file)}
             alt=""
             {...canvas[file]}
             loading="lazy"

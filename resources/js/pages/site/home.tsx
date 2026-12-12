@@ -1,15 +1,60 @@
-import { ArtworkImage } from '@/components/site/artwork-image';
+import { ArtworkThumbnail } from '@/components/site/artwork-thumbnail';
 import { CategoryCard } from '@/components/site/category-card';
+import { FeaturedPieces } from '@/components/site/featured-pieces';
 import { Panel } from '@/components/site/panel';
 import { QuoteBlock } from '@/components/site/quote-block';
 import { SceneryHero } from '@/components/site/scenery-hero';
 import { SectionHeading } from '@/components/site/section-heading';
-import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
+import { MoreLink } from '@/components/site/site-link';
 import { TurnItOver } from '@/components/site/turn-it-over';
 import { publicPage } from '@/layouts/public-layout';
+import { useActiveSiteHeadline } from '@/lib/site-theme';
 import { cn } from '@/lib/utils';
 import { PageMotion } from '@/motion';
-import type { PieceCard, PublicImage, PublicPageProps } from '@/types';
+import type { FeaturedPiece, PublicImage, PublicPageProps } from '@/types';
+
+/**
+ * The width a collection's picture is drawn at on its pebble, by the width
+ * of the window, for its `sizes`: two thirds (66%) of the card
+ * (CategoryCard's inset), and the card is 300 pixels wide unless its
+ * column is narrower. On a phone the cards are one under another; from
+ * `sm` there are as many columns as collections, up to three, sharing the
+ * window less the section's padding and the gaps. The picture is shown
+ * whole inside that place, so an upright one is narrower still.
+ */
+const collectionSizes: Record<1 | 2 | 3, string> = {
+    1: '198px',
+    2: [
+        '(min-width: 704px) 198px',
+        '(min-width: 640px) calc((100vw - 104px) * 0.33)',
+        '198px',
+    ].join(', '),
+    3: [
+        '(min-width: 1108px) 198px',
+        '(min-width: 1024px) calc((100vw - 208px) * 0.22)',
+        '(min-width: 640px) calc((100vw - 128px) * 0.22)',
+        '198px',
+    ].join(', '),
+};
+
+/**
+ * The same for the two faces of "Turn it over" (TurnItOver): two squares
+ * of one size side by side from 28rem of their own space, one at a time
+ * in less. Their space is the window less the section's and the panel's
+ * padding and border and, from `lg`, seven of the panel's twelve columns;
+ * the panel is never wider than 84rem, which it reaches in a window of
+ * 1536 pixels. Between 1024 and 1124 pixels those seven columns are under
+ * 28rem, so one face shows there. The square's width: ArtworkThumbnail
+ * widens it for a photograph wider than the square.
+ */
+const faceSizes = [
+    '(min-width: 1536px) 332px',
+    '(min-width: 1125px) calc((100vw - 850px) * 7 / 24 + 132px)',
+    '(min-width: 1024px) calc((100vw - 850px) * 7 / 12 + 288px)',
+    '(min-width: 640px) calc((100vw - 186px) / 2)',
+    '(min-width: 522px) calc((100vw - 98px) / 2)',
+    'calc(100vw - 74px)',
+].join(', ');
 
 type HomeProps = PublicPageProps & {
     hero: {
@@ -18,7 +63,7 @@ type HomeProps = PublicPageProps & {
         text?: string;
         galleryHref: string;
     };
-    featured: { lead: PieceCard; pieces: PieceCard[] } | null;
+    featured: { pieces: FeaturedPiece[] } | null;
     collections: {
         name: string;
         href: string;
@@ -54,11 +99,14 @@ export default function Home({
     turnItOver,
     about,
 }: HomeProps) {
+    const headline = useActiveSiteHeadline(hero.headline);
+
     return (
         <>
             <SceneryHero
+                bleedBottom
                 eyebrow={hero.eyebrow}
-                title={hero.headline}
+                title={headline}
                 subline={
                     hero.text ? (
                         <span className="whitespace-pre-line">{hero.text}</span>
@@ -67,68 +115,10 @@ export default function Home({
                 action={{ label: 'Enter the gallery', href: hero.galleryHref }}
             />
 
-            <PageMotion order={1}>
+            <PageMotion order={1} className="relative z-10">
                 {featured && (
-                    <div className="relative z-10 -mt-10 px-4 sm:px-10 lg:px-24">
-                        <Panel asChild>
-                            <section
-                                aria-labelledby="featured-title"
-                                className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10"
-                            >
-                                <div className="flex flex-col gap-4 lg:col-span-4">
-                                    <SectionHeading
-                                        id="featured-title"
-                                        eyebrow="Featured"
-                                        title={featured.lead.title}
-                                        lead={featured.lead.summary}
-                                    />
-                                    <MoreLink href={featured.lead.href}>
-                                        View the piece
-                                    </MoreLink>
-                                </div>
-                                {/*
-                                 * Side by side from tablets up, as on the boards.
-                                 * On a phone a column is about a third of 300px,
-                                 * where a wide piece would be a sliver: there
-                                 * the pieces stand one above the other, each the
-                                 * full width, still whole and at its own shape.
-                                 */}
-                                <ul
-                                    className={cn(
-                                        'grid grid-cols-1 items-end gap-6 sm:gap-7 lg:col-span-8',
-                                        featured.pieces.length === 2
-                                            ? 'sm:grid-cols-2'
-                                            : featured.pieces.length > 2 &&
-                                                  'sm:grid-cols-3',
-                                    )}
-                                >
-                                    {featured.pieces.map((piece, index) => (
-                                        <li key={piece.slug}>
-                                            <SiteLink
-                                                href={piece.href}
-                                                className={cn(
-                                                    'block rounded-tile',
-                                                    focusRing,
-                                                )}
-                                            >
-                                                <ArtworkImage
-                                                    image={{
-                                                        ...piece.image,
-                                                        sizes: '(min-width: 1024px) 22vw, (min-width: 640px) 30vw, 90vw',
-                                                    }}
-                                                    loading={
-                                                        index === 0
-                                                            ? 'eager'
-                                                            : 'lazy'
-                                                    }
-                                                    maxHeight="min(28rem, 70svh)"
-                                                />
-                                            </SiteLink>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
-                        </Panel>
+                    <div className="relative z-10 -mt-14 px-4 sm:px-10 lg:px-24">
+                        <FeaturedPieces pieces={featured.pieces} />
                     </div>
                 )}
 
@@ -164,13 +154,20 @@ export default function Home({
                                         shape={(index % 3) as 0 | 1 | 2}
                                         illustration={
                                             collection.image ? (
-                                                <ArtworkImage
+                                                <ArtworkThumbnail
                                                     fit="contain"
-                                                    image={{
+                                                    thumbnail={{
                                                         ...collection.image,
                                                         alt: '',
-                                                        sizes: '(min-width: 640px) 16rem, 60vw',
                                                     }}
+                                                    sizes={
+                                                        collectionSizes[
+                                                            Math.min(
+                                                                collections.length,
+                                                                3,
+                                                            ) as 1 | 2 | 3
+                                                        ]
+                                                    }
                                                 />
                                             ) : undefined
                                         }
@@ -189,7 +186,11 @@ export default function Home({
                             collections.length === 0 && 'pt-20 lg:pt-28',
                         )}
                     >
-                        <Panel variant="solid" asChild>
+                        <Panel
+                            variant="solid"
+                            asChild
+                            className="mx-auto max-w-[84rem]"
+                        >
                             <section
                                 aria-labelledby="turn-title"
                                 className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12 lg:p-16"
@@ -211,14 +212,14 @@ export default function Home({
                                     front={{
                                         image: {
                                             ...turnItOver.front,
-                                            sizes: '(min-width: 1024px) 26vw, 90vw',
+                                            sizes: faceSizes,
                                         },
                                         label: turnItOver.front.label,
                                     }}
                                     reverse={{
                                         image: {
                                             ...turnItOver.reverse,
-                                            sizes: '(min-width: 1024px) 22vw, 90vw',
+                                            sizes: faceSizes,
                                         },
                                         label: turnItOver.reverse.label,
                                     }}

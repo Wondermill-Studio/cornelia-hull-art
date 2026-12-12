@@ -14,7 +14,8 @@ use Generator;
  * The sitemap lists exactly what the publication boundary allows, read
  * through PublicCatalog and nothing else: the home page, the gallery, each
  * public piece, each published page, Contact while it is on the site, and
- * the made-to-order list with each public series while there is one (a
+ * the made-to-order list with each public series while made to order is
+ * offered and there is one (a
  * series' page with a style chosen is the same page: its canonical address
  * has no style).
  * No gallery filter is listed (each is the gallery again, narrowed), and
@@ -129,6 +130,8 @@ final class SearchEngines
             yield self::absolute(route('commissions', absolute: false));
         }
 
+        // Made to order: the list and each public series, while it is
+        // offered and there is one. An empty list is not listed (D-234).
         $series = $this->catalog->seriesQuery()->whereNotNull('series.slug')->inListOrder()->pluck('series.slug');
 
         if ($series->isNotEmpty()) {

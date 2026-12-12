@@ -187,6 +187,10 @@ test.describe('the persistence round trip', () => {
         { tag: '@gate' },
         async ({ page, request }, testInfo) => {
             desktopOnly(testInfo.project.name);
+            // About two hundred steps, most of them typing: 22 to 28
+            // seconds beside seven other workers, which is too near the
+            // 30 a test is given. It once ran to 34 with nothing wrong.
+            test.setTimeout(90_000);
             const problems = watchForProblems(page);
             const created = await createPage(request, {
                 title: uniqueTitle(testInfo, 'Round trip'),
@@ -457,7 +461,7 @@ test.describe('the main text on the site waits for Save', () => {
         await page.getByRole('button', { name: 'Put on the site' }).click();
 
         const alert = page.getByRole('alert').filter({
-            hasText: "The page can't go on the site yet.",
+            hasText: 'The page can’t go on the site yet.',
         });
         await expect(alert).toBeVisible();
         await expect(alert).toBeFocused();
@@ -490,6 +494,15 @@ test.describe('the main text on the site waits for Save', () => {
         );
     });
 });
+
+/** "Move to trash" asks first (as a piece's does); this says yes. */
+async function moveToTrash(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Move to trash' }).click();
+    await page
+        .getByRole('alertdialog', { name: 'Move this page to the trash?' })
+        .getByRole('button', { name: 'Move to trash' })
+        .click();
+}
 
 test.describe('the list of pages', () => {
     test('Add a page makes an untitled draft, opens it, and it is in the list', async ({
@@ -528,7 +541,7 @@ test.describe('the list of pages', () => {
         });
 
         await openPageEditor(page, created.id);
-        await page.getByRole('button', { name: 'Move to trash' }).click();
+        await moveToTrash(page);
 
         await expect(page).toHaveURL(/\/studio\/pages$/);
         const rows = page
@@ -559,7 +572,7 @@ test.describe('the list of pages', () => {
         });
 
         await openPageEditor(page, created.id);
-        await page.getByRole('button', { name: 'Move to trash' }).click();
+        await moveToTrash(page);
         await expect(page).toHaveURL(/\/studio\/pages$/);
         await page.getByRole('link', { name: /^Trash/ }).click();
 
@@ -607,7 +620,7 @@ test.describe('the list of pages', () => {
         ).toHaveCount(0);
         await expect(
             page.getByText(
-                "About is one of your site's own pages, so it can't be moved to the trash.",
+                'About is one of your site’s own pages, so it can’t be moved to the trash.',
             ),
         ).toBeVisible();
     });

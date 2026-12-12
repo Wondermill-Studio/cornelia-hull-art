@@ -1,6 +1,8 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArtworkImage } from '@/components/site/artwork-image';
+import { BusyLabel } from '@/components/site/busy-label';
+import { PageFrame, PageTitle } from '@/components/site/page-frame';
 import { Panel } from '@/components/site/panel';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { InlineConfirm } from '@/components/site/inline-confirm';
@@ -54,6 +56,8 @@ type OrderProps = PublicPageProps & {
         /** As the buyer typed it at the payment page; only once paid. */
         sendTo?: { name: string | null; lines: string[] };
         email?: string;
+        /** The site recorded sending her confirmation to that address. */
+        confirmationSent?: boolean;
         shipments?: { carrier?: string; tracking?: string; sent?: string }[];
     };
     /** While payment is being confirmed: where to ask the shop to look again. */
@@ -64,7 +68,10 @@ type OrderProps = PublicPageProps & {
     cancelHref: string | null;
     /** Said once, when "Cancel this order" could not do it. */
     notice: string | null;
+    /** The cart she ordered from, while the shop is on. Never for a quote's order. */
     cartHref: string | null;
+    /** Only for an order begun from a quote: its last day, while it can still be paid. */
+    quote: { openUntil: string | null } | null;
     galleryHref: string;
     contactHref: string | null;
     policies: PublicLink[];
@@ -128,13 +135,16 @@ export default function Order({
     cancelHref,
     notice,
     cartHref,
+    quote,
     galleryHref,
     contactHref,
     policies,
 }: OrderProps) {
     const leaving = useIsLeavingPage();
     const [looks, setLooks] = useState(0);
-    const [busy, setBusy] = useState(false);
+    // Which press is on its way; its button says so.
+    const [pending, setPending] = useState<'pay' | 'cancel' | null>(null);
+    const busy = pending !== null;
     const inFlight = useRef(false);
     const state = words[order.state];
     const settled = checkHref === null;
@@ -155,6 +165,12 @@ export default function Order({
                 async: true,
                 preserveScroll: true,
                 preserveState: true,
+                // A look that fails is not hers to hear about: the next
+                // look, or the page's own words, say where the order is.
+                // Left to the site's notice, it would be told as the
+                // failure of whatever she pressed meanwhile.
+                onHttpException: () => false,
+                onNetworkError: () => false,
                 onFinish: () => {
                     inFlight.current = false;
                     setLooks((count) => count + 1);
@@ -185,9 +201,9 @@ export default function Order({
             {},
             {
                 preserveScroll: true,
-                onStart: () => setBusy(true),
+                onStart: () => setPending('cancel'),
                 onFinish: () => {
-                    setBusy(false);
+                    setPending(null);
                     setCancelling(false);
                 },
             },
@@ -205,26 +221,27 @@ export default function Order({
             {
                 preserveScroll: true,
                 preserveState: true,
-                onStart: () => setBusy(true),
-                onFinish: () => setBusy(false),
+                onStart: () => setPending('pay'),
+                onFinish: () => setPending(null),
             },
         );
     };
 
+    // No line has a picture (made to order, a quote, pieces no longer on
+    // the site): the words start at the left edge, with no empty box
+    // beside them. With some pictured, every line keeps the box, so the
+    // titles stay in one column.
+    const pictured = order.lines.some((line) => line.image);
+    const made = order.state === 'sent';
+
     return (
-        <article
-            aria-labelledby="page-title"
-            data-state={order.state}
-            className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pt-12 pb-20 sm:px-10 lg:pt-20"
-        >
+        <PageFrame data-state={order.state}>
             <div className="flex flex-col gap-3">
                 <p className="text-small text-muted-foreground">
                     Order {order.number}
                     {order.placed ? ` · ${order.placed}` : ''}
                 </p>
-                <h1 id="page-title" className="text-h1 text-balance">
-                    {state.title}
-                </h1>
+                <PageTitle>{state.title}</PageTitle>
                 <p role="status" className="text-lead text-muted-foreground">
                     {order.state === 'paid' &&
                     order.lines.some((line) => line.toMake && !line.declined)
@@ -259,7 +276,12 @@ export default function Order({
                                 onClick={goToPayment}
                                 className="text-small tracking-caps uppercase"
                             >
-                                Go to the payment page
+                                <BusyLabel
+                                    busy={pending === 'pay'}
+                                    working="Opening…"
+                                >
+                                    Go to the payment page
+                                </BusyLabel>
                             </Button>
                         )}
                         {!asking && (
@@ -281,11 +303,12 @@ export default function Order({
                     </div>
                     {payHref && (
                         <p className="text-small text-muted-foreground">
-                            If you have not paid yet, the payment page is still
-                            open. What you chose is being kept for you until it
-                            closes.
+                            {quote
+                                ? 'If you have not paid yet, the payment page is still open.'
+                                : 'If you have not paid yet, the payment page is still open. What you chose is being kept for you until it closes.'}
                         </p>
                     )}
+                    {quote && <QuoteStanding quote={quote} />}
                     {cancelHref && (
                         <InlineConfirm
                             test="order-cancel"
@@ -297,6 +320,8 @@ export default function Order({
                             yes="Yes, cancel it"
                             no="Keep the order"
                             busy={busy}
+                            working="Cancelling…"
+                            doing={pending === 'cancel'}
                             onYes={cancelOrder}
                         />
                     )}
@@ -308,8 +333,11 @@ export default function Order({
                     <MoreLink href={cartHref}>Back to your cart</MoreLink>
                 )}
 
+            {(order.state === 'not-completed' || order.state === 'cancelled') &&
+                quote && <QuoteStanding quote={quote} />}
+
             {order.state === 'attention' && contactHref && (
-                <MoreLink href={contactHref}>Send us a message</MoreLink>
+                <MoreLink href={contactHref}>Write to Cornelia</MoreLink>
             )}
 
             {order.shipments && order.shipments.length > 0 && (
@@ -352,17 +380,23 @@ export default function Order({
                             data-test="order-line"
                             className="flex gap-4 border-b border-border py-4 sm:gap-5"
                         >
-                            <div className="flex size-20 shrink-0 items-center justify-center sm:size-24">
-                                {line.image && (
-                                    <ArtworkImage
-                                        image={{ ...line.image, sizes: '96px' }}
-                                        fit="contain"
-                                    />
-                                )}
-                            </div>
+                            {pictured && (
+                                <div className="flex size-20 shrink-0 items-center justify-center sm:size-24">
+                                    {line.image && (
+                                        <ArtworkImage
+                                            image={{
+                                                ...line.image,
+                                                sizes: '96px',
+                                            }}
+                                            fit="contain"
+                                        />
+                                    )}
+                                </div>
+                            )}
                             <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                                    <p className="text-body font-semibold wrap-anywhere">
+                                {/* As in the cart: the price in a column of its own at the right. */}
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4">
+                                    <h3 className="text-body font-semibold wrap-anywhere">
                                         {line.href ? (
                                             <SiteLink
                                                 href={line.href}
@@ -376,8 +410,11 @@ export default function Order({
                                         ) : (
                                             line.title
                                         )}
-                                    </p>
-                                    <p className="text-body font-semibold">
+                                    </h3>
+                                    <p
+                                        data-test="order-line-total"
+                                        className="text-right text-body font-semibold whitespace-nowrap tabular-nums"
+                                    >
                                         {line.total}
                                     </p>
                                 </div>
@@ -412,10 +449,9 @@ export default function Order({
                                 )}
                                 {line.toMake && !line.declined && (
                                     <p className="text-small text-muted-foreground">
-                                        Made for you, then sent.
-                                        {line.leadTime
-                                            ? ` ${line.leadTime}`
-                                            : ''}
+                                        {made
+                                            ? 'Made for you.'
+                                            : `Made for you, then sent.${line.leadTime ? ` ${line.leadTime}` : ''}`}
                                     </p>
                                 )}
                                 {line.declined && (
@@ -493,6 +529,15 @@ export default function Order({
                                 Email address given: {order.email}
                             </p>
                         )}
+                        {order.confirmationSent && (
+                            <p
+                                data-test="order-confirmation-sent"
+                                className="text-muted-foreground"
+                            >
+                                A confirmation was emailed to that address. If
+                                you cannot find it, look in your spam folder.
+                            </p>
+                        )}
                         <p className="text-small text-muted-foreground">
                             Anyone who has the address of this page can see it.
                             Keep it to come back to your order.
@@ -516,8 +561,40 @@ export default function Order({
                 </ul>
             )}
 
+            {/* The one link she wants when a parcel is late. The order that
+                is being looked into has its own, above. */}
+            {contactHref && order.state !== 'attention' && (
+                <p data-test="order-help" className="text-body">
+                    Something not right?{' '}
+                    <SiteLink
+                        href={contactHref}
+                        className={cn(linkStyle, 'underline')}
+                    >
+                        Write to Cornelia
+                    </SiteLink>
+                    .
+                </p>
+            )}
+
             <MoreLink href={galleryHref}>Go to the gallery</MoreLink>
-        </article>
+        </PageFrame>
+    );
+}
+
+/**
+ * For an order begun from a quote, which never had a cart: where the
+ * quote stands, and the way back to it. The quote's page is at an address
+ * only its email holds (the site keeps no copy), so the way back is that
+ * email.
+ */
+function QuoteStanding({ quote }: { quote: { openUntil: string | null } }) {
+    return (
+        <p data-test="order-quote" className="text-body">
+            {quote.openUntil
+                ? `Your quote from Cornelia stays open until ${quote.openUntil}. `
+                : ''}
+            The link in her email takes you back to your quote.
+        </p>
     );
 }
 

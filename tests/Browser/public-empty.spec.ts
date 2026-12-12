@@ -65,6 +65,101 @@ for (const [size, use] of [
             });
         }
 
+        for (const theme of ['morning-mist', 'blue-hour'] as const) {
+            test(`made to order on an empty site in ${theme} says that nothing is being made, with a way on and no link to itself`, async ({
+                page,
+            }) => {
+                // The page is opened in a look of its own (`?theme=`); the
+                // link out of it then changes the look, which the site
+                // answers with a whole new page (409, then the page).
+                const problems = watchForProblems(page, {
+                    expected: [{ status: 409, path: '/gallery' }],
+                });
+
+                // Made to order is offered (the setting is on until she
+                // turns it off) and no series is on the site: the page is
+                // for someone who kept its address (D-234).
+                const response = await page.goto(
+                    themed('/made-to-order', theme),
+                );
+                await settle(page);
+                expect(response?.status()).toBe(200);
+
+                await expect(
+                    page.getByRole('heading', {
+                        level: 1,
+                        name: 'Made to order',
+                    }),
+                ).toBeVisible();
+                await expect(
+                    page.locator('[data-test="made-to-order-intro"]'),
+                ).toBeVisible();
+
+                const empty = page.locator('[data-test="exhibition-empty"]');
+                await expect(empty.getByRole('status')).toHaveText(
+                    'Nothing is being made to order just now.',
+                );
+                // One sentence and where to go: no picture, no sign, no grid.
+                await expect(empty.locator('img, svg')).toHaveCount(0);
+                await expect(
+                    page.locator('[data-test="series-card"]'),
+                ).toHaveCount(0);
+                await expect(
+                    page.getByLabel('Made-to-order series'),
+                ).toHaveCount(0);
+                const gallery = empty.getByRole('link', {
+                    name: 'Go to the gallery',
+                });
+                await expect(gallery).toBeVisible();
+                await expect(gallery).toHaveAttribute('href', '/gallery');
+                expect(
+                    await empty.getByRole('link').count(),
+                ).toBeLessThanOrEqual(2);
+
+                // Neither the menu nor the footer leads here, and it asks
+                // not to be listed.
+                await expect(
+                    page.locator('a[href="/made-to-order"]'),
+                ).toHaveCount(0);
+                await expect(
+                    page.locator('head meta[name="robots"]'),
+                ).toHaveAttribute('content', /noindex/);
+                await expect(
+                    page.locator('head link[rel="canonical"]'),
+                ).toHaveCount(0);
+
+                // Nothing is shown, so the footer puts its painting away
+                // at every width and keeps its links (ExhibitionPage).
+                await expect(
+                    page.locator('[data-exhibition-sparse]'),
+                ).toHaveAttribute(
+                    'data-exhibition-sparse',
+                    'phone tablet desktop',
+                );
+                const footer = page.locator('footer[data-scenery]');
+                await expect(footer.locator('.scenery-stage')).toHaveCSS(
+                    'opacity',
+                    '0',
+                );
+                await expect(
+                    footer
+                        .getByRole('navigation', { name: 'Footer' })
+                        .getByRole('link')
+                        .first(),
+                ).toBeVisible();
+
+                // The way on works.
+                await gallery.click();
+                await expect(page).toHaveURL(/\/gallery/);
+                await expect(
+                    page.getByRole('heading', { level: 1, name: 'Gallery' }),
+                ).toBeVisible();
+
+                expect(await overflow(page)).toBeLessThanOrEqual(0);
+                expect(problems).toEqual([]);
+            });
+        }
+
         test('the gallery of an empty site says so, with no filters', async ({
             page,
         }) => {
@@ -79,8 +174,15 @@ for (const [size, use] of [
             await expect(page.getByRole('status')).toHaveText(
                 'There is nothing in the gallery yet.',
             );
+            // Said as an exhibition with nothing in it says it: one
+            // sentence in place of the status line and the grid.
             await expect(
-                page.getByRole('navigation', { name: 'Collections' }),
+                page
+                    .locator('[data-test="exhibition-empty"]')
+                    .getByRole('status'),
+            ).toHaveText('There is nothing in the gallery yet.');
+            await expect(
+                page.getByRole('group', { name: 'Filter the gallery' }),
             ).toHaveCount(0);
             await expect(
                 page.getByRole('link', { name: 'More pieces' }),

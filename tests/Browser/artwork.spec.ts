@@ -103,8 +103,17 @@ test('the wizard adds a piece with two photographs and puts it on the site', asy
     await page.getByRole('textbox', { name: /^Year/ }).fill('2024');
     await page.getByRole('textbox', { name: /^Made with/ }).fill('Acrylic');
 
+    // A new piece starts as shown only; "For sale" brings out the rest,
+    // with Available already chosen.
     await page.getByRole('button', { name: 'Next: Selling' }).click();
-    await page.getByRole('radio', { name: 'Available', exact: true }).check();
+    await expect(
+        page.getByRole('radio', { name: 'Shown only / Not for sale' }),
+    ).toBeChecked();
+    await expect(page.getByRole('textbox', { name: /^Price/ })).toHaveCount(0);
+    await page.getByRole('radio', { name: 'For sale', exact: true }).check();
+    await expect(
+        page.getByRole('radio', { name: 'Available', exact: true }),
+    ).toBeChecked();
     await page.getByRole('textbox', { name: /^Price/ }).fill('120');
 
     await page.getByRole('button', { name: 'Next: Check and finish' }).click();
@@ -112,7 +121,7 @@ test('the wizard adds a piece with two photographs and puts it on the site', asy
     const review = page.locator('[data-slot="piece-review"]');
     await expect(review.getByRole('heading', { name: title })).toBeVisible();
     await expect(review).toContainText('Acrylic · 2024');
-    await expect(review).toContainText('Available, $120');
+    await expect(review).toContainText('For sale, Available, $120');
     await expect(page.locator('[data-slot="missing-list"]')).toContainText(
         'Nothing is missing',
     );
@@ -163,6 +172,7 @@ test('a draft saves itself and is still there after a reload', async ({
     await page
         .getByRole('textbox', { name: /^A sentence about it/ })
         .fill('Asleep on a warm stone.');
+    await page.getByRole('radio', { name: 'For sale', exact: true }).check();
     await page.getByRole('textbox', { name: /^Price/ }).fill('85.5');
     await waitForSaved(page);
 
@@ -385,7 +395,10 @@ test('the wizard: a double click starts one piece, Save as a draft waits for a p
 
     // Available, with a decimal comma: missing, in the server's words.
     await step('Selling').click();
-    await page.getByRole('radio', { name: 'Available', exact: true }).check();
+    await page.getByRole('radio', { name: 'For sale', exact: true }).check();
+    await expect(
+        page.getByRole('radio', { name: 'Available', exact: true }),
+    ).toBeChecked();
     await page.getByRole('textbox', { name: /^Price/ }).fill('12,50');
     await step('Check and finish').click();
     const missing = page.locator('[data-slot="missing-list"]');
@@ -622,8 +635,12 @@ test('a piece goes to the trash and comes back from it', async ({
     await expect(page).toHaveURL(/\/studio\/artwork$/);
     expect((await storedPiece(request, piece.id)).deleted_at).not.toBeNull();
 
-    await page.getByRole('link', { name: /^Trash/ }).click();
+    await page.getByRole('button', { name: 'Status: All' }).click();
+    await page.getByRole('menuitemradio', { name: /^Trash/ }).click();
     await expect(page).toHaveURL(/state=trash/);
+    await expect(page.locator('[data-slot="trash-note"]')).toContainText(
+        'This is the Trash.',
+    );
     await page.getByRole('button', { name: `Restore ${title}` }).click();
     await expect(
         page.getByText(`“${title}” is back with your pieces.`),
@@ -948,6 +965,17 @@ test('the artwork screens fit at this width', async ({
     await waitForSaved(page);
     await check('edit-draft');
 
+    // And with "For sale" chosen, which brings out more.
+    await page.getByRole('radio', { name: 'For sale', exact: true }).check();
+    await expect(
+        page.getByRole('group', { name: 'Is it still available?' }),
+    ).toBeVisible();
+    await check('edit-draft-for-sale');
+    await page
+        .getByRole('radio', { name: 'Shown only / Not for sale' })
+        .check();
+    await waitForSaved(page);
+
     await page.goto(
         `/studio/artwork?search=${encodeURIComponent('A rather long title')}`,
     );
@@ -960,5 +988,259 @@ test('the artwork screens fit at this width', async ({
     await page.goto('/studio/artwork/add');
     await check('wizard-start');
 
+    expect(problems).toEqual([]);
+});
+
+test('the selling question: shown only or for sale, and what each brings out', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const title = uniqueTitle(testInfo, 'Offered heron');
+    const piece = await createPiece(request, { title });
+
+    await openPiece(page, piece.id);
+    const selling = page.locator('[data-section="selling"]');
+    const question = selling.getByRole('group', {
+        name: 'Is the original for sale?',
+    });
+    const shown = question.getByRole('radio', {
+        name: 'Shown only / Not for sale',
+    });
+    const forSale = question.getByRole('radio', {
+        name: 'For sale',
+        exact: true,
+    });
+    const details = selling.locator('[data-slot="for-sale-details"]');
+
+    // A new piece: shown only, with nothing more asked. Prints are there
+    // all the same.
+    await expect(shown).toBeChecked();
+    await expect(details).toHaveCount(0);
+    await expect(selling.getByRole('textbox', { name: /^Price/ })).toHaveCount(
+        0,
+    );
+    await expect(
+        selling.getByRole('button', { name: 'Offer prints of this piece' }),
+    ).toBeVisible();
+    let stored = await storedPiece(request, piece.id);
+    expect([stored.sales_method, stored.availability]).toEqual([
+        'display_only',
+        'not_for_sale',
+    ]);
+
+    // "For sale", by keyboard: the rest appears, the focus stays on the
+    // choice, and what appeared is said.
+    await shown.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(forSale).toBeChecked();
+    await expect(forSale).toBeFocused();
+    await expect(details).toBeVisible();
+    await expect(selling.getByRole('status')).toHaveText(
+        'For sale. Whether it is still available, and its price, are shown below.',
+    );
+    const available = details.getByRole('group', {
+        name: 'Is it still available?',
+    });
+    await expect(
+        available.getByRole('radio', { name: 'Available' }),
+    ).toBeChecked();
+    await expect(available.getByRole('radio')).toHaveCount(2);
+    await expect(
+        details.getByRole('textbox', { name: /^Price \(required\)/ }),
+    ).toBeVisible();
+    await details.getByRole('textbox', { name: /^Price/ }).fill('85');
+    await waitForSaved(page);
+    stored = await storedPiece(request, piece.id);
+    expect([
+        stored.sales_method,
+        stored.availability,
+        stored.price_cents,
+    ]).toEqual(['fixed_price', 'available', 8500]);
+
+    // Sold: still for sale, and the price is no longer needed.
+    await available.getByRole('radio', { name: 'Sold' }).check();
+    await expect(
+        details.getByRole('textbox', { name: /^Price \(optional\)/ }),
+    ).toBeVisible();
+    await waitForSaved(page);
+
+    // Back to shown only: the details go, sold stays on record and is
+    // said, and the price she typed is kept for later.
+    await shown.check();
+    await expect(details).toHaveCount(0);
+    await expect(selling.locator('[data-slot="sold-note"]')).toContainText(
+        'Your records say this piece was sold.',
+    );
+    await waitForSaved(page);
+    stored = await storedPiece(request, piece.id);
+    expect([
+        stored.sales_method,
+        stored.availability,
+        stored.price_cents,
+    ]).toEqual(['display_only', 'sold', 8500]);
+
+    // For sale again, and available; then shown only: no longer available.
+    await forSale.check();
+    await expect(available.getByRole('radio', { name: 'Sold' })).toBeChecked();
+    await expect(details.getByRole('textbox', { name: /^Price/ })).toHaveValue(
+        '85',
+    );
+    await available.getByRole('radio', { name: 'Available' }).check();
+    await waitForSaved(page);
+    await shown.check();
+    await expect(selling.locator('[data-slot="sold-note"]')).toHaveCount(0);
+    await waitForSaved(page);
+    stored = await storedPiece(request, piece.id);
+    expect([stored.sales_method, stored.availability]).toEqual([
+        'display_only',
+        'not_for_sale',
+    ]);
+
+    // The list says nothing of selling for it.
+    await page.goto(`/studio/artwork?search=${encodeURIComponent(title)}`);
+    const row = page.locator(`[data-piece-id="${piece.id}"]`);
+    await expect(row).toBeVisible();
+    await expect(row).not.toContainText('$85');
+    await expect(row).not.toContainText('Available');
+    expect(problems).toEqual([]);
+});
+
+test('Featured on homepage is in plain view under What it is, saves with the piece and does not put it on the site', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const title = uniqueTitle(testInfo, 'Featured heron');
+    const piece = await createPiece(request, { title });
+
+    await openPiece(page, piece.id);
+    const about = page.locator('[data-section="about"]');
+    const featured = about.getByRole('checkbox', {
+        name: 'Featured on homepage',
+    });
+
+    // Seen without opening anything, and no longer under More details.
+    await expect(featured).toBeVisible();
+    await expect(featured).not.toBeChecked();
+    await expect(featured).toHaveAttribute('id', 'artwork-featured');
+    await expect(
+        page.locator('[data-section="details"] [data-field="is_featured"]'),
+    ).toHaveCount(0);
+    await expect(about.locator('#artwork-featured-hint')).toContainText(
+        'featuring a piece does not put it on the site',
+    );
+    await expect(about.locator('#artwork-featured-hint')).toContainText(
+        'in the order of your artwork list',
+    );
+
+    await featured.check();
+    await expect(saveState(page)).toHaveAttribute('data-status', 'saved', {
+        timeout: 20_000,
+    });
+
+    let stored = await storedPiece(request, piece.id);
+    expect(Number(stored.is_featured)).toBe(1);
+    // Still a draft: featuring is not publishing.
+    expect(stored.status).toBe('draft');
+    expect(stored.published_at).toBeNull();
+
+    await page.reload();
+    await expect(featured).toBeChecked();
+
+    // The list says so.
+    await page.goto(`/studio/artwork?search=${encodeURIComponent(title)}`);
+    await expect(page.locator(`[data-piece-id="${piece.id}"]`)).toContainText(
+        'Featured on homepage',
+    );
+
+    await openPiece(page, piece.id);
+    await featured.uncheck();
+    await expect(saveState(page)).toHaveAttribute('data-status', 'saved', {
+        timeout: 20_000,
+    });
+    stored = await storedPiece(request, piece.id);
+    expect(Number(stored.is_featured)).toBe(0);
+    expect(problems).toEqual([]);
+});
+
+test('View on site opens the public page in another tab, and is switched off for a piece visitors cannot see', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const title = uniqueTitle(testInfo, 'Viewed fox');
+    const piece = await createPiece(request, { title });
+
+    // A draft: switched off, saying why; pressing it goes nowhere.
+    await openPiece(page, piece.id);
+    const view = page.locator('[data-slot="view-on-site"]');
+    const off = view.getByRole('button', { name: 'View on site' });
+    await expect(off).toHaveAttribute('aria-disabled', 'true');
+    await expect(view).toContainText('Not on your site yet.');
+    await expect(view.getByRole('link')).toHaveCount(0);
+    await off.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(
+        new RegExp(`/studio/artwork/${piece.id}/edit$`),
+    );
+
+    // Ready and put on the site: the action becomes a link to its page.
+    await chooser(page).setInputFiles(await drawnImage(page, { seed: 77 }));
+    await waitUntilPrepared(page, 1);
+    await describePhotos(page, ['A drawn circle']);
+    await page
+        .locator('[data-field="category_id"] input[type="radio"]')
+        .first()
+        .check();
+    await waitForSaved(page);
+    await page.getByRole('button', { name: 'Put on the site' }).click();
+    await expect(page.getByText('is on the site now.')).toBeVisible();
+    const slug = (await storedPiece(request, piece.id)).slug as string;
+    const link = view.getByRole('link', { name: /^View on site/ });
+    await expect(link).toHaveAttribute('href', new RegExp(`/artwork/${slug}$`));
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener');
+
+    // With a change not yet saved it says what the site shows, opens the
+    // page in a tab of its own, and neither asks about the change nor
+    // loses it.
+    const summary = page.getByRole('textbox', { name: /^A sentence about it/ });
+    await summary.fill('Typed and not saved yet.');
+    await expect(view).toContainText(
+        'The site shows the piece as it was last saved.',
+    );
+    const [tab] = await Promise.all([
+        page.context().waitForEvent('page'),
+        link.click(),
+    ]);
+    await tab.waitForLoadState('domcontentloaded');
+    await expect(tab).toHaveURL(new RegExp(`/artwork/${slug}$`));
+    await expect(
+        tab.getByRole('heading', { level: 1, name: title }),
+    ).toBeVisible();
+    await expect(tab.locator('body')).not.toContainText(
+        'Typed and not saved yet.',
+    );
+    await tab.close();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page).toHaveURL(
+        new RegExp(`/studio/artwork/${piece.id}/edit$`),
+    );
+    await expect(summary).toHaveValue('Typed and not saved yet.');
+    await page.getByRole('button', { name: 'Discard changes' }).click();
+
+    // Hidden: switched off again, in its own words.
+    await page.getByRole('button', { name: 'Hide it' }).click();
+    await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Hide it' })
+        .click();
+    await expect(view).toContainText('Hidden from your site.');
+    await expect(view.getByRole('link')).toHaveCount(0);
+    expect((await page.request.get(`/artwork/${slug}`)).status()).toBe(404);
     expect(problems).toEqual([]);
 });

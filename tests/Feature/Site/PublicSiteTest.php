@@ -58,7 +58,8 @@ class PublicSiteTest extends TestCase
         $newer = $this->publicPiece(['title' => 'Newer']);
 
         $this->get('/')->assertInertia(fn (Assert $page) => $page
-            ->where('featured.lead.title', 'Newer')
+            ->missing('featured.lead')
+            ->where('featured.pieces.0.title', 'Newer')
             ->where('featured.pieces.1.title', 'Older')
         );
 
@@ -66,7 +67,90 @@ class PublicSiteTest extends TestCase
 
         $this->get('/')->assertInertia(fn (Assert $page) => $page
             ->has('featured.pieces', 1)
-            ->where('featured.lead.title', 'Older')
+            ->where('featured.pieces.0.title', 'Older')
+            ->where('featured.pieces.0.href', '/artwork/'.$older->slug)
+            // The picture shown large is the cover photograph, whole: its
+            // largest public size (a 3000 by 2000 photograph's is 2400 by
+            // 1600), never the photograph as she uploaded it.
+            ->where('featured.pieces.0.picture.width', 2400)
+            ->where('featured.pieces.0.picture.height', 1600)
+            ->missing('featured.pieces.0.picture.authored')
+        );
+    }
+
+    public function test_featured_pieces_are_in_the_default_order_and_at_most_the_limit(): void
+    {
+        $titles = [];
+
+        // Two more than the home page offers, each first published later than the one before.
+        for ($i = 1; $i <= PublicCatalog::FEATURED_LIMIT + 2; $i++) {
+            $this->publicPiece(['title' => $titles[] = "Piece {$i}", 'is_featured' => true]);
+        }
+
+        $this->publicPiece(['title' => 'Not marked']);
+        // Her own order comes before the order of publishing.
+        Artwork::query()->where('title', 'Piece 1')->sole()->forceFill(['sort_order' => 1])->saveQuietly();
+
+        $expected = ['Piece 1', ...array_slice(array_reverse(array_slice($titles, 1)), 0, PublicCatalog::FEATURED_LIMIT - 1)];
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('featured.pieces', PublicCatalog::FEATURED_LIMIT)
+            ->where('featured.pieces', fn ($pieces): bool => collect($pieces)->pluck('title')->all() === $expected)
+        );
+
+        $catalog = app(PublicCatalog::class);
+        $this->assertSame(PublicCatalog::FEATURED_LIMIT + 2, $catalog->featuredCount());
+        // The same answer each time it is asked.
+        $this->assertSame($catalog->featured()->modelKeys(), $catalog->featured()->modelKeys());
+    }
+
+    public function test_with_none_marked_the_newest_few_stand_in(): void
+    {
+        for ($i = 1; $i <= PublicCatalog::FEATURED_FALLBACK + 2; $i++) {
+            $this->publicPiece(['title' => "Piece {$i}"]);
+        }
+
+        $newest = PublicCatalog::FEATURED_FALLBACK + 2;
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('featured.pieces', PublicCatalog::FEATURED_FALLBACK)
+            ->where('featured.pieces.0.title', "Piece {$newest}")
+        );
+        $this->assertSame(0, app(PublicCatalog::class)->featuredCount());
+    }
+
+    public function test_marking_a_piece_as_featured_never_shows_one_that_is_not_public(): void
+    {
+        $shown = $this->publicPiece(['title' => 'On the site', 'is_featured' => true]);
+
+        // A draft, with a photograph ready.
+        $draft = Artwork::factory()->create(['title' => 'Draft', 'is_featured' => true, 'category_id' => $this->collection('stones')->id]);
+        $this->photoOf($draft);
+        // Taken off the site again.
+        $hidden = $this->publicPiece(['title' => 'Hidden', 'is_featured' => true]);
+        $hidden->archive();
+        // On the site, then put in the trash.
+        $this->publicPiece(['title' => 'Trashed', 'is_featured' => true])->delete();
+        // Published without a photograph that can be shown.
+        $this->publicPiece(['title' => 'No photograph', 'is_featured' => true], photos: 0);
+
+        // Marking it changed nothing else about any of them.
+        $this->assertSame('draft', $draft->refresh()->status->value);
+        $this->assertNull($draft->published_at);
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('featured.pieces', 1)
+            ->where('featured.pieces.0.slug', $shown->slug)
+        );
+        $this->assertSame(1, app(PublicCatalog::class)->featuredCount());
+
+        // With the only public one unmarked, the others still do not appear:
+        // the newest public piece stands in.
+        $shown->forceFill(['is_featured' => false])->saveQuietly();
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->has('featured.pieces', 1)
+            ->where('featured.pieces.0.slug', $shown->slug)
         );
     }
 
@@ -96,7 +180,9 @@ class PublicSiteTest extends TestCase
 
         $this->get('/')->assertInertia(fn (Assert $page) => $page
             ->where('turnItOver.title', 'Two sides')
+            // The site's own names for the two faces, not her labels.
             ->where('turnItOver.front.label', 'Front')
+            ->where('turnItOver.reverse.label', 'Reverse')
             ->where('turnItOver.href', '/artwork/'.$piece->slug)
         );
     }
@@ -172,7 +258,7 @@ class PublicSiteTest extends TestCase
             ->where('filters.collections.2.value', 'paintings-and-drawings')
             ->has('filters.collections', 3)
             // Subjects are counted within the chosen collection.
-            ->where('filters.subjects.0', ['value' => 'all', 'label' => 'All subjects', 'count' => 2, 'href' => '/gallery?collection=stones'])
+            ->where('filters.subjects.0', ['value' => 'all', 'label' => 'All', 'count' => 2, 'href' => '/gallery?collection=stones'])
             ->where('meta.title', 'Stones · Wildlife · Gallery · Cornelia Hull')
         );
     }
@@ -221,7 +307,7 @@ class PublicSiteTest extends TestCase
                 ['value' => 'stones', 'label' => 'Stones', 'count' => 1, 'href' => '/gallery?collection=stones'],
             ])
             ->where('filters.subjects', [
-                ['value' => 'all', 'label' => 'All subjects', 'count' => 1, 'href' => '/gallery'],
+                ['value' => 'all', 'label' => 'All', 'count' => 1, 'href' => '/gallery'],
                 ['value' => 'wildlife', 'label' => 'Wildlife', 'count' => 1, 'href' => '/gallery?subject=wildlife'],
             ])
         );
@@ -258,7 +344,7 @@ class PublicSiteTest extends TestCase
             ->where('pagination.total', 0)
             ->where('filters.chosen', ['Stones', 'Landscapes'])
             ->where('filters.subjects', [
-                ['value' => 'all', 'label' => 'All subjects', 'count' => 1, 'href' => '/gallery?collection=stones'],
+                ['value' => 'all', 'label' => 'All', 'count' => 1, 'href' => '/gallery?collection=stones'],
                 ['value' => 'landscapes', 'label' => 'Landscapes', 'count' => 0, 'href' => '/gallery?collection=stones&subject=landscapes'],
                 ['value' => 'wildlife', 'label' => 'Wildlife', 'count' => 1, 'href' => '/gallery?collection=stones&subject=wildlife'],
             ])
@@ -324,9 +410,9 @@ class PublicSiteTest extends TestCase
             $this->publicPiece(subjects: ['wildlife']);
         }
 
-        $this->get('/gallery?theme=alpine-dusk')->assertInertia(fn (Assert $page) => $page
-            ->where('pagination.nextHref', '/gallery?page=2&theme=alpine-dusk')
-            ->where('filters.collections.1.href', '/gallery?collection=stones&theme=alpine-dusk')
+        $this->get('/gallery?theme=blue-hour')->assertInertia(fn (Assert $page) => $page
+            ->where('pagination.nextHref', '/gallery?page=2&theme=blue-hour')
+            ->where('filters.collections.1.href', '/gallery?collection=stones&theme=blue-hour')
         );
         // An unknown theme is not carried along.
         $this->get('/gallery?theme=nope')->assertInertia(fn (Assert $page) => $page->where('pagination.nextHref', '/gallery?page=2'));
@@ -347,9 +433,8 @@ class PublicSiteTest extends TestCase
             ->missing('piece.year')
             ->missing('piece.support')
             ->missing('piece.dimensions')
-            ->missing('piece.price')
-            ->where('piece.availability', 'Sold')
-            ->where('piece.status', 'sold')
+            ->where('piece.original', ['state' => 'sold'])
+            ->missing('piece.printFlag')
             ->has('piece.views', 2)
             ->where('piece.collection', ['label' => 'Stones', 'href' => '/gallery?collection=stones'])
             ->where('piece.subjects', [['label' => 'Wildlife', 'href' => '/gallery?subject=wildlife']])
@@ -361,6 +446,44 @@ class PublicSiteTest extends TestCase
         );
     }
 
+    public function test_related_pieces_are_the_ones_that_follow_in_the_gallerys_order_and_go_round_at_the_end(): void
+    {
+        // Seven stones in her order, A to G; one more in another collection
+        // and one stone that is not public, neither of which is ever offered.
+        $stones = [];
+
+        foreach (['A', 'B', 'C', 'D', 'E', 'F', 'G'] as $place => $title) {
+            $stones[$title] = $this->publicPiece(['title' => $title, 'sort_order' => $place + 1], 'stones');
+        }
+
+        $this->publicPiece(['title' => 'Elsewhere', 'sort_order' => 2], 'painted-objects');
+        Artwork::factory()->create(['title' => 'Draft', 'sort_order' => 3, 'category_id' => $stones['A']->category_id]);
+
+        $related = fn (string $title): array => array_column($this->get('/artwork/'.$stones[$title]->slug)->assertOk()->viewData('page')['props']['related']['pieces'], 'title');
+
+        // The four after it, not the collection's first four.
+        $this->assertSame(['B', 'C', 'D', 'E'], $related('A'));
+        $this->assertSame(['D', 'E', 'F', 'G'], $related('C'));
+        // Round to the start after the last; never the piece itself.
+        $this->assertSame(['F', 'G', 'A', 'B'], $related('E'));
+        $this->assertSame(['A', 'B', 'C', 'D'], $related('G'));
+    }
+
+    public function test_a_small_collection_offers_its_other_pieces_once_each(): void
+    {
+        $one = $this->publicPiece(['title' => 'One', 'sort_order' => 1], 'stones');
+        $two = $this->publicPiece(['title' => 'Two', 'sort_order' => 2], 'stones');
+        $this->publicPiece(['title' => 'Three', 'sort_order' => 3], 'stones');
+        $alone = $this->publicPiece(['title' => 'Alone'], 'painted-objects');
+
+        $related = fn (Artwork $piece): array => array_column($this->get('/artwork/'.$piece->slug)->assertOk()->viewData('page')['props']['related']['pieces'], 'title');
+
+        $this->assertSame(['Two', 'Three'], $related($one));
+        $this->assertSame(['Three', 'One'], $related($two));
+        // The only piece of its collection is offered nothing.
+        $this->assertSame([], $related($alone));
+    }
+
     public function test_images_offer_their_sizes_and_are_never_described_larger_than_they_are(): void
     {
         $piece = Artwork::factory()->create(['category_id' => $this->collection('stones')->id, 'title' => 'Small']);
@@ -370,7 +493,9 @@ class PublicSiteTest extends TestCase
         $this->get('/artwork/'.$piece->slug)->assertInertia(fn (Assert $page) => $page
             ->where('piece.views.0.width', 300)
             ->where('piece.views.0.height', 200)
-            ->where('piece.views.0.alt', 'Small, Front')
+            // Without a description the picture is named by the piece
+            // alone: her working label is not put in its place (D-241).
+            ->where('piece.views.0.alt', 'Small')
             // All three sizes are the photograph itself: offered once.
             ->where('piece.views.0.srcSet', fn (string $set) => substr_count($set, ' 300w') === 1 && ! str_contains($set, ','))
         );
@@ -431,7 +556,7 @@ class PublicSiteTest extends TestCase
             ->where('meta.title', 'Not found · Cornelia Hull')
             ->has('site.nav')
         );
-        $this->get('/no-such-thing?theme=alpine-dusk')->assertNotFound()->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'alpine-dusk'));
+        $this->get('/no-such-thing?theme=blue-hour')->assertNotFound()->assertInertia(fn (Assert $page) => $page->where('theme.slug', 'blue-hour'));
         // Files and JSON keep the plain answer.
         $file = $this->get('/storage/photos/nothing/full.webp');
         $this->assertContains($file->getStatusCode(), [403, 404]);

@@ -108,6 +108,39 @@ class QuoteSendingRecoversTest extends TestCase
     // M3 ----------------------------------------------------------------------
 
     /** M3: the quote was committed, the invitation never went, and the link could not be had again. */
+    /**
+     * Two presses of send: the second reads the request (its draft still
+     * there) just before the first commits, and its quotes just after.
+     * Seen together, the quote just sent looked like an earlier one to be
+     * replaced, and was withdrawn with nothing in its place (CI, 12 Dec
+     * 2026, QuotesAtOnceTest). Here the first press runs in exactly that
+     * gap.
+     */
+    public function test_a_press_that_reads_between_another_press_and_its_commit_leaves_the_sent_quote_alone(): void
+    {
+        $request = $this->commissionRequest();
+        $this->draftFor($request);
+        $quotes = app(Quotes::class);
+        $first = null;
+        $inside = false;
+
+        DB::listen(function ($query) use (&$first, &$inside, $quotes, $request): void {
+            if ($first === null && ! $inside && preg_match('/^select \* from [`"]?requests[`"]? where/i', $query->sql) === 1) {
+                $inside = true;
+                $first = $quotes->send($request, $this->owner);
+            }
+        });
+
+        $second = $quotes->send($request, $this->owner);
+
+        $this->assertInstanceOf(Sending::class, $first);
+        $this->assertSame(Sending::SENT, $first->status);
+        $this->assertSame(Sending::ALREADY_SENT, $second->status);
+        $quote = Quote::query()->sole();
+        $this->assertSame(QuoteState::Sent, $quote->state, 'The quote just sent to the buyer was withdrawn.');
+        $this->assertSame(['invitation:'.$quote->id], RequestEmail::query()->pluck('marker')->all());
+    }
+
     public function test_a_quote_written_without_its_invitation_is_invited_by_the_run_with_a_link_that_works(): void
     {
         $request = $this->commissionRequest();

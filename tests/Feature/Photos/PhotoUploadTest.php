@@ -167,7 +167,7 @@ class PhotoUploadTest extends TestCase
 
     public function test_the_heic_advice_is_the_plans(): void
     {
-        $this->assertStringContainsString("share it as 'Most compatible' or as a JPEG", __('photos.refused.heic'));
+        $this->assertStringContainsString('share it as “Most compatible” or as a JPEG', __('photos.refused.heic'));
     }
 
     public function test_a_file_over_the_byte_limit_is_refused(): void

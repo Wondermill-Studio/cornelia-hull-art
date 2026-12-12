@@ -58,3 +58,14 @@ export function priceProblem(typed: string, notAPrice: string): string | null {
         ? OVER_THE_LIMIT
         : null;
 }
+
+/**
+ * An amount as the server writes it where amounts are added up
+ * (App\Shop\Money::formatExact): always with cents, "$1,515.00".
+ */
+export function dollarsExact(amount: number): string {
+    const whole = Math.trunc(Math.abs(amount) / 100).toLocaleString('en-US');
+    const fraction = String(Math.abs(amount) % 100).padStart(2, '0');
+
+    return `${amount < 0 ? '-' : ''}$${whole}.${fraction}`;
+}

@@ -10,6 +10,7 @@ import {
     DialogPortal,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 import { cn } from '@/lib/utils';
 
 export type DecisionChoice = {
@@ -53,6 +54,9 @@ export function DecisionDialog({
     children,
 }: DecisionDialogProps) {
     const recommendedRef = useRef<HTMLButtonElement>(null);
+    // Opened by state, so there is no trigger to give the focus back to:
+    // it returns to whatever had it as the question appeared.
+    const focus = useReturnFocus();
 
     return (
         <DialogPrimitive.Root open={open}>
@@ -65,9 +69,11 @@ export function DecisionDialog({
                     onPointerDownOutside={(event) => event.preventDefault()}
                     onInteractOutside={(event) => event.preventDefault()}
                     onOpenAutoFocus={(event) => {
+                        focus.remember();
                         event.preventDefault();
                         recommendedRef.current?.focus();
                     }}
+                    onCloseAutoFocus={focus.giveBack}
                     className={cn(
                         'fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-6 rounded-lg border border-border bg-background p-6 shadow-lg sm:max-w-xl',
                     )}

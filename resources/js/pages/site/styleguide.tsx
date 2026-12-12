@@ -12,6 +12,8 @@ type ThemeOption = {
     name: string;
     scheme: ThemeScheme;
     description: string;
+    /** "Lora and Mulish": named here, not in the studio. */
+    typefaces: string;
 };
 
 export default function Styleguide({ themes }: { themes: ThemeOption[] }) {
@@ -29,7 +31,8 @@ export default function Styleguide({ themes }: { themes: ThemeOption[] }) {
                     <h1 className="text-h1">{theme.name}</h1>
                     {current && (
                         <p className="max-w-2xl text-body text-muted-foreground">
-                            {current.description} A {current.scheme} theme.
+                            {current.description} Set in {current.typefaces}. A{' '}
+                            {current.scheme} theme.
                         </p>
                     )}
                     {/* Plain links: a theme change reloads the whole page. */}

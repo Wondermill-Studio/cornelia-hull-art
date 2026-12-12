@@ -5,6 +5,7 @@ namespace App\Site;
 use App\Enums\Availability;
 use App\Enums\SalesMethod;
 use App\Models\Artwork;
+use App\Models\ArtworkThumbnail;
 use App\Models\Page;
 use App\Models\Photograph;
 use App\Models\Series;
@@ -18,14 +19,17 @@ use App\Shop\MadeToOrder\SeriesOffer;
 use App\Shop\PrintStock;
 use App\Site\Views\ImageView;
 use App\Site\Views\LinkView;
+use App\Site\Views\OriginalFlag;
 use App\Site\Views\PageView;
 use App\Site\Views\PieceCard;
 use App\Site\Views\PieceDetail;
+use App\Site\Views\PrintFlag;
 use App\Site\Views\PrintView;
 use App\Site\Views\SeriesCard;
 use App\Site\Views\SeriesDetail;
 use App\Site\Views\ShareImage;
 use App\Site\Views\StyleChoice;
+use App\Site\Views\TilePhoto;
 use App\Support\RichText;
 use App\Support\SiteSettings;
 use Illuminate\Support\Str;
@@ -45,8 +49,11 @@ use Illuminate\Support\Str;
  * What can be put in a cart from the piece's page is decided here too
  * (purchase(), and each print's `canBuy`).
  *
- * Every image address comes from PhotoPublisher::url(); a photograph it
- * gives no address for is not shown. A page's main text, pictures and
+ * Every image address comes from PhotoPublisher::url(), or
+ * PhotoPublisher::thumbnailUrl() for an authored thumbnail; a picture it
+ * gives no address for is not shown. Every list asks thumbnail() for a
+ * piece's picture ("her authored thumbnail, or the cover"); the artwork
+ * page and the share image only ever show whole photographs. A page's main text, pictures and
  * all, comes from PageBodyRenderer::forSite(), which asks the same.
  */
 final class PublicPresenter
@@ -103,7 +110,9 @@ final class PublicPresenter
         // The middle size for browsers that ignore srcset; the largest one
         // gives the true size, so it is never shown larger than it is.
         $default = $candidates[intdiv(count($candidates), 2)];
-        $label = trim((string) $photo->label);
+        // Her working label stays in the studio (D-241): only the caption
+        // she wrote for visitors, if any, leaves with the photograph.
+        $caption = trim((string) $photo->caption);
         $alt = trim((string) $photo->alt_text);
 
         return new ImageView(
@@ -111,22 +120,136 @@ final class PublicPresenter
             srcSet: implode(', ', array_map(fn (array $c) => $c['url'].' '.$c['width'].'w', $byWidth)),
             width: $largest['width'],
             height: $largest['height'],
-            alt: $alt !== '' ? $alt : ($label !== '' ? "{$piece->title}, {$label}" : $piece->title),
-            label: $label !== '' ? $label : null,
+            alt: $alt !== '' ? $alt : ($caption !== '' ? "{$piece->title}, {$caption}" : $piece->title),
+            caption: $caption !== '' ? $caption : null,
             fullSrc: $largest['url'],
         );
     }
 
     /**
-     * The piece's published photographs, in her order.
+     * The views of the piece's page: its public photographs, whole, in the
+     * order PieceMedia gives (her order).
      *
      * @return list<ImageView>
      */
     public function images(Artwork|Series $piece): array
     {
+        return $this->views(PieceMedia::of($piece, $this->publisher)->viewer(), $piece);
+    }
+
+    /**
+     * The two faces of a piece for "Turn it over": the photograph she
+     * labelled "Reverse", and the one she labelled "Front" or, failing
+     * that, the first of the others. Her labels are read here, on the
+     * server, to tell the faces apart; they are not sent (D-241). Null
+     * unless both faces have a public photograph.
+     *
+     * @return array{front: ImageView, reverse: ImageView}|null
+     */
+    public function faces(Artwork $piece): ?array
+    {
+        $labelled = fn (Photograph $photo, string $word): bool => mb_strtolower(trim((string) $photo->label)) === $word;
+        $photos = PieceMedia::of($piece, $this->publisher)->viewer();
+        $reverse = array_values(array_filter($photos, fn (Photograph $photo) => $labelled($photo, 'reverse')))[0] ?? null;
+        $others = array_values(array_filter($photos, fn (Photograph $photo) => ! $labelled($photo, 'reverse')));
+        $front = array_values(array_filter($others, fn (Photograph $photo) => $labelled($photo, 'front')))[0] ?? $others[0] ?? null;
+
+        if ($reverse === null || $front === null) {
+            return null;
+        }
+
+        $faces = ['front' => $this->image($front, $piece), 'reverse' => $this->image($reverse, $piece)];
+
+        return $faces['front'] !== null && $faces['reverse'] !== null ? $faces : null;
+    }
+
+    /**
+     * The one picture that stands for the piece where a single picture is
+     * shown whole (PieceMedia::cover()).
+     */
+    public function cover(Artwork|Series $piece): ?ImageView
+    {
+        $cover = PieceMedia::of($piece, $this->publisher)->cover();
+
+        return $cover !== null ? $this->image($cover, $piece) : null;
+    }
+
+    /**
+     * The picture that stands for a piece in a list: her authored
+     * thumbnail when it is active (PieceMedia::thumbnail()), a part of one
+     * photograph, with `authored` true and her mask if she chose one;
+     * otherwise the cover, whole, exactly as before there were thumbnails.
+     * The one entry point for every list: the gallery, the home page's
+     * sections, related pieces.
+     */
+    public function thumbnail(Artwork|Series $piece): ?ImageView
+    {
+        $media = PieceMedia::of($piece, $this->publisher);
+        $authored = $media->thumbnail();
+        $image = $authored !== null ? $this->authoredImage($authored, $piece) : null;
+
+        if ($image !== null) {
+            return $image;
+        }
+
+        $first = $media->tile()[0] ?? null;
+
+        return $first !== null ? $this->image($first, $piece) : null;
+    }
+
+    /**
+     * An authored thumbnail as an image: the sizes that were made, at the
+     * addresses PhotoPublisher gives, with the true pixel size of the
+     * largest. Described by the words of the photograph it was cut from.
+     */
+    private function authoredImage(ArtworkThumbnail $thumbnail, Artwork|Series $piece): ?ImageView
+    {
+        $candidates = [];
+
+        foreach ($thumbnail->renderedSizes() as $name => $size) {
+            $url = $this->publisher->thumbnailUrl($thumbnail, $name);
+
+            if ($url !== null) {
+                $candidates[] = ['url' => $url, 'width' => $size['width'], 'height' => $size['height']];
+            }
+        }
+
+        if ($candidates === []) {
+            return null;
+        }
+
+        usort($candidates, fn (array $a, array $b) => $a['width'] <=> $b['width']);
+        $byWidth = [];
+
+        foreach ($candidates as $candidate) {
+            $byWidth[$candidate['width']] ??= $candidate;
+        }
+
+        $largest = end($candidates);
+        $default = $candidates[intdiv(count($candidates), 2)];
+        $source = $piece->photographs->firstWhere('id', $thumbnail->renderedPhotographId());
+        $alt = trim((string) $source?->alt_text);
+
+        return new ImageView(
+            src: $default['url'],
+            srcSet: implode(', ', array_map(fn (array $c) => $c['url'].' '.$c['width'].'w', $byWidth)),
+            width: $largest['width'],
+            height: $largest['height'],
+            alt: $alt !== '' ? $alt : $piece->title,
+            authored: true,
+            mask: $thumbnail->knownMask(),
+        );
+    }
+
+    /**
+     * @param  list<Photograph>  $photos
+     * @return list<ImageView>
+     */
+    private function views(array $photos, Artwork|Series $piece): array
+    {
         $images = [];
 
-        foreach ($piece->photographs as $photo) {
+        foreach ($photos as $photo) {
             if (($image = $this->image($photo, $piece)) !== null) {
                 $images[] = $image;
             }
@@ -137,15 +260,15 @@ final class PublicPresenter
 
     /**
      * The picture a link to the site is previewed with (Open Graph): one
-     * published size of the piece's first public photograph, at the address
-     * PhotoPublisher serves it from, with that size's true width and
-     * height. Never cropped or made again for the purpose. The middle size
-     * (up to 1200 pixels) when it exists, since previews are small; else
-     * the largest there is.
+     * published size of the first of the piece's page's photographs
+     * (PieceMedia::viewer()), at the address PhotoPublisher serves it from,
+     * with that size's true width and height. Never cropped or made again for the purpose. The middle
+     * size (up to 1200 pixels) when it exists, since previews are small;
+     * else the largest there is.
      */
     public function shareImage(Artwork|Series $piece): ?ShareImage
     {
-        foreach ($piece->photographs as $photo) {
+        foreach (PieceMedia::of($piece, $this->publisher)->viewer() as $photo) {
             /** @var array<string, mixed> $sizes */
             $sizes = is_array($photo->sizes) ? $photo->sizes : [];
 
@@ -166,11 +289,25 @@ final class PublicPresenter
         return null;
     }
 
-    public function card(Artwork $piece): ?PieceCard
+    /**
+     * A piece in a list. Its picture is her authored thumbnail when there
+     * is one, else the first of the tile's whole photographs
+     * (PieceMedia::tile()). With `$photos`, the tile's other photographs go
+     * with it, for cycling through inside the tile: only the gallery asks,
+     * so no other list carries addresses it does not use. A tile never
+     * carries the thumbnail's source as well as the thumbnail.
+     *
+     * @param  array<int, int>|null  $reserved  What is held or taken of the piece's print sizes (PrintStock::reservedFor()), when the caller has read it for many pieces at once.
+     */
+    public function card(Artwork $piece, ?array $reserved = null, bool $photos = false): ?PieceCard
     {
-        $cover = $this->images($piece)[0] ?? null;
+        $media = PieceMedia::of($piece, $this->publisher);
+        $authored = $media->thumbnail();
+        $first = $authored !== null ? $this->authoredImage($authored, $piece) : null;
+        $tile = $this->views($media->tile(), $piece);
+        $first ??= array_shift($tile);
 
-        if ($cover === null || $piece->slug === null) {
+        if ($first === null || $piece->slug === null) {
             return null;
         }
 
@@ -178,25 +315,87 @@ final class PublicPresenter
             slug: $piece->slug,
             href: self::pieceHref($piece->slug),
             title: $piece->title,
-            image: $cover,
+            image: $first,
             medium: self::text($piece->medium),
             year: self::text($piece->year),
-            status: self::status($piece->availability),
-            price: $this->price($piece),
+            original: $this->originalFlag($piece),
+            print: $this->printFlag($piece, $reserved),
             summary: self::text($piece->summary),
+            photos: $photos && $tile !== [] ? array_map(TilePhoto::of(...), $tile) : null,
         );
     }
 
     /**
+     * What a list says about buying the original, by the piece's own rules
+     * (Artwork::isOriginalOnOffer(), isOriginalSold()): nothing of a piece
+     * that is shown only or not for sale.
+     */
+    public function originalFlag(Artwork $piece): ?OriginalFlag
+    {
+        if ($piece->isOriginalSold()) {
+            return new OriginalFlag('sold');
+        }
+
+        if (! $piece->isOriginalOnOffer()) {
+            return null;
+        }
+
+        return new OriginalFlag(
+            state: $piece->availability === Availability::OnHold ? 'on-hold' : 'available',
+            price: $this->price($piece),
+        );
+    }
+
+    /**
+     * That prints can be bought, with the lowest price among the sizes on
+     * offer (PrintOption::isOnOffer()); only while the shop is on, since
+     * nothing can be bought otherwise. Expects `printOptions` loaded.
+     *
+     * @param  array<int, int>|null  $reserved
+     */
+    public function printFlag(Artwork $piece, ?array $reserved = null): ?PrintFlag
+    {
+        if (! self::showsPrices() || $piece->printOptions->isEmpty()) {
+            return null;
+        }
+
+        $reserved ??= PrintStock::reservedFor(array_values($piece->printOptions->pluck('id')->map(intval(...))->all()));
+        $prices = [];
+
+        foreach ($piece->printOptions as $print) {
+            if ($print->isOnOffer($reserved)) {
+                $prices[] = $print->price_cents;
+            }
+        }
+
+        if ($prices === []) {
+            return null;
+        }
+
+        return new PrintFlag((string) self::money(min($prices)), min($prices) !== max($prices) ? true : null);
+    }
+
+    /**
      * @param  iterable<Artwork>  $pieces
+     * @param  bool  $photos  Each card with its other photographs (card()).
      * @return list<PieceCard>
      */
-    public function cards(iterable $pieces): array
+    public function cards(iterable $pieces, bool $photos = false): array
     {
         $cards = [];
+        $printIds = [];
 
         foreach ($pieces as $piece) {
-            if (($card = $this->card($piece)) !== null) {
+            foreach ($piece->printOptions as $print) {
+                $printIds[] = $print->id;
+            }
+        }
+
+        // One read for every print size of every piece in the list.
+        $reserved = PrintStock::reservedFor($printIds);
+
+        foreach ($pieces as $piece) {
+            if (($card = $this->card($piece, $reserved, $photos)) !== null) {
                 $cards[] = $card;
             }
         }
@@ -221,7 +420,7 @@ final class PublicPresenter
             }
 
             $soldOut = PrintStock::isSoldOut($print, $reserved);
-            $canBuy = $shop && ! $soldOut && $print->price_cents > 0;
+            $canBuy = $shop && $print->isOnOffer($reserved);
             $canBuyPrints = $canBuyPrints || $canBuy;
             $prints[] = new PrintView(
                 label: trim($print->label),
@@ -237,8 +436,6 @@ final class PublicPresenter
             slug: (string) $piece->slug,
             title: $piece->title,
             views: $this->images($piece),
-            availability: $piece->availability->label(),
-            status: self::status($piece->availability),
             summary: self::text($piece->summary),
             description: self::richText($piece->description),
             collection: $collection !== null ? new LinkView($collection->name, GalleryFilters::href($collection->slug, null)) : null,
@@ -249,7 +446,8 @@ final class PublicPresenter
             medium: self::text($piece->medium),
             support: self::text($piece->support),
             dimensions: self::text($piece->dimensions),
-            price: $this->price($piece),
+            original: $this->originalFlag($piece),
+            printFlag: $this->printFlag($piece, $reserved),
             prints: $prints,
             canBuy: $canBuyOriginal ? true : null,
             cart: $canBuyOriginal || $canBuyPrints ? [
@@ -328,11 +526,21 @@ final class PublicPresenter
         return $id === false ? null : $series->styles->firstWhere('id', $id);
     }
 
-    public function seriesCard(Series $series): ?SeriesCard
+    /**
+     * A series in the list of them. Its picture is the first of its
+     * public photographs, as on its own page with no style chosen. With
+     * `$photos`, the others go with it, in the same order (hers), for
+     * cycling through inside the tile (PieceMedia::tile(); a series has no
+     * authored thumbnail): every photograph its page shows, whichever
+     * style it shows, since the list chooses no style. Which photograph
+     * shows which style stays the page's own (seriesImages()).
+     */
+    public function seriesCard(Series $series, bool $photos = false): ?SeriesCard
     {
-        $cover = $this->images($series)[0] ?? null;
+        $tile = $this->views(PieceMedia::of($series, $this->publisher)->tile(), $series);
+        $first = array_shift($tile);
 
-        if ($cover === null || $series->slug === null) {
+        if ($first === null || $series->slug === null) {
             return null;
         }
 
@@ -340,9 +548,13 @@ final class PublicPresenter
             slug: $series->slug,
             href: self::seriesHref($series->slug),
             title: $series->title,
-            image: $cover,
+            image: $first,
             summary: self::text($series->summary),
             price: $this->seriesPrice($series, null),
+            photos: $photos && $tile !== [] ? array_map(TilePhoto::of(...), $tile) : null,
+            // Only while the shop is on, as the price is: with it off
+            // nothing is bought either way, so there is nothing to tell apart.
+            byRequest: self::showsPrices() && ! $series->isOrderedDirectly() ? true : null,
         );
     }
 
@@ -509,16 +721,6 @@ final class PublicPresenter
         }
 
         return self::money($piece->price_cents);
-    }
-
-    private static function status(Availability $availability): ?string
-    {
-        return match ($availability) {
-            Availability::Available => 'available',
-            Availability::OnHold => 'on-hold',
-            Availability::Sold => 'sold',
-            Availability::NotForSale => null,
-        };
     }
 
     private static function text(?string $value): ?string

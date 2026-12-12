@@ -258,7 +258,7 @@ class ArtworkSaveTest extends TestCase
             ->postJson("/studio/artwork/{$piece->id}/publish", ['lock_version' => $this->version($piece)])
             ->assertStatus(422)
             ->assertJsonPath('outcome', 'invalid')
-            ->assertJsonPath('message', "The piece can't go on the site yet.")
+            ->assertJsonPath('message', 'The piece can’t go on the site yet.')
             ->assertJsonPath('errors.title.0', 'Give the piece a title.')
             ->assertJsonPath('errors.category_id.0', 'Choose which collection the piece belongs to.')
             ->assertJsonPath('errors', fn (array $errors) => ($errors['photos.0.alt_text'][0] ?? null) === 'Describe what this photo shows, for people who cannot see it.');
@@ -389,7 +389,7 @@ class ArtworkSaveTest extends TestCase
             ->assertOk()
             ->assertJsonPath('outcome', 'saved')
             ->assertJsonPath('record.lock_version', $version + 1)
-            ->assertJsonPath('record.values.photos', [$this->item($cover, 'A fox asleep on a round stone')]);
+            ->assertJsonPath('record.values.photos', [['id' => $cover->id, 'label' => $cover->label ?? '', 'caption' => '', 'alt_text' => 'A fox asleep on a round stone', 'replaces' => null]]);
 
         $this->assertTrue($added->refresh()->trashed(), 'Discarded photos are removed, not deleted.');
         $this->assertSame($public, $this->publicFiles());
@@ -399,6 +399,52 @@ class ArtworkSaveTest extends TestCase
         $this->postJson("/studio/artwork/{$piece->id}/discard", ['lock_version' => $version + 1])
             ->assertOk()
             ->assertJsonPath('record.lock_version', $version + 1);
+    }
+
+    public function test_a_photographs_caption_is_saved_apart_from_her_label_for_it(): void
+    {
+        $piece = $this->readyPiece();
+        $photo = $piece->photographs()->firstOrFail();
+        $photo->forceFill(['label' => 'crop 2, retake'])->save();
+
+        // The editor is given both, and how long a caption may be.
+        $this->actingAs($this->editor)->get("/studio/artwork/{$piece->id}/edit")->assertOk()
+            ->assertInertia(fn (Assert $inertia) => $inertia
+                ->where('piece.values.photos.0.label', 'crop 2, retake')
+                ->where('piece.values.photos.0.caption', '')
+                ->where('piece.photo_details.photos.0.label', 'crop 2, retake')
+                ->where('piece.photo_details.photos.0.caption', null)
+                ->where('limits.photoCaption', 200));
+
+        $listed = fn (array $with = []) => $this->values($piece, ['photos' => [[...$this->item($photo, 'A fox asleep on a round stone'), ...$with]]]);
+
+        // Saved as she typed it, tidied; the label is as it was.
+        $this->saveAs($this->editor, $piece, $listed(['caption' => "  The fox,\n from above "]))
+            ->assertOk()
+            ->assertJsonPath('record.values.photos.0.caption', 'The fox, from above')
+            ->assertJsonPath('record.values.photos.0.label', 'crop 2, retake')
+            ->assertJsonPath('record.photo_details.photos.0.caption', 'The fox, from above');
+        $this->assertSame(['crop 2, retake', 'The fox, from above'], [$photo->refresh()->label, $photo->caption]);
+
+        // A list without the field (a page from before it) changes no caption.
+        $this->saveAs($this->editor, $piece, $listed())->assertOk();
+        $this->assertSame('The fox, from above', $photo->refresh()->caption);
+
+        // Changing the label does not touch the caption, nor the other way.
+        $this->saveAs($this->editor, $piece, $listed(['label' => 'keeper', 'caption' => 'The fox, from above']))->assertOk();
+        $this->assertSame(['keeper', 'The fox, from above'], [$photo->refresh()->label, $photo->caption]);
+
+        // Too long is refused in plain words, and nothing of it is kept.
+        $this->saveAs($this->editor, $piece, $listed(['label' => 'keeper', 'caption' => str_repeat('a', 201)]))
+            ->assertStatus(422)
+            ->assertJsonPath('errors', fn (array $errors) => ($errors['photos.0.caption'][0] ?? null) === 'Keep the caption to 200 characters or fewer.');
+        $this->assertSame('The fox, from above', $photo->refresh()->caption);
+
+        // Emptied: no caption again.
+        $this->saveAs($this->editor, $piece, $listed(['label' => 'keeper', 'caption' => '']))
+            ->assertOk()
+            ->assertJsonPath('record.values.photos.0.caption', '');
+        $this->assertSame(['keeper', null], [$photo->refresh()->label, $photo->caption]);
     }
 
     public function test_a_replacement_on_a_piece_on_the_site_takes_the_old_ones_place_only_at_save(): void
@@ -414,7 +460,7 @@ class ArtworkSaveTest extends TestCase
             'photos' => [['id' => $new->id, 'label' => 'Front', 'alt_text' => 'A fox asleep on a round stone', 'replaces' => $old->id]],
         ]))
             ->assertOk()
-            ->assertJsonPath('record.values.photos', [['id' => $new->id, 'label' => 'Front', 'alt_text' => 'A fox asleep on a round stone', 'replaces' => null]])
+            ->assertJsonPath('record.values.photos', [['id' => $new->id, 'label' => 'Front', 'caption' => '', 'alt_text' => 'A fox asleep on a round stone', 'replaces' => null]])
             ->assertJsonPath('record.photo_details.removed.0.id', $old->id);
 
         $this->assertTrue($old->refresh()->trashed());
@@ -903,9 +949,9 @@ class ArtworkSaveTest extends TestCase
 
         // Anything else is refused, and the stored choice stays.
         $this->saveAs($this->editor, $piece, $this->values($piece, ['sales_method' => 'auction']))
-            ->assertJsonPath('errors', ['sales_method' => ['Choose how the piece is offered.']]);
+            ->assertJsonPath('errors', ['sales_method' => ['Choose whether the original is for sale.']]);
         $this->saveAs($this->editor, $piece, $this->values($piece, ['sales_method' => ['fixed_price']]))
-            ->assertJsonPath('errors.sales_method.0', 'Choose how the piece is offered.');
+            ->assertJsonPath('errors.sales_method.0', 'Choose whether the original is for sale.');
 
         $without = $this->values($piece);
         unset($without['sales_method']);

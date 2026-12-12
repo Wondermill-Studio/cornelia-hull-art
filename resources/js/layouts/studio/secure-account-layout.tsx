@@ -1,6 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import {
+    PageErrorBoundary,
+    StudioPageProblem,
+} from '@/components/page-problem';
 import { Button } from '@/components/ui/button';
+import { StudioProblemNotice } from '@/components/studio/studio-problem-notice';
+import { Toaster } from '@/components/ui/sonner';
 import { logout } from '@/routes';
 
 /**
@@ -12,7 +18,8 @@ export default function SecureAccountLayout({
 }: {
     children: ReactNode;
 }) {
-    const { name } = usePage().props;
+    const page = usePage();
+    const { name } = page.props;
 
     return (
         <div className="flex min-h-svh flex-col bg-background text-foreground">
@@ -28,8 +35,15 @@ export default function SecureAccountLayout({
                 id="main"
                 className="mx-auto w-full max-w-2xl flex-1 px-4 py-10 sm:px-6"
             >
-                {children}
+                <PageErrorBoundary
+                    resetKey={page}
+                    fallback={<StudioPageProblem plain />}
+                >
+                    {children}
+                </PageErrorBoundary>
             </main>
+            <StudioProblemNotice />
+            <Toaster />
         </div>
     );
 }

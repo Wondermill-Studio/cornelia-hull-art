@@ -1,0 +1,449 @@
+# Deployment engineering: implementation plan
+
+**Status:** proposed for the owner's review, 11 December 2026. Nothing in
+it is approved for implementation. It turns the
+[deployment tool proposal](deployment-tool.md), accepted in principle
+(`D-270`), into a bounded milestone. The proposal stays the reference for
+_what_ the deployment must do. This plan says in what order it is built,
+in what language, and which steps need evidence from the host or the
+owner's approval.
+
+The milestone ends when a private staging site runs an artifact built and
+installed by the tool, a rollback and a restore have been rehearsed there,
+and the owner has the evidence to decide on Cornelia's usability exercise
+(`D-079`). Production is not part of it.
+
+## 1. Fixed points
+
+From the proposal, as the owner accepted it (`D-270`):
+
+- One artifact per exact commit, identified by commit and SHA-256, with a
+  manifest of its provenance, platform and migrations. The archive staging
+  accepted is the archive production receives.
+- Each target keeps its own configuration, secrets, database, storage and
+  media across releases. Framework caches live with the release.
+- Migrations are reviewed before they are applied, and each deploy has a
+  rollback class.
+- Database and media are backed up as one consistent set before any schema
+  or data change, and an encrypted copy is kept off the host.
+- A lock, a journal and a recovery path for an interrupted operation.
+- The target's identity is checked independently of `APP_ENV` (`D-271`).
+- The owner drives the first installation. CI holds no deployment
+  credential, and no workflow deploys automatically, until owner-driven
+  deployment, the scope of host access and recovery have been shown to
+  work.
+- **Catalog data is not a release.** Routine deployment never resets,
+  reseeds or re-imports an existing target's catalog. Putting a catalog
+  onto a target is a separate operation (see §7).
+
+Refinements the owner asked for:
+
+- Discover what the Hostinger account can do **early**, before the
+  hosting adapter is designed in detail.
+- Keep **read-only discovery** separate from a **host-side activation
+  experiment**, which needs its own explicit authorisation.
+- Plan local artifact work independently of how activation is settled on
+  the host.
+- **One CLI in this repository** with internal boundaries. No separate
+  deployment platform, no plugin framework, and no dependency on
+  unfinished NexusForge components.
+- **CorneliaHull.com first** (the owner's guidance of 11 December): a
+  robust, practical tool for this project and its actual host. Clean
+  boundaries where they are cheap and natural, and none bought with
+  significant complexity for the sake of later extraction. The owner
+  intends to build an independent deployment tool later, informed by
+  what this one and his other projects teach; this one does not try to
+  be it.
+
+## 2. The CLI: recommendation for review
+
+### Language: PHP 8.4
+
+| Option                             | For                                                                                                                                                                                                                                                   | Against                                                                                                                                                   |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **PHP 8.4 (recommended)**          | The only runtime the host is sure to have, so the host-side helper and the local CLI share one language and its manifest and checksum code. Already in the dev stack, with PHPUnit and PHPStan. `sodium` (row 3) gives encryption without extra tools | Weaker than Go or Python for process and stream work; this is managed with `symfony/process` and small, tested wrappers                                   |
+| Bash                               | Nothing to install                                                                                                                                                                                                                                    | Error handling, journaling and archive validation are hard to get right and harder to test                                                                |
+| TypeScript on Node                 | In the dev stack                                                                                                                                                                                                                                      | On the host Node runs as a Hostinger-managed web app (§9), and npm cannot be run over SSH, so host-side work would need a second language                 |
+| Go or Python                       | Good tooling for this kind of program                                                                                                                                                                                                                 | A new toolchain for the project. Python on the host is not established, and a Go binary on shared hosting is an unknown                                   |
+| An existing tool (Deployer, Envoy) | Mature release switching                                                                                                                                                                                                                              | Built around symbolic-link switching, which Hostinger may not allow (row 12). Paired backups, journaling and target checks would still have to be written |
+
+### Shape
+
+- **Where:** `tools/release/`, with its own `composer.json` and lock, so
+  that it is not part of the application's artifact and does not boot
+  Laravel. It runs in the project's own PHP image (no host install), and
+  through `make` targets like everything else.
+- **Dependencies:** `symfony/console` and `symfony/process` only. SSH and
+  copying go through the OpenSSH client, with the host key pinned in a
+  `known_hosts` file kept in the repository. If the image lacks
+  `openssh-client`, adding it is a project-local image change.
+- **Host-side helper:** one PHP file with no dependencies. It is uploaded
+  for each operation and its checksum verified before it runs. It does
+  what must happen on the host: the lock, the journal, archive
+  extraction, the release switch, the maintenance gate, dumps and
+  checksums.
+- **Internal boundaries:** plain PHP namespaces and interfaces, wired in
+  one place:
+
+    | Part        | Holds                                                                                                                | Knows nothing of   |
+    | ----------- | -------------------------------------------------------------------------------------------------------------------- | ------------------ |
+    | Core        | Artifact, manifest, inventory, archive validation, plan, rollback class, journal, state machine                      | Laravel, Hostinger |
+    | Transport   | Running commands and copying files: OpenSSH, and a local container for rehearsal                                     | What it carries    |
+    | Host        | The Hostinger layout, the release switch, the cron wrapper, the public-root rules                                    | This application   |
+    | Application | Cornelia's cache builds, health checks, media inventory, writer drain, and the mail and Stripe rules for each target | The host           |
+    | Backup      | Dump, media set, encryption, verification, restore drill                                                             | Which host         |
+
+    These are folders and namespaces that keep the code readable, not a
+    framework. An interface exists only where there are two
+    implementations now (the transport: SSH, and a local container for
+    tests). Nothing is generalised for other projects or hosts; what
+    staging and production teach goes into the owner's later,
+    independent tool, not into this one.
+
+### Commands
+
+| Command                                                   | Does                                                                                                                                                                                                              | Changes anything       |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `discover <target>`                                       | The read-only capability probe of §5, written to a local report                                                                                                                                                   | No                     |
+| `build <commit>`                                          | Builds the artifact from a clean checkout of that commit; writes the archive, its manifest and its SHA-256                                                                                                        | Local files only       |
+| `inspect <archive>`                                       | Validates the archive against its manifest and inventory, and prints what it holds                                                                                                                                | No                     |
+| `status <target>`                                         | The target's identity, active and kept releases, migration ledger against the active release, maintenance and lock state, the last journal entries, any unfinished operation, backup sets, disk and file headroom | No                     |
+| `plan <target> <archive>`                                 | What a deploy would do: pending migrations, rollback class, backup, checks. Records the expected state the deploy must find                                                                                       | A local plan file      |
+| `deploy <target> --plan <file>`                           | Carries out a plan, refusing if the target is not in the state the plan expected                                                                                                                                  | Yes                    |
+| `install <target> --plan <file>`                          | First installation on a target verified to be empty (a separate operation, as the proposal says)                                                                                                                  | Yes                    |
+| `rollback <target> --to <release>`                        | A code-only switch back, where the rollback class allows it                                                                                                                                                       | Yes                    |
+| `recover <target>`                                        | Reads the journal after an interruption and reports, or completes, what is safe to complete; otherwise leaves writes gated                                                                                        | Only when safe         |
+| `backup <target>`, `backup verify`, `restore-drill <set>` | A consistent set; its verification; a restore into a disposable local target                                                                                                                                      | `backup` pauses writes |
+
+The target, the archive's digest, the expected current release and the
+migration assessment are always given explicitly. `status`, `discover`,
+`inspect` and `plan` are safe to run at any time.
+
+### Testing
+
+- **Unit tests (PHPUnit), in `make ci`:** manifest and inventory, archive
+  validation (escaping paths, links, unexpected members and types),
+  rollback classification, the state machine and journal recovery at
+  every step.
+- **A rehearsal stack (Podman, a separate profile, `make
+  release-rehearsal`):** a Hostinger-shaped target with SSH, PHP 8.4, a
+  web server honouring `.htaccess`, MariaDB 11 and cron, holding a
+  private root and a fixed public root. The proposal's cases run here:
+  deploy A, write, deploy B, compatible rollback, a wrong target, two
+  deploys at once, a corrupt archive, a full disk, a failed backup, an
+  interrupted switch, a migration that fails part way, a wrong key, and a
+  clean restore. The existing Playwright smoke tests run against it.
+- **What the rehearsal cannot show** is the real host's behaviour. That
+  comes only from §5 and the staging rehearsal.
+
+## 3. Workstreams
+
+| #   | Workstream                                         | Can start                                                | Needs host evidence                | Needs the owner                                                  |
+| --- | -------------------------------------------------- | -------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------- |
+| 1   | Early Hostinger capability discovery               | As soon as the owner can sign in                         | It produces it                     | To run it, or authorise read-only access; nothing is changed     |
+| 2   | Artifact build and inspection                      | Now, on approval of this plan                            | No                                 | Approval of the plan                                             |
+| 3   | Hosting activation feasibility                     | After 1, with a small probe pair (no application needed) | It produces it                     | **Explicit authorisation** of the experiment                     |
+| 4   | Deployment CLI                                     | Core and transport now; the host part after 3            | For the host part                  | Approval of the plan                                             |
+| 5   | Environment isolation, secrets and configuration   | The application side now; provisioning after 1           | Database users, folders, subdomain | Subdomain, databases, Doppler `stg`, any service token (`D-078`) |
+| 6   | Migration safety, maintenance, writer coordination | Now, locally                                             | Verified in 3 and 9                | No                                                               |
+| 7   | Consistent backups, rollback and restore           | Now, locally                                             | Dump privileges (1)                | Off-host destination, retention, recovery targets (`D-077`)      |
+| 8   | Disposable local verification                      | With 2; grows with 4, 6 and 7                            | No                                 | No                                                               |
+| 9   | Private staging installation and hosted checks     | After 1 to 8                                             | Yes                                | Staging plan approved; the go-ahead to install                   |
+
+### 1. Early Hostinger capability discovery
+
+The minimal checklist in §5, run with the owner's own access. It fills
+in [hosting-verification.md](../hosting-verification.md) with what was
+**observed**, apart from what is documented. It changes nothing on the
+account. **Exit:** the observed rows recorded, and a short note on what
+they mean for the layout (release switch, private root, cron, dumps).
+
+### 2. Artifact build and inspection
+
+`build` and `inspect`, run in the dev stack: a clean checkout of the
+commit, `composer install --no-dev` from the lock, the Vite build, the
+inventory and exclusions the proposal lists, the manifest (commit, lock
+hashes, platform, migrations with their content hashes) and the digest.
+The build is repeatable: the same commit gives the same inventory.
+Smoke-tested with throwaway configuration. **Exit:** an archive of the
+integration candidate, inspected, with a test that a tampered or
+incomplete archive is refused.
+
+### 3. Hosting activation feasibility
+
+The experiment in §5.2, on a throwaway subdomain or folder, with the
+owner's authorisation for that experiment alone. It settles how a fixed
+public root reaches a private release, whether the switch is atomic for
+PHP and static files, how cron finds the active release, and whether the
+private root is really out of reach. **Exit:** one chosen activation
+mechanism with its evidence, or a recorded finding that the account
+cannot serve the layout safely, which goes back to the owner (proposal,
+"Hostinger layout").
+
+### 4. Deployment CLI
+
+The commands of §2 in the order `inspect`, `status`, `plan`, `deploy`,
+`rollback`, `recover`, then `install`. Core and transport are written and
+tested against the rehearsal stack before the host part exists. The host
+part follows the mechanism chosen in 3. **Exit:** every command tested in
+the rehearsal stack, including the failure cases.
+
+### 5. Environment isolation, secrets and configuration
+
+- **In the application** (small, reviewed changes): a target identity
+  read from configuration (for example `SITE_TARGET=staging` or
+  `production`) that is separate from `APP_ENV` (`D-271`). With it,
+  `site:check-mail` fails on the production target while `MAIL_ONLY_TO`
+  is set, and requires it on staging. The Stripe rules refuse anything
+  but test mode on the staging target.
+- **On the host:** each target's database and user, folder, storage,
+  `APP_KEY`, address and Doppler config, provisioned by the owner. The
+  runtime configuration is written to a private file outside the
+  release. A configuration change checks the target's identity and
+  rebuilds the release's caches deliberately.
+- **Exit:** a deploy refuses a wrong target in the rehearsal (a staging
+  plan against the production identity and the other way round, a
+  mismatched database, a missing marker).
+
+### 6. Migration safety, maintenance and writer coordination
+
+The migration inventory and rollback classes (proposal, "Deploy and
+recover"). A maintenance gate that both the web entry and the cron
+wrapper observe, returns a retryable 503 (Stripe's webhook included),
+and waits for running requests and jobs to finish before the backup.
+The cron wrapper drains the queue within a time limit and never
+overlaps. **Exit:** in the rehearsal, a request in flight and a job
+running both finish before the backup starts, and no new write is
+admitted.
+
+### 7. Consistent backups, rollback and restore
+
+The backup contract of the proposal. Sets are encrypted with a public
+key (libsodium sealed boxes), so the host can make a set but cannot read
+one. The private key is held for recovery outside the host and outside
+the application's secrets. Each set is verified (the dump restores, the
+files match their checksums, the source photographs byte for byte), and
+a restore drill brings it up in a disposable local target with mail,
+Stripe and the queue quarantined. **Exit:** a set taken in the rehearsal,
+copied off the machine it was made on, restored elsewhere, and checked
+(sign-in, photographs, orders).
+
+### 8. Disposable local verification
+
+The rehearsal stack of §2, grown with each workstream, and the place
+where `make ci` and the Playwright smoke tests run against an installed
+artifact. **Exit:** the full list of the proposal's cases passing.
+
+### 9. Private staging installation and hosted verification
+
+After the owner approves the [staging plan](../staging-plan.md): the
+first installation with the owner at the keyboard, then a second deploy,
+a code-only rollback, a backup copied off the host and restored into an
+isolated database and folder, and the hosted checks (HTTPS, privacy of
+every address, cron, mail to the allowed list only, no indexing). Stripe
+test mode follows separately, as the staging plan says. **Exit:**
+staging ready for Cornelia's usability exercise, with what was seen
+written down.
+
+### What runs in parallel
+
+- **Now, independently of the host:** 2, the core and transport of 4,
+  the application side of 5, 6, 7 (locally) and 8.
+- **Waiting for the owner only:** 1 (his access), then the
+  authorisation for 3.
+- **Waiting for host evidence:** the host part of 4, the host side of 5,
+  and 9.
+
+## 4. Order of work
+
+1. The owner reviews this plan and the language (§7, decisions).
+2. Workstream 1 as soon as he can sign in; meanwhile 2, then the core of
+   4, with 8 alongside.
+3. 6, 7 and the application side of 5, locally.
+4. 3, once authorised, with the evidence of 1.
+5. The host part of 4.
+6. 9, once the staging plan is approved.
+
+A CI workflow that deploys, and credentials held by CI, are considered
+only after 9 has shown that owner-driven deployment, the scope of host
+access and recovery all work.
+
+## 5. Minimal Hostinger capability discovery
+
+### 5.1 Read-only discovery
+
+Nothing is created, changed or deleted on the account. Passwords and keys
+are never pasted anywhere.
+
+1. [Hosting verification §2.A](../hosting-verification.md#a-in-the-control-panel-hpanel),
+   steps 1 to 8, in the control panel.
+2. [Hosting verification §2.B](../hosting-verification.md#b-over-ssh)
+   over SSH, **without its `symlinks` line**, which creates a temporary
+   folder and belongs to 5.2.
+3. Added for deployment, also read-only:
+    - Where the home directory and each domain's public folder really are
+      (`realpath`), and whether a folder beside the public one is
+      reachable from PHP (`open_basedir`).
+    - The web server and its version, from a response's headers.
+    - `disable_functions` for the web and for the command line (whether
+      `proc_open`, `exec` and `flock` are usable).
+    - The PHP binary cron uses, and whether `php` on the command line is
+      the same version.
+    - The dump tool (`mariadb-dump` or `mysqldump`) and the grants of an
+      existing database user (`SHOW GRANTS`).
+    - Whether `tar`, `gzip`, `sha256sum` and `openssl` exist.
+    - Disk and file-count use and limits (row 16).
+    - For server rendering (§9), in the control panel: whether the plan
+      offers Node.js web apps, its website limit and how much of it is
+      used, the Node.js versions offered, and the plan's process and
+      memory limits on the resource-usage page.
+4. [Hosting verification §2.D](../hosting-verification.md#d-added-by-the-security-reviews),
+   the items that can be read.
+
+### 5.2 Activation experiment (separately authorised)
+
+On a throwaway subdomain or folder, removed afterwards; never on the
+domain's live folder. Each step is small and reversible:
+
+1. Two tiny releases (a PHP page and a static file each) in a private
+   folder, and the switch between them by the candidate mechanism
+   (symbolic link, or a fixed public root that includes a private
+   selector). The first request after each switch, and after switching
+   back, serves the matching PHP and static file.
+2. A private folder beside the public one cannot be reached over HTTP.
+3. A cron job runs the selected release's PHP every minute, and a lock
+   file is seen by both the web and cron.
+4. The `symlinks` probe of §2.B.
+5. Only if server rendering is still in question after §9's reading:
+   a throwaway Node.js web app on its own subdomain running the
+   server-rendering bundle, to measure whether the PHP site can reach
+   it, how long a render takes, how long the first request after an idle
+   stop waits, and how its deployment is triggered.
+
+The fuller list (password protection, a maintenance window, a dump with
+real grants, a restore) belongs to the staging rehearsal
+([hosting verification, deployment rehearsal checks](../hosting-verification.md#deployment-rehearsal-checks)).
+
+## 6. Branch integration
+
+Today (11 December): `origin/main` holds Phases 1 and 2. Draft pull
+requests #10, #11 and #12 stack Phases 3, 4 and 5. `design-refinement-themes`
+sits on `phase-5-shop` and is not pushed. The fix that `phase-3` and
+`phase-4` hold apart from it (`61e714a`, and a merge) is already in it as
+an identical change. Dependabot's #9 is open.
+
+Authorised on 11 December (`D-281`): steps 1 and 2. Nothing may be
+merged yet.
+
+1. Push `design-refinement-themes` and let GitHub's CI run on it; local
+   and GitHub results can differ.
+2. Start the deployment work on a new branch from it
+   (`deployment-engineering`). The staging candidate is a commit on that
+   branch that passes CI.
+3. When the owner asks, open two more draft pull requests so that every
+   branch is reviewed in the stack: the refinement
+   (`design-refinement-themes` into `phase-5-shop`) and the deployment
+   work (`deployment-engineering` into `design-refinement-themes`).
+4. Once staging has served Cornelia's usability exercise and the owner
+   accepts Phases 3 to 5, the refinement and the deployment work,
+   integrate into `main` in order, each with the owner's approval and
+   CI passing after each retarget: #10 (Phase 3), then #11 (Phase 4) and
+   #12 (Phase 5) retargeted to `main`, then the refinement, then the
+   deployment branch. This keeps one pull request per phase as the brief
+   says. The alternative, one pull request of the deployment branch that
+   closes #10 to #12 as included in it, is not recommended. Squashing is
+   not either: the branches build on one another, and squashing an
+   earlier one would set every later one in conflict.
+5. Close or rebase #9 after that.
+
+## 7. The Atelier Catalog workstream
+
+It runs apart from this one. Neither waits for the other. They meet at
+three points:
+
+- **Releases never carry or change catalog data** (§1). A catalog bundle
+  is applied to a target as its own operation, after its own review.
+- **Backups cover the catalog** like any other data. A restore therefore
+  brings back the catalog as it was at that point.
+- **Target identity (5)** is what a future bundle application will check,
+  so that a bundle meant for staging is not applied to production.
+
+Until the website's receiving and application mechanism exists (`D-277`;
+no bundle can be applied without it), a new target starts with
+an empty catalog and the owner's account (the proposal's first
+installation). Nothing in this milestone imports a catalog.
+
+## 8. For the owner to decide
+
+1. This plan, and PHP for the CLI (§2).
+2. Running the read-only discovery (§5.1), or authorising it.
+3. Later, the activation experiment (§5.2), on which subdomain or folder.
+4. The off-host backup destination, how long sets are kept, and the
+   recovery point and time to aim for (`D-077`).
+5. The branch integration (§6), starting with pushing
+   `design-refinement-themes`.
+6. Server rendering in production (§9), once the account has been read.
+
+## 9. Server-side rendering on Hostinger
+
+The owner's guidance of 11 December: Hostinger appears to support
+Node.js; investigate before deciding whether to keep, adapt or disable
+server rendering (`D-272`).
+
+**Today.** Pages are rendered on the server in development, by Inertia's
+rendering process beside the site (`config/inertia.php`). Without it, a
+page is drawn in the browser and the first response carries a short
+notice for browsers without JavaScript (`D-151`). The page title,
+description and link-preview tags are written by PHP in the root
+template either way, so search results and link previews do not depend
+on it. What server rendering adds in production is a first paint before
+the scripts run, and pages that can be read without JavaScript.
+
+**What Hostinger documents** (read on 11 December 2026; not yet observed
+on the account):
+
+- Node.js web apps are offered on its web and cloud hosting plans. Each
+  is **a website of its own**, on a domain or subdomain, counted against
+  the plan's website limit; a PHP site cannot be switched to Node.js in
+  place.
+- An app **cannot listen on a port of its own**: requests reach it
+  through Hostinger's routing. A private, local address for the PHP site
+  to call is therefore not offered; the PHP site would call the app's
+  public address.
+- One long-running process per app, **stopped after a period without
+  traffic** and started by the next request; restarted after a crash. A
+  request is stopped after 120 seconds. Background workers and endless
+  timers are not supported.
+- The process limit counts every process and thread on the plan, PHP's
+  included; at the limit, sites answer 503.
+- Deployment is Hostinger's own: from Git, a template or an uploaded
+  archive, with Hostinger installing the dependencies and running the
+  build; triggered in the control panel, by Hostinger's CLI or API. Two
+  earlier deployments are kept for rollback. npm cannot be run over SSH.
+
+**What that would mean here.** Keeping server rendering would need a
+second website for the rendering process, reached over its public
+address from every page view; a render path open to anyone who finds
+it; a slow first page after each idle stop; and a second deployment
+channel, built by Hostinger from source, that must switch in step with
+the PHP release, or pages would be rendered by one version and run by
+another. Inertia falls back to drawing the page in the browser when the
+rendering process does not answer, so a failure would cost speed, not
+the page.
+
+**Recommendation, for the owner's decision once the account has been
+read (§5.1):** run production without server rendering at first, as the
+development site would without its rendering process, and keep the
+option open. Revisit it if the account shows a private and warm path,
+or if real devices show the first paint without it is not good enough.
+Turning it off changes no page: an artifact built without the server
+bundle (`vp build`, not `build:ssr`) is never rendered on the server,
+since Inertia skips rendering when it finds no bundle; the setting in
+`config/inertia.php` can also say so outright. The separate
+server-rendering check (`D-268`) is wanted only if rendering is kept.
+
+Sources: [Node.js hosting overview](https://docs.hostinger.com/node.js/overview),
+[Node.js limits for web and cloud plans](https://www.hostinger.com/support/hostinger-node-js-limits-for-web-and-cloud-plans/),
+[creating a Node.js app](https://docs.hostinger.com/node.js/creating-an-app),
+[deploying a Node.js website](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/),
+[deployments](https://docs.hostinger.com/node.js/deployments).

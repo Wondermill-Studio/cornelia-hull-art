@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { RichTextBlocks } from '@/components/rich-text/rich-text-blocks';
 import { FormField } from '@/components/site/form-field';
+import { PageFrame, PageTitle } from '@/components/site/page-frame';
 import {
     controlClass,
     FormAlert,
@@ -14,7 +15,7 @@ import {
     WithinUs,
 } from '@/components/site/request-form';
 import type { RequestFields } from '@/components/site/request-form';
-import { MoreLink } from '@/components/site/site-link';
+import { focusRing, MoreLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -77,13 +78,8 @@ const fieldOrder = [
  */
 export default function Commissions({ page, title, form }: CommissionsProps) {
     return (
-        <article
-            aria-labelledby="page-title"
-            className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pt-12 pb-20 sm:px-10 lg:pt-20"
-        >
-            <h1 id="page-title" className="text-h1 text-balance">
-                {title}
-            </h1>
+        <PageFrame>
+            <PageTitle>{title}</PageTitle>
             {page?.intro && (
                 <p className="text-lead whitespace-pre-line text-muted-foreground">
                     {page.intro}
@@ -100,7 +96,7 @@ export default function Commissions({ page, title, form }: CommissionsProps) {
             ) : (
                 <CommissionForm form={form} />
             )}
-        </article>
+        </PageFrame>
     );
 }
 
@@ -283,7 +279,10 @@ function CommissionForm({
                                     onChange={() =>
                                         setData('piece', option.value)
                                     }
-                                    className="size-5 shrink-0 accent-primary"
+                                    className={cn(
+                                        'size-5 shrink-0 rounded-full accent-primary',
+                                        focusRing,
+                                    )}
                                 />
                                 {option.label}
                             </label>

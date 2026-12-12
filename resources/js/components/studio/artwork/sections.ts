@@ -23,14 +23,14 @@ export const ARTWORK_SECTIONS: readonly ArtworkSection[] = [
         title: 'Photos',
         description:
             'The first photo is the one shown first on the site. You can add more later.',
-        fields: ['photos', 'removed_photos'],
+        fields: ['photos', 'removed_photos', 'thumbnail'],
     },
     {
         id: 'about',
         title: 'What it is',
         description:
-            'Its name, which collection it belongs to, and its subjects.',
-        fields: ['title', 'category_id', 'subjects', 'summary'],
+            'Its name, which collection it belongs to, its subjects, and whether it is featured on the home page.',
+        fields: ['title', 'category_id', 'subjects', 'summary', 'is_featured'],
     },
     {
         id: 'details',
@@ -43,7 +43,6 @@ export const ARTWORK_SECTIONS: readonly ArtworkSection[] = [
             'support',
             'dimensions',
             'description',
-            'is_featured',
             'private_note',
         ],
     },
@@ -51,7 +50,7 @@ export const ARTWORK_SECTIONS: readonly ArtworkSection[] = [
         id: 'selling',
         title: 'Selling',
         description:
-            'How it is offered, whether it is for sale, its price, and any prints of it.',
+            'Whether the original is for sale, its price, and any prints of it.',
         fields: ['sales_method', 'availability', 'price', 'prints'],
     },
 ];
@@ -65,6 +64,7 @@ export const WIZARD_STEPS: readonly { id: WizardStep; title: string }[] = [
 export const FIELD_IDS: Record<ArtworkField, string> = {
     photos: 'artwork-photos',
     removed_photos: 'artwork-photos',
+    thumbnail: 'artwork-thumbnail',
     title: 'artwork-title',
     category_id: 'artwork-collection',
     subjects: 'artwork-subjects',
@@ -95,7 +95,4 @@ export function sectionOf(field: ArtworkField): SectionId {
 }
 
 /** Fields shown under "More details" rather than at once. */
-export const MORE_DETAILS: readonly ArtworkField[] = [
-    'is_featured',
-    'private_note',
-];
+export const MORE_DETAILS: readonly ArtworkField[] = ['private_note'];

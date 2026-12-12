@@ -8,7 +8,7 @@ for it. The studio calls a group of such pieces a **series**. "Felted farm
 animals" is a series; the pig, the sheep and the chicken are its
 **styles**.
 
-A series has nothing to do with the look of your site. The three looks in
+A series has nothing to do with the look of your site. The five looks in
 **Site settings** ([chapter 10](README.md#10-the-look-of-your-site)) change
 colours and lettering. A series is something you sell.
 
@@ -21,6 +21,7 @@ colours and lettering. A series is something you sell.
 - [Putting it on the site](#putting-it-on-the-site)
 - [When an order comes in](#when-an-order-comes-in)
 - [Changing a series later, and taking it off](#changing-a-series-later-and-taking-it-off)
+- [Turning made to order off, and on again](#turning-made-to-order-off-and-on-again)
 
 ## The list of series
 
@@ -81,7 +82,8 @@ from the series."
 Photos work exactly as they do for a piece
 ([chapter 3](README.md#3-adding-a-piece) and
 [chapter 6](README.md#6-changing-the-photographs)): **Choose photos**, a
-**Label**, and **What the photo shows** for people who cannot see it. The
+**Label** that only you see, an optional **Caption on the site**, and
+**What the photo shows** for people who cannot see it. The
 first photo is the cover. Photographs are always shown whole.
 
 A series has one thing more. Under each photo, once the series has styles,
@@ -176,7 +178,11 @@ Then press **Put on the site**. The message that appears offers **Take it
 off again**.
 
 Once a series is on the site, your site's menu has a **Made to order**
-entry, and the series has a page of its own.
+entry, and the series has a page of its own. While no series is on the
+site, the menu has no such entry. Someone who kept the page's address
+still finds it: it says "Nothing is being made to order just now" and
+offers the gallery, and your Commissions page if you take commission
+requests (otherwise your Contact page).
 
 ![A series on the site with the style "Sheep" chosen: the sheep's photo first, the price, and the box for a note](images/series-on-site.jpg)
 
@@ -212,14 +218,48 @@ was placed with.
 
 At the bottom of the page:
 
-- **Take off the site** makes it a draft again.
-- **Hide it** keeps it in the studio, marked **Hidden**, without showing
+- **Take off the site…** makes it a draft again.
+- **Hide it…** keeps it in the studio, marked **Hidden**, without showing
   it.
-- **Move to trash** puts it in the trash. Nothing is deleted: open **Made
+- **Move to trash…** puts it in the trash. Nothing is deleted: open **Made
   to order**, press **Trash**, and **Restore** brings it back.
 
 Its address on the site stays the same when you change the title, so links
 to it keep working.
+
+## Turning made to order off, and on again
+
+You can stop offering made to order altogether without touching any
+series: when you are away, say, or have more to make than you can manage.
+Open **Site settings**, go down to **Shop**, and find **Offer made to
+order**. It is on unless you turn it off.
+
+Press **Off**, then **Save changes** at the bottom of the page. From that
+moment:
+
+- your site has no **Made to order** entry in its menu, and neither the
+  Made to order page nor any series' page is there: a visitor who follows
+  an old link is told the page was not found;
+- nothing from a series can be ordered or asked for. A piece from a
+  series that a visitor had already put in their cart is shown there as
+  no longer available, and cannot be paid for;
+- **orders and quotes you already have are not changed.** An order that
+  is paid, or being paid, goes on as before, and a quote you sent can
+  still be paid.
+
+In the studio nothing is different. **Made to order** still lists your
+series and you can change them, add to them and put them on the site;
+"On the site" there means "shown as soon as made to order is on again".
+A message at the top of the list reminds you that visitors see none of
+it.
+
+To offer made to order again, press **On** and **Save changes**. Every
+series that was on the site is back, exactly as it was.
+
+This is separate from the shop being open
+([chapter 13](selling.md#turning-the-shop-on-and-off)). With made to
+order on and the shop off, series are shown without prices or a way to
+order.
 
 ---
 

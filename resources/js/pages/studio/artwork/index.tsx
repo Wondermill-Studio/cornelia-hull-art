@@ -2,16 +2,23 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     ChevronLeft,
     ChevronRight,
+    DollarSign,
+    Eye,
     ImageIcon,
+    Layers,
     Palette,
     Plus,
     RotateCcw,
     Search,
+    Tag,
     Trash2,
+    X,
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { FilterMenu } from '@/components/filter-menu';
+import type { FilterMenuOption } from '@/components/filter-menu';
 import { EmptyState, PageHeader, StatusLabel } from '@/components/studio';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +28,18 @@ import { create, edit, index, restore } from '@/routes/studio/artwork';
 import type { ArtworkListRow } from '@/types';
 
 type State = 'all' | 'draft' | 'published' | 'archived' | 'trash';
+
+type Filters = {
+    state: State;
+    /** A collection's address (slug), as the gallery names it; null for all. */
+    collection: string | null;
+    subject: string | null;
+    purchase: 'all' | 'for-sale' | 'prints';
+    search: string;
+};
+
+/** One choice of a filter, counted within the other filters. */
+type Choice = { value: string; label: string; count: number };
 
 type Props = {
     pieces: ArtworkListRow[];
@@ -33,11 +52,17 @@ type Props = {
         previousUrl: string | null;
         nextUrl: string | null;
     };
-    filters: { state: State; search: string };
+    filters: Filters;
+    /** How many pieces each status would show, within the other filters. */
     counts: Record<State, number>;
+    choices: { collections: Choice[]; subjects: Choice[]; purchase: Choice[] };
+    /** Whether the studio has any piece at all, the trash included. */
+    hasPieces: boolean;
+    /** How many pieces are in the Trash, whatever the filters. */
+    trashCount: number;
 };
 
-const FILTERS: { state: State; label: string }[] = [
+const STATES: { state: State; label: string }[] = [
     { state: 'all', label: 'All' },
     { state: 'draft', label: 'Drafts' },
     { state: 'published', label: 'On the site' },
@@ -45,43 +70,101 @@ const FILTERS: { state: State; label: string }[] = [
     { state: 'trash', label: 'Trash' },
 ];
 
+const NO_FILTERS: Filters = {
+    state: 'all',
+    collection: null,
+    subject: null,
+    purchase: 'all',
+    search: '',
+};
+
 const TOUCH = 'min-h-11 text-base';
+
+/** The studio's touch size for the filter buttons (44px), over FilterMenu's compact one. */
+const FILTER = 'min-h-11 min-w-11 text-base';
+
+/**
+ * The list's address with these filters: each named as the gallery names
+ * it, "all" left out, and always from the first page.
+ */
+function listUrl(filters: Filters): string {
+    const search = filters.search.trim();
+
+    return index.url({
+        query: {
+            ...(filters.state !== 'all' ? { state: filters.state } : {}),
+            ...(filters.collection ? { collection: filters.collection } : {}),
+            ...(filters.subject ? { subject: filters.subject } : {}),
+            ...(filters.purchase !== 'all'
+                ? { purchase: filters.purchase }
+                : {}),
+            ...(search ? { search } : {}),
+        },
+    });
+}
 
 /**
  * Every piece, in the site's order, with its cover, collection and whether
- * it is for sale. Find one by its title, or show only drafts, those on the
- * site, hidden ones or the Trash, where each can be restored. "Add a piece"
- * opens the wizard.
+ * it is for sale. Find one by its title, and narrow the list with four small
+ * menus, the gallery's own (FilterMenu) in the studio's size: by status
+ * (drafts, on the site, hidden, or the Trash, where each can be restored),
+ * by collection, by subject, and by what can be bought. They combine with
+ * each other and with the search. "Add a piece" opens the wizard.
  */
 export default function ArtworkIndex({
     pieces,
     paging,
     filters,
     counts,
+    choices,
+    hasPieces,
+    trashCount,
 }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [restoring, setRestoring] = useState<number | null>(null);
     const inTrash = filters.state === 'trash';
+    const narrowed =
+        filters.collection !== null ||
+        filters.subject !== null ||
+        filters.purchase !== 'all';
+    const filtered = narrowed || filters.state !== 'all';
 
-    const visit = (next: Partial<Props['filters']>) => {
-        const merged = { ...filters, ...next };
-
+    const visit = (next: Partial<Filters>) =>
         router.get(
-            index.url(),
-            {
-                ...(merged.state !== 'all' ? { state: merged.state } : {}),
-                ...(merged.search.trim()
-                    ? { search: merged.search.trim() }
-                    : {}),
-            },
+            listUrl({ ...filters, ...next }),
+            {},
             { preserveState: true, replace: true },
         );
-    };
 
     const find = (event: FormEvent) => {
         event.preventDefault();
         visit({ search });
     };
+
+    const clearAll = () => {
+        setSearch('');
+        visit(NO_FILTERS);
+    };
+
+    const statusOptions: FilterMenuOption[] = STATES.map(
+        ({ state, label }) => ({
+            value: state,
+            label,
+            count: counts[state],
+            href: listUrl({ ...filters, state }),
+        }),
+    );
+    const optionsOf = (
+        list: Choice[],
+        change: (value: string | null) => Partial<Filters>,
+    ): FilterMenuOption[] =>
+        list.map((choice) => ({
+            ...choice,
+            href: listUrl({
+                ...filters,
+                ...change(choice.value === 'all' ? null : choice.value),
+            }),
+        }));
 
     const restorePiece = (piece: ArtworkListRow) => {
         const sent = submission();
@@ -167,52 +250,78 @@ export default function ArtworkIndex({
                 )}
             </form>
 
-            <nav aria-label="Show" className="mb-6">
-                <ul className="flex flex-wrap gap-2">
-                    {FILTERS.map((filter) => (
-                        <li key={filter.state}>
-                            <Link
-                                href={index.url({
-                                    query: {
-                                        ...(filter.state !== 'all'
-                                            ? { state: filter.state }
-                                            : {}),
-                                        ...(filters.search
-                                            ? { search: filters.search }
-                                            : {}),
-                                    },
-                                })}
-                                preserveState
-                                aria-current={
-                                    filters.state === filter.state
-                                        ? 'page'
-                                        : undefined
-                                }
-                                className={cn(
-                                    'inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-                                    filters.state === filter.state
-                                        ? 'border-primary bg-primary font-semibold text-primary-foreground'
-                                        : 'bg-background hover:bg-accent',
-                                )}
-                            >
-                                {filter.state === 'trash' && (
-                                    <Trash2
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                )}
-                                {filter.label}
-                                <span className="tabular-nums">
-                                    ({counts[filter.state]})
-                                </span>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-            </nav>
+            <div
+                role="group"
+                aria-label="Show"
+                data-slot="artwork-filters"
+                className="mb-6 flex flex-wrap items-center gap-2"
+            >
+                <FilterMenu
+                    size="studio"
+                    className={FILTER}
+                    label="Status"
+                    icon={inTrash ? Trash2 : Eye}
+                    options={statusOptions}
+                    value={filters.state}
+                />
+                <FilterMenu
+                    size="studio"
+                    className={FILTER}
+                    label="Collection"
+                    icon={Layers}
+                    options={optionsOf(choices.collections, (collection) => ({
+                        collection,
+                    }))}
+                    value={filters.collection ?? 'all'}
+                />
+                <FilterMenu
+                    size="studio"
+                    className={FILTER}
+                    label="Subject"
+                    icon={Tag}
+                    options={optionsOf(choices.subjects, (subject) => ({
+                        subject,
+                    }))}
+                    value={filters.subject ?? 'all'}
+                />
+                <FilterMenu
+                    size="studio"
+                    className={FILTER}
+                    label="Purchasing"
+                    icon={DollarSign}
+                    options={optionsOf(choices.purchase, (purchase) => ({
+                        purchase: (purchase ?? 'all') as Filters['purchase'],
+                    }))}
+                    value={filters.purchase}
+                />
+                {filtered && (
+                    <Button asChild variant="ghost" className={TOUCH}>
+                        <Link
+                            href={listUrl({
+                                ...NO_FILTERS,
+                                search: filters.search,
+                            })}
+                        >
+                            <X aria-hidden="true" />
+                            Clear filters
+                        </Link>
+                    </Button>
+                )}
+            </div>
+
+            {inTrash && (
+                <p
+                    data-slot="trash-note"
+                    className="mb-6 max-w-prose text-base text-muted-foreground"
+                >
+                    This is the Trash. Pieces you moved here are not on your
+                    site and are not in your other lists. Restore puts a piece
+                    back just as it was.
+                </p>
+            )}
 
             {pieces.length === 0 ? (
-                counts.all === 0 && counts.trash === 0 ? (
+                !hasPieces ? (
                     <EmptyState
                         icon={Palette}
                         title="No pieces yet"
@@ -226,7 +335,7 @@ export default function ArtworkIndex({
                             </Button>
                         }
                     />
-                ) : inTrash && filters.search === '' ? (
+                ) : inTrash && !narrowed && filters.search === '' ? (
                     <EmptyState
                         icon={Trash2}
                         title="The trash is empty"
@@ -236,23 +345,18 @@ export default function ArtworkIndex({
                     <EmptyState
                         icon={Search}
                         title="Nothing matches"
-                        description={
-                            filters.search
-                                ? `No piece here has “${filters.search}” in its title.`
-                                : 'There are no pieces here.'
-                        }
+                        description={emptyReason(filters, filtered, inTrash)}
                         action={
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="lg"
                                 className={TOUCH}
-                                onClick={() => {
-                                    setSearch('');
-                                    visit({ search: '', state: 'all' });
-                                }}
+                                onClick={clearAll}
                             >
-                                Show all pieces
+                                {filtered
+                                    ? 'Clear filters and show all pieces'
+                                    : 'Show all pieces'}
                             </Button>
                         }
                     />
@@ -268,8 +372,6 @@ export default function ArtworkIndex({
                             : paging.lastPage > 1
                               ? `${paging.from} to ${paging.to} of ${paging.total} pieces`
                               : `${paging.total} pieces`}
-                        {inTrash &&
-                            '. Restore puts a piece back just as it was.'}
                     </p>
 
                     <ul
@@ -327,8 +429,48 @@ export default function ArtworkIndex({
                     )}
                 </>
             )}
+
+            {/* The Trash by name, as under Pages and Made to order: in
+                the Status menu alone it is one entry behind an icon. */}
+            {hasPieces && !inTrash && (
+                <p className="mt-4">
+                    <Link
+                        href={listUrl({ ...NO_FILTERS, state: 'trash' })}
+                        data-test="artwork-trash-link"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-sm text-base font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                    >
+                        <Trash2 aria-hidden="true" className="size-5" />
+                        {trashCount === 0
+                            ? 'Trash (empty)'
+                            : trashCount === 1
+                              ? 'Trash (1 piece)'
+                              : `Trash (${trashCount} pieces)`}
+                    </Link>
+                </p>
+            )}
         </>
     );
+}
+
+/** Why the list is empty, in the words of what was asked for. */
+function emptyReason(
+    filters: Filters,
+    filtered: boolean,
+    inTrash: boolean,
+): string {
+    const where = inTrash ? 'in the trash' : 'here';
+
+    if (filters.search && filtered) {
+        return `No piece ${where} has “${filters.search}” in its title and fits the filters you chose.`;
+    }
+
+    if (filters.search) {
+        return `No piece ${where} has “${filters.search}” in its title.`;
+    }
+
+    return inTrash
+        ? 'No piece in the trash fits the filters you chose.'
+        : 'No piece fits the filters you chose.';
 }
 
 function PieceRow({
@@ -340,9 +482,12 @@ function PieceRow({
     restoring: number | null;
     onRestore: () => void;
 }) {
-    const details = [piece.collection, piece.availability, piece.price].filter(
-        (detail): detail is string => Boolean(detail),
-    );
+    const details = [
+        piece.collection,
+        piece.availability,
+        piece.price,
+        piece.featured && !piece.trashed ? 'Featured on homepage' : null,
+    ].filter((detail): detail is string => Boolean(detail));
     const titleClass = cn(
         'text-lg font-semibold break-words',
         !piece.hasTitle && 'font-medium text-muted-foreground italic',

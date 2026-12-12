@@ -258,11 +258,37 @@ test.describe('in the studio', () => {
             page.getByRole('link', { name: piece.title }),
         ).toHaveAttribute('href', /\/studio\/artwork\/\d+/);
         await expect(
-            page.getByRole('link', { name: 'Answer by email' }),
+            page.getByRole('link', { name: 'Reply by email' }),
         ).toHaveAttribute(
             'href',
             new RegExp(`^mailto:${encodeURIComponent(who.email)}\\?subject=`),
         );
+
+        // The address can be copied too, as on orders and requests, for
+        // when the link above opens nothing (AU-40). The clipboard itself
+        // is stood in for: a headless browser has none to speak of.
+        await page.evaluate(() => {
+            Object.defineProperty(navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    writeText: async (text: string) => {
+                        (window as unknown as { copied?: string }).copied =
+                            text;
+                    },
+                },
+            });
+        });
+        await page
+            .getByRole('button', { name: 'Copy the email address' })
+            .click();
+        await expect(page.getByRole('main')).toContainText(
+            'The email address is copied.',
+        );
+        expect(
+            await page.evaluate(
+                () => (window as unknown as { copied?: string }).copied,
+            ),
+        ).toBe(who.email);
 
         // Answered, and taken back.
         await page.getByRole('button', { name: 'Mark as answered' }).click();

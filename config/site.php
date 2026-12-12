@@ -19,45 +19,75 @@ return [
     | `headline` is the words on the home page that go with the theme, used
     | until Studio -> Site settings holds a headline of her own.
     |
-    | `default_theme` is the one place that names the theme the site shows
-    | until one is chosen in Site settings (App\Support\Themes::active()).
+    | `default_theme` is the fallback default theme until one is chosen in
+    | Site settings (App\Support\Themes::active()). Visitors can also pick
+    | another theme on the public site; their choice is remembered in a cookie
+    | (App\Support\Themes::COOKIE) while new visitors see the saved default.
+    | `swatch` is the dot colour shown in the public footer theme picker.
     |
     */
 
-    'default_theme' => 'misty-lake',
+    'default_theme' => 'morning-mist',
 
     'themes' => [
-        'misty-lake' => [
-            'name' => 'Misty lake at first light',
+        'morning-mist' => [
+            'name' => 'Morning Mist & Spruce',
             'scheme' => 'light',
-            'background' => '#e4eae8',
-            'description' => 'Soft sage mist over still water. Lora and Mulish.',
+            'background' => '#e6eae7',
+            'swatch' => '#4c746a',
+            'description' => 'Silver-sage morning mist, feathery conifers, and still water.',
             'headline' => 'Stillness, painted on stone',
             'fonts' => [
                 'Lora' => ['normal' => [400], 'italic' => [400]],
                 'Mulish' => ['normal' => [400, 600]],
             ],
         ],
-        'alpine-dusk' => [
-            'name' => 'Alpine dusk',
-            'scheme' => 'dark',
-            'background' => '#171d30',
-            'description' => 'Deep indigo evening with warm gold light. Cormorant Garamond and Source Sans.',
-            'headline' => 'Where the evening light lingers',
+        'birch-shore' => [
+            'name' => 'Birch Shore & Quiet Water',
+            'scheme' => 'light',
+            'background' => '#eceeeb',
+            'swatch' => '#6e8da3',
+            'description' => 'White paper birches and pale gold leaves over slate water.',
+            'headline' => 'Quiet water, painted on stone',
             'fonts' => [
                 'Cormorant Garamond' => ['normal' => [500, 600], 'italic' => [500]],
                 'Source Sans 3' => ['normal' => [400, 600]],
             ],
         ],
-        'winter-birches' => [
-            'name' => 'Winter birches',
+        'rose-dawn' => [
+            'name' => 'Rose Dawn Over the Peaks',
             'scheme' => 'light',
-            'background' => '#f4f6f8',
-            'description' => 'Bright snow, pale birch and a cranberry accent. Spectral and Work Sans.',
+            'background' => '#f0ebe8',
+            'swatch' => '#b8707a',
+            'description' => 'Dusty-rose dawn light over granite peaks and warm alabaster.',
+            'headline' => 'First light over quiet water',
+            'fonts' => [
+                'Newsreader' => ['normal' => [400], 'italic' => [400]],
+                'Work Sans' => ['normal' => [400, 500, 600]],
+            ],
+        ],
+        'meadow-stone' => [
+            'name' => 'Meadow & River Stone',
+            'scheme' => 'light',
+            'background' => '#f0ece4',
+            'swatch' => '#a6853c',
+            'description' => 'Warm raw linen, sunlit ochre meadows, and mossy river boulders.',
             'headline' => 'Small wild worlds, painted on stone',
             'fonts' => [
-                'Spectral' => ['normal' => [400], 'italic' => [300]],
-                'Work Sans' => ['normal' => [400, 500, 600]],
+                'Spectral' => ['normal' => [400], 'italic' => [400]],
+                'Plus Jakarta Sans' => ['normal' => [400, 600]],
+            ],
+        ],
+        'blue-hour' => [
+            'name' => 'Blue Hour & Deep Pines',
+            'scheme' => 'dark',
+            'background' => '#151d26',
+            'swatch' => '#263a52',
+            'description' => 'Smoky slate-indigo twilight with warm ivory ink and antique gold.',
+            'headline' => 'Where the evening light lingers',
+            'fonts' => [
+                'EB Garamond' => ['normal' => [400, 500], 'italic' => [400]],
+                'Source Sans 3' => ['normal' => [400, 600]],
             ],
         ],
     ],
@@ -78,7 +108,7 @@ return [
 
     'defaults' => [
         'site_name' => 'Cornelia Hull',
-        'tagline' => 'Painted stones · objects · paintings',
+        'tagline' => 'Tiny treasures • Gathered wonders • Wild enchantment',
         'about_quote' => null,
         'about_blurb' => null,
         'contact_email' => null,

@@ -1,6 +1,8 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
+import { BusyLabel } from '@/components/site/busy-label';
 import { InlineConfirm } from '@/components/site/inline-confirm';
+import { PageFrame, PageTitle } from '@/components/site/page-frame';
 import { Panel } from '@/components/site/panel';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
@@ -88,11 +90,17 @@ export default function Quote({
     policies,
 }: QuoteProps) {
     const leaving = useIsLeavingPage();
-    const [busy, setBusy] = useState(false);
+    // Which press is on its way; its button says so.
+    const [pending, setPending] = useState<'pay' | 'cancel' | null>(null);
+    const busy = pending !== null;
     const [cancelling, setCancelling] = useState(false);
     const say = words[state];
 
-    const press = (href: string | null, after?: () => void) => {
+    const press = (
+        which: 'pay' | 'cancel',
+        href: string | null,
+        after?: () => void,
+    ) => {
         if (!href || busy || leaving) {
             return;
         }
@@ -102,9 +110,9 @@ export default function Quote({
             {},
             {
                 preserveScroll: true,
-                onStart: () => setBusy(true),
+                onStart: () => setPending(which),
                 onFinish: () => {
-                    setBusy(false);
+                    setPending(null);
                     after?.();
                 },
             },
@@ -112,15 +120,9 @@ export default function Quote({
     };
 
     return (
-        <article
-            aria-labelledby="page-title"
-            data-state={state}
-            className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 pt-12 pb-20 sm:px-10 lg:pt-20"
-        >
+        <PageFrame data-state={state}>
             <div className="flex flex-col gap-3">
-                <h1 id="page-title" className="text-h1 text-balance">
-                    {say.title}
-                </h1>
+                <PageTitle>{say.title}</PageTitle>
                 <p role="status" className="text-lead text-muted-foreground">
                     {say.text}
                     {state === 'ran-out' && ranOutOn
@@ -233,10 +235,15 @@ export default function Quote({
                                     type="button"
                                     size="lg"
                                     disabled={busy}
-                                    onClick={() => press(payHref)}
+                                    onClick={() => press('pay', payHref)}
                                     className="text-small tracking-caps uppercase"
                                 >
-                                    Pay for this
+                                    <BusyLabel
+                                        busy={pending === 'pay'}
+                                        working="Opening…"
+                                    >
+                                        Pay for this
+                                    </BusyLabel>
                                 </Button>
                             </div>
                             <p className="text-small text-muted-foreground">
@@ -266,10 +273,15 @@ export default function Quote({
                             type="button"
                             size="lg"
                             disabled={busy}
-                            onClick={() => press(payHref)}
+                            onClick={() => press('pay', payHref)}
                             className="text-small tracking-caps uppercase"
                         >
-                            Go on to payment
+                            <BusyLabel
+                                busy={pending === 'pay'}
+                                working="Opening…"
+                            >
+                                Go to the payment page
+                            </BusyLabel>
                         </Button>
                     </div>
                     {cancelHref && (
@@ -283,8 +295,12 @@ export default function Quote({
                             yes="Yes, cancel it"
                             no="Keep it"
                             busy={busy}
+                            working="Cancelling…"
+                            doing={pending === 'cancel'}
                             onYes={() =>
-                                press(cancelHref, () => setCancelling(false))
+                                press('cancel', cancelHref, () =>
+                                    setCancelling(false),
+                                )
                             }
                         />
                     )}
@@ -316,7 +332,7 @@ export default function Quote({
                     Go to the gallery
                 </MoreLink>
             </div>
-        </article>
+        </PageFrame>
     );
 }
 

@@ -119,4 +119,24 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | The Emails' Dress
+    |--------------------------------------------------------------------------
+    |
+    | Every email the site sends is written as lines (a notification's
+    | MailMessage) and set in one frame: resources/views/vendor/mail. The
+    | theme is that folder's html/themes/studio.blade.php, which takes its
+    | colours from App\Notifications\MailDress (the default site theme's).
+    |
+    */
+
+    'markdown' => [
+        'theme' => 'studio',
+
+        'paths' => [
+            resource_path('views/vendor/mail'),
+        ],
+    ],
+
 ];

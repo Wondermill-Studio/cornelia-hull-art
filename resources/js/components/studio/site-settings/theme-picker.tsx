@@ -44,6 +44,7 @@ export function ThemePicker({
 
     return (
         <fieldset
+            id="site-look"
             data-slot="theme-picker"
             aria-describedby={[error ? errorId : null, hintId]
                 .filter(Boolean)
@@ -51,10 +52,30 @@ export function ThemePicker({
             className="grid gap-4"
         >
             <legend className="text-lg font-semibold">
-                Choose the look of your site
+                Choose the default look of your site
             </legend>
             <p id={hintId} className="text-base text-muted-foreground">
-                Nothing changes on your site until you press Save.
+                The look new visitors see first. Visitors can still switch looks
+                on your site. Nothing changes until you press “Save changes”.
+            </p>
+            <p
+                data-slot="theme-try-first"
+                className="text-base text-muted-foreground"
+            >
+                To try a look before you choose it,{' '}
+                <a
+                    href="/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                >
+                    open your site
+                    <ExternalLink aria-hidden="true" className="size-4" />
+                    <span className="sr-only">(opens in a new tab)</span>
+                </a>{' '}
+                and press the coloured dot at the foot of any page. It changes
+                the look for you alone, in this browser. Visitors see nothing
+                different until you save a new default here.
             </p>
 
             {error && (
@@ -70,7 +91,7 @@ export function ThemePicker({
                 </p>
             )}
 
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
                 {themes.map((theme) => {
                     const SchemeIcon = theme.scheme === 'dark' ? Moon : Sun;
 
@@ -91,7 +112,7 @@ export function ThemePicker({
                                     className="peer sr-only"
                                 />
                                 <div
-                                    className="aspect-3/2 w-full overflow-hidden"
+                                    className="aspect-video w-full overflow-hidden"
                                     style={{
                                         backgroundColor: theme.background,
                                     }}
@@ -100,7 +121,7 @@ export function ThemePicker({
                                         src={theme.picture}
                                         alt=""
                                         loading="lazy"
-                                        className="size-full object-cover"
+                                        className="size-full object-cover object-center"
                                     />
                                 </div>
                                 <div className="flex flex-1 flex-col gap-2 p-4">
@@ -128,12 +149,12 @@ export function ThemePicker({
                                     <span className="text-base">
                                         {theme.description}
                                     </span>
-                                    <span className="text-base text-muted-foreground">
+                                    <span className="mt-auto pt-1 text-base text-muted-foreground">
                                         Headline: “{theme.headline}”
                                     </span>
                                     {saved === theme.slug && (
                                         <span className="text-base font-semibold">
-                                            On your site now
+                                            Default on your site now
                                         </span>
                                     )}
                                 </div>
@@ -171,7 +192,8 @@ export function ThemePicker({
                 </p>
             ) : (
                 <p className="text-base text-muted-foreground">
-                    After you press Save, visit your site to see the new look.
+                    After you press “Save changes”, new visitors will see this
+                    look by default.
                 </p>
             )}
         </fieldset>

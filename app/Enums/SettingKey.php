@@ -13,7 +13,9 @@ use InvalidArgumentException;
  * the page's number (a page keeps its number whatever its title or address
  * becomes) or nothing while none is chosen; and whether requests for an
  * individual commission are taken ("1" or "0"), which puts the
- * Commissions page and its form on the site.
+ * Commissions page and its form on the site; and whether made to order
+ * is offered at all ("1" or "0"): off, the made-to-order pages leave the
+ * site whatever series are published (App\Site\PublicCatalog).
  */
 enum SettingKey: string
 {
@@ -27,6 +29,7 @@ enum SettingKey: string
     case ReturnsPolicyPage = 'returns_policy_page';
     case PrivacyPolicyPage = 'privacy_policy_page';
     case CommissionsEnabled = 'commissions_enabled';
+    case MadeToOrderEnabled = 'made_to_order_enabled';
 
     /** The most the flat shipping rate may be: $9,999.99. */
     public const SHIPPING_MAX_CENTS = 999_999;
@@ -40,7 +43,7 @@ enum SettingKey: string
     {
         return match ($this) {
             // One source of truth for the fallback theme.
-            self::Theme => is_string($theme = config('site.default_theme')) ? $theme : 'misty-lake',
+            self::Theme => is_string($theme = config('site.default_theme')) ? $theme : 'morning-mist',
             self::HomeHeadline => null,
             self::HomeText => '',
             self::ContactEmail => null,
@@ -51,6 +54,9 @@ enum SettingKey: string
             self::ShippingPolicyPage, self::ReturnsPolicyPage, self::PrivacyPolicyPage => null,
             // Off until she turns it on.
             self::CommissionsEnabled => '0',
+            // On until she turns it off: a site that had series on it
+            // before this setting existed keeps showing them (D-242).
+            self::MadeToOrderEnabled => '1',
         };
     }
 
@@ -68,7 +74,7 @@ enum SettingKey: string
             self::HomeText => 600,
             // The longest an email address may be.
             self::ContactEmail => 254,
-            self::ShopEnabled, self::CommissionsEnabled => 1,
+            self::ShopEnabled, self::CommissionsEnabled, self::MadeToOrderEnabled => 1,
             self::ShippingFlatCents => strlen((string) self::SHIPPING_MAX_CENTS),
             // A page's number.
             self::ShippingPolicyPage, self::ReturnsPolicyPage, self::PrivacyPolicyPage => 20,
@@ -80,7 +86,7 @@ enum SettingKey: string
      */
     public function isOptional(): bool
     {
-        return ! in_array($this, [self::Theme, self::ShopEnabled, self::ShippingFlatCents, self::CommissionsEnabled], true);
+        return ! in_array($this, [self::Theme, self::ShopEnabled, self::ShippingFlatCents, self::CommissionsEnabled, self::MadeToOrderEnabled], true);
     }
 
     /**
@@ -129,7 +135,7 @@ enum SettingKey: string
         return in_array($this, [
             self::ShopEnabled, self::ShippingFlatCents,
             self::ShippingPolicyPage, self::ReturnsPolicyPage, self::PrivacyPolicyPage,
-            self::CommissionsEnabled,
+            self::CommissionsEnabled, self::MadeToOrderEnabled,
         ], true);
     }
 
@@ -141,11 +147,15 @@ enum SettingKey: string
      */
     private function normalizeForTheShop(mixed $value): ?string
     {
-        if ($this === self::ShopEnabled || $this === self::CommissionsEnabled) {
+        if ($this === self::ShopEnabled || $this === self::CommissionsEnabled || $this === self::MadeToOrderEnabled) {
             return match (true) {
                 $value === true, $value === 1, $value === '1' => '1',
                 $value === false, $value === 0, $value === '0', $value === null, $value === '' => '0',
-                default => throw new InvalidArgumentException($this === self::ShopEnabled ? 'The shop is either on or off.' : 'Commission requests are either taken or not.'),
+                default => throw new InvalidArgumentException(match ($this) {
+                    self::ShopEnabled => 'The shop is either on or off.',
+                    self::CommissionsEnabled => 'Commission requests are either taken or not.',
+                    default => 'Made to order is either offered or not.',
+                }),
             };
         }
 

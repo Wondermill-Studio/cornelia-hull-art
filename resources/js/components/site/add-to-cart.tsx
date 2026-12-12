@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useId, useRef, useState } from 'react';
+import { BusyLabel } from '@/components/site/busy-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,6 +17,8 @@ type AddToCartProps = {
     quantityMax?: number;
     /** What is added, for someone who cannot see where the button stands: "the A4 print of Heron". */
     what: string;
+    /** With a print: why the number she asked for was not taken, said at its field. */
+    quantityError?: string;
 };
 
 /** A name for one press of "Add to cart": random, and never used again. */
@@ -29,7 +32,8 @@ export function pressName(): string {
 }
 
 /**
- * "Add to cart": an ordinary form post. It names the piece by its address
+ * "Add to cart" for the original, "Add print to cart" for a print: an
+ * ordinary form post. It names the piece by its address
  * and a print by its size, never a price and never a record's number; the
  * server looks everything up again. The page stays where it is: the answer
  * (what is now in the cart, or why not) arrives with the page's props.
@@ -40,6 +44,7 @@ export function AddToCart({
     print,
     quantityMax,
     what,
+    quantityError,
 }: AddToCartProps) {
     const id = useId();
     const [quantity, setQuantity] = useState('1');
@@ -96,6 +101,10 @@ export function AddToCart({
                         max={quantityMax}
                         value={quantity}
                         onChange={(event) => setQuantity(event.target.value)}
+                        aria-invalid={quantityError ? true : undefined}
+                        aria-describedby={
+                            quantityError ? `${id}-error` : undefined
+                        }
                         className="h-11 w-20 bg-background text-body md:text-body"
                     />
                 </div>
@@ -103,14 +112,33 @@ export function AddToCart({
             <Button
                 type="submit"
                 size="lg"
-                variant={print === undefined ? 'default' : 'outline'}
                 disabled={sending}
                 className="text-small tracking-caps uppercase"
             >
-                <span>
-                    Add <span className="sr-only">{what} </span>to cart
-                </span>
+                <BusyLabel busy={sending} working="Adding…">
+                    {print === undefined ? (
+                        <span>
+                            Add <span className="sr-only">{what} </span>to cart
+                        </span>
+                    ) : (
+                        <span>
+                            Add print <span className="sr-only">({what}) </span>
+                            to cart
+                        </span>
+                    )}
+                </BusyLabel>
             </Button>
+            {print !== undefined && (
+                // Beside the number it is about, inside the open panel.
+                <p
+                    id={`${id}-error`}
+                    role="alert"
+                    data-test="print-quantity-error"
+                    className="basis-full text-body font-semibold text-destructive-foreground empty:hidden"
+                >
+                    {quantityError}
+                </p>
+            )}
         </form>
     );
 }

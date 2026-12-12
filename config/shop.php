@@ -121,7 +121,7 @@ return [
     |                  the same reason at both ends. docs/stripe.md says
     |                  how far the clock may be out; `shop:check-gateway`
     |                  measures it.
-    | pay_per_minute:  presses of "Go on to payment" on one order's page,
+    | pay_per_minute:  presses of "Go to the payment page" on one order's page,
     |                  and from one network address, in a minute.
     | close_margin_minutes: how long after that the site begins closing a
     |                  page it has not heard about (plan section 5).

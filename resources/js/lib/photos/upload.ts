@@ -32,7 +32,10 @@ export type StudioPhoto = {
     /** live, staged (added to a piece on the site, not yet saved) or removed */
     standing: 'live' | 'staged' | 'removed';
     position: number;
+    /** Her working word for it; seen only in the studio. */
     label: string | null;
+    /** What visitors are shown beside it, if she wrote anything. */
+    caption: string | null;
     alt_text: string | null;
     /** Upright size of the source, in pixels. */
     width: number;

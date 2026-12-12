@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useListedPhotos } from '@/components/studio/artwork/use-listed-photos';
 import { showUndoMessage } from '@/components/studio/undo-message';
+import { useClearWhenResolved } from '@/hooks/use-clear-when-resolved';
 import { useRecordSaver } from '@/hooks/use-record-saver';
 import { cents, priceProblem } from '@/lib/price';
 import { discardRefusal } from '@/lib/saving/discard-refusal';
@@ -290,7 +291,21 @@ export function useSeriesEditor(series: SeriesProps) {
 
     // ---- Explicit actions --------------------------------------------------
 
-    const [message, setMessage] = useState<string | null>(null);
+    // As in a piece's editor: a refused "Put on the site" is told apart,
+    // and answered in the "Before it can go on the site" box.
+    const [message, setMessageText] = useState<string | null>(null);
+    const [publishRefused, setPublishRefused] = useState(false);
+    const setMessage = (next: string | null) => {
+        setPublishRefused(false);
+        setMessageText(next);
+    };
+
+    useClearWhenResolved(
+        message,
+        Object.keys(saver.errors).length +
+            (publishRefused ? missing.length : 0),
+        () => setMessage(null),
+    );
     const [working, setWorking] = useState(false);
 
     useEffect(() => {
@@ -315,8 +330,9 @@ export function useSeriesEditor(series: SeriesProps) {
     const putOnSite = async () => {
         const ok = await run(
             publish.url(series.id),
-            "The series can't go on the site yet.",
+            'The series can’t go on the site yet.',
         );
+        setPublishRefused(!ok);
 
         if (ok) {
             const name =
@@ -404,39 +420,44 @@ export function useSeriesEditor(series: SeriesProps) {
 
         const sent = submission();
 
-        router.delete(moveToTrash.url(series.id), {
-            headers: sent.headers,
-            onSuccess: () => {
-                if (!sent.confirmed()) {
-                    toast.error(ACTION_NOT_CONFIRMED);
+        // Settles when the server has answered, so the dialog that asked
+        // can wait with it (ConfirmDialog).
+        await new Promise<void>((answered) => {
+            router.delete(moveToTrash.url(series.id), {
+                headers: sent.headers,
+                onFinish: () => answered(),
+                onSuccess: () => {
+                    if (!sent.confirmed()) {
+                        toast.error(ACTION_NOT_CONFIRMED);
 
-                    return;
-                }
+                        return;
+                    }
 
-                showUndoMessage({
-                    message: `“${title}” was moved to the trash.`,
-                    onUndo: () => {
-                        const back = submission();
-                        router.post(
-                            restore.url(series.id),
-                            {},
-                            {
-                                headers: back.headers,
-                                preserveScroll: true,
-                                onSuccess: () => {
-                                    if (back.confirmed()) {
-                                        toast.success(
-                                            `“${title}” is back with your series.`,
-                                        );
-                                    } else {
-                                        toast.error(ACTION_NOT_CONFIRMED);
-                                    }
+                    showUndoMessage({
+                        message: `“${title}” was moved to the trash.`,
+                        onUndo: () => {
+                            const back = submission();
+                            router.post(
+                                restore.url(series.id),
+                                {},
+                                {
+                                    headers: back.headers,
+                                    preserveScroll: true,
+                                    onSuccess: () => {
+                                        if (back.confirmed()) {
+                                            toast.success(
+                                                `“${title}” is back with your series.`,
+                                            );
+                                        } else {
+                                            toast.error(ACTION_NOT_CONFIRMED);
+                                        }
+                                    },
                                 },
-                            },
-                        );
-                    },
-                });
-            },
+                            );
+                        },
+                    });
+                },
+            });
         });
     };
 
@@ -466,6 +487,7 @@ export function useSeriesEditor(series: SeriesProps) {
         toggleStylePhoto,
         missing,
         message,
+        publishRefusal: publishRefused ? message : null,
         setMessage,
         working,
         putOnSite,

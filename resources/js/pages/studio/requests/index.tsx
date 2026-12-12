@@ -67,7 +67,7 @@ export default function RequestsIndex({
 
             <PageHeader
                 title="Requests"
-                description="What people have asked you to make: a piece from a made-to-order series, or a commission. Nothing is paid until you send a quote and the buyer accepts it. Open a request to read it, write a quote, or decline."
+                description="What people have asked you to make: a piece from a made-to-order series, or a commission. Nothing is paid until you send a quote and the person who asked accepts it. Open a request to read it, write a quote, or decline."
             />
 
             {!hasAny ? (

@@ -200,7 +200,7 @@ class SearchEnginesTest extends TestCase
             $this->publicPiece(['title' => "Piece {$i}"]);
         }
 
-        $this->assertSame(self::SITE.'/gallery', $this->headOf($this->get('/gallery?theme=alpine-dusk'))['canonical']);
+        $this->assertSame(self::SITE.'/gallery', $this->headOf($this->get('/gallery?theme=blue-hour'))['canonical']);
         $this->assertSame(self::SITE.'/gallery?page=2', $this->headOf($this->get('/gallery?page=2'))['canonical']);
     }
 

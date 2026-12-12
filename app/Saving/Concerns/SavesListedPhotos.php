@@ -17,7 +17,8 @@ use Illuminate\Support\Arr;
  * App\Saving\ArtworkForm and App\Saving\SeriesForm (D-129).
  *
  * `photos` is the list in order, the first the cover: `{id, label,
- * alt_text, replaces}`; `removed_photos` the photographs she removed, by
+ * caption, alt_text, replaces}` (the label is hers alone, the caption is
+ * what visitors are shown; D-241); `removed_photos` the photographs she removed, by
  * number. A photograph listed that is removed is restored; one with
  * `replaces` takes that photograph's place (ReplacePhoto); staged ones
  * (added while the record was on the site) become part of it
@@ -105,7 +106,7 @@ trait SavesListedPhotos
             $this->staged->adopt($record, array_values($staged));
         }
 
-        // 5. Labels and descriptions, as she typed them.
+        // 5. Labels, captions and descriptions, as she typed them.
         foreach ($items as $item) {
             $photo = Photograph::query()->of($record)->whereKey((int) $item['id'])->first();
 
@@ -115,9 +116,12 @@ trait SavesListedPhotos
 
             $label = self::tidy($item['label'] ?? null);
             $alt = self::tidy($item['alt_text'] ?? null);
+            // The caption (D-241) is changed only when the page sent one:
+            // a list without the field leaves every caption as it is.
+            $caption = array_key_exists('caption', $item) ? self::tidy($item['caption']) : $photo->caption;
 
-            if ($photo->label !== $label || $photo->alt_text !== $alt) {
-                $this->describe->apply($record, $photo, $label, $alt);
+            if ($photo->label !== $label || $photo->alt_text !== $alt || $photo->caption !== $caption) {
+                $this->describe->apply($record, $photo, $label, $alt, $caption);
             }
         }
 
@@ -142,7 +146,7 @@ trait SavesListedPhotos
     private function photoRows(Model&HasPhotographs $record): array
     {
         return Photograph::withTrashed()->of($record)->orderBy('id')->get()
-            ->map(fn (Photograph $photo) => Arr::only($photo->getAttributes(), ['id', 'state', 'position', 'label', 'alt_text', 'replaced_by_id', 'deleted_at']))
+            ->map(fn (Photograph $photo) => Arr::only($photo->getAttributes(), ['id', 'state', 'position', 'label', 'caption', 'alt_text', 'replaced_by_id', 'deleted_at']))
             ->values()->all();
     }
 

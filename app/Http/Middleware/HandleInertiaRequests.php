@@ -26,16 +26,28 @@ class HandleInertiaRequests extends Middleware
      *
      * The themed site and the studio load different stylesheets, fonts and
      * colour schemes in the root view, so the version names which one a page
-     * belongs to. A client-side visit across that line (or to another theme)
-     * then becomes a full page load and the root view is rendered afresh.
+     * belongs to. A client-side visit across that line then becomes a full
+     * page load and the root view is rendered afresh. A visitor's change of
+     * theme is not one: the site's pages share one version (D-212).
      *
      * @see https://inertiajs.com/asset-versioning
      */
     public function version(Request $request): ?string
     {
-        $surface = ApplySiteTheme::themeOf($request)->slug ?? 'studio';
+        $theme = ApplySiteTheme::themeOf($request);
 
-        return parent::version($request).'|'.$surface;
+        if ($theme === null) {
+            return parent::version($request).'|studio';
+        }
+
+        // Dev `?theme=` previews still rebuild the root view cleanly; normal
+        // public visits share one `site` version so live theme switches keep
+        // Inertia page transitions without a 409 reload (D-212).
+        if (is_string($request->query('theme')) && ! app()->isProduction()) {
+            return parent::version($request).'|'.$theme->slug;
+        }
+
+        return parent::version($request).'|site';
     }
 
     /**
@@ -56,6 +68,7 @@ class HandleInertiaRequests extends Middleware
             // even when someone signed in to the studio is looking at it.
             'auth' => fn (): array => ApplySiteTheme::themeOf($request) !== null ? self::nobody() : $this->auth($request),
             'theme' => fn (): array => (ApplySiteTheme::themeOf($request) ?? app(Themes::class)->forRequest($request))->toInertia(),
+            'siteThemes' => fn (): array => ApplySiteTheme::themeOf($request) !== null ? app(Themes::class)->pickerOptions() : [],
             // Never on a public page, for the same reason as `auth`.
             'mailToListedOnly' => fn (): bool => ApplySiteTheme::themeOf($request) === null && $this->tellsOfMailList($request),
         ];

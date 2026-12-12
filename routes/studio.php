@@ -9,6 +9,7 @@ use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\TrustedDeviceController;
 use App\Http\Controllers\Studio\ActivityController;
 use App\Http\Controllers\Studio\ArtworkController;
+use App\Http\Controllers\Studio\CollectionController;
 use App\Http\Controllers\Studio\HomeController;
 use App\Http\Controllers\Studio\InquiryController;
 use App\Http\Controllers\Studio\InvitationController as StudioInvitationController;
@@ -167,6 +168,16 @@ Route::prefix('studio')
                 });
         }
 
+        // A piece's authored thumbnail: how its files stand, and "try
+        // again". The definition itself travels in the piece's own save.
+        Route::prefix('artwork/{artwork}/thumbnail')
+            ->middleware($needs(StudioPermission::ManageArtwork))
+            ->whereNumber('artwork')
+            ->group(function () {
+                Route::get('/', [PhotoController::class, 'thumbnail'])->name('studio.artwork.thumbnail.show');
+                Route::post('try-again', [PhotoController::class, 'thumbnailTryAgain'])->name('studio.artwork.thumbnail.try-again');
+            });
+
         // For an editor whose save was refused because she was signed out:
         // who is signed in now (JSON), and where "Sign in again" leads.
         Route::get('session', [SessionController::class, 'check'])
@@ -242,7 +253,8 @@ Route::prefix('studio')
         });
 
         // Site settings: the theme, the home page words and the contact email
-        // (one Save), and the gallery's subjects (each change at once).
+        // (one Save), and the gallery's collections and subjects (each change
+        // at once).
         Route::prefix('site-settings')
             ->middleware($needs(StudioPermission::ManageSiteSettings))
             ->group(function () {
@@ -256,6 +268,15 @@ Route::prefix('studio')
                     Route::post('move', [SubjectController::class, 'move'])->name('studio.site-settings.subjects.move');
                     Route::delete('/', [SubjectController::class, 'destroy'])->name('studio.site-settings.subjects.destroy');
                     Route::post('restore', [SubjectController::class, 'restore'])->withTrashed()->name('studio.site-settings.subjects.restore');
+                });
+
+                Route::post('collections', [CollectionController::class, 'store'])->name('studio.site-settings.collections.store');
+
+                Route::prefix('collections/{collection}')->whereNumber('collection')->group(function () {
+                    Route::put('/', [CollectionController::class, 'update'])->name('studio.site-settings.collections.update');
+                    Route::post('move', [CollectionController::class, 'move'])->name('studio.site-settings.collections.move');
+                    Route::delete('/', [CollectionController::class, 'destroy'])->name('studio.site-settings.collections.destroy');
+                    Route::post('restore', [CollectionController::class, 'restore'])->withTrashed()->name('studio.site-settings.collections.restore');
                 });
             });
 

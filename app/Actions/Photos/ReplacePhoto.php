@@ -88,6 +88,7 @@ final class ReplacePhoto
         $freshNew->forceFill([
             'position' => $freshOld->position,
             'label' => filled($freshOld->label) ? $freshOld->label : $freshNew->label,
+            'caption' => filled($freshOld->caption) ? $freshOld->caption : $freshNew->caption,
             'alt_text' => filled($freshOld->alt_text) ? $freshOld->alt_text : $freshNew->alt_text,
             'state' => $freshOld->state,
         ])->save();

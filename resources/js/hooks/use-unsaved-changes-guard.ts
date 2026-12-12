@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import type { PendingVisit } from '@inertiajs/core';
 import { useEffect, useRef, useState } from 'react';
 import { addHistoryGuard } from '@/lib/saving/history-guard';
+import { neverSent, sendAgain } from '@/lib/saving/stopped-visit';
 import { logout } from '@/routes';
 
 /** The question to put to her when she tries to leave with changes not saved. */
@@ -73,14 +74,18 @@ export function useUnsavedChangesGuard(dirty: boolean): LeaveQuestion | null {
         // Once she has chosen to leave, let the navigation through.
         let letThrough = false;
 
-        const ask = (proceed: () => void) => {
+        const ask = (proceed: () => void, stayed?: () => void) => {
             setQuestion({
                 leave: () => {
                     letThrough = true;
                     setQuestion(null);
                     proceed();
                 },
-                stay: () => setQuestion(null),
+                // The stopped visit's caller hears that it did not happen.
+                stay: () => {
+                    setQuestion(null);
+                    stayed?.();
+                },
             });
         };
 
@@ -96,15 +101,9 @@ export function useUnsavedChangesGuard(dirty: boolean): LeaveQuestion | null {
                 return;
             }
 
-            ask(() =>
-                router.visit(visit.url, {
-                    method: visit.method,
-                    data: visit.data,
-                    replace: visit.replace,
-                    preserveScroll: visit.preserveScroll,
-                    preserveState: visit.preserveState,
-                    headers: visit.headers,
-                }),
+            ask(
+                () => sendAgain(visit),
+                () => neverSent(visit),
             );
 
             return false;

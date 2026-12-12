@@ -1,10 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Check, Mail, Undo2 } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Mail, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/studio';
 import { InquiryStateLabel } from '@/components/studio/inquiries/inquiry-state';
 import { Button } from '@/components/ui/button';
+import { useClipboard } from '@/hooks/use-clipboard';
 import { friendlyDateInSentence } from '@/lib/friendly-date';
 import { ACTION_NOT_CONFIRMED, submission } from '@/lib/submission';
 import { handled, index, waiting } from '@/routes/studio/inquiries';
@@ -17,11 +18,12 @@ const linkClass =
 
 /**
  * One visitor's message, in full, with who sent it and which piece it is
- * about. She answers from her own email ("Answer by email" opens it with
+ * about. She answers from her own email ("Reply by email" opens it with
  * the address filled in), then marks the message as answered here; that
  * can be taken back. Everything the visitor typed is shown as plain text.
  */
 export default function InquiryShow({ inquiry }: Props) {
+    const [copied, copy] = useClipboard();
     const [busy, setBusy] = useState(false);
     const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -146,8 +148,19 @@ export default function InquiryShow({ inquiry }: Props) {
                     <Button asChild size="lg" variant="outline">
                         <a href={mailto}>
                             <Mail aria-hidden="true" />
-                            Answer by email
+                            Reply by email
                         </a>
+                    </Button>
+                    {/* For when her email is a web page, or the link
+                        above opens nothing: as on orders and requests. */}
+                    <Button
+                        type="button"
+                        size="lg"
+                        variant="outline"
+                        onClick={() => copy(inquiry.email)}
+                    >
+                        <Copy aria-hidden="true" />
+                        Copy the email address
                     </Button>
 
                     {inquiry.handled ? (
@@ -183,6 +196,10 @@ export default function InquiryShow({ inquiry }: Props) {
                         </Button>
                     )}
                 </div>
+
+                <p role="status" className="text-base text-muted-foreground">
+                    {copied !== null && 'The email address is copied.'}
+                </p>
 
                 {inquiry.handled && inquiry.handledAt && (
                     <p className="text-base text-muted-foreground">

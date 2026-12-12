@@ -47,6 +47,7 @@ Technical references:
 
 - [Development environment](docs/development.md)
 - [Browser testing](docs/browser-testing.md)
+- [Browser support](docs/browser-support.md)
 - [Secrets and Doppler](docs/secrets.md)
 - [Architecture](docs/architecture.md)
 - [Theming](docs/theming.md)
@@ -57,6 +58,7 @@ Technical references:
 - [Guide to the studio](docs/guide/README.md), for the artist, and the
   [usability exercise](docs/guide/usability-exercise.md) it accompanies
 - [Things to watch in the usability exercise](docs/usability-observations.md)
+- [Frontend design audit, December 2026](docs/design-audit.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)
 - [Agent instructions](AGENTS.md)

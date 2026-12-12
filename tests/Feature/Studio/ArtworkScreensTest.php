@@ -9,6 +9,7 @@ use App\Http\Controllers\Studio\ArtworkController;
 use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\User;
+use App\Site\PublicCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -56,8 +57,9 @@ class ArtworkScreensTest extends TestCase
             ->where('pieces.0.cover.url', route('studio.artwork.photos.size', [$piece, $photo, 'thumbnail']))
             ->where('pieces.0.cover.width', fn ($width) => $width > 0)
             ->where('pieces.0.trashed', false)
-            ->where('filters', ['state' => 'all', 'search' => 'fox'])
-            ->where('counts.all', 2));
+            ->where('filters', ['state' => 'all', 'collection' => null, 'subject' => null, 'purchase' => 'all', 'search' => 'fox'])
+            // Counted within the search, as the list is.
+            ->where('counts.all', 1));
 
         $this->assertStringNotContainsString('Secret', (string) $response->getContent());
 
@@ -146,6 +148,23 @@ class ArtworkScreensTest extends TestCase
             ->where('step', 'selling'));
 
         $this->get("/studio/artwork/{$piece->id}/add?step=nowhere")->assertInertia(fn (Assert $page) => $page->where('step', 'photos'));
+    }
+
+    public function test_featured_on_homepage_is_said_in_the_list_and_counted_for_the_editor_only_when_public(): void
+    {
+        // Marked, but a draft: the list says so, and the home page does not count it.
+        $piece = Artwork::factory()->create(['title' => 'Sleeping fox', 'is_featured' => true]);
+        Artwork::factory()->create(['title' => 'Plain']);
+
+        $this->actingAs($this->editor)->get('/studio/artwork?search=fox')->assertInertia(fn (Assert $page) => $page
+            ->where('pieces.0.featured', true));
+        $this->get('/studio/artwork?search=plain')->assertInertia(fn (Assert $page) => $page
+            ->where('pieces.0.featured', false));
+
+        $this->get("/studio/artwork/{$piece->id}/edit")->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('options.featured.limit', PublicCatalog::FEATURED_LIMIT)
+            ->where('options.featured.count', 0));
+        $this->assertSame(ListingStatus::Draft, $piece->refresh()->status);
     }
 
     /**

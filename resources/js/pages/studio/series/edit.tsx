@@ -147,7 +147,7 @@ export default function EditSeries({
     const [confirming, setConfirming] = useState<
         'take-off' | 'hide' | 'trash' | null
     >(null);
-    const alertRef = useRef<HTMLDivElement>(null);
+    const alertRef = useRef<HTMLElement & HTMLDivElement>(null);
     const status = record.status as StudioStatus;
     const direct = values.order_mode === 'direct';
     const descriptionError = saver.errors.description;
@@ -230,7 +230,7 @@ export default function EditSeries({
                             href={publicHref}
                             className="rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                         >
-                            See it on the site
+                            View on site
                         </a>
                     )}
                 </p>
@@ -574,16 +574,21 @@ export default function EditSeries({
                         </div>
                     </Section>
 
+                    {/* A refused "Put on the site" is answered in this
+                        one box, not in a second list under it. */}
                     {!onSite && (
                         <MissingList
                             missing={editor.missing}
                             onGo={(item) => goTo(item.targetId)}
                             headingLevel={2}
+                            refused={editor.publishRefusal}
+                            also={links}
+                            alertRef={alertRef}
                         />
                     )}
                 </div>
 
-                {editor.message && (
+                {editor.message && editor.publishRefusal === null && (
                     <div
                         ref={alertRef}
                         role="alert"
@@ -691,7 +696,7 @@ export default function EditSeries({
                                 disabled={saver.dirty || editor.working}
                                 onClick={() => setConfirming('take-off')}
                             >
-                                Take off the site
+                                Take off the site…
                             </Button>
                             <Button
                                 type="button"
@@ -702,7 +707,7 @@ export default function EditSeries({
                                 onClick={() => setConfirming('hide')}
                             >
                                 <EyeOff aria-hidden="true" />
-                                Hide it
+                                Hide it…
                             </Button>
                         </>
                     )}
@@ -715,7 +720,7 @@ export default function EditSeries({
                         onClick={() => setConfirming('trash')}
                     >
                         <Trash2 aria-hidden="true" />
-                        Move to trash
+                        Move to trash…
                     </Button>
                 </div>
             </section>
@@ -726,10 +731,7 @@ export default function EditSeries({
                 title="Take this series off the site?"
                 description="Visitors will no longer see it, and nobody can order from it. It stays here as a draft, with everything you wrote and its photos, and you can put it back at any time."
                 confirmLabel="Take off the site"
-                onConfirm={() => {
-                    setConfirming(null);
-                    void editor.takeOffSite();
-                }}
+                onConfirm={() => editor.takeOffSite()}
             />
             <ConfirmDialog
                 open={confirming === 'hide'}
@@ -737,10 +739,7 @@ export default function EditSeries({
                 title="Hide this series?"
                 description="Visitors will no longer see it, and nobody can order from it. It is kept here, marked Hidden, and you can put it back on the site at any time."
                 confirmLabel="Hide it"
-                onConfirm={() => {
-                    setConfirming(null);
-                    void editor.hide();
-                }}
+                onConfirm={() => editor.hide()}
             />
             <ConfirmDialog
                 open={confirming === 'trash'}
@@ -752,10 +751,7 @@ export default function EditSeries({
                         : 'Nothing is deleted: you can restore it from the Trash at any time, just as it was.'
                 }
                 confirmLabel="Move to trash"
-                onConfirm={() => {
-                    setConfirming(null);
-                    void editor.trash();
-                }}
+                onConfirm={() => editor.trash()}
             />
 
             <RecordSaverDialogs saver={saver} />

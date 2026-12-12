@@ -24,4 +24,13 @@ class CategoryFactory extends Factory
             'sort_order' => fake()->numberBetween(1, 99),
         ];
     }
+
+    /**
+     * Removed in Site settings: kept, and passed over by everything that
+     * reads collections.
+     */
+    public function trashed(): static
+    {
+        return $this->state(['deleted_at' => now()]);
+    }
 }

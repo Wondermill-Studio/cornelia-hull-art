@@ -32,14 +32,32 @@ return [
     /*
      * The sizes made from every photograph, as name => longest side in
      * pixels (D-075). A photograph is fitted inside the bound: never
-     * cropped, never distorted, never enlarged. Names are used in file
-     * names and addresses; change the bounds freely, then run
-     * `php artisan photos:regenerate --all`.
+     * cropped, never distorted, never enlarged. These are the whole
+     * photographs the artwork page, the zoom and the share image show.
+     * Names are used in file names and addresses; change the bounds
+     * freely, then run `php artisan photos:regenerate --all`.
      */
     'sizes' => [
         'thumbnail' => (int) env('PHOTOS_SIZE_THUMBNAIL', 480),
         'gallery' => (int) env('PHOTOS_SIZE_GALLERY', 1200),
         'full' => (int) env('PHOTOS_SIZE_FULL', 2400),
+    ],
+
+    /*
+     * An authored thumbnail (D-215; docs/plans/thumbnail-authoring.md): the
+     * part of one photograph she chose to stand for a piece in lists, cut
+     * from the source and made at these widths, as name => pixels wide.
+     * The only pictures that are cropped, and only by her; never distorted
+     * or enlarged (a crop narrower than a width keeps its own size), and
+     * never masked: a mask is applied by the page. Change the widths
+     * freely, then run `php artisan photos:regenerate --all`.
+     */
+    'thumbnails' => [
+        'widths' => [
+            'small' => (int) env('PHOTOS_THUMBNAIL_SMALL', 320),
+            'medium' => (int) env('PHOTOS_THUMBNAIL_MEDIUM', 640),
+            'large' => (int) env('PHOTOS_THUMBNAIL_LARGE', 960),
+        ],
     ],
 
     // WebP quality, 1 to 100.
@@ -130,5 +148,7 @@ return [
     'label_suggestions' => ['Front', 'Reverse', 'Detail', 'Side', 'Top', 'Scale', 'Framed'],
 
     'label_max' => 100,
+    // A photograph's public caption (D-241); the column holds 200.
+    'caption_max' => 200,
     'alt_text_max' => 1000,
 ];

@@ -8,9 +8,11 @@ import type { Page } from '@playwright/test';
  * whole. It supplements the keyboard and screen-reader review by a person
  * and does not replace it (docs/browser-testing.md).
  *
- * Checked against WCAG 2.1 levels A and AA, the project's target.
+ * Checked against WCAG 2.2 levels A and AA, the project's target: axe's
+ * rules for 2.0 and 2.1, which 2.2 keeps, and its one rule for 2.2 itself
+ * (the size of a target, 2.5.8).
  */
-const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 /**
  * Why the check does not run in Firefox (`make e2e-browsers`). Seen on

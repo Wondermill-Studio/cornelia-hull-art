@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Shop;
 use App\Enums\OrderItemKind;
 use App\Http\Controllers\Controller;
 use App\Models\PrintOption;
+use App\Payments\Gateways;
+use App\Payments\TaxStrategy;
 use App\Shop\Cart\Cart;
 use App\Shop\Cart\CartLine;
 use App\Shop\Cart\CartReader;
 use App\Shop\Cart\CartWords;
+use App\Shop\Checkout\StartCheckout;
 use App\Shop\MadeToOrder\CustomerNotes;
 use App\Shop\MadeToOrder\SeriesOffer;
 use App\Shop\Money;
@@ -25,6 +28,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
 
 /**
  * The cart (plan section 4, docs/adding-pages.md): its page, and the
@@ -57,7 +61,7 @@ final class CartController extends Controller
 
     public function __construct(private readonly SiteSettings $settings) {}
 
-    public function show(Request $request, Cart $cart, CartReader $reader, PolicyPages $policies, PublicPage $page): Response
+    public function show(Request $request, Cart $cart, CartReader $reader, PolicyPages $policies, PublicPage $page, StartCheckout $checkout, Gateways $gateways): Response
     {
         $this->shopMustBeOn();
 
@@ -73,9 +77,35 @@ final class CartController extends Controller
             array_unshift($notices, CartWords::NOT_COMPLETED);
         }
 
+        // If "Check out" would now ask her to wait for an original that
+        // was let go, the notice says so, not "check out again".
+        if (in_array(CartWords::NOT_COMPLETED, $notices, true)) {
+            $waits = [];
+
+            foreach ($cart->lines() as $line) {
+                if ($line->kind === OrderItemKind::Original && $line->artworkId !== null
+                    && $checkout->wouldAskToWait($cart->visitor(), $request->ip(), (int) $line->artworkId)) {
+                    $waits[] = $contents->names[$line->ref] ?? null;
+                }
+            }
+
+            if ($waits !== []) {
+                $notices[(int) array_search(CartWords::NOT_COMPLETED, $notices, true)] = CartWords::notCompletedAndWait(array_values(array_filter($waits)));
+            }
+        }
+
         // The order she paid for needs a person to look at it: said once.
         if ($cart->lookedInto()) {
             array_unshift($notices, CartWords::BEING_LOOKED_INTO);
+        }
+
+        // Only when the payment provider works the tax out (not the
+        // default): the total here is then before tax, and says so, as
+        // a quote's page does.
+        try {
+            $taxAtPayment = $gateways->taxStrategy() === TaxStrategy::Gateway;
+        } catch (Throwable) {
+            $taxAtPayment = false;
         }
 
         return $page->render('site/cart', 'Your cart', null, [
@@ -84,6 +114,7 @@ final class CartController extends Controller
                 'subtotal' => Money::cents($contents->subtotalCents)->formatExact(),
                 'shipping' => Money::cents($contents->shippingCents)->formatExact(),
                 'total' => Money::cents($contents->totalCents())->formatExact(),
+                ...($taxAtPayment ? ['taxAtPayment' => true] : []),
             ],
             // What "Check out" posts back, exactly as given: the form's
             // submission name, and what this page showed, which is only
@@ -340,12 +371,20 @@ final class CartController extends Controller
         return $note;
     }
 
-    /** How many of a line, from the cart page. */
-    public function update(Request $request, string $line, Cart $cart): RedirectResponse
+    /**
+     * How many of a line, from the cart page. The most is what the page
+     * itself gave the field, read again now (CartReader): the limit for
+     * one line, or what is left of a print when that is fewer. So a
+     * number the shop could not send never gets into the cart, and the
+     * refusal says which of the two it was.
+     */
+    public function update(Request $request, string $line, Cart $cart, CartReader $reader): RedirectResponse
     {
         $this->shopMustBeOn();
 
         $quantity = $request->input('quantity');
+        // First, as on the page: a cart whose order was paid is already empty.
+        $pending = $cart->pending();
         $stored = $cart->line($line);
 
         if ($stored === null) {
@@ -353,10 +392,22 @@ final class CartController extends Controller
         }
 
         // Each made-to-order piece is made by hand: fewer on a line.
-        $most = $stored->kind === OrderItemKind::MadeToOrder ? SeriesOffer::maxQuantity() : Cart::maxQuantity();
+        $limit = $stored->kind === OrderItemKind::MadeToOrder ? SeriesOffer::maxQuantity() : Cart::maxQuantity();
+        $refuse = fn (string $why): ValidationException => ValidationException::withMessages(['quantity.'.$line => $why])
+            ->redirectTo(self::whereSheWas($request, route('cart', absolute: false)));
 
-        if (filter_var($quantity, FILTER_VALIDATE_INT) === false || (int) $quantity < 1 || (int) $quantity > $most) {
-            throw ValidationException::withMessages(['quantity.'.$line => 'Choose how many, from 1 to '.$most.'.'])->redirectTo(self::whereSheWas($request, route('cart', absolute: false)));
+        if (filter_var($quantity, FILTER_VALIDATE_INT) === false || (int) $quantity < 1) {
+            throw $refuse('Choose how many, from 1 to '.$limit.'.');
+        }
+
+        $contents = $reader->read($cart->lines(), $pending['order'] ?? null, $pending['same'] ?? false);
+        $shown = array_values(array_filter($contents->lines, fn (CartLineView $view): bool => hash_equals($view->line, $line)))[0] ?? null;
+        $most = min($limit, $shown->quantityMax ?? $limit);
+
+        if ((int) $quantity > $most) {
+            throw $refuse($most < $limit
+                ? CartWords::fewerLeft($contents->names[$line] ?? null, $most)
+                : 'Choose how many, from 1 to '.$limit.'.');
         }
 
         $cart->setQuantity($line, (int) $quantity);

@@ -4,15 +4,40 @@
  * empty, so every optional field here may be missing.
  */
 import type { RichTextBlock } from '@/components/rich-text/types';
+import type { ThumbnailMask } from '@/lib/thumbnail/mask';
 import type { ArtworkImageData, ArtworkStatus, SiteNavLink } from './site';
 
 /** A published photograph of a piece (App\Site\Views\ImageView). */
 export type PublicImage = ArtworkImageData & {
     srcSet: string;
-    /** The view's name, such as "Front" or "Reverse". */
-    label?: string;
+    /**
+     * Her caption for this photograph, when she wrote one. Her working
+     * label stays in the studio and is never sent (D-241).
+     */
+    caption?: string;
     /** The largest published size, for zooming in. */
     fullSrc?: string;
+    /**
+     * True when this is the piece's authored thumbnail, a part of one
+     * photograph: in lists only (PublicPresenter::thumbnail()).
+     */
+    authored?: boolean;
+    /** The shape she chose to show her thumbnail through. */
+    mask?: ThumbnailMask;
+};
+
+/**
+ * One of a tile's other photographs, for cycling through inside the tile
+ * (App\Site\Views\TilePhoto). `width` and `height` are its true size.
+ */
+export type TilePhoto = {
+    src: string;
+    srcSet: string;
+    width: number;
+    height: number;
+    alt: string;
+    /** Her caption for it, when she wrote one. */
+    caption?: string;
 };
 
 export type PublicLink = { label: string; href: string };
@@ -43,18 +68,52 @@ export type PublicPageProps = {
     meta: PageMeta;
 };
 
+/**
+ * What is said about buying the original (App\Site\Views\OriginalFlag):
+ * for sale, held by a buyer for the moment, or sold. The price is sent
+ * only while the shop is on and the piece is still on offer. A piece that
+ * is shown only, or not for sale, has no flag.
+ */
+export type OriginalFlag = {
+    state: ArtworkStatus;
+    price?: string;
+};
+
+/**
+ * That prints can be bought now (App\Site\Views\PrintFlag): the lowest
+ * price among the sizes on offer, and `from` when they differ in price.
+ */
+export type PrintFlag = {
+    price: string;
+    from?: boolean;
+};
+
 /** A piece in a list (App\Site\Views\PieceCard). */
 export type PieceCard = {
     slug: string;
     href: string;
     title: string;
+    /** Her authored thumbnail, or the cover photograph, whole. */
     image: PublicImage;
     medium?: string;
     year?: string;
-    status?: ArtworkStatus;
-    price?: string;
+    original?: OriginalFlag;
+    print?: PrintFlag;
     summary?: string;
+    /**
+     * The piece's other photographs, in order, when it has any and the
+     * list cycles through them (the gallery). `image` is the first. With
+     * an authored thumbnail, its source photograph is not among them.
+     */
+    photos?: TilePhoto[];
 };
+
+/**
+ * A featured piece of the home page: a card, with the picture shown large.
+ * `image` may be her authored thumbnail (the small picture the piece is
+ * chosen by); `picture` is always the cover photograph, whole.
+ */
+export type FeaturedPiece = PieceCard & { picture: PublicImage };
 
 export type PrintOffer = {
     label: string;
@@ -69,9 +128,6 @@ export type PieceDetail = {
     slug: string;
     title: string;
     views: PublicImage[];
-    /** In words: "Available", "On hold", "Sold" or "Not for sale". */
-    availability: string;
-    status?: ArtworkStatus;
     summary?: string;
     /** Rich text, sanitized on the server when stored and again when sent. */
     description?: string;
@@ -81,7 +137,10 @@ export type PieceDetail = {
     medium?: string;
     support?: string;
     dimensions?: string;
-    price?: string;
+    /** The original, as the lists flag it. */
+    original?: OriginalFlag;
+    /** That prints can be bought now, and their lowest price. */
+    printFlag?: PrintFlag;
     prints?: PrintOffer[];
     /** The original can be put in a cart now. */
     canBuy?: boolean;
@@ -101,9 +160,12 @@ export type CartLine = {
     detail?: string;
     unitPrice?: string;
     total?: string;
+    /** The most that may be asked for now: the line's limit, or what is left if fewer. */
     quantityMax?: number;
     /** Why the line cannot be ordered as it stands. */
     problem?: string;
+    /** The problem is with how many: it is said at that field. */
+    problemAtQuantity?: boolean;
     /** The buyer's note on something made to order: plain text. */
     note?: string;
     /** Where a changed note is sent, the words above its box, and its limit. */
@@ -121,6 +183,16 @@ export type SeriesCard = {
     summary?: string;
     /** Only while the shop is on: "$85", or "From $85". */
     price?: string;
+    /**
+     * The series' other photographs, in her order, when it has any and
+     * the list cycles through them (made to order). `image` is the first.
+     */
+    photos?: TilePhoto[];
+    /**
+     * Only while the shop is on: a piece of this series is asked for and
+     * quoted, not put in a cart.
+     */
+    byRequest?: true;
 };
 
 /** One style of a series that is offered (App\Site\Views\StyleChoice). */
@@ -171,7 +243,7 @@ export type PublicPageContent = {
     body?: RichTextBlock[];
 };
 
-/** One gallery filter pill: a real address with its count. */
+/** One choice of a gallery filter: a real address with its count. */
 export type GalleryFilterOption = {
     value: string;
     label: string;

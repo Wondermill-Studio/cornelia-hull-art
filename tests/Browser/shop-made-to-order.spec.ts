@@ -163,12 +163,17 @@ test.describe('in the studio', () => {
             timeout: 20_000,
         });
         await page.getByRole('button', { name: 'Put on the site' }).click();
-        await expect(
-            page.locator('[data-slot="series-message"]'),
-        ).toContainText("The series can't go on the site yet.");
-        await expect(
-            page.locator('[data-slot="series-message"]'),
-        ).toContainText('Give a price');
+        // The refusal is answered in the one box of what is missing, which
+        // becomes the alert; there is no second list under it (AU-51).
+        const missing = page.locator('[data-slot="missing-list"]');
+        await expect(missing).toHaveAttribute('role', 'alert');
+        await expect(missing).toContainText(
+            'The series can’t go on the site yet.',
+        );
+        await expect(missing).toContainText('Give a price');
+        await expect(page.locator('[data-slot="series-message"]')).toHaveCount(
+            0,
+        );
         expect(await accessibilityFindings(page)).toEqual([]);
 
         await page.getByRole('textbox', { name: /^Price of one/ }).fill('85');
@@ -289,10 +294,24 @@ test.describe('a visitor', () => {
             name: 'Photographs of this series',
         });
         await expect(views.getByRole('radio')).toHaveText([
+            'View 1',
+            'View 2',
+            'View 3',
+        ]);
+        for (const [at, caption] of [
             'Sheep alone',
             'Both together',
             'Pig alone',
-        ]);
+        ].entries()) {
+            await expect(views.getByRole('radio').nth(at)).toHaveAccessibleName(
+                `View ${at + 1}: ${caption}`,
+            );
+        }
+        // Those are the captions written for visitors. The studio's own
+        // labels for the same photographs are nowhere on the page.
+        for (const label of ['pig crop', 'sheep crop', 'pair, retake']) {
+            await expect(page.locator('body')).not.toContainText(label);
+        }
         await views.getByRole('radio', { name: 'Pig alone' }).click();
         await expect(mainPicture(page)).toHaveAttribute('alt', /pig alone$/);
         await expectFits(page);
@@ -372,9 +391,9 @@ test.describe('a visitor', () => {
         await lines(page)
             .getByRole('button', { name: /^Save note/ })
             .click();
-        await expect(lines(page).getByRole('status')).toHaveText(
-            'Your note is saved.',
-        );
+        await expect(
+            lines(page).locator('[data-test="cart-note-status"]'),
+        ).toHaveText('Your note is saved.');
         await expect(
             lines(page).locator('[data-test="note-error"]'),
         ).toBeEmpty();
@@ -531,6 +550,99 @@ test.describe('a visitor', () => {
             '$50.00',
         );
         await expectFits(page);
+
+        expect(problems).toEqual([]);
+    });
+
+    test('the list is an exhibition as the gallery is: its panel, its tiles, and a series’ photographs gone through inside its tile', async ({
+        page,
+        request,
+    }, testInfo) => {
+        test.setTimeout(120_000);
+        const problems = watchShop(page);
+        const title = titleFor(testInfo, 'Exhibited Animals');
+        const series = await animals(request, title);
+
+        await open(page, '/made-to-order');
+
+        // One panel, named by the title, over the theme's scenery; one
+        // sentence says what made to order means; no filters.
+        const panel = page.getByRole('region', { name: 'Made to order' });
+        await expect(panel).toHaveAttribute('data-variant', 'glass');
+        await expect(
+            panel.getByRole('heading', { level: 1, name: 'Made to order' }),
+        ).toBeVisible();
+        await expect(
+            panel.locator('[data-test="made-to-order-intro"]'),
+        ).toContainText('makes by hand');
+        await expect(panel.getByRole('group', { name: /^Filter/ })).toHaveCount(
+            0,
+        );
+
+        // Its tile: a link to the series, its price, and a dot for each
+        // photograph; the first is shown, whole.
+        const list = panel.getByRole('list', { name: 'Made-to-order series' });
+        const card = list
+            .locator('[data-test="series-card"]')
+            .filter({ hasText: title });
+        await card.scrollIntoViewIfNeeded();
+        await expect(card.getByRole('link').first()).toHaveAttribute(
+            'href',
+            `/made-to-order/${series.slug}`,
+        );
+        await expect(
+            card.locator('[data-test="series-card-price"]'),
+        ).toHaveText('From $85');
+        await expect(card).not.toContainText('Made to order');
+
+        const frame = card.locator('[data-photo-frame]');
+        const dots = card
+            .getByRole('group', { name: `Photos of ${title}` })
+            .getByRole('button');
+        await expect(dots).toHaveCount(3);
+        await expect(frame).toHaveAttribute('data-photo-shown', '1');
+        await expect(frame.locator('img').first()).toHaveAttribute(
+            'draggable',
+            'false',
+        );
+        await expectFits(page);
+
+        // By the dots and the keys, as in the gallery; the tile keeps its
+        // size and the address does not change.
+        const before = await card.boundingBox();
+        await dots.nth(1).click();
+        await expect(frame).toHaveAttribute('data-photo-shown', '2');
+        await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
+        await page.keyboard.press('ArrowRight');
+        await expect(frame).toHaveAttribute('data-photo-shown', '3');
+        await page.keyboard.press('ArrowRight');
+        await expect(frame).toHaveAttribute('data-photo-shown', '1');
+        expect(await card.boundingBox()).toEqual(before);
+        await expect(page).toHaveURL(/\/made-to-order$/);
+
+        // By a drag across the picture: the next photograph, and the
+        // click that ends the drag does not follow the link.
+        const box = (await frame.boundingBox())!;
+        const y = box.y + box.height / 2;
+        await page.mouse.move(box.x + box.width * 0.8, y);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width * 0.5, y, { steps: 6 });
+        await page.mouse.move(box.x + box.width * 0.2, y, { steps: 6 });
+        await page.mouse.up();
+        await expect(frame).toHaveAttribute('data-photo-shown', '2');
+        await expect(page).toHaveURL(/\/made-to-order$/);
+        await expectNoSidewaysScroll(page);
+        expect(await accessibilityFindings(page)).toEqual([]);
+
+        // The tile leads to the series, where a style still brings its own
+        // photographs first. Pressed on its title: on a phone the words
+        // are as tall as the picture, so the middle of the tile is the
+        // row of dots, which change the photograph and are not the link.
+        await card.getByRole('link').first().getByText(title).click();
+        await page.waitForURL(new RegExp(`/made-to-order/${series.slug}$`));
+        await whole(page);
+        await chooseStyle(page, 'Sheep');
+        await expect(mainPicture(page)).toHaveAttribute('alt', /sheep alone$/);
 
         expect(problems).toEqual([]);
     });

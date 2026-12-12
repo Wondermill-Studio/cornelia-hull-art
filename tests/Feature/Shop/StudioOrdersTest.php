@@ -355,7 +355,7 @@ class StudioOrdersTest extends TestCase
         $page = $this->studioOrder($order);
         $this->assertSame('To send', $page['status']['label']);
         $this->assertSame('Part of it has been sent. Send the rest, then mark it as sent.', $page['status']['next']);
-        $this->assertSame('1 of 2 items have been sent.', $page['sending']);
+        $this->assertSame('1 of 2 items has been sent.', $page['sending']);
         $this->assertSame(['To send', 'Sent'], array_map(fn (array $line): string => $line['state']['label'], $page['lines']));
         $this->assertStringContainsString('Part of your order '.$order->number.' has been sent', (string) (new OrderSent($first))->toMail($order)->subject);
         $this->assertSame('paid', $this->get('/order/'.$order->public_token)->viewData('page')['props']['order']['state'], 'not "sent" until all of it is');
@@ -526,7 +526,7 @@ class StudioOrdersTest extends TestCase
 
         $this->assertStringContainsString('nothing to cancel', $answer['message'] ?? '');
         $this->assertNull($order->refresh()->cancelled_at);
-        $this->assertSame('Not completed', $this->studioOrder($order)['status']['label']);
+        $this->assertSame('Never paid', $this->studioOrder($order)['status']['label']);
     }
 
     public function test_an_order_whose_page_was_never_offered_can_be_ended_with_a_reason_and_her_word(): void
@@ -633,7 +633,9 @@ class StudioOrdersTest extends TestCase
             $page = $this->studioOrder($order->refresh());
 
             $this->assertSame('Needs your attention', $page['status']['label']);
-            $this->assertSame('Open it to see what happened and what to do.', $page['status']['next']);
+            $this->assertSame('Read what happened below, and follow its steps.', $page['status']['next']);
+            // The provider may have taken money the site has not recorded.
+            $this->assertSame($order->payment_state->wasPaid(), $page['payment'] !== 'Not marked as paid.');
             $guide = $page['attention'];
             $this->assertNotNull($guide);
 
@@ -723,16 +725,33 @@ class StudioOrdersTest extends TestCase
         $cornelia = $this->administrator();
         $this->actingAs($cornelia);
 
+        // Before she says so, each item's question can name what it would
+        // leave to refund: that item's own price.
+        $page = $this->studioOrder($order, $cornelia);
+        $this->assertSame(['$120.00', '$90.00'], array_column($page['lines'], 'owedIfDeclined'));
+
         $answer = $this->answerTo($this->post('/studio/orders/'.$order->id.'/items/'.$print->id.'/will-not-be-sent'), $order);
-        $this->assertStringStartsWith('Marked as “will not be sent”. No money has moved', $answer['message'] ?? '');
+        $this->assertSame(
+            'Marked “Heron at Dusk” (print, A4, 2 copies) as “will not be sent”. No money has moved: refund $90.00 at the payment provider, '
+            .'and this page will show the refund when the provider confirms it. The buyer has not been told; write to them yourself.',
+            $answer['message'] ?? null,
+            'the original and the print share a title: the answer says which, and how much',
+        );
         $this->assertSame($cornelia->id, $print->refresh()->declined_by);
 
         $page = $this->studioOrder($order, $cornelia);
+        $this->assertSame(['$210.00', null], array_column($page['lines'], 'owedIfDeclined'), 'the other item would add to what is owed; this one is said already');
+        $this->assertContains('Cornelia Example said “Heron at Dusk” (print, A4, 2 copies) will not be sent.', array_column($page['history'], 'text'));
         $this->assertSame('To send', $page['status']['label'], 'the original still goes');
         $this->assertSame(['To send', 'Will not be sent'], array_map(fn (array $line): string => $line['state']['label'], $page['lines']));
         $this->assertSame('$90.00', $page['totals']['owed']);
         $this->assertFalse($page['lines'][1]['canSend']);
         $this->assertTrue($page['lines'][1]['canUndecline']);
+
+        // Once the rest has gone, the line beside "Refund $90.00" does not
+        // say that everything went.
+        $original->forceFill(['sending_state' => SendingState::Sent])->save();
+        $this->assertSame('Everything else has been sent.', $this->studioOrder($order->refresh(), $cornelia)['sending']);
 
         // It cannot go in a parcel.
         $this->post('/studio/orders/'.$order->id.'/sent', ['items' => [$print->id], 'tell_buyer' => false])->assertSessionHasErrors('items');
@@ -751,7 +770,79 @@ class StudioOrdersTest extends TestCase
         $this->assertSame('$90.00', $page['totals']['refunded']);
         $this->assertNull($page['totals']['owed']);
 
-        $this->assertContains(ActivityAction::OrderItemDeclined->value.' | Order '.$order->number.': said “Heron at Dusk” will not be sent', $this->activity());
+        $this->assertContains(ActivityAction::OrderItemDeclined->value.' | Order '.$order->number.': said “Heron at Dusk” (print, A4, 2 copies) will not be sent', $this->activity());
+    }
+
+    public function test_the_question_and_the_answer_say_so_when_an_earlier_refund_already_covers_the_item(): void
+    {
+        $order = $this->paidOrder();
+        [, $print] = $order->items->all();
+        $cornelia = $this->administrator();
+        $this->actingAs($cornelia);
+
+        // She refunded the prints at the provider first, and says so afterwards.
+        $this->deliver(Control::refund($this->referenceOf($order), 9000))->assertOk();
+
+        $page = $this->studioOrder($order->refresh(), $cornelia);
+        $this->assertSame(['$30.00', null], array_column($page['lines'], 'owedIfDeclined'), 'the amounts are the server’s: each price less what was given back');
+
+        $answer = $this->answerTo($this->post('/studio/orders/'.$order->id.'/items/'.$print->id.'/will-not-be-sent'), $order);
+        $this->assertSame(
+            'Marked “Heron at Dusk” (print, A4, 2 copies) as “will not be sent”. No money has moved: what has already been refunded covers it. '
+            .'The buyer has not been told; write to them yourself.',
+            $answer['message'] ?? null,
+        );
+        $this->assertNull($this->studioOrder($order, $cornelia)['totals']['owed']);
+    }
+
+    public function test_cancelling_is_not_offered_while_the_payment_does_not_add_up_and_the_page_says_why(): void
+    {
+        $order = $this->unpaidOrder(withPrint: false);
+        $reference = $this->referenceOf($order);
+        $cornelia = $this->administrator();
+        $this->actingAs($cornelia);
+
+        $page = $this->studioOrder($order, $cornelia);
+        $this->assertTrue($page['can']['cancel']);
+        $this->assertNull($page['cannotCancel']);
+
+        // The provider says it took an amount that is not the order's.
+        Control::misstate($reference, ['total_cents' => 99]);
+        $this->deliver(Control::pay($reference, $this->markedBuyer()));
+        $this->assertSame(AttentionReason::AmountMismatch, $order->refresh()->attention_reason);
+        $this->assertSame(PaymentState::Waiting, $order->payment_state);
+
+        $page = $this->studioOrder($order, $cornelia);
+        $this->assertFalse($page['can']['cancel'], 'it would only be refused');
+        $this->assertStringContainsString('cannot be cancelled here while its payment does not add up', (string) $page['cannotCancel']);
+        $this->assertStringContainsString('“Needs your attention”', (string) $page['cannotCancel']);
+
+        // The service still decides for itself, whatever the page offers.
+        $refused = $this->answerTo($this->post('/studio/orders/'.$order->id.'/cancel'), $order);
+        $this->assertSame('warning', $refused['type'] ?? null);
+        $this->assertStringStartsWith('The order was not cancelled: what the payment provider says about its payment does not add up.', $refused['message'] ?? '');
+        $this->assertSame(PaymentState::Waiting, $order->refresh()->payment_state);
+        $this->assertTrue(Reservation::query()->where('order_id', $order->id)->live()->exists(), 'what it holds is kept');
+    }
+
+    public function test_cancelling_stays_offered_for_reasons_that_do_not_rule_it_out(): void
+    {
+        $cornelia = $this->administrator();
+
+        // The provider could not be reached for a long time: cancelling
+        // may well go through the next time it is tried.
+        $order = $this->unpaidOrder(withPrint: false);
+        $order->raiseAttention(AttentionReason::HeldTooLong, 'Could not be asked.');
+        $page = $this->studioOrder($order->refresh(), $cornelia);
+        $this->assertTrue($page['can']['cancel']);
+        $this->assertNull($page['cannotCancel']);
+
+        // A paid order is never offered it, and needs no sentence either.
+        $paid = $this->paidOrder(withPrint: false);
+        $paid->raiseAttention(AttentionReason::AmountMismatch, 'Does not add up.');
+        $page = $this->studioOrder($paid->refresh(), $cornelia);
+        $this->assertFalse($page['can']['cancel']);
+        $this->assertNull($page['cannotCancel']);
     }
 
     public function test_will_not_be_sent_can_be_taken_back_and_is_refused_where_it_makes_no_sense(): void
@@ -801,7 +892,7 @@ class StudioOrdersTest extends TestCase
         $this->assertTrue($page['lines'][0]['canPutBack']);
 
         $answer = $this->answerTo($this->post('/studio/orders/'.$order->id.'/items/'.$item->id.'/back-on-sale'), $order);
-        $this->assertSame('“Heron at Dusk” is back on sale: it can be bought again.', $answer['message'] ?? null);
+        $this->assertSame('“Heron at Dusk” (original) is back on sale: it can be bought again.', $answer['message'] ?? null);
         $this->assertSame(Availability::Available, $piece?->refresh()->availability);
         $this->assertSame(ReservationState::Released, Reservation::query()->where('order_id', $order->id)->sole()->state);
         $this->assertContains(ActivityAction::OrderPutBackOnSale->value.' | Order '.$order->number.': put “Heron at Dusk” (original) back on sale', $this->activity());

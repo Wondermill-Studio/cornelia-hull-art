@@ -57,7 +57,7 @@ locked(
         // (Another test may add lines of its own in between, so not "the first".)
         const newest = entries(page).filter({ hasText: `${summary} 30` });
         await expect(newest).toHaveCount(1);
-        await expect(newest).toContainText('The system');
+        await expect(newest).toContainText('The site');
         await expect(newest).toContainText('Created');
         await expect(newest).toContainText(/Today at \d/);
         const texts = await entries(page).allTextContents();
@@ -113,11 +113,11 @@ test('it can be narrowed to a person and to a kind of change, and says so when n
     await expect(kind).toContainText('Every kind');
 
     await everyone.click();
-    await page.getByRole('option', { name: 'The system' }).click();
+    await page.getByRole('option', { name: 'The site' }).click();
     await expect(page).toHaveURL(/person=system/);
-    await expect(entries(page).first()).toContainText('The system');
+    await expect(entries(page).first()).toContainText('The site');
     for (const row of await entries(page).all()) {
-        await expect(row).toContainText('The system');
+        await expect(row).toContainText('The site');
     }
 
     await kind.click();

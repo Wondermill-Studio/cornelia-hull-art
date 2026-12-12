@@ -48,7 +48,7 @@ use Illuminate\Support\Arr;
  *   on the site it goes public only with Save changes;
  * - a picture the saved text placed before, or that `removed_pictures`
  *   names, and that the text no longer places, is removed: a soft delete,
- *   listed under "Removed pictures" with Put back. Never deleted.
+ *   listed under "Removed pictures" with Restore. Never deleted.
  *
  * A picture that arrived while a save was on its way, and was never in the
  * text, is left alone: nothing is removed only because it is missing. None
@@ -332,7 +332,7 @@ final class PageForm extends RecordForm
         $before = PictureNodes::ids($record->getRawOriginal('body'));
         $asked = RichText::photoIds($text);
 
-        // 1. Put back: a removed picture the text places again.
+        // 1. Restore: a removed picture the text places again.
         foreach (Photograph::onlyTrashed()->of($record)->whereKey($asked)->get() as $photo) {
             $this->restore->apply($record, $photo);
         }

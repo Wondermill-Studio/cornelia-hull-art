@@ -8,7 +8,7 @@ import { settle, themed, themes } from './support';
 import type { ThemeSlug } from './support';
 
 /**
- * The automated accessibility check (axe-core, WCAG 2.1 A and AA) on every
+ * The automated accessibility check (axe-core, WCAG 2.2 A and AA) on every
  * kind of public page, with the sample pieces on the site
  * (public.setup.ts): in each theme on the laptop window, since the themes
  * change every colour, and in the first theme on the phone, where the
@@ -73,9 +73,15 @@ for (const theme of themes) {
                     '&collection=stones&subject=wildlife',
             );
             await ready(page);
-            await expect(
-                page.getByRole('navigation', { name: 'Collections' }),
-            ).toBeVisible();
+            const collection = page
+                .getByRole('group', { name: 'Filter the gallery' })
+                .getByRole('button', { name: 'Collection: Stones' });
+            await expect(collection).toBeVisible();
+            await check(page, theme);
+
+            // And with a filter's menu open.
+            await collection.click();
+            await expect(page.getByRole('menu')).toBeVisible();
             await check(page, theme);
         });
 

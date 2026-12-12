@@ -148,8 +148,11 @@ final class SampleSeries
                 ]);
             }
 
-            foreach ($sample['photos'] as $position => [$label, $width, $height, $shows]) {
-                $photo = $this->addPhoto($series, $reference.':'.($position + 1), $position, $label, $width, $height);
+            foreach ($sample['photos'] as $position => $listed) {
+                // The label is the studio's working word; the caption, when
+                // a sample has one, is what the site shows (D-241).
+                [$label, $width, $height, $shows] = $listed;
+                $photo = $this->addPhoto($series, $reference.':'.($position + 1), $position, $label, $width, $height, $listed[4] ?? null);
 
                 foreach ($shows as $style) {
                     DB::table('photograph_series_style')->insert([
@@ -170,7 +173,7 @@ final class SampleSeries
         return $series;
     }
 
-    private function addPhoto(Series $series, string $reference, int $position, string $label, int $width, int $height): Photograph
+    private function addPhoto(Series $series, string $reference, int $position, string $label, int $width, int $height, ?string $caption = null): Photograph
     {
         $file = $this->painter->paint($reference, $width, $height, 'jpeg');
 
@@ -184,7 +187,8 @@ final class SampleSeries
                 'state' => PhotoState::Live,
                 'position' => $position,
                 'label' => $label,
-                'alt_text' => 'Sample picture of painted shapes, standing in for '.$series->title.', '.mb_strtolower($label),
+                'caption' => $caption,
+                'alt_text' => 'Sample picture of painted shapes, standing in for '.$series->title.', '.mb_strtolower($caption ?? $label),
                 'source_path' => $sourcePath,
                 'original_name' => strtolower(str_replace(':', '-', $reference)).'.jpg',
                 'mime_type' => 'image/jpeg',

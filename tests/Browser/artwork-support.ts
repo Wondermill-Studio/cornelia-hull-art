@@ -15,12 +15,30 @@ export type StoredPhoto = {
     id: number;
     state: 'live' | 'staged';
     position: number;
+    /** Her working word for it; never on the public site. */
     label: string | null;
+    /** What visitors are shown beside it, if she wrote anything. */
+    caption: string | null;
     alt_text: string | null;
     sizes_state: string;
     removed: boolean;
     /** Where its small size is, or would be, on the public site. */
     public_thumbnail: string;
+};
+
+export type StoredThumbnail = {
+    photo_id: number;
+    crop: { x: number; y: number; width: number; height: number };
+    preset: string;
+    mask: { type: string } | null;
+    hides_source: boolean;
+    render_state: string;
+    /** Its files are of the definition as it stands. */
+    current: boolean;
+    sizes: Record<string, { width: number; height: number }>;
+    public_token: string;
+    /** Where its large size is, or would be, on the public site. */
+    public_large: string;
 };
 
 export type StoredPiece = {
@@ -35,6 +53,8 @@ export type StoredPiece = {
     lock_version: number;
     deleted_at: string | null;
     photos: StoredPhoto[];
+    /** Its authored thumbnail, if it has one. */
+    thumbnail: StoredThumbnail | null;
     prints: {
         id: number;
         label: string;
@@ -49,7 +69,11 @@ export type ImageFile = { name: string; mimeType: string; buffer: Buffer };
 
 export async function createPiece(
     request: APIRequestContext,
-    data: { title: string; status?: 'draft' | 'published' },
+    data: {
+        title: string;
+        status?: 'draft' | 'published';
+        featured?: boolean;
+    },
 ): Promise<StoredPiece> {
     const response = await request.post('/e2e/fixtures/artwork', { data });
     expect(response.status()).toBe(201);

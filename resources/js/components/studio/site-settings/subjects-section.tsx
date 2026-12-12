@@ -210,7 +210,7 @@ export function SubjectsSection({ subjects, removed, nameLimit }: Props) {
                 <p className="max-w-prose text-base text-muted-foreground">
                     The words visitors use to filter your gallery, such as
                     Landscapes or Wildlife. Changes to subjects happen as soon
-                    as you make them. You do not need to press Save.
+                    as you make them. You do not need to press “Save changes”.
                 </p>
             </div>
 
@@ -219,7 +219,7 @@ export function SubjectsSection({ subjects, removed, nameLimit }: Props) {
                     icon={Tags}
                     level={3}
                     title="No subjects yet"
-                    description="Add one below and you can tag your pieces with it."
+                    description="Add one below and you can tick it for your pieces."
                 />
             ) : (
                 <ItemList label="Subjects">
@@ -250,7 +250,7 @@ export function SubjectsSection({ subjects, removed, nameLimit }: Props) {
             <form onSubmit={add} className="space-y-3" noValidate>
                 <Field
                     label="Add a subject"
-                    hint="Type a name, such as Birds, and press Add."
+                    hint="Type a name, such as Birds, and press Add subject."
                     error={addErrors.name}
                 >
                     <Input

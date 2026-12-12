@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Studio;
 use App\Enums\SizesState;
 use App\Http\Controllers\Controller;
 use App\Jobs\GeneratePhotoSizes;
+use App\Jobs\GenerateThumbnail;
 use App\Models\Artwork;
+use App\Models\ArtworkThumbnail;
 use App\Models\Contracts\HasPhotographs;
 use App\Models\Page;
 use App\Models\Photograph;
@@ -15,6 +17,7 @@ use App\Photos\DerivativeStore;
 use App\Photos\PhotoPresenter;
 use App\Photos\SourceStore;
 use App\Photos\Upload\UploadTickets;
+use App\Saving\ArtworkForm;
 use App\Saving\RecordSaver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -41,8 +44,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Nothing here arranges, describes, removes, restores or replaces a
  * photograph: every such change travels in the piece's or page's own save
  * (App\Saving\ArtworkForm, App\Saving\PageForm), so one on the site changes
- * only at Save (D-129, D-133). The only writes are the upload ticket and
- * tryAgain(), which makes the sizes again and changes nothing she arranged.
+ * only at Save (D-129, D-133). The only writes are the upload ticket,
+ * tryAgain(), which makes the sizes again, and thumbnailTryAgain(), which
+ * makes a piece's authored thumbnail again; neither changes anything she
+ * arranged.
  *
  * Uploading is two steps: ticket() here, in her session, then the file to
  * App\Http\Controllers\PhotoUploadController, outside it.
@@ -131,6 +136,44 @@ class PhotoController extends Controller
         GeneratePhotoSizes::queueFor($photo);
 
         return $this->json(['outcome' => 'saved', 'photo' => PhotoPresenter::present($owner, $photo->refresh())]);
+    }
+
+    /**
+     * How a piece's authored thumbnail stands (ArtworkForm::thumbnailState()),
+     * for the thumbnail field while its files are being made.
+     */
+    public function thumbnail(Request $request): JsonResponse
+    {
+        return $this->json(['thumbnail_state' => ArtworkForm::thumbnailState($this->piece($request))]);
+    }
+
+    /**
+     * "Try again" after a thumbnail's files could not be made. Changes
+     * nothing she chose, so it needs no version.
+     */
+    public function thumbnailTryAgain(Request $request): JsonResponse
+    {
+        if ($someoneElse = $this->forSomeoneElse($request)) {
+            return $someoneElse;
+        }
+
+        $piece = $this->piece($request);
+        $thumbnail = ArtworkThumbnail::query()->where('artwork_id', $piece->id)->first();
+
+        if ($thumbnail === null || $thumbnail->render_error === null) {
+            return $this->json(['outcome' => 'invalid', 'message' => (string) __('photos.thumbnail.not_failed'), 'errors' => []], 422);
+        }
+
+        GenerateThumbnail::queueFor($thumbnail);
+
+        return $this->json(['outcome' => 'saved', 'thumbnail_state' => ArtworkForm::thumbnailState($piece)]);
+    }
+
+    private function piece(Request $request): Artwork
+    {
+        $id = $request->route('artwork');
+
+        return Artwork::query()->whereKey(is_string($id) ? (int) $id : 0)->firstOrFail();
     }
 
     /**

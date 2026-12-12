@@ -162,7 +162,7 @@ writes content: each of those is overwritten by the next deploy.
 - **Browser** ([browser-testing.md](browser-testing.md)): a spec that uses
   the page as a visitor would, in the three windows, with
   `watchForProblems()`, no sideways scroll and no cropped artwork; the
-  page added to the accessibility check in the three themes
+  page added to the accessibility check in every theme
   (`public-a11y.spec.ts`, or `shop-a11y.spec.ts`); and to the motion
   checks, with its component added to `componentFor()` in
   `tests/Browser/public-support.ts` so `whole()` knows the page.

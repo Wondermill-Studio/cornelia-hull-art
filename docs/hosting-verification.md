@@ -95,9 +95,10 @@ Hostinger's CDN is off for staging and on for production.
   for about a second. Each PHP request opens its own, and the Studio's
   artwork list can ask for 30 thumbnails through PHP at once, so some
   could fail. Measured from the command line; through the web it is
-  inferred. The hosting report suggests retrying that one error briefly
-  on connecting, and loading the list's thumbnails lazily. Neither is
-  built: it is for the owner before staging is installed.
+  inferred. Measured locally, the list opened up to 24 in one second.
+  Both remedies the hosting report suggested are built (12 December): a
+  brief, jittered retry of that one error on connecting, and lazy
+  thumbnails. See [database connections](plans/database-connections.md).
 - **A CDN in front of production**, and the server answers around it. How
   it treats a password, `Cache-Control` and the visitor's address is
   untested (row 23).

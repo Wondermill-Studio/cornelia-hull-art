@@ -183,6 +183,40 @@ the browser support policy confirmed.
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
 
+## Database connections and the host side of deployment (12 December)
+
+The owner's assignment of 12 December: the hosting findings taken in,
+the database connection limit (about 20 new a second for the account)
+investigated and met, and deployment engineering continued toward
+private staging. **Nothing merged, deployed or changed on a host.**
+
+**Database connections** ([plans/database-connections.md](plans/database-connections.md)):
+measured first, on the browser-testing instance. A cold view of the
+Studio's artwork list was 31 requests and connections, up to 24 in one
+second. Built: covers asked for only near the screen (now 7 on a desktop,
+3 on a phone; scrolling peaks at 14–16 a second), versioned private
+picture addresses, the home page reading its featured pieces once, and a
+bounded, jittered retry of the host's refusal on connecting (`D-286`,
+`D-287`). For the owner (§4 there): reading private pictures without the
+session's turn, longer private caching, signed picture addresses and
+persistent connections, each classified. The host's limit could not be
+reproduced locally; the tests inject its exact refusal.
+
+**Deployment** (`tools/release`, [README](../tools/release/README.md#the-host-side)):
+the fixed front controller reading the private pointer, the gate (the
+site's own 503, draining requests and cron runs in flight), activation
+(settings copied in, caches, assets added and never removed, the
+target's own `.htaccess` lines kept) and the cron wrapper, tested against
+a fake target behind PHP's built-in server. Not yet built: the helper that
+carries them to the host, `install` and `deploy` over SSH, and a rehearsal.
+
+**Verified** (dev stack, 12 December): `make ci` passes (2,256 PHP tests,
+the six host-matched ones skipped; the release tool's 145). The whole PHP
+suite passed on the host-matched MariaDB 12.3 (2,260) apart from two tests
+that pinned picture addresses without the new version, since corrected and
+passing there. The list's covers were checked in a headless browser at
+two sizes. **Not verified:** anything on the host itself.
+
 ## Deployment engineering: checkpoint continuation (11 and 12 December)
 
 The owner's checkpoint continuation of 11 December: draft pull requests

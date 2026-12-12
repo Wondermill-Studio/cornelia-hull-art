@@ -1,0 +1,5 @@
+# A target's settings name the hosting account's user and paths: kept out
+# of the public repository. Only the examples and the rehearsal's are here.
+*.json
+!*.example.json
+!rehearsal.json

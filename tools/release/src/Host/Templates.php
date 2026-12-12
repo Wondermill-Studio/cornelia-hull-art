@@ -13,6 +13,15 @@ use RuntimeException;
  */
 final class Templates
 {
+    /**
+     * The templates' sources, filled in by the host-side helper, which
+     * carries them in its one file (src/Helper/Bundler.php); otherwise
+     * they are read from host/.
+     *
+     * @var array<string, string>
+     */
+    public static array $embedded = [];
+
     public static function frontController(Layout $layout): string
     {
         return self::fill('front-controller.php', ['__TARGET_ROOT__' => $layout->root]);
@@ -26,7 +35,7 @@ final class Templates
     /** @param array<string, string> $values */
     private static function fill(string $file, array $values): string
     {
-        $template = file_get_contents(dirname(__DIR__, 2).'/host/'.$file);
+        $template = self::$embedded[$file] ?? @file_get_contents(dirname(__DIR__, 2).'/host/'.$file);
 
         if ($template === false) {
             throw new RuntimeException('Missing template host/'.$file);

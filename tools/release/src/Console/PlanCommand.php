@@ -9,8 +9,12 @@ use Release\Core\ArchiveError;
 use Release\Core\Entry;
 use Release\Core\Manifest;
 use Release\Core\TarReader;
+use Release\Deploy\Client;
+use Release\Deploy\TargetConfig;
 use Release\Plan\MigrationReviews;
 use Release\Plan\Planner;
+use Release\Remote\Target;
+use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -34,6 +38,7 @@ final class PlanCommand extends Command
             ->addArgument('archive', InputArgument::REQUIRED, 'The release to deploy (.tar.gz)')
             ->addOption('target', null, InputOption::VALUE_REQUIRED, 'staging or production')
             ->addOption('from', null, InputOption::VALUE_REQUIRED, 'The release the target runs now: its archive or its .manifest.json')
+            ->addOption('from-target', null, InputOption::VALUE_REQUIRED, 'Read the release the target runs, and its migrations, from the target itself (a name under targets/ or a settings file)')
             ->addOption('sha256', null, InputOption::VALUE_REQUIRED, 'The SHA-256 the archive must have, from a record you trust')
             ->addOption('out', null, InputOption::VALUE_REQUIRED, 'Where to write the plan (default: releases/plans/)')
             ->setHelp(<<<'HELP'
@@ -42,9 +47,10 @@ final class PlanCommand extends Command
                 rollback class: none, compatible, incompatible or uncertain. Exits 0
                 when the plan is deployable; an uncertain plan is not.
 
-                It compares releases only. Checking the plan against the target's own
-                migration ledger and current release happens on the host when the
-                deploy begins (not built yet).
+                With --from-target the current release is read from the target, and
+                its migration ledger must match that release's migrations exactly.
+                Either way, the deploy checks the target against the plan again on
+                the host before it changes anything.
                 HELP);
     }
 
@@ -52,10 +58,21 @@ final class PlanCommand extends Command
     {
         $target = (string) $input->getOption('target');
         $from = $input->getOption('from');
+        $fromTarget = $input->getOption('from-target');
         $archive = (string) $input->getArgument('archive');
 
-        if (! in_array($target, self::TARGETS, true) || ! is_string($from)) {
-            $output->writeln('<error>Give --target (staging or production) and --from (the release the target runs now).</error>');
+        if (is_string($fromTarget)) {
+            try {
+                [$current, $target] = $this->fromTarget($fromTarget, $target, $output);
+            } catch (RuntimeException $error) {
+                $output->writeln('<error>'.$error->getMessage().'</error>');
+
+                return Command::FAILURE;
+            }
+        }
+
+        if (! in_array($target, self::TARGETS, true) || (! is_string($from) && ! isset($current))) {
+            $output->writeln('<error>Give --target (staging or production) and --from (the release the target runs now), or --from-target.</error>');
 
             return Command::INVALID;
         }
@@ -74,7 +91,7 @@ final class PlanCommand extends Command
         }
 
         try {
-            $current = $this->current($from);
+            $current ??= $this->current((string) $from);
             $reviews = $this->reviews($archive);
         } catch (ArchiveError $error) {
             $output->writeln('<error>'.$error->getMessage().'</error>');
@@ -113,6 +130,53 @@ final class PlanCommand extends Command
         }
 
         return Command::SUCCESS;
+    }
+
+    /** @return array{Manifest, string} the target's current release, and its name */
+    private function fromTarget(string $settings, string $target, OutputInterface $output): array
+    {
+        $config = TargetConfig::resolve($settings, $this->repository.'/tools/release');
+
+        if ($target !== '' && $target !== $config->name) {
+            throw new RuntimeException(sprintf('--target is %s but %s is %s.', $target, $config->source, $config->name));
+        }
+
+        $client = new Client($config, $config->connect(), $this->repository.'/tools/release', fn (string $line) => $output->writeln('<comment>'.$line.'</comment>'));
+
+        try {
+            $status = $client->call('status');
+
+            if (($status['ok'] ?? false) !== true || ($status['installed'] ?? false) !== true || ! is_string($status['current'] ?? null)) {
+                throw new RuntimeException('The target is not installed or has no active release: '.json_encode($status['error'] ?? $status['current'] ?? null));
+            }
+
+            $answer = $client->call('manifest', ['release' => $status['current']]);
+        } finally {
+            $client->finish();
+        }
+
+        if (! is_array($answer['manifest'] ?? null)) {
+            throw new RuntimeException('The target did not give its release\'s manifest.');
+        }
+
+        $manifest = Manifest::fromJson((string) json_encode($answer['manifest'], JSON_UNESCAPED_SLASHES));
+        $applied = is_array($status['database'] ?? null) && is_array($status['database']['applied'] ?? null) ? $status['database']['applied'] : null;
+        $expected = Target::migrationNames($manifest->migrations);
+
+        if ($applied === null) {
+            throw new RuntimeException('The target\'s migration ledger could not be read.');
+        }
+
+        sort($applied);
+        sort($expected);
+
+        if ($applied !== $expected) {
+            throw new RuntimeException('The target\'s database has not run exactly its release\'s migrations; plan nothing until that is understood. Run: '.implode(', ', array_diff($expected, $applied)).'; extra: '.implode(', ', array_diff($applied, $expected)));
+        }
+
+        $output->writeln($config->name.' runs '.$manifest->releaseName().', with its '.count($applied).' migrations run.');
+
+        return [$manifest, $config->name];
     }
 
     private function current(string $from): Manifest

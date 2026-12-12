@@ -1,0 +1,11 @@
+# Host keys pinned for the release tool's SSH transport (src/Transport/Ssh.php).
+# The tool connects only to hosts whose key is in this file, with strict
+# checking; with no key here it refuses before connecting.
+#
+# Add a target's key only after verifying its fingerprint with the owner,
+# with hashed host names so the file reveals no address:
+#
+#   ssh-keyscan -p PORT HOST > /tmp/key && ssh-keygen -lf /tmp/key   # compare with the owner's record
+#   ssh-keygen -H -f /tmp/key && cat /tmp/key >> tools/release/known_hosts
+#
+# No key is pinned yet: the staging installation has not been authorised.

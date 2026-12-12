@@ -20,7 +20,13 @@ final class Application extends Console
             new BackupSealCommand,
             new BackupVerifyCommand,
             new PlanCommand($repository),
-            new RecoverCommand,
+            new RecoverCommand($repository),
+            new StatusCommand($repository),
+            new InstallCommand($repository),
+            new DeployCommand($repository),
+            new RollbackCommand($repository),
+            new BackupCommand($repository),
+            new HelperCommand($repository),
         ]);
     }
 }

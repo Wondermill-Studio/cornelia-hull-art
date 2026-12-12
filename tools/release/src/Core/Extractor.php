@@ -14,12 +14,15 @@ namespace Release\Core;
  */
 final class Extractor
 {
-    public function __construct(private readonly Limits $limits = new Limits) {}
+    public function __construct(
+        private readonly Limits $limits = new Limits,
+        private readonly bool $compressed = true,
+    ) {}
 
     /** @return list<Entry> the entries unpacked */
     public function extract(string $archive, string $destination): array
     {
-        $reader = new TarReader($archive, $this->limits);
+        $reader = new TarReader($archive, $this->limits, $this->compressed);
         $reader->validate();
 
         if (file_exists($destination) || is_link($destination)) {

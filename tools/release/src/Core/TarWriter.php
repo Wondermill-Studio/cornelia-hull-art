@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Release\Core;
 
+use Closure;
 use DeflateContext;
 use HashContext;
 
 /**
  * Writes a gzip-compressed POSIX ustar archive that is the same, byte for
  * byte, every time it is given the same entries.
+ *
+ * It writes to a new file, or to a callback that receives the bytes as
+ * they are made (a backup streams its media archive into the encryptor
+ * that way, uncompressed, without holding it in memory or on disk).
  *
  * Every entry gets the same time (the commit's), owner 0 and no owner
  * names; the gzip header carries no time or name. Only folders and
@@ -18,31 +23,46 @@ use HashContext;
  */
 final class TarWriter
 {
-    /** @var resource */
-    private $out;
+    /** @var resource|null */
+    private $out = null;
 
-    private DeflateContext $deflate;
+    /** @var (Closure(string): void)|null */
+    private ?Closure $sink = null;
+
+    private ?DeflateContext $deflate = null;
 
     private HashContext $digest;
 
     private bool $closed = false;
 
-    public function __construct(string $path, private readonly int $mtime)
+    /**
+     * @param  string|(Closure(string): void)  $target  a file that must not exist yet, or a callback
+     * @param  bool  $compress  gzip the archive (a release always is)
+     */
+    public function __construct(string|Closure $target, private readonly int $mtime, bool $compress = true)
     {
-        $out = @fopen($path, 'xb');
+        if ($target instanceof Closure) {
+            $this->sink = $target;
+        } else {
+            $out = @fopen($target, 'xb');
 
-        if ($out === false) {
-            throw new ArchiveError(sprintf('Cannot create %s: it exists or its folder is not writable.', PathRules::quote($path)));
+            if ($out === false) {
+                throw new ArchiveError(sprintf('Cannot create %s: it exists or its folder is not writable.', PathRules::quote($target)));
+            }
+
+            $this->out = $out;
         }
 
-        $deflate = deflate_init(ZLIB_ENCODING_GZIP, ['level' => 9]);
+        if ($compress) {
+            $deflate = deflate_init(ZLIB_ENCODING_GZIP, ['level' => 9]);
 
-        if ($deflate === false) {
-            throw new ArchiveError('zlib could not start a gzip stream.');
+            if ($deflate === false) {
+                throw new ArchiveError('zlib could not start a gzip stream.');
+            }
+
+            $this->deflate = $deflate;
         }
 
-        $this->out = $out;
-        $this->deflate = $deflate;
         $this->digest = hash_init('sha256');
     }
 
@@ -94,7 +114,7 @@ final class TarWriter
         $this->pad($size);
     }
 
-    /** Ends the archive and returns the SHA-256 of the file written. */
+    /** Ends the archive and returns the SHA-256 of the bytes written. */
     public function close(): string
     {
         if ($this->closed) {
@@ -102,10 +122,14 @@ final class TarWriter
         }
 
         $this->write(str_repeat("\0", 1024));
-        $this->emit(deflate_add($this->deflate, '', ZLIB_FINISH));
+
+        if ($this->deflate !== null) {
+            $this->emit(deflate_add($this->deflate, '', ZLIB_FINISH));
+        }
+
         $this->closed = true;
 
-        if (! fflush($this->out) || ! fclose($this->out)) {
+        if ($this->out !== null && (! fflush($this->out) || ! fclose($this->out))) {
             throw new ArchiveError('The archive could not be written to the disk.');
         }
 
@@ -187,7 +211,7 @@ final class TarWriter
             throw new ArchiveError('The archive is already closed.');
         }
 
-        $this->emit(deflate_add($this->deflate, $data, ZLIB_NO_FLUSH));
+        $this->emit($this->deflate === null ? $data : deflate_add($this->deflate, $data, ZLIB_NO_FLUSH));
     }
 
     private function emit(string|false $compressed): void
@@ -202,7 +226,13 @@ final class TarWriter
 
         hash_update($this->digest, $compressed);
 
-        if (fwrite($this->out, $compressed) !== strlen($compressed)) {
+        if ($this->sink !== null) {
+            ($this->sink)($compressed);
+
+            return;
+        }
+
+        if ($this->out === null || fwrite($this->out, $compressed) !== strlen($compressed)) {
             throw new ArchiveError('The archive could not be written to the disk.');
         }
     }

@@ -16,6 +16,9 @@ final class Application extends Console
         $this->addCommands([
             new BuildCommand($repository),
             new InspectCommand,
+            new BackupKeygenCommand,
+            new BackupSealCommand,
+            new BackupVerifyCommand,
         ]);
     }
 }

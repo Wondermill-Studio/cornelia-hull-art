@@ -23,9 +23,11 @@ final class TarReader
 
     private const int MAX_TRAILER = 1 << 16;
 
+    /** @param bool $compressed false for a plain tar (a backup's media, after decryption) */
     public function __construct(
         private readonly string $path,
         private readonly Limits $limits = new Limits,
+        private readonly bool $compressed = true,
     ) {}
 
     /**
@@ -114,6 +116,16 @@ final class TarReader
     {
         if (! is_file($this->path)) {
             throw new ArchiveError(sprintf('%s is not a file.', PathRules::quote($this->path)));
+        }
+
+        if (! $this->compressed) {
+            $plain = @fopen($this->path, 'rb');
+
+            if ($plain === false) {
+                throw new ArchiveError('The archive cannot be opened.');
+            }
+
+            return $plain;
         }
 
         $raw = @fopen($this->path, 'rb');

@@ -623,6 +623,8 @@ async function answerWithShapes(page: Page): Promise<void> {
 }
 
 type Frame = {
+    /** Milliseconds from the start of the recording. */
+    at: number;
     view: { top: number; bottom: number };
     picker: number;
     section: number;
@@ -680,6 +682,7 @@ function recordFrames(page: Page, ms: number): Promise<Frame[]> {
                     const wordsBox = words?.getBoundingClientRect();
 
                     frames.push({
+                        at: performance.now() - start,
                         view: { top: view.top, bottom: view.bottom },
                         picker: section
                             .querySelector('[data-slot="featured-picker"]')!
@@ -828,9 +831,33 @@ test.describe('narrower, the featured section follows the piece shown', () => {
             );
 
             // At least one frame between the two: it eased, not jumped. (A
-            // busy machine draws few frames, so no more is asked.)
-            if (Math.abs(last.section - first.section) > 40) {
-                expect(new Set(heights).size).toBeGreaterThan(2);
+            // busy machine draws few frames, so no more is asked; and the
+            // ease starts and ends slowly, so a frame between may be within
+            // a pixel of either.) Unless the browser drew no frame while it
+            // could have been easing: headless WebKit in the test container
+            // draws one frame in 300 to 700 milliseconds while the section
+            // eases (16 at rest), so one frame may span the whole
+            // 420-millisecond ease. Chromium draws them 16 milliseconds
+            // apart, and catches a jump (11 December 2026).
+            const at = (frame: Frame, height: number) =>
+                Math.abs(frame.section - height) <= 0.1;
+            const leaves = frames.findLastIndex((frame) =>
+                at(frame, first.section),
+            );
+            const unseen =
+                leaves >= 0 &&
+                leaves + 1 < frames.length &&
+                at(frames[leaves + 1], last.section) &&
+                frames[leaves + 1].at - frames[leaves].at > 420;
+
+            if (Math.abs(last.section - first.section) > 40 && !unseen) {
+                expect(
+                    frames.filter(
+                        (frame) =>
+                            !at(frame, first.section) &&
+                            !at(frame, last.section),
+                    ).length,
+                ).toBeGreaterThan(0);
             }
         }
 

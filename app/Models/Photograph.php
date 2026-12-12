@@ -195,6 +195,25 @@ class Photograph extends Model
             && is_array($this->sizes) && $this->sizes !== [];
     }
 
+    /**
+     * The address parameters of one of its sizes on a private studio route:
+     * the photograph, the size, and `v`, when the sizes were made, so that
+     * sizes made again get a new address and a browser never shows the old
+     * picture from its cache.
+     *
+     * @return array{photo: int, size: string, v?: int}
+     */
+    public function sizeRouteParameters(string $size): array
+    {
+        $parameters = ['photo' => (int) $this->id, 'size' => $size];
+
+        if ($this->sizes_generated_at !== null) {
+            $parameters['v'] = $this->sizes_generated_at->getTimestamp();
+        }
+
+        return $parameters;
+    }
+
     /** live, staged or removed: what the studio shows. */
     public function standing(): string
     {

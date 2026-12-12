@@ -575,7 +575,7 @@ class PagePicturesTest extends TestCase
         $photo = $this->upload($this->editor, $page);
         $this->save($page, ['body' => '<p>a</p>'.self::figure($photo->id), 'pictures' => self::pictures([$photo->id], 'A stone')])
             ->assertOk()
-            ->assertJsonPath('record.preview.1.src', route('studio.pages.photos.size', ['page' => $page->id, 'photo' => $photo->id, 'size' => 'gallery']));
+            ->assertJsonPath('record.preview.1.src', route('studio.pages.photos.size', ['page' => $page->id, ...$photo->refresh()->sizeRouteParameters('gallery')]));
 
         $blocks = app(PageBodyRenderer::class)->forStudio($page->refresh());
         $this->assertSame('picture', $blocks[1]['type']);

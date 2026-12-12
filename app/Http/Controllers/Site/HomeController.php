@@ -11,6 +11,7 @@ use App\Site\PublicPage;
 use App\Site\PublicPresenter;
 use App\Support\SiteSettings;
 use App\Support\Themes;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Inertia\Response;
 
@@ -34,6 +35,9 @@ final class HomeController extends Controller
         $text = trim($settings->homeText());
         $tagline = config('site.defaults.tagline');
         $about = $page->about();
+        // Read once: the featured section and the picture for link
+        // previews (PublicPage::shareImage) both use them.
+        $featured = $catalog->featured();
 
         return $page->render('site/home', '', $text !== '' ? $text : $themes->homeHeadline($theme), [
             'hero' => [
@@ -42,11 +46,11 @@ final class HomeController extends Controller
                 'text' => $text !== '' ? $text : null,
                 'galleryHref' => route('gallery', absolute: false),
             ],
-            'featured' => fn () => $this->featured($catalog, $presenter),
+            'featured' => fn () => $this->featured($featured, $presenter),
             'collections' => fn () => $this->collections($catalog, $presenter),
             'turnItOver' => fn () => $this->turnItOver($catalog, $presenter),
             'about' => fn () => $about !== null ? $this->about($about, $catalog) : null,
-        ], canonical: route('home', absolute: false));
+        ], canonical: route('home', absolute: false), piece: $featured->first());
     }
 
     /**
@@ -55,11 +59,11 @@ final class HomeController extends Controller
      * small picture a visitor chooses the piece by) with `picture`, the
      * piece's cover photograph, whole: the one shown large.
      *
+     * @param  Collection<int, Artwork>  $pieces  PublicCatalog::featured()
      * @return array{pieces: list<array<string, mixed>>}|null
      */
-    private function featured(PublicCatalog $catalog, PublicPresenter $presenter): ?array
+    private function featured(Collection $pieces, PublicPresenter $presenter): ?array
     {
-        $pieces = $catalog->featured();
         $covers = [];
 
         foreach ($pieces as $piece) {

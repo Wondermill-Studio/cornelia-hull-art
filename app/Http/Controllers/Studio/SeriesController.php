@@ -275,7 +275,7 @@ class SeriesController extends Controller
             'price' => $series->base_price_cents !== null ? '$'.ArtworkForm::dollars($series->base_price_cents) : null,
             'styles' => $series->styles->where('is_active', true)->count(),
             'cover' => $photo !== null && $size !== null ? [
-                'url' => route('studio.series.photos.size', ['series' => $series->id, 'photo' => $photo->id, 'size' => 'thumbnail']),
+                'url' => route('studio.series.photos.size', ['series' => $series->id, ...$photo->sizeRouteParameters('thumbnail')]),
                 'width' => $size['width'],
                 'height' => $size['height'],
             ] : null,

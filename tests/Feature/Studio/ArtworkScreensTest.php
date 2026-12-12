@@ -54,7 +54,7 @@ class ArtworkScreensTest extends TestCase
             ->where('pieces.0.collection', 'Stone')
             ->where('pieces.0.availability', 'Available')
             ->where('pieces.0.price', '$120')
-            ->where('pieces.0.cover.url', route('studio.artwork.photos.size', [$piece, $photo, 'thumbnail']))
+            ->where('pieces.0.cover.url', route('studio.artwork.photos.size', ['artwork' => $piece->id, ...$photo->refresh()->sizeRouteParameters('thumbnail')]))
             ->where('pieces.0.cover.width', fn ($width) => $width > 0)
             ->where('pieces.0.trashed', false)
             ->where('filters', ['state' => 'all', 'collection' => null, 'subject' => null, 'purchase' => 'all', 'search' => 'fox'])

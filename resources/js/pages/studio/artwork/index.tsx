@@ -509,6 +509,7 @@ function PieceRow({
                         alt=""
                         width={piece.cover.width}
                         height={piece.cover.height}
+                        loading="lazy"
                         decoding="async"
                         className="block h-auto max-h-full w-auto max-w-full object-contain"
                     />

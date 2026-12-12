@@ -332,21 +332,29 @@ sits on `phase-5-shop` and is not pushed. The fix that `phase-3` and
 `phase-4` hold apart from it (`61e714a`, and a merge) is already in it as
 an identical change. Dependabot's #9 is open.
 
-Proposed, each step with the owner's approval:
+Authorised on 11 December (`D-281`): steps 1 and 2. Nothing may be
+merged yet.
 
 1. Push `design-refinement-themes` and let GitHub's CI run on it; local
    and GitHub results can differ.
 2. Start the deployment work on a new branch from it
    (`deployment-engineering`). The staging candidate is a commit on that
    branch that passes CI.
-3. Once staging has served Cornelia's usability exercise and the owner
-   accepts Phases 3 to 5 and the refinement, integrate into `main`. Either
-   merge the stack in order (#10, then #11 and #12 retargeted to `main`,
-   then the refinement and the deployment branch), which keeps one pull
-   request per phase as the brief says. Or merge one pull request of the
-   deployment branch and close #10 to #12 as included in it. The first is
-   recommended. Squashing is not.
-4. Close or rebase #9 after that.
+3. When the owner asks, open two more draft pull requests so that every
+   branch is reviewed in the stack: the refinement
+   (`design-refinement-themes` into `phase-5-shop`) and the deployment
+   work (`deployment-engineering` into `design-refinement-themes`).
+4. Once staging has served Cornelia's usability exercise and the owner
+   accepts Phases 3 to 5, the refinement and the deployment work,
+   integrate into `main` in order, each with the owner's approval and
+   CI passing after each retarget: #10 (Phase 3), then #11 (Phase 4) and
+   #12 (Phase 5) retargeted to `main`, then the refinement, then the
+   deployment branch. This keeps one pull request per phase as the brief
+   says. The alternative, one pull request of the deployment branch that
+   closes #10 to #12 as included in it, is not recommended. Squashing is
+   not either: the branches build on one another, and squashing an
+   earlier one would set every later one in conflict.
+5. Close or rebase #9 after that.
 
 ## 7. The Atelier Catalog workstream
 

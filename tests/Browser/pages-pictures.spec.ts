@@ -409,6 +409,67 @@ test('leaving while a picture is still being sent asks first', async ({
     expect(problems).toEqual([]);
 });
 
+test('Move to trash while a picture is on its way: staying ends the question, leaving moves the page with its Undo', async ({
+    page,
+    request,
+}, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    const problems = watchForProblems(page);
+    const created = await createPage(request, {
+        title: uniqueTitle(testInfo, 'Trashed while sending'),
+        body: '<p>Some words.</p>',
+    });
+
+    await openPageEditor(page, created.id);
+    const uploads = await holdUploads(page);
+    await addPicture(page, await drawnImage(page, { seed: 907 }), 'A circle');
+    await expect.poll(uploads.held).toBe(1);
+
+    const confirm = page.getByRole('alertdialog', {
+        name: 'Move this page to the trash?',
+    });
+    const leave = page.getByRole('alertdialog', {
+        name: 'A picture is still being sent.',
+    });
+
+    // The leave guard stops the trash's visit to ask; the confirmation
+    // waiting on that visit has to hear that it did not happen, or it
+    // stays open and busy with no way out.
+    await page.getByRole('button', { name: 'Move to trash' }).click();
+    await confirm.getByRole('button', { name: 'Move to trash' }).click();
+    await expect(leave).toBeVisible();
+    await leave.getByRole('button', { name: 'Stay on this page' }).click();
+    await expect(leave).toHaveCount(0);
+    await expect(confirm).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(editUrl(created.id)));
+    expect((await stored(request, created.id)).deleted_at).toBeNull();
+
+    // Leaving sends the same visit again with its own answer: the page is
+    // in the trash and the Undo message says so.
+    await page.getByRole('button', { name: 'Move to trash' }).click();
+    await confirm.getByRole('button', { name: 'Move to trash' }).click();
+    await leave.getByRole('button', { name: 'Leave without it' }).click();
+    await expect(page).toHaveURL(/\/studio\/pages$/);
+    await expect(
+        page.locator('[data-slot="undo-message"]').filter({
+            hasText: `“${created.title}” was moved to the trash.`,
+        }),
+    ).toBeVisible();
+    expect((await stored(request, created.id)).deleted_at).not.toBeNull();
+
+    uploads.release();
+    // "Leave without it" stops the picture on its way, as she was told;
+    // anything else cancelled or failed is still a problem.
+    expect(
+        problems.filter(
+            (problem) =>
+                !/^request failed: \S+\/uploads\/photos \(net::ERR_ABORTED\)$/.test(
+                    problem,
+                ),
+        ),
+    ).toEqual([]);
+});
+
 test('a HEIC picture is refused with advice, and nothing goes into the text', async ({
     page,
     request,

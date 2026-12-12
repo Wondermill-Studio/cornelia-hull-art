@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { addHistoryGuard } from '@/lib/saving/history-guard';
 import { recoveryKey } from '@/lib/saving/recovery';
+import { neverSent, sendAgain } from '@/lib/saving/stopped-visit';
 import type { RecordKey } from '@/lib/saving/recovery';
 import type {
     ActionResult,
@@ -299,13 +300,23 @@ function useLeaveGuard<V extends Values>(
         const sending = () => uploads?.current ?? 0;
         const settled = () => queue.isSettled() && sending() === 0;
 
-        const attempt = (proceed: () => void, uploadsAsked = false) => {
+        const attempt = (
+            proceed: () => void,
+            uploadsAsked = false,
+            stayed?: () => void,
+        ) => {
             const go = () => {
                 letThrough = true;
                 setRequest(null);
                 proceed();
             };
-            const stay = () => setRequest(null);
+            // Whoever started the visit hears that it did not happen, so
+            // that nothing waits for it for ever (a confirmation waiting
+            // on "Move to trash", ConfirmDialog).
+            const stay = () => {
+                setRequest(null);
+                stayed?.();
+            };
 
             if (!uploadsAsked && sending() > 0) {
                 setRequest({
@@ -313,7 +324,7 @@ function useLeaveGuard<V extends Values>(
                     count: sending(),
                     leave: () => {
                         setRequest(null);
-                        attempt(proceed, true);
+                        attempt(proceed, true, stayed);
                     },
                     stay,
                 });
@@ -357,15 +368,10 @@ function useLeaveGuard<V extends Values>(
                 return;
             }
 
-            attempt(() =>
-                router.visit(visit.url, {
-                    method: visit.method,
-                    data: visit.data,
-                    replace: visit.replace,
-                    preserveScroll: visit.preserveScroll,
-                    preserveState: visit.preserveState,
-                    headers: visit.headers,
-                }),
+            attempt(
+                () => sendAgain(visit),
+                false,
+                () => neverSent(visit),
             );
 
             return false;

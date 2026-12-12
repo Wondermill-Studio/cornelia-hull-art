@@ -21,7 +21,7 @@ use Release\Core\Entry;
 final class PackagePolicy
 {
     /** Files at the top of a release. */
-    public const array FILES = ['artisan', 'composer.json', 'composer.lock'];
+    public const array FILES = ['artisan', 'composer.json', 'composer.lock', 'database/migration-reviews.json'];
 
     /** Folders a release holds whole, less what excluded() removes. */
     public const array TREES = [

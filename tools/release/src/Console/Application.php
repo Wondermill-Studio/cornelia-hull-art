@@ -19,6 +19,8 @@ final class Application extends Console
             new BackupKeygenCommand,
             new BackupSealCommand,
             new BackupVerifyCommand,
+            new PlanCommand($repository),
+            new RecoverCommand,
         ]);
     }
 }

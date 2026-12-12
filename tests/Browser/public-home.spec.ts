@@ -867,4 +867,79 @@ test.describe('narrower, the featured section follows the piece shown', () => {
             fits: true,
         });
     });
+    test.describe('with reduced motion', () => {
+        test.use({ reducedMotion: 'reduce' });
+
+        test('the height changes at once, and nothing is eased or faded', async ({
+            page,
+        }) => {
+            await page.goto('/');
+            await settle(page);
+
+            const section = page.locator(
+                'section[aria-labelledby="featured-title"]',
+            );
+            const buttons = section
+                .getByRole('group', { name: 'Featured pieces' })
+                .getByRole('button');
+            await expect(buttons).toHaveCount(4);
+            await section.scrollIntoViewIfNeeded();
+
+            // The height is eased by script, as an inline style on the
+            // view, which the stylesheet's animations would not show:
+            // every style the view is given is recorded.
+            await section
+                .locator('[data-slot="featured-view"]')
+                .evaluate((view) => {
+                    const styles: string[] = [];
+                    (window as unknown as { viewStyles: string[] }).viewStyles =
+                        styles;
+                    new MutationObserver(() =>
+                        styles.push(view.getAttribute('style') ?? ''),
+                    ).observe(view, { attributeFilter: ['style'] });
+                });
+
+            const changes: number[] = [];
+
+            // Upright to panorama (much shorter), to square, to upright.
+            for (const index of [1, 2, 0]) {
+                const recording = recordFrames(page, 900);
+                await buttons.nth(index).click();
+                const frames = await recording;
+
+                await expect(
+                    section.getByRole('heading', { level: 2 }),
+                ).toHaveText(`Shape ${index + 1}`);
+                await expect(
+                    section.locator('[data-slot="featured-stage"] > div'),
+                ).toHaveCount(1);
+
+                // Two heights at most, the one before and the one after:
+                // nothing in between.
+                const heights = new Set(
+                    frames.map((frame) => Math.round(frame.section)),
+                );
+                expect(heights.size).toBeLessThanOrEqual(2);
+                changes.push(
+                    Math.abs(frames.at(-1)!.section - frames[0].section),
+                );
+            }
+
+            // The changes were ones that would have been eased.
+            expect(Math.max(...changes)).toBeGreaterThan(40);
+            expect(
+                await page.evaluate(() =>
+                    (
+                        window as unknown as { viewStyles: string[] }
+                    ).viewStyles.filter((style) => /height/.test(style)),
+                ),
+            ).toEqual([]);
+            expect(
+                await section.evaluate(
+                    (element) =>
+                        element.getAnimations({ subtree: true }).length,
+                ),
+            ).toBe(0);
+        });
+    });
 });

@@ -190,13 +190,14 @@ test('cards, grid and category illustrations show artwork whole', async ({
     expect(count).toBeGreaterThan(10);
     expect(found).toEqual([]);
 
-    // "Turn it over", shown wide (both faces) and narrow (one at a time):
-    // its faces in squares of one size within each (D-274).
+    // "Turn it over", shown in a wide and a narrow place (on a phone both
+    // are narrow, one face at a time): its faces in squares of one size
+    // within each (D-274).
     const squares = await findWrongSquares(
         page,
         '#turn-it-over [class~="@container"]',
     );
-    expect(squares.count).toBe(3);
+    expect(squares.count).toBeGreaterThanOrEqual(2);
     expect(squares.found).toEqual([]);
 });
 

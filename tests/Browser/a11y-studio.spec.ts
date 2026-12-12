@@ -32,6 +32,24 @@ test.beforeEach(({ browserName }, testInfo) => {
 
 async function check(page: Page): Promise<void> {
     await settle(page);
+    // Checked once whatever is opening (a menu, a question) has finished
+    // fading in: part of the way, its words are as faint as the fade, and
+    // headless WebKit in the test container, drawing a few frames a second,
+    // was twice caught at the start of one (11 December 2026: the filter
+    // menu, then the question before a collection is removed, 4.43:1 on a
+    // white not yet white). Endless animations are not waited for.
+    await page.evaluate(() =>
+        Promise.allSettled(
+            document
+                .getAnimations()
+                .filter((animation) =>
+                    Number.isFinite(
+                        Number(animation.effect?.getComputedTiming().endTime),
+                    ),
+                )
+                .map((animation) => animation.finished),
+        ),
+    );
     expect(await accessibilityFindings(page, { known })).toEqual([]);
 }
 
@@ -110,17 +128,6 @@ test.describe('signed in', () => {
         await page.getByRole('button', { name: /^Collection:/ }).click();
         const menu = page.getByRole('menu');
         await expect(menu).toBeVisible();
-        // Checked once it has finished fading in: part of the way, its
-        // words are as faint as the fade, and headless WebKit in the test
-        // container, drawing a few frames a second, was still at the start
-        // of it when the check read the colours (11 December 2026).
-        await menu.evaluate((element) =>
-            Promise.allSettled(
-                element
-                    .getAnimations({ subtree: true })
-                    .map((animation) => animation.finished),
-            ),
-        );
         await check(page);
     });
 

@@ -264,6 +264,13 @@ function isPlain(now: Foot): boolean {
     );
 }
 
+// A page the site asked for itself (the next batch, a prefetch) may still
+// be on its way through `answerPages` when a test has finished; its
+// answer is gone with the page, and that is not the test's to report.
+test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('the footer keeps its painting under a full gallery and on other pages', async ({
     page,
 }) => {

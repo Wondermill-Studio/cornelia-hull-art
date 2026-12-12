@@ -615,7 +615,14 @@ type Frame = {
     words: { top: number; bottom: number; opacity: number } | null;
 };
 
-/** Records every frame of the section for `ms` milliseconds. */
+/**
+ * Records every frame of the section for `ms` milliseconds, or, once its
+ * height has begun to change, for `ms` milliseconds from then (at most four
+ * times `ms` in all). The click that starts a change may land late in the
+ * window: headless WebKit in the test container, drawing five frames a
+ * second, was three times in a row seen to begin the change in the
+ * window's last frame (11 December 2026).
+ */
 function recordFrames(page: Page, ms: number): Promise<Frame[]> {
     return page.evaluate(
         (ms) =>
@@ -637,7 +644,9 @@ function recordFrames(page: Page, ms: number): Promise<Frame[]> {
                     return amount;
                 };
                 const frames: Frame[] = [];
-                const end = performance.now() + ms;
+                const start = performance.now();
+                let end = start + ms;
+                let changing = false;
                 const look = () => {
                     const view = section
                         .querySelector('[data-slot="featured-view"]')!
@@ -679,7 +688,18 @@ function recordFrames(page: Page, ms: number): Promise<Frame[]> {
                                 : null,
                     });
 
-                    if (performance.now() < end) {
+                    const now = performance.now();
+
+                    if (
+                        !changing &&
+                        Math.abs(frames.at(-1)!.section - frames[0].section) >
+                            0.5
+                    ) {
+                        changing = true;
+                        end = Math.min(now + ms, start + ms * 4);
+                    }
+
+                    if (now < end) {
                         requestAnimationFrame(look);
                     } else {
                         resolve(frames);
@@ -732,6 +752,19 @@ test.describe('narrower, the featured section follows the piece shown', () => {
             await expect(
                 section.locator('[data-slot="featured-stage"] > div'),
             ).toHaveCount(1);
+            // The whole change was recorded: its last frame is the height
+            // the section keeps.
+            expect(
+                Math.abs(
+                    last.section -
+                        (await page
+                            .locator('[data-slot="featured-pieces"]')
+                            .evaluate(
+                                (element) =>
+                                    element.getBoundingClientRect().height,
+                            )),
+                ),
+            ).toBeLessThan(1);
 
             for (const frame of frames) {
                 // The picker never moves.

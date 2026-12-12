@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Database\RetryingMariaDbConnector;
 use App\Http\Middleware\ConfirmSubmissions;
 use App\Http\Middleware\StartSession;
 use App\Listeners\Shop\SendOrderEmails;
@@ -48,6 +49,10 @@ class AppServiceProvider extends ServiceProvider
         // first asked for and not before: a site that cannot take payment
         // (no keys yet, in production) still serves everything else.
         $this->app->bind(PaymentGateway::class, fn (Application $app) => $app->make(Gateways::class)->current());
+
+        // MariaDB connections retry briefly when the host refuses a new
+        // connection for a moment (config/database.php, connect_retry).
+        $this->app->bind('db.connector.mariadb', RetryingMariaDbConnector::class);
     }
 
     /**

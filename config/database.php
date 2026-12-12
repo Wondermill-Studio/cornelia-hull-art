@@ -82,6 +82,17 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ], fn ($value) => $value !== null) : [],
+            // When the host refuses a new connection for a moment ("[2002]
+            // Operation not permitted": too many opened in the last second),
+            // retry with growing, jittered waits for up to budget_ms in all;
+            // 0 turns it off. Only connecting is retried, never a statement
+            // (App\Database\RetryingMariaDbConnector,
+            // docs/host-matched-database.md#connection-retry).
+            'connect_retry' => [
+                'budget_ms' => (int) env('DB_CONNECT_RETRY_MS', 2000),
+                'base_ms' => (int) env('DB_CONNECT_RETRY_BASE_MS', 50),
+                'max_delay_ms' => (int) env('DB_CONNECT_RETRY_MAX_DELAY_MS', 1000),
+            ],
         ],
 
         'pgsql' => [

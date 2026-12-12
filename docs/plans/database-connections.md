@@ -171,6 +171,27 @@ unchanged: one per picture, as before. Without the turn's accidental
 spacing, the pictures of one page may now arrive closer together; the
 lazy loading of section 3 is what spaces them.
 
+**Measured on a running instance** (the browser-testing instance, the
+harness of section 1, 30 synthetic pieces, cold browser cache; at
+`197d20a`). "Requests" are those reaching PHP.
+
+| Case                                                                            | Before `D-288`                     | After              |
+| ------------------------------------------------------------------------------- | ---------------------------------- | ------------------ |
+| One picture: queries (reads / writes)                                           | 12 (9 / 3), up to 20 while waiting | **7 (7 / 0)**      |
+| One picture: connections, cookies sent                                          | 1; the session's and `XSRF-TOKEN`  | **1; none**        |
+| Desktop, scrolling to the bottom: picture queries                               | 288, 72 of them writes             | **168, no writes** |
+| Phone, scrolling to the bottom: picture queries                                 | 352, 100 of them writes            | **196, no writes** |
+| Requests / connections / most in 1 s (desktop cold, scroll; phone cold, scroll) | 7/7/7; +24/24/14; 3/3/3; +28/28/16 | the same           |
+| Median time of a picture                                                        | 49–177 ms                          | 30–65 ms           |
+
+The seven: the session, the person, the permission cache (one read),
+her permissions and roles, the piece, the photograph. The list page
+still sets its cookies. Signing out in another tab: the next picture is
+refused after one read of the session, with no cookie. A refused
+picture's `<img>` follows the way to the sign-in page, which is a second
+request that does take the session's turn; this was so before and is
+left as it is (it happens only after a sign-out or an expiry).
+
 **Found on the way: the permission cache was read twice.** The package
 behind roles and permissions empties what it has loaded the first time
 Laravel's Gate is resolved. A studio request resolved the Gate only at

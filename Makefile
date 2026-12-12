@@ -15,7 +15,7 @@ E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
 E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks release-deps release-test release
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -99,9 +99,20 @@ types: ## Static analysis (PHPStan + tsc)
 build: ## Production asset build
 	$(EXEC) npm run build
 
-ci: test-db ## Everything CI runs
+ci: test-db release-test ## Everything CI runs
 	$(EXEC) npm run build
 	$(EXEC) composer ci:check
+
+# The release tool (tools/release, docs/plans/deployment-engineering.md) has
+# its own Composer packages and never boots the application.
+release-deps: ## Install the release tool's packages (safe to repeat)
+	$(EXEC) composer install -d tools/release --no-interaction --prefer-dist --no-progress --quiet
+
+release-test: release-deps ## The release tool's tests and static analysis
+	$(EXEC) sh -c 'cd tools/release && vendor/bin/phpunit && vendor/bin/phpstan analyse --no-progress --memory-limit=1G'
+
+release: release-deps ## Run the release tool, e.g. make release ARGS="build HEAD" or ARGS="inspect releases/….tar.gz"
+	$(EXEC) php tools/release/bin/release $(ARGS)
 
 browser-image: ## Fetch the Playwright browser image if missing (about 2 GB)
 	@podman image exists $(BROWSER_IMAGE) || podman pull $(BROWSER_IMAGE)

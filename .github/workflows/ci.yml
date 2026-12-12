@@ -136,6 +136,38 @@ jobs:
       - name: Report bundle sizes
         run: du -ah public/build | sort -rh | head -25
 
+  release:
+    # The release tool (tools/release): its tests and analysis, then a
+    # release archive of this commit, built and inspected as a deployment
+    # would build it. Nothing is uploaded and no credential is used.
+    name: Release tool and archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: gd, imagick, exif, zip, intl, bcmath, pdo_mysql
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Install the release tool's packages
+        run: composer install -d tools/release --no-interaction --prefer-dist --no-progress
+      - name: Release tool tests
+        working-directory: tools/release
+        run: vendor/bin/phpunit
+      - name: Release tool static analysis
+        working-directory: tools/release
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+      - name: Build and inspect this commit's release archive
+        run: php tools/release/bin/release build HEAD --output "$RUNNER_TEMP/releases"
+
   browser:
     name: Browser gate
     # The local Playwright image is Ubuntu 24.04 ("noble"); use the same.

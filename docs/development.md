@@ -492,6 +492,20 @@ was built and checked in the dev stack only.
 `make test`, `make lint`, `make types` and `make ci` run inside the `app`
 container, so the stack must be up. No host PHP or Node is needed.
 
+`make ci` also runs `make release-test`, the release tool's own tests and
+static analysis.
+
+## Release archives
+
+`make release ARGS="build"` builds the release archive of `HEAD` (or of
+any commit you name) into `releases/`, which git ignores, and
+`make release ARGS="inspect releases/….tar.gz"` checks one. The tool
+lives in `tools/release/` with its own packages and never boots the
+application; [its README](../tools/release/README.md) says what a
+release holds and what inspection checks. It builds from the commit as
+committed, so commit first. Nothing in it reaches a host yet
+([plan](plans/deployment-engineering.md)).
+
 ## Troubleshooting
 
 - **`podman compose` cannot reach podman**: start the socket,

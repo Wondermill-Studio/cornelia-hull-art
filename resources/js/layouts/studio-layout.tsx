@@ -44,8 +44,24 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
     const { auth, name, mailToListedOnly } = page.props;
     const [menuOpen, setMenuOpen] = useState(false);
 
-    // Close the phone menu once a link in it has been followed.
-    useEffect(() => router.on('navigate', () => setMenuOpen(false)), []);
+    // Close the phone menu once a link in it is followed: as the visit
+    // starts, not when it arrives, so that a visit that fails leaves its
+    // notice in view and reachable rather than under the menu's veil.
+    useEffect(() => {
+        const offStart = router.on('start', (event) => {
+            const visit = event.detail.visit;
+
+            if (!visit.async && !visit.prefetch) {
+                setMenuOpen(false);
+            }
+        });
+        const offNavigate = router.on('navigate', () => setMenuOpen(false));
+
+        return () => {
+            offStart();
+            offNavigate();
+        };
+    }, []);
 
     // Signing out removes this person's recovery data (unsaved changes kept
     // in the browser; plan section 7). On 'start', after any editor on the

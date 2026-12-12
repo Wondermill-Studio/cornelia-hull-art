@@ -143,6 +143,46 @@ test.describe('in the studio', () => {
         await expect(notice(page)).toHaveCount(0);
     });
 
+    test('on a phone, a page from the menu that cannot be opened: the menu closes and the notice is in reach', async ({
+        page,
+    }, testInfo) => {
+        test.skip(
+            testInfo.project.name !== 'mobile',
+            'The menu over the page is the phone’s',
+        );
+
+        await page.route(onPath('/studio/activity'), async (route) => {
+            if (isVisit(route)) {
+                await route.fulfill(serverError);
+
+                return;
+            }
+
+            await route.continue();
+        });
+
+        await page.goto('/studio/account/profile');
+        await settle(page);
+        await page.getByRole('button', { name: 'Menu' }).click();
+        const menu = page.getByRole('dialog');
+        await expect(menu).toBeVisible();
+        await menu.locator('a[href="/studio/activity"]').click();
+
+        // Before, the menu stayed open over the notice until a page came.
+        await expect(menu).toHaveCount(0);
+        await expect(notice(page)).toBeVisible();
+        await expect(notice(page)).toHaveAttribute('data-problem', 'failed');
+        await expect(
+            notice(page).getByRole('button', { name: 'Try again' }),
+        ).toBeVisible();
+        // In the page assistive technology reads, not under a dialog.
+        expect(
+            await notice(page).evaluate(
+                (element) => element.closest('[aria-hidden="true"]') === null,
+            ),
+        ).toBe(true);
+    });
+
     test('a form the server fails: what she typed stays, and it is not sent again by itself', async ({
         page,
     }) => {
@@ -191,7 +231,9 @@ test.describe('in the studio', () => {
         // What the server answers to a browser that does not say where a
         // request comes from (these tests' browsers do, and are let
         // through).
-        await page.route(onPath('/studio/account/profile'), async (route) => {
+        const profile = onPath('/studio/account/profile');
+
+        await page.route(profile, async (route) => {
             if (route.request().method() === 'GET') {
                 await route.continue();
 
@@ -208,6 +250,9 @@ test.describe('in the studio', () => {
 
         await page.goto('/studio/account/profile');
         await settle(page);
+        const before = await page
+            .getByLabel('Name', { exact: true })
+            .inputValue();
         await page.getByLabel('Name', { exact: true }).fill('A name for later');
         await page.getByRole('button', { name: 'Save name' }).click();
 
@@ -226,6 +271,33 @@ test.describe('in the studio', () => {
         );
         await page.waitForTimeout(2_000);
         expect(sent).toBe(1);
+
+        // The refusal renewed the token: pressed again, the same form is
+        // accepted, and what she typed is what is kept.
+        await page.unroute(profile);
+        const accepted = page.waitForResponse(
+            (response) =>
+                response.request().method() !== 'GET' &&
+                new URL(response.url()).pathname === '/studio/account/profile',
+        );
+        await page.getByRole('button', { name: 'Save name' }).click();
+        expect((await accepted).status()).toBeLessThan(400);
+        await expect(notice(page)).toHaveCount(0);
+        await page.reload();
+        await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+            'A name for later',
+        );
+
+        // Her name as it was, for the tests after this one.
+        await page.getByLabel('Name', { exact: true }).fill(before);
+        await page.getByRole('button', { name: 'Save name' }).click();
+        await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+            before,
+        );
+        await page.reload();
+        await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
+            before,
+        );
     });
 
     test('a form sent after she was signed out: her page and her typing stay, and signing in again is offered in a tab of its own', async ({

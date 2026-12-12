@@ -311,6 +311,83 @@ test.describe('journeys', () => {
         },
     );
 
+    test('an action that fails while its question is open: the notice comes once the question has gone, where it is seen and read out', async ({
+        page,
+        request,
+    }) => {
+        const admin = await createPerson(request, { role: 'administrator' });
+        const editor = await createPerson(request, {
+            role: 'editor',
+            name: 'Fay Failing',
+        });
+
+        await openPeopleAs(page, admin);
+        await page.route(
+            (url) => url.pathname.startsWith('/studio/people/'),
+            async (route) => {
+                if (route.request().method() === 'GET') {
+                    await route.continue();
+
+                    return;
+                }
+
+                await route.fulfill({
+                    status: 500,
+                    contentType: 'text/html',
+                    body: '<!DOCTYPE html><title>Server Error</title>',
+                });
+            },
+        );
+
+        // Whether a dialog was still on the page when the notice came.
+        await page.evaluate(() => {
+            const seen: boolean[] = [];
+            (
+                window as unknown as { noticeUnderDialog: boolean[] }
+            ).noticeUnderDialog = seen;
+            new MutationObserver(() => {
+                if (
+                    document.querySelector('[data-test="visit-problem"]') &&
+                    seen.length === 0
+                ) {
+                    seen.push(
+                        document.querySelector(
+                            '[role="alertdialog"], [role="dialog"]',
+                        ) !== null,
+                    );
+                }
+            }).observe(document.body, { childList: true, subtree: true });
+        });
+
+        const row = rowOf(page, editor);
+        await row.getByRole('button', { name: /^Turn off/ }).click();
+        const dialog = page.getByRole('alertdialog');
+        await dialog
+            .getByRole('button', { name: 'Turn off the account' })
+            .click();
+
+        const notice = page.locator('[data-test="visit-problem"]');
+        await expect(notice).toBeVisible();
+        await expect(notice).toHaveAttribute('role', 'alert');
+        await expect(notice).toContainText('may not have gone through');
+        // Shown only once the question had left: never put in the page the
+        // dialog hid from assistive technology, nor under its veil.
+        await expect(dialog).toHaveCount(0);
+        expect(
+            await page.evaluate(
+                () =>
+                    (window as unknown as { noticeUnderDialog: boolean[] })
+                        .noticeUnderDialog,
+            ),
+        ).toEqual([false]);
+        expect(
+            await notice.evaluate(
+                (element) => element.closest('[aria-hidden="true"]') === null,
+            ),
+        ).toBe(true);
+        await expect(stateOf(page, editor)).toHaveText('Active');
+    });
+
     test('disabling asks first, says Disabled, and turning back on says Active', async ({
         page,
         browser,

@@ -29,6 +29,7 @@ import {
     SaveProblemNotice,
 } from '@/components/studio/record-saver-dialogs';
 import { Button } from '@/components/ui/button';
+import { afterDialogs } from '@/lib/after-dialogs';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/studio/artwork';
 
@@ -58,13 +59,33 @@ export default function EditArtwork({ piece, options, limits }: Props) {
     const alertRef = useRef<HTMLElement & HTMLDivElement>(null);
     const status = record.status as StudioStatus;
 
+    // A refusal met while a confirmation is open is shown once it has
+    // gone: until then the page is hidden from assistive technology, and
+    // the closing dialog would take the focus back.
+    const [message, setShownMessage] = useState(editor.message);
+
     useEffect(() => {
-        if (editor.message) {
+        if (!editor.message) {
+            setShownMessage(null);
+
+            return;
+        }
+
+        const said = editor.message;
+
+        return afterDialogs(
+            () => true,
+            () => setShownMessage(said),
+        );
+    }, [editor.message]);
+
+    useEffect(() => {
+        if (message) {
             // Centred, so the bar at the bottom never covers it.
             alertRef.current?.focus({ preventScroll: true });
             alertRef.current?.scrollIntoView({ block: 'center' });
         }
-    }, [editor.message]);
+    }, [message]);
 
     const go = (item: Missing) => goToField(item, () => setMoreOpen(true));
     const links = errorLinks(saver.errors, values);
@@ -182,7 +203,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                     )}
                 </div>
 
-                {editor.message && editor.publishRefusal === null && (
+                {message && editor.publishRefusal === null && (
                     <div
                         ref={alertRef}
                         role="alert"
@@ -191,7 +212,7 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                         className="mt-8 space-y-3 rounded-sm border-l-4 border-destructive pl-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                     >
                         <p className="text-base font-medium text-destructive-foreground">
-                            {editor.message}
+                            {message}
                         </p>
                         {links.length > 0 && (
                             <ul className="list-disc space-y-1 pl-6 text-base">

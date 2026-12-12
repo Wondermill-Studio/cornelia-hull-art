@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useSyncExternalStore } from 'react';
+import { aDialogIsOpen, afterDialogs } from '@/lib/after-dialogs';
 import { checkSession } from '@/lib/saving/transport';
 
 /*
@@ -78,12 +79,40 @@ let foreground: Foreground | null = null;
 
 const listeners = new Set<() => void>();
 
-function publish(next: VisitProblem | null): void {
+// A notice held back while a dialog leaves the page (below).
+let holding: (() => void) | null = null;
+
+function show(next: VisitProblem | null): void {
     problem = next;
 
     for (const listener of listeners) {
         listener();
     }
+}
+
+/**
+ * A problem met while a dialog is open (a confirmation waiting on its
+ * action, the phone menu) is shown once the dialog has gone: until then
+ * the rest of the page is covered and hidden from assistive technology,
+ * so a notice put there would be neither seen nor read out.
+ */
+function publish(next: VisitProblem | null): void {
+    holding?.();
+    holding = null;
+
+    if (next !== null && aDialogIsOpen()) {
+        holding = afterDialogs(
+            () => true,
+            () => {
+                holding = null;
+                show(next);
+            },
+        );
+
+        return;
+    }
+
+    show(next);
 }
 
 /** Shows a notice. For a failure outside Inertia, such as a look that did not load. */
@@ -102,7 +131,7 @@ export function reportProblem(
 }
 
 export function dismissProblem(): void {
-    if (problem !== null) {
+    if (problem !== null || holding !== null) {
         publish(null);
     }
 }
@@ -157,9 +186,20 @@ async function expiredInStudio(): Promise<void> {
     generation += 1;
 
     const asked = generation;
-    // Fetched when it is first needed: the public site never asks.
-    const { session } = await import('@/routes/studio');
-    const who = await checkSession(session.url());
+    // Fetched when it is first needed: the public site never asks. If it
+    // cannot be fetched, the refusal is still said, as a stale token.
+    let who: Awaited<ReturnType<typeof checkSession>>;
+
+    try {
+        const { session } = await import('@/routes/studio');
+        who = await checkSession(session.url());
+    } catch {
+        if (generation === asked) {
+            reportProblem('expired', { sent: true });
+        }
+
+        return;
+    }
 
     // She has gone on to something else meanwhile.
     if (generation !== asked) {

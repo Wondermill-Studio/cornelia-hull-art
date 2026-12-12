@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { afterDialogs } from '@/lib/after-dialogs';
 
 /** The place every screen has: under the page's title. */
 export const ANSWER_AT_TOP = 'top';
@@ -26,47 +27,6 @@ function bringIntoView(element: HTMLElement, block: ScrollLogicalPosition) {
         block,
         behavior: instantly() ? 'auto' : 'smooth',
     });
-}
-
-/**
- * Runs `then` once `ready()` holds and no dialog is left on the page.
- *
- * A confirmation that is still closing holds the keyboard focus until it
- * has gone, and then gives it back to the button that opened it, a moment
- * after it leaves the page. Whatever is focused before that loses the
- * focus again; so the focus is moved only afterwards, and stays where it
- * was put.
- *
- * The wait begins when the server has answered (`answered()` and
- * `refused()` are called then), so however long the server took is not
- * counted: a confirmation that stayed open for the answer has only to
- * leave. Gives up after about two seconds of frames. Returns the undo.
- */
-function afterDialogs(ready: () => boolean, then: () => void) {
-    let frame = 0;
-    let timer = 0;
-    let waited = 0;
-
-    const look = () => {
-        if (
-            waited++ < 120 &&
-            (!ready() ||
-                document.querySelector('[role="alertdialog"], [role="dialog"]'))
-        ) {
-            frame = requestAnimationFrame(look);
-
-            return;
-        }
-
-        timer = window.setTimeout(then, 0);
-    };
-
-    look();
-
-    return () => {
-        cancelAnimationFrame(frame);
-        window.clearTimeout(timer);
-    };
 }
 
 /**

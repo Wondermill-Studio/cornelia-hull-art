@@ -165,6 +165,12 @@ export default function Order({
                 async: true,
                 preserveScroll: true,
                 preserveState: true,
+                // A look that fails is not hers to hear about: the next
+                // look, or the page's own words, say where the order is.
+                // Left to the site's notice, it would be told as the
+                // failure of whatever she pressed meanwhile.
+                onHttpException: () => false,
+                onNetworkError: () => false,
                 onFinish: () => {
                     inFlight.current = false;
                     setLooks((count) => count + 1);

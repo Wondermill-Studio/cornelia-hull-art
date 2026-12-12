@@ -68,8 +68,11 @@ if (($arguments['snapshot'] ?? null) === 'off') {
 // As on a server where READ COMMITTED may not be set (its binary log in
 // STATEMENT format): the shop's transactions then truly run at the
 // server's own level, REPEATABLE READ.
+// Such a server's default is REPEATABLE READ; the host's is READ
+// COMMITTED (docs/host-matched-database.md), so the session says so.
 if (($arguments['level'] ?? null) === 'cannot-read-committed') {
     ReadCommittedTransaction::pretendItCannotBeSet();
+    DB::statement('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
 }
 Order::query()->count();
 

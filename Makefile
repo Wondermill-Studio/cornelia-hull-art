@@ -15,7 +15,7 @@ E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
 E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks release-deps release-test release
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks release-deps release-test release hostdb-up hostdb-down hostdb-test hostdb-check
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -142,3 +142,24 @@ guide-screenshots: browser-image ## Retake the guide's pictures (synthetic piece
 
 hooks: ## Install git hooks (requires lefthook)
 	lefthook install
+
+# A disposable MariaDB configured like the Hostinger server
+# (docs/host-matched-database.md): 12.3.4, wait_timeout 20 s, READ COMMITTED,
+# utf8mb4 forced. In memory on 127.0.0.1:3307; the dev database is never
+# touched. Only the run below sees it: the port, a throwaway user and
+# HOST_MATCHED_DB=1 are set for that one command.
+HOSTDB_ENV := -e DB_PORT=3307 -e DB_USERNAME=hostdb -e DB_PASSWORD=hostdb -e HOST_MATCHED_DB=1
+
+hostdb-up: ## Start the host-matched MariaDB (empty, in memory)
+	$(DC) --profile hostdb up -d --wait hostdb
+
+hostdb-down: ## Stop the host-matched MariaDB and discard its data
+	$(DC) --profile hostdb rm -s -f hostdb
+
+hostdb-check: hostdb-up ## Show the host-matched MariaDB's version and settings
+	$(DC) exec -T hostdb mariadb -uhostdb -phostdb -P3307 -h127.0.0.1 -e "SELECT VERSION(), @@wait_timeout, @@transaction_isolation, @@character_set_server, @@collation_server, @@max_user_connections, @@log_bin"
+
+# One run at a time: two runs would share its one test database and empty
+# each other's tables. A second run waits for the first.
+hostdb-test: hostdb-up ## The PHP suite against the host-matched MariaDB (ARGS="--group=host-db" for its own tests)
+	flock -w 3600 storage/framework/hostdb-test.lock $(DC) exec -T $(HOSTDB_ENV) app php artisan test $(ARGS)

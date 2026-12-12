@@ -6,6 +6,7 @@ use App\Enums\AnnouncementKind;
 use App\Enums\PaymentState;
 use App\Models\Order;
 use App\Models\OrderAnnouncement;
+use App\Models\PrintOption;
 use App\Models\Reservation;
 use App\Payments\Fake\FakeGateway;
 use App\Payments\Fake\FakeGatewayControl as Control;
@@ -217,9 +218,33 @@ class ShopLockOrderTest extends TestCase
         $size = $this->printOf($this->pieceForSale(), stock: 1);
         config(['shop.fake.max_transaction_level' => 1]);
 
-        // Her transaction, at the server's own level (REPEATABLE READ),
+        // Her transaction, at the server's own level (REPEATABLE READ, or
+        // set so where the server's is READ COMMITTED, as on the host),
         // has read something: its snapshot is taken.
-        $start = DB::transaction(function () use ($size) {
+        DB::statement('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+
+        try {
+            $start = $this->olderSnapshotPressesPay($size);
+        } finally {
+            DB::statement('SET SESSION transaction_isolation = @@GLOBAL.transaction_isolation');
+        }
+
+        // Told it sold out; or, where the database refuses a locking read
+        // behind a snapshot (MariaDB 11.6 and later, error 1020), asked to
+        // try again. Never let in.
+        $this->assertContains($start->status, [StartStatus::Changed, StartStatus::TryAgain]);
+
+        if ($start->status === StartStatus::Changed) {
+            $this->assertSame([ChangeKind::SoldOut], array_map(fn ($change) => $change->kind, $start->changes));
+        }
+
+        $this->assertSame(1, PrintStock::reserved($size->id));
+        $this->assertSame(1, Order::query()->count());
+    }
+
+    private function olderSnapshotPressesPay(PrintOption $size): mixed
+    {
+        return DB::transaction(function () use ($size) {
             $this->assertSame('REPEATABLE-READ', DB::selectOne('select @@transaction_isolation as level')->level);
             $this->assertSame(0, PrintStock::reserved($size->id));
 
@@ -240,18 +265,6 @@ class ShopLockOrderTest extends TestCase
 
             return $this->pressPay([LineRequest::print($size->id, 1)]);
         });
-
-        // Told it sold out; or, where the database refuses a locking read
-        // behind a snapshot (MariaDB 11.6 and later, error 1020), asked to
-        // try again. Never let in.
-        $this->assertContains($start->status, [StartStatus::Changed, StartStatus::TryAgain]);
-
-        if ($start->status === StartStatus::Changed) {
-            $this->assertSame([ChangeKind::SoldOut], array_map(fn ($change) => $change->kind, $start->changes));
-        }
-
-        $this->assertSame(1, PrintStock::reserved($size->id));
-        $this->assertSame(1, Order::query()->count());
     }
 
     private function deadlock(): QueryException

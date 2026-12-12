@@ -2,7 +2,6 @@
     "name": "cornelia-hull-art/release",
     "description": "Builds, inspects and (later) deploys release artifacts of the Cornelia Hull site. Kept apart from the application: it has its own dependencies and never boots Laravel.",
     "type": "project",
-    "license": "proprietary",
     "require": {
         "php": "^8.4",
         "ext-json": "*",

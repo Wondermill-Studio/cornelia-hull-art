@@ -23,11 +23,18 @@ class SignOutDisabledAccounts
             return $next($request);
         }
 
-        Auth::guard('web')->logout();
+        // A private picture only reads the session (StartSession, change 5):
+        // she is signed out for this request alone, nothing is written, and
+        // her next page signs her out.
+        if (StartSession::readsOnly($request)) {
+            Auth::guard('web')->forgetUser();
+        } else {
+            Auth::guard('web')->logout();
 
-        if ($request->hasSession()) {
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
         }
 
         if ($request->expectsJson()) {

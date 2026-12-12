@@ -214,7 +214,18 @@ prints it.
     ```
 
     The second asks for the name, address and password (never on a
-    command line). Then the acceptance of section 7.
+    command line).
+
+9. **The site's starting words** (`D-292`), once a release that carries
+   `SiteContentSeeder` is deployed (section 6): the home page's words,
+   About, Contact, Commissions and the three policies, filled in only
+   where nothing is written yet, then edited in the studio.
+
+    ```sh
+    ssh -t hostinger 'cd ~/apps/staging/releases/$(cat ~/apps/staging/current) && LARAVEL_STORAGE_PATH=$HOME/apps/staging/shared/storage /opt/alt/php84/usr/bin/php artisan db:seed --class=SiteContentSeeder --force'
+    ```
+
+    Then the acceptance of section 7.
 
 ## 6. After the installation
 

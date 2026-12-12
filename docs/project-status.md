@@ -196,6 +196,13 @@ HTTPS with `http://` redirected, `/up` 200, `robots.txt` disallows all,
 pages carry `noindex`, `/studio` sends to the sign-in, the session and
 XSRF cookies are `secure`.
 
+**The site's starting words** (`D-292`, owner's request): a seeder fills
+the home page's words, About, Contact, Commissions and first drafts of
+the Shipping, Returns and Privacy pages where nothing is written, for
+Cornelia and the owner to correct on staging; production is later seeded
+from staging's edited database. Tested (4 tests); not yet on staging
+(it needs the next deploy) and not yet looked at in a browser.
+
 **Found:** the installation runs no seeders, so the roles, categories,
 subjects and system pages were missing (`/about` 404), and the runbook did
 not say how the first owner is made. Both are now in the runbook

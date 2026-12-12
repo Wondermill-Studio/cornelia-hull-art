@@ -116,6 +116,38 @@ what is safe, changing nothing:
 | `resume-checks`            | Switched but not checked                                                        |
 | `unknown`                  | The journal is torn or damaged: stay paused; the owner decides                  |
 
+## The host side
+
+`src/Host` and `host/` follow what the hosting experiments established
+(`D-285`, [hosting verification](../../docs/hosting-verification.md#observed-on-the-account-11-december-2026)).
+They use only PHP, and processes go through `proc_open` by PHP's full
+path. Nothing here has run on the host yet; `tests/Host` exercises it
+against a fake target behind PHP's built-in web server.
+
+- **`host/front-controller.php`** becomes the website folder's `index.php`,
+  installed once and never replaced. It reads the private `current`
+  pointer on every request and runs that release with the shared storage.
+  While the gate is closed it serves the site's own 503 without starting
+  the application. Every request holds a shared lock on the gate for as
+  long as it runs, and one that cannot take it at once is answered 503.
+- **`Pointer`** names the active release and is replaced by rename.
+  **`Activator`** prepares a release (the target's `.env` copied in at
+  every activation, then `artisan optimize`), publishes its public files
+  (hashed assets added and never removed, fixed files replaced one by
+  one, the front controller never touched) and switches the pointer.
+- **`Gate`** closes with Laravel's own `artisan down --render=errors::503`
+  in the shared storage, so it stays closed if a deploy dies. It drains by
+  taking the gate lock exclusively, which waits for running requests and
+  cron runs up to a limit, then opens with `artisan up`.
+- **`host/cron.php`** is the one hPanel cron entry, every minute. It runs
+  one at a time under its own lock, skips while the gate is closed or a
+  drain is under way, and runs `schedule:run` and then the queue for
+  about 50 seconds, for the release the pointer names.
+
+Still to come: the helper that carries these to the host, the `install`
+and `deploy` commands that run them in order with the journal, and a
+rehearsal.
+
 ## Backups
 
 Encrypted, verifiable backup sets of a target's database dump and media.

@@ -304,7 +304,8 @@ class SearchEnginesTest extends TestCase
     {
         $config = (string) file_get_contents(config_path('site.php'));
 
-        $this->assertStringContainsString("'allow_indexing' => (bool) env('SITE_ALLOW_INDEXING', env('APP_ENV', 'production') === 'production')", $config);
+        // On by default only on the production target, which runs as production (D-271).
+        $this->assertStringContainsString("'allow_indexing' => (bool) env('SITE_ALLOW_INDEXING', env('APP_ENV', 'production') === 'production' && env('SITE_TARGET') === 'production')", $config);
         // This test run is not production and sets nothing.
         $this->assertFalse((bool) (require config_path('site.php'))['allow_indexing']);
     }

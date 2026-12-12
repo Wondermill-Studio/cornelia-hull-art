@@ -89,6 +89,8 @@ final class MailReadiness
 
         $faults = [...$faults, ...$this->mailerFaults((string) $this->config->get('mail.default'))];
 
+        $faults = [...$faults, ...$this->targetFaults()];
+
         $replyTo = trim((string) $this->config->get('mail.reply_to.address'));
 
         if ($replyTo !== '' && self::isPlaceholder($replyTo)) {
@@ -96,6 +98,26 @@ final class MailReadiness
         }
 
         return $faults;
+    }
+
+    /**
+     * What the deployment target asks of the mail (D-271): staging writes
+     * only to the addresses MAIL_ONLY_TO lists, production to everyone, and
+     * a production site must say which target it is.
+     *
+     * @return list<string>
+     */
+    private function targetFaults(): array
+    {
+        $target = DeploymentTarget::from($this->config);
+        $restricted = trim((string) $this->config->get('site.mail.only_to')) !== '';
+
+        return match (true) {
+            $target === DeploymentTarget::PRODUCTION && $restricted => ['MAIL_ONLY_TO is set on the production site (SITE_TARGET=production): buyers and correspondents would not receive their emails. It is for private staging only.'],
+            $target === DeploymentTarget::STAGING && ! $restricted => ['MAIL_ONLY_TO is empty on staging (SITE_TARGET=staging): a private staging site writes only to the addresses listed there.'],
+            app()->environment('production') && ! DeploymentTarget::isHosted($target) => ['SITE_TARGET is not "staging" or "production" on a site running in production: say which one this is.'],
+            default => [],
+        };
     }
 
     /**

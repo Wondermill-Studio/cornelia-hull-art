@@ -3,6 +3,7 @@
 namespace App\Payments\Stripe;
 
 use App\Payments\Exceptions\GatewayNotAvailable;
+use App\Support\DeploymentTarget;
 use Illuminate\Contracts\Config\Repository as Config;
 use SensitiveParameter;
 
@@ -109,6 +110,16 @@ final readonly class StripeConfig
             throw new GatewayNotAvailable(
                 'STRIPE_MODE is "live" on a site that is not production. Live payments can only be taken in production.',
                 'This site is set to take real payments, and it is not the live site.',
+            );
+        }
+
+        // Staging runs as production too; only the target tells it from the
+        // live site (D-271). Live keys need SITE_TARGET=production said
+        // outright, so a host that forgets it cannot take real payments.
+        if (($of === self::LIVE || $stated === self::LIVE) && DeploymentTarget::from($config) !== DeploymentTarget::PRODUCTION) {
+            throw new GatewayNotAvailable(
+                'Live Stripe keys and STRIPE_MODE=live are refused unless SITE_TARGET is "production". Staging takes test payments only.',
+                'This site is set up for real payments, and it is not the live site.',
             );
         }
 

@@ -13,10 +13,19 @@ return [
     |
     | See: https://inertiajs.com/server-side-rendering
     |
+    | Staging and production run without it at first (D-282): Hostinger
+    | offers no dependable way to keep a Node process running, so a hosted
+    | target never needs Node. Unless INERTIA_SSR_ENABLED says otherwise it
+    | is off wherever SITE_TARGET names a hosted target, release archives
+    | carry no server bundle, and site:check-target refuses a hosted target
+    | that turns it on. Elsewhere it stays on, and Inertia renders on the
+    | server only when a bundle has been built (npm run build:ssr), so the
+    | ability is kept for a host that can run it.
+    |
     */
 
     'ssr' => [
-        'enabled' => true,
+        'enabled' => (bool) env('INERTIA_SSR_ENABLED', ! in_array(env('SITE_TARGET'), ['staging', 'production'], true)),
         'url' => 'http://127.0.0.1:13714',
         // 'bundle' => base_path('bootstrap/ssr/ssr.mjs'),
 

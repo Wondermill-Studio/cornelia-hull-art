@@ -111,7 +111,7 @@ class HomeTest extends TestCase
     {
         $administrator = User::factory()->administrator()->create();
         $says = fn (): mixed => $this->actingAs($administrator)->get('/studio')->assertOk()->viewData('page')['props']['settings']['mailNotReady'];
-        config(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null, 'mail.mailers.smtp.host' => 'smtp.mailprovider.net', 'mail.from.address' => 'hello@example.com', 'mail.from.name' => 'Cornelia Hull']);
+        config(['site.target' => 'production', 'mail.default' => 'smtp', 'mail.mailers.smtp.url' => null, 'mail.mailers.smtp.host' => 'smtp.mailprovider.net', 'mail.from.address' => 'hello@example.com', 'mail.from.name' => 'Cornelia Hull']);
 
         // Outside production, development's own settings are not a fault.
         $this->assertFalse($says());
@@ -121,6 +121,11 @@ class HomeTest extends TestCase
 
         config(['mail.from.address' => 'studio@corneliahull.com']);
         $this->assertFalse($says());
+
+        // A site running as production that does not say which target it is (D-271).
+        config(['site.target' => null]);
+        $this->assertTrue($says(), 'no deployment target');
+        config(['site.target' => 'production']);
 
         config(['mail.default' => 'log']);
         $this->assertTrue($says(), 'a mailer that only writes emails down');

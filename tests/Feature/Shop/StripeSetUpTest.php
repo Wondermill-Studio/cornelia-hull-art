@@ -34,7 +34,8 @@ class StripeSetUpTest extends TestCase
     private function set(array $settings, string $environment = 'testing'): void
     {
         $this->app['env'] = $environment;
-        config(['shop.gateway' => null, 'shop.stripe.secret' => null, 'shop.stripe.mode' => null, 'shop.stripe.webhook_secret' => FakeStripe::WEBHOOK_SECRET, 'shop.stripe.webhook_secret_previous' => null, ...$settings]);
+        // Production here is the live site's target (D-271); staging's own rules are in DeploymentTargetTest.
+        config(['site.target' => $environment === 'production' ? 'production' : 'development', 'shop.gateway' => null, 'shop.stripe.secret' => null, 'shop.stripe.mode' => null, 'shop.stripe.webhook_secret' => FakeStripe::WEBHOOK_SECRET, 'shop.stripe.webhook_secret_previous' => null, ...$settings]);
     }
 
     private function refusal(): GatewayNotAvailable

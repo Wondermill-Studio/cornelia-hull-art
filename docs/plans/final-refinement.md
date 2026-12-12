@@ -1101,3 +1101,189 @@ phone project timed out at five seconds; not seen again.
 
 **Guide pictures:** forty-five retaken (`63c501d`), synthetic pieces
 only.
+
+## 8. Acceptance and engineering closeout (11 December)
+
+The owner's assignment "Final Refinement Acceptance and Engineering
+Closeout" of 11 December 2026 accepted the refinement as the candidate
+for final acceptance and asked for the last adjustments, an independent
+engineering review and a final verification. Nothing was pushed, merged
+or deployed; no hosting resource, payment credential or mail service was
+touched.
+
+### The owner's decisions (11 December)
+
+| What                   | Decision                                                                                                                                            | Record        |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| AU-41 footer scenery   | Put away with six or fewer items shown, back from seven, gallery and made to order, every width; same mechanism                                     | `D-258`       |
+| AU-42 featured panel   | Alternative B adopted, with its animation and order corrected; desktop unchanged; comparison removed                                                | `D-259`       |
+| AU-44 gallery at 360   | Two columns accepted as built                                                                                                                       | `D-260`       |
+| Browser support        | The tiered policy, documented with its sources                                                                                                      | `D-261`       |
+| Wording                | "The person who asked" before payment; Cornelia the principal contact; no typeface names in Site settings; a reply asked for only where one is read | `D-262`       |
+| Made to order off      | Kept as built: a cart line becomes unavailable, says why, can be removed                                                                            | `D-263`       |
+| Unused Radix packages  | Removed                                                                                                                                             | `D-264`       |
+| Accepted outcomes      | No hero preload; `fontaine` deferred; no order-to-quote link; deferred register kept; WebP previews checked in staging                              | `D-265`       |
+| Email readiness        | A reliable check, no mail service configured (the mechanism is the steward's)                                                                       | `D-266`       |
+| Imported alt text      | Existing alternative text kept; new imports described from the title (the wording is the steward's)                                                 | `D-267`       |
+| Server-rendering check | Recommended, not built; settled with hosting                                                                                                        | `D-268`, Open |
+
+`D-240` and `D-246` are superseded; `D-229` stands on the desktop layout.
+
+### The work
+
+| Commit    | What                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `3f668f4` | The two Radix packages removed (and `react-use-previous`, which only one of them used)               |
+| `c4ee024` | The importer describes a new photograph from its title; existing rows untouched                      |
+| `3d963b2` | `docs/browser-support.md`: the approved policy, every version checked against MDN's data and vendors |
+| `f048905` | AU-41 at six and seven                                                                               |
+| `6ee5f73` | AU-42 B: picker above, whole photographs, one sequence, order as seen; comparison page removed       |
+| `43398d2` | The server-rendering check recommended                                                               |
+| `ee3c458` | Requests name "the person who asked" until paid                                                      |
+| `4ceb744` | No typeface in a look's description; the styleguide names them                                       |
+| `3adf4a8` | Customer emails ask for a reply only where one is read (`WritingBack`)                               |
+| `6b290a9` | `site:check-mail`, and the live Home's warning                                                       |
+| `f765cac` | Proof that a made-to-order line kept while it is off says why and can be removed                     |
+| `6b46b16` | Decisions `D-258` to `D-268`                                                                         |
+| `7ad1969` | Review: the mail check judges the mailer by what it is                                               |
+| `32b5caf` | Review: two statements in `browser-support.md` corrected                                             |
+| `6d0172f` | Review: a visit stopped by a leave guard is given back to its caller                                 |
+| `50913fc` | Review: notices wait for dialogs to leave; the phone menu closes as a visit starts                   |
+| `8be9f6d` | Review: a reduced-motion test that can see the narrow panel's height                                 |
+| `1a9a4ae` | The guide's pictures retaken                                                                         |
+| `774bdfa` | Verification: three tests made to wait for what they judge                                           |
+
+**AU-42 as built.** Below 1024 px the order on the page and for the
+keyboard is eyebrow, picker, picture, words; on the desktop layout it is
+words, picker, picture, and its boxes, headings and tab order are the
+same as before at 1024, 1280, 1440 and 1920 px for every piece (0
+differences). The panel takes the shown photograph's proportions, never
+narrower than 4:3, so a panorama has bands above and below, as B showed.
+A change measures the new height, then eases the height while the
+photograph cross-fades and the words follow; when the panel shrinks, the
+words fade first; when it grows and the new photograph fits the present
+height, it fades in at once. A choice made during a change starts from
+where the panel is. Reduced motion changes at once. Tested on varied
+shapes (upright, panorama, square, wide; long, short and no words)
+frame by frame: the picker never moves, nothing seen is cut off, the
+words never cross a leaving picture, the height never overshoots.
+
+**AU-41 as built.** The threshold is a per-width table in
+`exhibition-page.tsx` (six at each width), which can be changed or
+switched off there; made to order lost its own one-row override. Tested
+from six to seven and back, by filtering, by the next batch loading, and
+by quick changes, at three widths.
+
+### Independent review
+
+Two reviewers that had not built the work read `ead0e21..HEAD`, one the
+server (areas 3, 4, 5, 9 and the server side of 1), one the client
+(areas 2, 6, 7, 8, 10 and the client side of 1). Nothing critical. Each
+finding was read in the code before it was acted on; each fix that
+changes behaviour has a test that was run against the old code and
+failed there.
+
+| Severity | Finding                                                                                                                                                                    | Disposition                                                                                                                                                                                                  |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| High     | "Move to trash" with a photo or picture still uploading: the leave guard stopped the visit, the confirmation waited for ever, impossible to dismiss; leaving lost the Undo | Fixed, `6d0172f`, editors and Site settings. Test failed on the old code                                                                                                                                     |
+| Medium   | Error notices, Undo messages and the artwork editor's refusals raised while a confirmation was open went into the page the dialog hides (`aria-hidden`), under its veil    | Fixed, `50913fc`: shown once no dialog is left (at most about two seconds). Other one-line toasts are not held back. Whether screen readers now announce them is **not verified**: no screen reader was used |
+| Medium   | The phone Studio menu stayed open over the notice of a page that failed                                                                                                    | Fixed, `50913fc`. Test failed on the old code                                                                                                                                                                |
+| Medium   | `site:check-mail` passed a mistyped mailer, a renamed `log` transport and SMTP to this machine or Mailpit                                                                  | Fixed, `7ad1969`. Whether a set `MAIL_ONLY_TO` should fail the check is the **owner's question** (staging sets it on purpose); it is printed, and the staging plan says the live site must not have it       |
+| Medium   | The reduced-motion test could not see the narrow panel's height ease                                                                                                       | Fixed, `8be9f6d`; the new test failed with the guard removed                                                                                                                                                 |
+| Medium   | No test pressed again after an expired token or a sign-out                                                                                                                 | The token case now does (`50913fc`; its stub had never been removed). The sign-out case through the sign-in tab is **not added**; the autosave editors' tests cover that journey                             |
+| Low      | The order page's background check, failing, was told as the failure of what she pressed                                                                                    | Fixed, `50913fc`; not covered by a browser test                                                                                                                                                              |
+| Low      | The session check's code failing to load left no notice                                                                                                                    | Fixed, `50913fc`; not covered by a test                                                                                                                                                                      |
+| Low      | Imported photographs' alternative text ends with her labels (267 on the development site), which would be public if that data were published                               | Kept, as instructed (`D-267`). Before any archive data is published, the catalog work must rewrite it: **owner's decision**                                                                                  |
+| Low      | Changing the quantity of a sold-out line by a direct request accepts 1 to 10                                                                                               | Not changed: the line stays blocked and checkout reads stock again; it would touch cart code for no visible effect                                                                                           |
+| Low      | A note typed on an order or request while another action is in flight is replaced by the stored one (from before this branch)                                              | Not changed; recorded                                                                                                                                                                                        |
+| Low      | An Undo message counts down under a dialog opened after it                                                                                                                 | Not changed (design); recorded                                                                                                                                                                               |
+| Low      | The featured panel's cross-fade can jump on a quick second choice                                                                                                          | Aesthetic: for the **owner's eye**; not changed                                                                                                                                                              |
+| Low      | Two wrong statements in `browser-support.md`                                                                                                                               | Fixed, `32b5caf`                                                                                                                                                                                             |
+| Low      | The footer's quick-change tests do not reliably produce the race; fixed waits before "nothing more was sent" checks                                                        | Recorded. The waits can only let a fault through on a busy machine, never fail falsely                                                                                                                       |
+| —        | The WebKit upload limitation                                                                                                                                               | Stays documented; real Safari still owed                                                                                                                                                                     |
+
+Found sound by the reviewers, in short: the 419 and sign-out handling on
+the server; authorization on every changed route (no route changed);
+checkout, quotes and webhooks (no new state transition); made to order's
+one gate, which every public path goes through; no label, file name or
+EXIF in any public answer; the caption migration (additive, reversible)
+and test isolation; the save queue, focus return and double-submit
+guards; the carousel's and footer's motion code; nothing above the
+browser floor used without a fallback; every changed test assertion
+traced to an approved change.
+
+### Final verification
+
+On `8be9f6d`, the tree with every change of the closeout but the three
+test corrections below and the documents:
+
+| Check                        | Result                                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `make ci`                    | Passed: 2,239 PHP tests (51,286 assertions), formatting, lint, types, PHPStan, the build                                        |
+| `make e2e`, whole (Chromium) | 970 passed, 497 skipped, 2 failed (below). The accessibility checks of the public site and the Studio are part of it and passed |
+| `make e2e-browsers`, Firefox | 293 passed, 67 skipped, none failed                                                                                             |
+| `make e2e-browsers`, WebKit  | 453 passed, 74 skipped, 3 failed (below)                                                                                        |
+
+The five failures:
+
+- **The footer's tablet test of a gallery that loads more** (Chromium): a
+  test's own failure. A next batch the site asked for was still passing
+  through the test's answering of pages when the test ended, and its
+  answer, gone with the page, was reported as the test's failure. Every
+  assertion of the test had passed. The tests now let go of the pages
+  they answer when they end (`774bdfa`).
+- **The Studio's accessibility check of the question before a collection
+  is removed** (WebKit): 4.43:1 on `#efefef`, read part way through the
+  question's fade; the picture taken just after shows it whole, on white.
+  The second time headless WebKit was caught at the start of a fade (the
+  first was the filter menu, §7). The check now waits, for every Studio
+  screen, for whatever is opening to finish (`774bdfa`).
+- **The narrow home page's eased height** (WebKit, the phone; three times
+  in three when run again): the click that starts a change landed late in
+  the recording's 1.4 seconds, and the recording ended part way through
+  the change. Its last frames read 965, 614 and 602 px, between the 1,027
+  before and the 587 after: the height was easing, and the test stopped
+  watching. The recording now runs on for its length once the height
+  begins to change, and the test also asks that its last frame be the
+  height the section keeps, so a change missed is a failure, not a pass
+  (`774bdfa`).
+- **A drag on a tile before its next photograph has arrived**
+  (`public-tile-photos.spec.ts`, Chromium desktop): two pictures where one
+  was expected, once. Neither the test nor the tiles changed in this
+  closeout; run again six times (desktop and tablet, three each), it
+  passed every time. Seen once and left.
+- **The wizard's held upload** (`artwork.spec.ts`, WebKit): the documented
+  limitation (`docs/browser-testing.md`).
+
+After the corrections (`774bdfa`), the specs they touch were run again:
+in Chromium, the Studio's accessibility checks, the narrow home page and
+the footer, twice each on every project that runs them, **160 passed,
+none failed**; in WebKit, the Studio's accessibility checks and the
+narrow home page three times each, **75 passed, none failed**. The whole
+`make e2e` was not run again after these test-only changes.
+
+`make guide-screenshots`: 13 passed, 9 skipped (the laptop-only pictures
+on the phone). The requests and quotes pictures now read "the person who
+asked"; the others differ by their dates and times (`1a9a4ae`).
+
+Earlier in the closeout, each of the review's fixes was checked against
+the code before it: with the fixes taken out, the tests for H1, M1 and
+M2 failed, and the reduced-motion home test failed with the motion check
+removed (4 and 9 heights where 2 are allowed). An earlier version of
+that last test passed with the check removed; it was replaced, not kept.
+
+**Not verified:** real Safari on a Mac or an iPhone, real Firefox,
+Windows High Contrast, a screen reader, email clients, Stripe in test
+mode, and anything on the host.
+
+**Visual evidence** (git-ignored, under
+`storage/app/design-audit/2026-12/closeout/`): `au42/`, the home page's
+featured panel at 360, 390, 768 and 834 px at rest for each shape and
+part-way through changes, and the desktop before and after at four
+widths with their measurements; `au41/`, the gallery with six and with
+seven pieces on a phone, a tablet and a desktop.
+
+**Development data:** unchanged. 274 photographs, no caption filled,
+142 pieces on the site and 2 in the trash, the 267 alternative texts
+with labels as they were, no pending migration. The development site
+answers on 8000 and 5173.

@@ -183,7 +183,7 @@ the browser support policy confirmed.
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
 
-## Merged into `main` and bound for staging (13 December)
+## Merged into `main`, deployed to staging, and the catalog brought in as drafts (13 December)
 
 The owner asked for everything since Phase 2 to be merged into `main` and
 deployed to staging (`D-299`): pull request #14 pointed at `main` and
@@ -191,15 +191,51 @@ merged with a merge commit; #10 to #13 are included in it. This is not
 the acceptance of Phases 3 to 5, which still waits for the exercise on
 staging.
 
-Checked on `b05eaab` before the merge: GitHub CI green on all five jobs;
-the whole PHP suite locally (2,359 passed, 6 skipped); a dry run of the
-real Atelier Catalog package on development. The full local browser suite
-was started and its result is recorded when it finishes.
+**Before the merge**, on `b05eaab`: GitHub CI green on all five jobs; the
+whole PHP suite locally (2,359 passed, 6 skipped); a dry run of the real
+Atelier Catalog package on development.
 
-Next on staging: deploy, run the starting data again (`D-296`), a backup,
-then the package as drafts
-([steps](plans/atelier-catalog-sync.md#bringing-a-package-into-staging)).
-Nothing is published there until the owner says the titles are final.
+**The deploy.** The plan refused the first release built from `main`: the
+migration that adds `photographs.face` had no review in
+`database/migration-reviews.json`. The review was added (the release
+before it works with the database as before), merged as pull request #15
+after green CI, and the release built again from `main` at `8d1ef40`.
+Staging runs `20261213T153528Z-8d1ef4032af8`: the deploy took its verified
+backup, ran the one migration (33 run) and reopened; `status` is clean and
+the home page and gallery answer.
+
+**The catalog on staging**, by the
+[steps](plans/atelier-catalog-sync.md#bringing-a-package-into-staging),
+with the owner's SSH agent at his word:
+
+- The starting data run again: Florals and People are there (`D-296`).
+- A backup set made after that, `20261213T154909Z-821345`, kept on the
+  host. **Not pulled** to the owner's machine: the folder for it
+  (`~/cornelia-backups/staging`) does not exist and is outside the
+  project.
+- The package (`6d51f09d…`) copied to a private folder on the host; its
+  `catalog.json` had the same fingerprint there, and all 253 files.
+- Dry run: accepted, 130 would be made as drafts.
+- Import: **130 made as drafts, complete; none incomplete, none left
+  alone**, in just under seven minutes. Checked afterwards in the
+  database: every piece a draft, none published, none with a web address,
+  255 photographs; no photograph in the public folder; a second dry run
+  says all 130 would be matched and none made.
+- The copied package removed from the host; the site keeps
+  `catalog.json` and `result.json` under its private storage.
+
+**Nothing is published on staging.** `atelier:publish` waits for the
+owner's word that the titles are final, and for his decision about the
+host's password (`D-290`).
+
+**Not verified:** the drafts as they look in staging's studio (it needs
+the owner's sign-in). **The full local browser suite has not passed in
+one run**: on the first, 963 passed, 10 only on a retry, 2 timing tests on
+the public site failed (both passed when run alone), and the 172 shop
+tests did not run because they wait for the other groups; a second run
+for the shop group was stopped the same way by two other timing tests,
+while a release was being built on the same machine. GitHub's browser
+gate, a smaller set, passed on every commit.
 
 ## Turn it over chosen in the studio, and the studio's wording (12 December, night)
 

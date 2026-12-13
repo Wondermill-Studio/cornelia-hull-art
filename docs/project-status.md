@@ -200,8 +200,20 @@ XSRF cookies are `secure`.
 the home page's words, About, Contact, Commissions and first drafts of
 the Shipping, Returns and Privacy pages where nothing is written, for
 Cornelia and the owner to correct on staging; production is later seeded
-from staging's edited database. Tested (4 tests); not yet on staging
-(it needs the next deploy) and not yet looked at in a browser.
+from staging's edited database.
+
+**The words as a seed package, on staging** (`D-293`, owner's request,
+12 December, late): the words now live in `database/seeders/site-content`
+and were given a final pass for warmth (privacy unchanged; nothing built
+into the site's templates was changed). Release `74b8aa7` was deployed to
+staging after a backup set (`20261213T040608Z-f60444`, on the host), and
+`SiteContentReplaceSeeder` put the package over the earlier words; the
+owner's account, his test piece and his other settings were kept. Checked
+from outside: the pages answer 200 and show the new words.
+**Found:** the deploy's check closed staging because commission requests
+were on with no contact email in Site settings; with the owner's answer,
+commissions were switched off there and the site reopened
+(`recover --apply`). To switch them back on: add the contact email first.
 
 **Development reset for the catalog import test** (the owner's request,
 13 December): the database was dumped and the photographs moved, not

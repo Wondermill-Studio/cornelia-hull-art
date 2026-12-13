@@ -121,13 +121,11 @@ class SiteContentSeeder extends Seeder
     }
 
     /** One line at the top of the home page (SettingKey::HomeHeadline, at most 100 characters). */
-    public const HOME_HEADLINE = 'Painted stones, woodland scenes and little creatures, made by hand';
+    public const HOME_HEADLINE = 'Little wonders, painted by hand';
 
-    /** The home page's welcome (plain text, at most 600 characters). */
+    /** The home page's welcome (plain text, at most 600 characters; kept short, it sits on the opening picture). */
     public const HOME_TEXT = <<<'TEXT'
-        Welcome to my studio. I paint the quiet beauty I find in the world around me: birches and aspens in the snow, still lakes at first light, woodland wildlife, farmyard animals, and the occasional bit of whimsy.
-
-        Most of my work is painted on smooth stones, each one chosen for its shape, so no two pieces are ever alike. Take your time looking around, and if something speaks to you, I would love to hear from you.
+        Welcome to my studio. I paint woodland scenes, still lakes, wildlife and farmyard friends, most of them on smooth stones chosen for their shape, so no two are ever alike.
         TEXT;
 
     /**

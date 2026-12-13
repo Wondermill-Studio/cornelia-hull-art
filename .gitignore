@@ -54,3 +54,6 @@ doppler.env
 /tools/release/vendor
 /tools/release/.phpunit.cache
 /releases
+
+# Local backups of the development database and media (never committed)
+/backups/

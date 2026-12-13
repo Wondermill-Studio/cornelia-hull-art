@@ -203,6 +203,14 @@ Cornelia and the owner to correct on staging; production is later seeded
 from staging's edited database. Tested (4 tests); not yet on staging
 (it needs the next deploy) and not yet looked at in a browser.
 
+**Development reset for the catalog import test** (the owner's request,
+13 December): the database was dumped and the photographs moved, not
+deleted, to `backups/dev/20261213T001644Z/` (git-ignored; 144 pieces,
+274 photographs, 1 person, 4 orders before), then `migrate:fresh --seed`
+and `SiteContentSeeder`. Restoring is in that folder's `RESTORE.md`. The
+pages were looked at in the headless browser (desktop and phone); the
+home headline and welcome were shortened to fit the opening picture.
+
 **Found:** the installation runs no seeders, so the roles, categories,
 subjects and system pages were missing (`/about` 404), and the runbook did
 not say how the first owner is made. Both are now in the runbook

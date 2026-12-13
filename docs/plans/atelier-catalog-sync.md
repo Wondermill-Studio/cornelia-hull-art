@@ -34,9 +34,11 @@ make atelier-publish ARGS="--site=development"
 
 ### Bringing a package into staging
 
-Written from the staging runbook ([staging-install.md](../staging-install.md));
-**not yet run on the host**. The owner runs each step, or is there when
-it is run. The commands use his `hostinger` SSH entry.
+Written from the staging runbook ([staging-install.md](../staging-install.md))
+and **run on staging on 13 December** with the first package (130 pieces
+made as drafts, complete, in just under seven minutes). The owner runs
+each step, or is there when it is run. The commands use his `hostinger`
+SSH entry.
 
 1. **Deploy a release that carries the commands** (runbook §6: `plan`,
    then `deploy`).
@@ -76,10 +78,13 @@ it is run. The commands use his `hostinger` SSH entry.
    deciding about the host's password (`D-290`): `php artisan
    atelier:publish`, in the same way.
 
-Not known until it is tried there: how long making 255 photos' sizes
-takes on the host, whether its command-line PHP has the memory for the
-largest photos (3,840 pixels a side), and whether a long SSH command is
-cut off. A dry run and a second run are both safe.
+As it went on 13 December: the host made the sizes of 255 photographs,
+the largest 3,840 pixels a side, without running out of memory, and a
+seven-minute SSH command was not cut off. Where the machine has no
+`rsync`, `tar` through `ssh` does the same (`tar -C <packages folder> -cf -
+<package id> | ssh hostinger 'tar -C ~/apps/staging/shared/atelier-incoming -xf -'`);
+the copy took over ten minutes. With `--site=staging` the import does not
+stop to ask for the site's name. A dry run and a second run are both safe.
 
 ### Where the code is
 

@@ -41,6 +41,7 @@ final class PhotoPresenter
             'position' => $photo->position,
             'label' => $photo->label,
             'caption' => $photo->caption,
+            'face' => $photo->face?->value,
             'alt_text' => $photo->alt_text,
             'width' => $photo->width,
             'height' => $photo->height,

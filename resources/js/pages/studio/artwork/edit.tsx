@@ -20,6 +20,7 @@ import {
     ActionBar,
     ConfirmDialog,
     PageHeader,
+    PieceFlag,
     SaveState,
     StatusLabel,
 } from '@/components/studio';
@@ -47,7 +48,9 @@ type Props = {
  * keeps her changes here, photographs included, until she presses Save
  * changes; Discard changes leaves the site exactly as it was. Putting it on
  * the site, taking it off, hiding it and moving it to the trash are buttons
- * of their own. "View on site" opens its public page in another tab.
+ * of their own. "View on site" opens its public page in another tab. Beside
+ * its status, a flag each for "Featured" and "Turn it over" when she has
+ * chosen them for the piece (as last saved).
  */
 export default function EditArtwork({ piece, options, limits }: Props) {
     const editor = useArtworkEditor(piece);
@@ -127,12 +130,17 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                     onSite
                         ? 'This piece is on the site. Your changes, photos included, stay here until you press Save changes.'
                         : status === 'archived'
-                          ? 'This piece is hidden: kept here, not on the site. Your changes save themselves.'
+                          ? 'This piece is hidden: kept here, not on the site. Your changes save themselves as you work.'
                           : 'This piece is a draft, not on the site. Your changes save themselves as you work.'
                 }
                 action={
                     <div className="flex flex-wrap items-start justify-end gap-x-4 gap-y-3">
-                        <div className="flex min-h-11 items-center">
+                        {/* Where it stands, then what she has chosen for it
+                            on the home page, as last saved. */}
+                        <div
+                            data-slot="piece-flags"
+                            className="flex min-h-11 flex-wrap items-center justify-end gap-2"
+                        >
                             <StatusLabel
                                 status={status}
                                 label={
@@ -141,6 +149,12 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                                         : status
                                 }
                             />
+                            {record.values.is_featured && (
+                                <PieceFlag kind="featured" />
+                            )}
+                            {record.turn_it_over?.chosen && (
+                                <PieceFlag kind="turn-it-over" />
+                            )}
                         </div>
                         <ViewOnSite
                             site={record.site}

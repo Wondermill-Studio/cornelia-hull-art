@@ -36,7 +36,8 @@ final class ArtworkSummary
     /**
      * A row of the Artwork list: the summary, with its cover's small size
      * (the studio's private address), its collection, whether it is for
-     * sale and whether she marked it as featured. Details are given only
+     * sale, whether she marked it as featured, and whether she chose its
+     * front and reverse for "Turn it over" (D-297). Details are given only
      * when known: a piece that is shown only
      * says nothing of selling, and a price she keeps on record for it is not
      * listed as if it were asked. Expects `category` and `photographs`
@@ -56,6 +57,9 @@ final class ArtworkSummary
             // She marked it "Featured on homepage". It is shown there only
             // while it is on the site (PublicCatalog::featured()).
             'featured' => (bool) $artwork->is_featured,
+            // It has a front and a reverse for the home page's "Turn it
+            // over", which likewise shows it only while it is on the site.
+            'turnItOver' => ArtworkForm::hasBothFaces($artwork->photographs),
             'cover' => $artwork->trashed() ? null : self::cover($artwork),
             'trashed' => $artwork->trashed(),
             'trashedAgo' => $artwork->deleted_at?->diffForHumans(),

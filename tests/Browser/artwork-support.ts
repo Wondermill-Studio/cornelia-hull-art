@@ -19,6 +19,8 @@ export type StoredPhoto = {
     label: string | null;
     /** What visitors are shown beside it, if she wrote anything. */
     caption: string | null;
+    /** The side of the piece she chose it as, for "Turn it over". */
+    face: 'front' | 'reverse' | null;
     alt_text: string | null;
     sizes_state: string;
     removed: boolean;

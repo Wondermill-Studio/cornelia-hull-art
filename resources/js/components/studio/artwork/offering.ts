@@ -69,7 +69,7 @@ export function offeringSummary(
     values: SellingValues & Pick<ArtworkValues, 'price'>,
 ): string {
     if (offeringOf(values) === 'shown') {
-        return 'Shown only: not for sale, with no price on your site';
+        return 'Shown only: not for sale, with no price on the site';
     }
 
     const price = values.price.trim() !== '' ? `, $${values.price.trim()}` : '';

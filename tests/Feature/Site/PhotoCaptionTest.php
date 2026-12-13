@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Site;
 
+use App\Enums\PhotoFace;
 use App\Models\Artwork;
 use App\Models\Series;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,16 +46,17 @@ class PhotoCaptionTest extends TestCase
 
     /**
      * A featured piece on the site with three photographs: the first
-     * described but without a caption, the second her "reverse" with a
-     * caption and no description, the third with neither.
+     * described but without a caption, chosen as its front; the second
+     * chosen as its reverse, with a caption and no description; the third
+     * with neither.
      */
     private function piece(): Artwork
     {
         $piece = Artwork::factory()->create([
             'category_id' => $this->collection('stones')->id, 'title' => 'Heron stone', 'is_featured' => true,
         ]);
-        $this->photoOf($piece, attributes: ['label' => self::WORKING_WORD.' crop', 'alt_text' => 'A heron painted on a grey stone']);
-        $this->photoOf($piece, attributes: ['label' => ' Reverse ', 'alt_text' => null, 'caption' => self::CAPTION]);
+        $this->photoOf($piece, attributes: ['label' => self::WORKING_WORD.' crop', 'alt_text' => 'A heron painted on a grey stone', 'face' => PhotoFace::Front]);
+        $this->photoOf($piece, attributes: ['label' => self::WORKING_WORD.' back', 'alt_text' => null, 'caption' => self::CAPTION, 'face' => PhotoFace::Reverse]);
         $this->photoOf($piece, attributes: ['label' => self::WORKING_WORD.' spare', 'alt_text' => null]);
         $piece->publish();
 
@@ -193,25 +195,25 @@ class PhotoCaptionTest extends TestCase
         );
     }
 
-    public function test_turn_it_over_finds_its_faces_by_her_labels_and_names_them_in_the_sites_words(): void
+    public function test_turn_it_over_shows_the_sides_she_chose_and_names_them_in_the_sites_words(): void
     {
         $piece = $this->piece();
 
         $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('turnItOver.title', 'Heron stone')
-            // The front is the first photograph that is not the reverse,
-            // whatever she called it: named "Front", not by her word.
+            // The photograph she chose as the front, whatever she called
+            // it: named "Front", not by her word.
             ->where('turnItOver.front.label', 'Front')
             ->where('turnItOver.front.alt', 'A heron painted on a grey stone')
-            // The reverse was found by her label, which had spaces and a
-            // capital; it is named "Reverse" and carries her caption.
+            // The one she chose as the reverse is named "Reverse" and
+            // carries her caption.
             ->where('turnItOver.reverse.label', 'Reverse')
             ->where('turnItOver.reverse.caption', self::CAPTION)
-            ->where('turnItOver.reverse', fn ($reverse) => $this->labelsOf([collect($reverse)->all()]) === [' Reverse '])
+            ->where('turnItOver.reverse', fn ($reverse) => $this->labelsOf([collect($reverse)->all()]) === [self::WORKING_WORD.' back'])
         );
 
-        // A caption does not make a reverse: only her label does.
-        $piece->photographs()->where('label', ' Reverse ')->update(['label' => 'Back', 'caption' => 'Reverse']);
+        // Neither a label nor a caption makes a reverse: only her choice does.
+        $piece->photographs()->where('face', PhotoFace::Reverse)->update(['face' => null, 'label' => 'Reverse', 'caption' => 'Reverse']);
 
         $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->where('turnItOver', null));
     }

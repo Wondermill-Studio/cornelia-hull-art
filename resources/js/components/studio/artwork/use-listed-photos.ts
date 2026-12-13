@@ -33,6 +33,7 @@ export function useListedPhotos<V extends ListedPhotoValues>({
     tryAgainUrl,
     duplicateQuestion,
     sending,
+    blank,
 }: {
     saver: {
         values: V;
@@ -48,6 +49,8 @@ export function useListedPhotos<V extends ListedPhotoValues>({
     duplicateQuestion: string;
     /** Kept at the number of files on their way: leaving is not settled while there are any. */
     sending: RefObject<number>;
+    /** What a photograph joining the list starts with besides its words (a piece's: no side). */
+    blank?: Partial<PhotoItem>;
 }) {
     const { values } = saver;
     const record = { photo_details: details };
@@ -71,13 +74,8 @@ export function useListedPhotos<V extends ListedPhotoValues>({
             if (replacing >= 0) {
                 const old = current.photos[replacing];
                 const photos = [...current.photos];
-                photos[replacing] = {
-                    id: photo.id,
-                    label: old.label,
-                    caption: old.caption,
-                    alt_text: old.alt_text,
-                    replaces: old.id,
-                };
+                // Its words, and its side if it has one, pass to the new photo.
+                photos[replacing] = { ...old, id: photo.id, replaces: old.id };
 
                 return { ...current, photos };
             }
@@ -87,6 +85,7 @@ export function useListedPhotos<V extends ListedPhotoValues>({
                 photos: [
                     ...current.photos,
                     {
+                        ...blank,
                         id: photo.id,
                         label: photo.label ?? '',
                         caption: photo.caption ?? '',
@@ -189,6 +188,7 @@ export function useListedPhotos<V extends ListedPhotoValues>({
                     : [
                           ...current.photos,
                           {
+                              ...blank,
                               id,
                               label: photo?.label ?? '',
                               caption: photo?.caption ?? '',
@@ -264,6 +264,7 @@ export function useListedPhotos<V extends ListedPhotoValues>({
                         const photo = known.get(id);
 
                         return {
+                            ...blank,
                             id,
                             label: photo?.label ?? '',
                             caption: photo?.caption ?? '',

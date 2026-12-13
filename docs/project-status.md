@@ -183,6 +183,55 @@ the browser support policy confirmed.
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
 
+## Turn it over chosen in the studio, and the studio's wording (12 December, night)
+
+The owner's request of 12 December
+([plans/turn-it-over-and-studio-wording.md](plans/turn-it-over-and-studio-wording.md),
+`D-297`; the steward's build choices are `D-298` and are his to overrule).
+**Built on `deployment-engineering` and tried on development. Not on
+staging.**
+
+- **Built:** each photo of a piece has a "Turn it over" button beside
+  "Use as thumbnail". The first press marks the front, the second the
+  reverse; the two are kept only as a pair, and a lone side is never
+  saved. The home page shows one such piece, chosen at random at each
+  view, from the pieces on the site whose front and reverse are both
+  public. A photo's private label no longer has any effect on the site.
+  One migration (`add_face_to_photographs`) adds the column and carries
+  over pieces whose photo was labelled "Reverse".
+- **Also built:** "Featured on the home page" sits directly under the
+  title; a piece's page and the artwork list show a flag for Featured
+  and one for Turn it over; the helper text of the piece screens was
+  shortened as the plan's Part B sets out.
+- **The imported catalog has no pairs.** The Atelier package sends no
+  sides, so on development (and on staging after the import) the home
+  page shows no Turn it over until pairs are chosen by hand in the
+  studio.
+- **Verified:** `make ci` passed on the finished tree (2,359 PHP tests, 6
+  skipped; formatting, lint, types, PHPStan and the build). The three
+  new browser tests passed in each of three runs (the buttons, keyboard
+  and accessibility check on a draft; a piece on the site changing only
+  at Save and then appearing on the home page; phone width). The guide's
+  pictures were retaken (13 tests passed).
+- **Looked at in the headless browser:** the retaken guide pictures of
+  the piece's page, its photos, the Turn it over panel and the artwork
+  list, and a picture of the pressed buttons from the browser test.
+- **Not verified:** a complete pass of the whole browser suite. Three
+  runs were made on a machine under heavy load (load average 20 to 30,
+  swap full): the studio projects ran in full each time, but
+  timing-sensitive public gallery tests failed, different ones in each
+  run (7, then 8), and the last run was stopped by the session's memory
+  guard. The seven of the first run passed when run alone; in the run
+  with one retry all but one passed on the retry
+  (`public-exhibition-footer.spec.ts:381` on the phone project failed
+  twice there, having passed in the two runs before). **The shop
+  projects (172 tests) ran in none of the three**, because they wait on
+  the public ones; their specs use none of the changed wording. The
+  whole suite should be run once more on a quiet machine
+  (`make e2e ARGS="--retries=1"`). Nothing on staging. The studio was
+  not opened with the imported pieces (it needs the owner's second
+  factor).
+
 ## Atelier Catalog: the first package brought into development (12 December, night)
 
 The owner's request of 12 December: build `atelier:import` and

@@ -3,6 +3,7 @@
 namespace App\Site;
 
 use App\Catalog\PurchaseFilter;
+use App\Enums\PhotoFace;
 use App\Enums\PhotoState;
 use App\Enums\SizesState;
 use App\Models\Artwork;
@@ -12,10 +13,12 @@ use App\Models\Photograph;
 use App\Models\Series;
 use App\Models\Subject;
 use App\Support\SiteSettings;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -335,16 +338,42 @@ final class PublicCatalog
     }
 
     /**
-     * The piece for "Turn it over": a public piece with a photograph she
-     * labelled "Reverse", featured pieces first, then in the default order.
+     * The pieces the home page's "Turn it over" chooses from (D-297): public
+     * pieces whose front and reverse, as she chose them in the studio, are
+     * both photographs that can be shown. A side she left out of the piece's
+     * photos ("thumbnail only", D-224) cannot be, so its piece is not among
+     * them: the same rule as PieceMedia::viewer(), which the page then
+     * reads the two photographs through.
+     *
+     * @return Builder<Artwork>
+     */
+    public function turnItOverPieces(): Builder
+    {
+        $side = fn (PhotoFace $face): Closure => fn (Builder $photos) => self::publicPhotos($photos)
+            ->where('photographs.face', $face->value)
+            ->whereNotExists(fn (QueryBuilder $thumbnails) => $thumbnails->from('artwork_thumbnails')
+                ->whereColumn('artwork_thumbnails.photograph_id', 'photographs.id')
+                ->where('artwork_thumbnails.hides_source', true));
+
+        return $this->pieces()
+            ->whereHas('photographs', $side(PhotoFace::Front))
+            ->whereHas('photographs', $side(PhotoFace::Reverse));
+    }
+
+    /** How many pieces "Turn it over" chooses from. */
+    public function turnItOverCount(): int
+    {
+        return $this->turnItOverPieces()->count();
+    }
+
+    /**
+     * The piece for "Turn it over": one of turnItOverPieces(), a different
+     * one from one view of the home page to the next (D-297). Null when
+     * there is none.
      */
     public function turnItOver(): ?Artwork
     {
-        $piece = $this->withCardData($this->pieces())
-            ->whereHas('photographs', fn (Builder $photos) => self::publicPhotos($photos)->whereRaw('lower(trim(photographs.label)) = ?', ['reverse']))
-            ->orderByDesc('artworks.is_featured')
-            ->inDefaultOrder()
-            ->first();
+        $piece = $this->withCardData($this->turnItOverPieces())->inRandomOrder()->first();
 
         if ($piece !== null) {
             self::linkPhotosToPieces(new Collection([$piece]));

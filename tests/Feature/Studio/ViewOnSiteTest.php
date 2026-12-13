@@ -66,13 +66,13 @@ class ViewOnSiteTest extends TestCase
         $trashed->publish();
         $trashed->delete();
 
-        $this->assertSame(['url' => null, 'reason' => 'Not on your site yet.'], ViewOnSite::of($draft));
-        $this->assertSame(['url' => null, 'reason' => 'Not on your site yet.'], ViewOnSite::of($unpublished->refresh()));
-        $this->assertSame(['url' => null, 'reason' => 'Hidden from your site.'], ViewOnSite::of($hidden->refresh()));
-        $this->assertSame(['url' => null, 'reason' => 'In the trash, so not on your site.'], ViewOnSite::of($trashed->refresh()));
+        $this->assertSame(['url' => null, 'reason' => 'Not on the site yet.'], ViewOnSite::of($draft));
+        $this->assertSame(['url' => null, 'reason' => 'Not on the site yet.'], ViewOnSite::of($unpublished->refresh()));
+        $this->assertSame(['url' => null, 'reason' => 'Hidden from the site.'], ViewOnSite::of($hidden->refresh()));
+        $this->assertSame(['url' => null, 'reason' => 'In the trash, so not on the site.'], ViewOnSite::of($trashed->refresh()));
 
         $this->actingAs($this->editor)->get("/studio/artwork/{$hidden->id}/edit")->assertInertia(fn (Assert $page) => $page
-            ->where('piece.site', ['url' => null, 'reason' => 'Hidden from your site.']));
+            ->where('piece.site', ['url' => null, 'reason' => 'Hidden from the site.']));
         $this->get("/studio/artwork/{$draft->id}/add?step=review")->assertInertia(fn (Assert $page) => $page
             ->where('piece.site.url', null));
 
@@ -112,6 +112,6 @@ class ViewOnSiteTest extends TestCase
 
         $this->postJson("/studio/artwork/{$piece->id}/archive", ['lock_version' => $piece->lock_version])
             ->assertOk()
-            ->assertJsonPath('record.site', ['url' => null, 'reason' => 'Hidden from your site.']);
+            ->assertJsonPath('record.site', ['url' => null, 'reason' => 'Hidden from the site.']);
     }
 }

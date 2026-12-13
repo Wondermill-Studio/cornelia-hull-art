@@ -119,10 +119,10 @@ in a box of its own:
 ![One photo with its label and description](images/add-photo.png)
 
 - The first photo is marked **Cover**. It is the one visitors see first.
-- **Label, for you only** is a working name to tell your photos apart:
-  Front, Reverse, Detail, or anything that helps you. Visitors never see
-  it. You can leave it empty.
-- **Caption on the site** is for visitors: a few words shown beside the
+- **Label, for you only** is a private name to tell your photos apart:
+  Detail, Signature, or anything that helps you. Visitors never see it,
+  and it changes nothing on the site. You can leave it empty.
+- **Caption on the site** is for visitors: a few words shown under the
   photo on the piece's page, such as "The reeds on the back". Leave it
   empty and the photo has no caption; the site then says only "View 2 of
   3". Nothing you wrote as a label is ever used as a caption.
@@ -135,14 +135,20 @@ in a box of its own:
 Photographs are always shown whole. The studio never cuts the edges off a
 picture.
 
+Under each photo are two more buttons. **Use as thumbnail** chooses the
+small picture that stands for the piece in lists. **Turn it over** is for
+a piece with two sides: see
+[Showing both sides of a piece on the home page](#showing-both-sides-of-a-piece-on-the-home-page).
+
 **Then the words.** Press **Next** at the bottom to move on:
 
-- **What it is**: its **Title**, which **Collection** it belongs to, its
-  **Subjects**, **A sentence about it**, and **Featured on homepage**
-  (see [Featuring a piece on the home page](#featuring-a-piece-on-the-home-page)).
+- **What it is**: its **Title**, **Featured on the home page** (see
+  [Featuring a piece on the home page](#featuring-a-piece-on-the-home-page)),
+  which **Collection** it belongs to, its **Subjects**, and **A sentence
+  about it**.
 - **Details**: **Year**, **Size**, **Made with**, **Painted on**, and a
   longer **Description** if you want to tell its story. Leave empty
-  whatever you do not know; empty things are simply not shown.
+  whatever you do not know; empty things are not shown.
 - **Selling**: under **Is the original for sale?** a new piece is
   **Shown only / Not for sale**. Choose **For sale** and the studio asks
   whether it is **Available** or **Sold**, and for its **Price**. A piece
@@ -234,9 +240,10 @@ Near the top of your site's home page is a part called **Featured**. It
 shows one piece at a time, large, with its title, and visitors press a
 small picture to see another of your featured pieces.
 
-To put a piece there, open it, and under **What it is** tick **Featured
-on homepage**. Untick it to take the piece out again. In your **Artwork**
-list, a featured piece says **Featured on homepage** under its title.
+To put a piece there, open it, and under **What it is**, just below the
+title, tick **Featured on the home page**. Untick it to take the piece out
+again. A featured piece carries a **Featured** flag: beside its status at
+the top of its own page, and on its line in your **Artwork** list.
 
 - Featuring a piece does not put it on the site. A draft, a piece you
   took off the site, or one in the trash is never shown to visitors,
@@ -246,6 +253,47 @@ list, a featured piece says **Featured on homepage** under its title.
   beside the tick box.
 - While no piece is featured, the home page shows your three newest
   pieces there instead.
+
+### Showing both sides of a piece on the home page
+
+Further down the home page is a part called **Turn it over**. It shows
+one piece from both sides, its **Front** and its **Reverse**, and a
+visitor can look from one to the other. Each time someone opens the home
+page it shows a different piece, chosen from every piece on the site
+whose two sides you have chosen.
+
+To add a piece, open it and go to its **Photos**:
+
+1. Under the photo of the front, press **Turn it over**. The button now
+   says **Front**, and the buttons under the other photos say **Use as
+   reverse**.
+2. Under the photo of the other side, press **Use as reverse**. It now
+   says **Reverse**, and the other photos have no button any more.
+
+![The Turn it over box, with a front and a reverse chosen](images/turn-it-over.png)
+
+Below the photos, the **Turn it over** box says in words what you chose:
+"Front: photo 1. Reverse: photo 2."
+
+- **Pressed the wrong photo first?** Press **Front** again and that photo
+  becomes the **Reverse** instead. Press it once more to clear it.
+- **Both sides or neither.** A front without a reverse, or a reverse
+  without a front, is not saved. The box tells you while one is missing.
+- **To change a side**, press its button to clear it, then press **Use as
+  front** or **Use as reverse** under another photo.
+- **To take the piece out**, press **Clear front and reverse** in the box.
+  Removing either of the two photos takes it out as well.
+- Like Featured, it is shown only while the piece is on the site. The box
+  says how many pieces the home page chooses from, and whether this is
+  one of them.
+- A photo you kept for the thumbnail only (**Leave this photo out of the
+  piece's photos**) cannot be a side.
+- A piece with both sides chosen carries a **Turn it over** flag, beside
+  its status at the top of its page and on its line in your **Artwork**
+  list.
+
+The labels you give your photos play no part in this. A photo you named
+"Reverse" is the reverse only if you chose it with the button.
 
 ## 6. Changing the photographs
 

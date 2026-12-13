@@ -3,6 +3,7 @@
 namespace App\Site;
 
 use App\Enums\Availability;
+use App\Enums\PhotoFace;
 use App\Enums\SalesMethod;
 use App\Models\Artwork;
 use App\Models\ArtworkThumbnail;
@@ -138,21 +139,19 @@ final class PublicPresenter
     }
 
     /**
-     * The two faces of a piece for "Turn it over": the photograph she
-     * labelled "Reverse", and the one she labelled "Front" or, failing
-     * that, the first of the others. Her labels are read here, on the
-     * server, to tell the faces apart; they are not sent (D-241). Null
-     * unless both faces have a public photograph.
+     * The two faces of a piece for "Turn it over": the photographs she
+     * chose as its front and its reverse in the studio (D-297). Her
+     * working labels play no part (D-241). Null unless both are among the
+     * photographs the piece's page shows.
      *
      * @return array{front: ImageView, reverse: ImageView}|null
      */
     public function faces(Artwork $piece): ?array
     {
-        $labelled = fn (Photograph $photo, string $word): bool => mb_strtolower(trim((string) $photo->label)) === $word;
         $photos = PieceMedia::of($piece, $this->publisher)->viewer();
-        $reverse = array_values(array_filter($photos, fn (Photograph $photo) => $labelled($photo, 'reverse')))[0] ?? null;
-        $others = array_values(array_filter($photos, fn (Photograph $photo) => ! $labelled($photo, 'reverse')));
-        $front = array_values(array_filter($others, fn (Photograph $photo) => $labelled($photo, 'front')))[0] ?? $others[0] ?? null;
+        $showing = fn (PhotoFace $face): ?Photograph => array_values(array_filter($photos, fn (Photograph $photo) => $photo->face === $face))[0] ?? null;
+        $front = $showing(PhotoFace::Front);
+        $reverse = $showing(PhotoFace::Reverse);
 
         if ($reverse === null || $front === null) {
             return null;

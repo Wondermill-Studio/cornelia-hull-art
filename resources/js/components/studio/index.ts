@@ -12,6 +12,8 @@ export { ItemList, ItemListRow } from './item-list';
 export type { ItemListProps, ItemListRowProps } from './item-list';
 export { PageHeader } from './page-header';
 export type { PageHeaderProps } from './page-header';
+export { PieceFlag } from './piece-flag';
+export type { PieceFlagKind, PieceFlagProps } from './piece-flag';
 export { SaveState, saveStatusLabels } from './save-state';
 export type { SaveStateProps, SaveStatus } from './save-state';
 export { StatusLabel } from './status-label';

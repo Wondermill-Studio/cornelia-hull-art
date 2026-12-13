@@ -135,7 +135,7 @@ export function PrintsField({
                 <p className="text-base text-muted-foreground">
                     {prints.length === 0
                         ? 'You don’t offer prints of this piece.'
-                        : 'Prints of this piece that you offer, in the order they are listed. Leave “How many” empty when there is no limit.'}
+                        : 'The prints you offer, in the order visitors see them. Leave “How many” empty for no limit.'}
                 </p>
             </div>
 

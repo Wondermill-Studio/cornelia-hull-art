@@ -2,6 +2,7 @@
 
 namespace App\Saving\Concerns;
 
+use App\Enums\PhotoFace;
 use App\Enums\PhotoState;
 use App\Models\Contracts\HasPhotographs;
 use App\Models\Photograph;
@@ -25,6 +26,12 @@ use Illuminate\Support\Arr;
  * (StagedPhotos::adopt). Nothing is removed because it is missing from
  * the list, only because `removed_photos` names it: a photograph that
  * arrived while a save was on its way is never lost.
+ *
+ * A piece's page also sends `face` with each photograph: "front",
+ * "reverse" or nothing, the two sides for the home page's "Turn it over"
+ * (D-297). They are kept only as a pair: unless exactly one listed
+ * photograph is the front and another the reverse, the piece keeps
+ * neither. A list that does not send the field (a series) changes none.
  */
 trait SavesListedPhotos
 {
@@ -58,6 +65,7 @@ trait SavesListedPhotos
     private function applyPhotos(Model&HasPhotographs $record, ?array $items, array $removed): bool
     {
         $before = $this->photoRows($record);
+        $listSent = $items !== null;
         $items = array_map(fn ($item) => (array) $item, $items ?? []);
         $listed = array_map(fn (array $item) => (int) $item['id'], $items);
         $find = fn (int $id): ?Photograph => Photograph::withTrashed()->of($record)->whereKey($id)->first();
@@ -125,7 +133,12 @@ trait SavesListedPhotos
             }
         }
 
-        // 6. Her order; any photograph not in her list (one that arrived
+        // 6. The two sides for "Turn it over", when the page sent them.
+        if ($listSent && array_filter($items, fn (array $item) => ! array_key_exists('face', $item)) === []) {
+            $this->applyFaces($record, $items);
+        }
+
+        // 7. Her order; any photograph not in her list (one that arrived
         // meanwhile, or is waiting for her) keeps its place after them.
         $current = Photograph::query()->of($record)->inOrder()->pluck('id')->map(intval(...))->all();
         $order = [...array_values(array_intersect($listed, $current)), ...array_values(array_diff($current, $listed))];
@@ -138,6 +151,44 @@ trait SavesListedPhotos
     }
 
     /**
+     * The front and the reverse she chose, or neither: a side is kept only
+     * as one of a pair, on two photographs that are part of the record.
+     * Every other photograph of the record, a removed one included, is
+     * left without a side.
+     *
+     * @param  list<array<array-key, mixed>>  $items
+     */
+    private function applyFaces(Model&HasPhotographs $record, array $items): void
+    {
+        $chosen = [PhotoFace::Front->value => [], PhotoFace::Reverse->value => []];
+
+        foreach ($items as $item) {
+            $face = is_string($item['face'] ?? null) ? PhotoFace::tryFrom($item['face']) : null;
+
+            if ($face !== null) {
+                $chosen[$face->value][] = (int) $item['id'];
+            }
+        }
+
+        $photos = Photograph::withTrashed()->of($record)->lockForUpdate()->get();
+        $kept = $photos->filter(fn (Photograph $photo) => ! $photo->trashed())->pluck('id')->map(intval(...))->all();
+        $front = $chosen[PhotoFace::Front->value];
+        $reverse = $chosen[PhotoFace::Reverse->value];
+        $pair = count($front) === 1 && count($reverse) === 1 && $front[0] !== $reverse[0]
+            && in_array($front[0], $kept, true) && in_array($reverse[0], $kept, true)
+            ? [$front[0] => PhotoFace::Front, $reverse[0] => PhotoFace::Reverse]
+            : [];
+
+        foreach ($photos as $photo) {
+            $face = $pair[$photo->id] ?? null;
+
+            if ($photo->face !== $face) {
+                $photo->forceFill(['face' => $face])->save();
+            }
+        }
+    }
+
+    /**
      * What a save can change about the record's photographs, to tell whether
      * it changed anything.
      *
@@ -146,7 +197,7 @@ trait SavesListedPhotos
     private function photoRows(Model&HasPhotographs $record): array
     {
         return Photograph::withTrashed()->of($record)->orderBy('id')->get()
-            ->map(fn (Photograph $photo) => Arr::only($photo->getAttributes(), ['id', 'state', 'position', 'label', 'caption', 'alt_text', 'replaced_by_id', 'deleted_at']))
+            ->map(fn (Photograph $photo) => Arr::only($photo->getAttributes(), ['id', 'state', 'position', 'label', 'caption', 'face', 'alt_text', 'replaced_by_id', 'deleted_at']))
             ->values()->all();
     }
 

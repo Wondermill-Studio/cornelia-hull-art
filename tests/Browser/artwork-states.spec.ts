@@ -613,7 +613,7 @@ test.describe('replacing a photograph and adding one twice', () => {
         // Two fields, each saying who sees it; neither is needed.
         await expect(tile).toContainText('Visitors never see it.');
         await expect(tile).toContainText(
-            'Visitors see these words beside the photo.',
+            'A few words visitors see under the photo',
         );
         await expect(caption).toHaveValue('');
 

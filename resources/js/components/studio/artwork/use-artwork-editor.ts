@@ -29,8 +29,11 @@ import type {
     ArtworkField,
     ArtworkRecord,
     ArtworkValues,
+    PhotoFace,
+    PhotoItem,
     PieceProps,
     PrintRow,
+    Sides,
     ThumbnailValue,
 } from './types';
 
@@ -169,6 +172,35 @@ function learnFromSave(
         : (values) => changes.reduce((next, change) => change(next), values);
 }
 
+/** A photograph joining a piece's list has no side for "Turn it over". */
+const NEW_PHOTO: Partial<PhotoItem> = { face: null };
+
+const NO_SIDES: Sides = { front: null, reverse: null };
+
+/** The front and the reverse the list holds: both, or neither. */
+function pairOf(photos: PhotoItem[]): Sides {
+    const front = photos.find((item) => item.face === 'front')?.id ?? null;
+    const reverse = photos.find((item) => item.face === 'reverse')?.id ?? null;
+
+    return front !== null && reverse !== null ? { front, reverse } : NO_SIDES;
+}
+
+/** The list with these two photographs as its sides, and no other. */
+function withSides(photos: PhotoItem[], sides: Sides): PhotoItem[] {
+    return photos.map((item) => {
+        const face: PhotoFace | null =
+            item.id === sides.front
+                ? 'front'
+                : item.id === sides.reverse
+                  ? 'reverse'
+                  : null;
+
+        // Always written, never left out: the server takes the sides of
+        // a list only when every photo in it says its own.
+        return item.face === face ? item : { ...item, face };
+    });
+}
+
 /** One file on its way to the piece. */
 export type UploadTask = Task;
 
@@ -243,6 +275,7 @@ export function useArtworkEditor(piece: PieceProps) {
         tryAgainUrl: (id) => tryAgain.url({ artwork: piece.id, photo: id }),
         duplicateQuestion: 'This piece already has this photo. Keep both?',
         sending: sendingPhotos,
+        blank: NEW_PHOTO,
     });
     const {
         photos,
@@ -251,7 +284,7 @@ export function useArtworkEditor(piece: PieceProps) {
         duplicate,
         movePhoto,
         setPhotoText,
-        removePhoto,
+        removePhoto: removeListedPhoto,
         restorePhoto,
         removed,
         waiting,
@@ -316,6 +349,132 @@ export function useArtworkEditor(piece: PieceProps) {
         setThumbnailMoved(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [replacementId]);
+
+    // ---- Turn it over ----------------------------------------------------
+
+    // The piece's front and reverse for the home page (D-297). They are
+    // part of the piece only as a pair: the list (`values.photos`) holds
+    // both or neither, as the server keeps them. One side chosen and the
+    // other not yet is held here alone, so it is never saved and a save
+    // on its way cannot undo it.
+    const [oneSide, setOneSide] = useState<{
+        side: PhotoFace;
+        photoId: number;
+    } | null>(null);
+    const pair = pairOf(values.photos);
+    // A photograph replaced since it was chosen keeps its side.
+    const oneSideItem =
+        oneSide === null
+            ? undefined
+            : values.photos.find(
+                  (item) =>
+                      item.id === oneSide.photoId ||
+                      item.replaces === oneSide.photoId,
+              );
+    const sides: Sides =
+        pair.front !== null
+            ? pair
+            : oneSide && oneSideItem
+              ? {
+                    front: oneSide.side === 'front' ? oneSideItem.id : null,
+                    reverse: oneSide.side === 'reverse' ? oneSideItem.id : null,
+                }
+              : NO_SIDES;
+
+    // Both photos must be in the list as it is then: never one side alone.
+    const setPair = (next: Sides) =>
+        saver.setValues((current) => {
+            const listedNow = new Set(current.photos.map((item) => item.id));
+            const both =
+                next.front !== null &&
+                next.reverse !== null &&
+                listedNow.has(next.front) &&
+                listedNow.has(next.reverse);
+            const photos = withSides(current.photos, both ? next : NO_SIDES);
+
+            return photos.every((item, at) => item === current.photos[at])
+                ? current
+                : { ...current, photos };
+        });
+
+    /**
+     * The one button under a photo. With nothing chosen it makes that
+     * photo the front. With one side chosen, the photo that holds it goes
+     * from front to reverse to nothing, and any other photo takes the
+     * side that is missing. With both chosen, the photo's side is cleared
+     * and the other photos are offered it again.
+     */
+    const pressSide = (photoId: number) => {
+        const holds: PhotoFace | null =
+            sides.front === photoId
+                ? 'front'
+                : sides.reverse === photoId
+                  ? 'reverse'
+                  : null;
+
+        if (sides.front !== null && sides.reverse !== null) {
+            if (holds !== null) {
+                const kept: PhotoFace = holds === 'front' ? 'reverse' : 'front';
+                const keptId = sides[kept];
+                setPair(NO_SIDES);
+                setOneSide(
+                    keptId === null ? null : { side: kept, photoId: keptId },
+                );
+            }
+
+            return;
+        }
+
+        if (holds === 'front') {
+            setOneSide({ side: 'reverse', photoId });
+        } else if (holds === 'reverse') {
+            setOneSide(null);
+        } else if (sides.front === null && sides.reverse === null) {
+            setOneSide({ side: 'front', photoId });
+        } else {
+            setPair({
+                front: sides.front ?? photoId,
+                reverse: sides.reverse ?? photoId,
+            });
+            setOneSide(null);
+        }
+    };
+
+    /** Neither side. Answers what was chosen, so it can be put back. */
+    const clearSides = (): Sides => {
+        setPair(NO_SIDES);
+        setOneSide(null);
+
+        return sides;
+    };
+
+    /** Puts back what clearSides() answered, as far as those photos are still listed. */
+    const restoreSides = (earlier: Sides) => {
+        if (earlier.front !== null && earlier.reverse !== null) {
+            setPair(earlier);
+            setOneSide(null);
+        } else if (earlier.front !== null) {
+            setOneSide({ side: 'front', photoId: earlier.front });
+        } else if (earlier.reverse !== null) {
+            setOneSide({ side: 'reverse', photoId: earlier.reverse });
+        }
+    };
+
+    // A removed photo cannot be a side, and a side is kept only as one of
+    // a pair: the other photo is left as the one side chosen, to be given
+    // its partner again or not.
+    const removePhoto = (id: number) => {
+        if (sides.front === id || sides.reverse === id) {
+            const kept: PhotoFace = sides.front === id ? 'reverse' : 'front';
+            const keptId = sides[kept];
+            setPair(NO_SIDES);
+            setOneSide(
+                keptId === null ? null : { side: kept, photoId: keptId },
+            );
+        }
+
+        removeListedPhoto(id);
+    };
 
     // ---- Prints ----------------------------------------------------------
 
@@ -518,6 +677,7 @@ export function useArtworkEditor(piece: PieceProps) {
         // Her changes leave the editor first, so asking the server cannot
         // save them on the way (an action saves what is waiting).
         const discarded = saver.discard();
+        setOneSide(null);
         setMessage(null);
         const result = await saver.action(discard.url(piece.id));
 
@@ -646,6 +806,10 @@ export function useArtworkEditor(piece: PieceProps) {
         setThumbnail,
         thumbnailMoved,
         thumbnailChecked: () => setThumbnailMoved(false),
+        sides,
+        pressSide,
+        clearSides,
+        restoreSides,
         missing,
         message,
         /** The same words, only when they answer "Put on the site". */

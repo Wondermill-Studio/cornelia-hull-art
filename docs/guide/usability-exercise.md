@@ -101,7 +101,11 @@ questions 1 to 13, and the
 - Does she find where to start without the guide?
 - "What the photo shows": does she understand what it is for and whom it
   is for? Does she write a description, or a title, or leave it?
-- "Label": does she use Front and Reverse, or something of her own?
+- "Label": does she use it at all, and for what?
+- "Turn it over" under a photo: does she understand what it is for
+  before pressing it? After pressing, does she find "Use as reverse" on
+  the other photo, and does she notice the box below that says what she
+  chose?
 - Does she wait while a photo says "Sending…" or "Preparing…", or think
   it is stuck?
 - Does she notice which photo is the Cover, and try to change it? By

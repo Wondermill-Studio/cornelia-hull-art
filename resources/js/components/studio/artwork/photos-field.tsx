@@ -636,7 +636,7 @@ function PhotoTile({
                 <Field
                     id={`photo-${item.id}-label`}
                     label="Label, for you only"
-                    hint="A working name to tell your photos apart, such as Front, Reverse or Detail. Visitors never see it."
+                    hint="A private name to tell your photos apart, such as Detail or Signature. Visitors never see it."
                     error={labelError}
                     optional
                 >
@@ -664,7 +664,7 @@ function PhotoTile({
                 <Field
                     id={`photo-${item.id}-caption`}
                     label="Caption on the site"
-                    hint="Visitors see these words beside the photo. Leave it empty for no caption."
+                    hint="A few words visitors see under the photo on the piece’s page. Leave it empty for none."
                     error={captionError}
                     optional
                 >
@@ -686,7 +686,7 @@ function PhotoTile({
                 <Field
                     id={`photo-${item.id}-alt`}
                     label="What the photo shows"
-                    hint={`For people who cannot see it; their computer reads it aloud. For example: “${altExample}” Needed before the ${noun} goes on the site.`}
+                    hint={`One sentence for visitors who cannot see the photo; their computer reads it aloud. Needed before the ${noun} goes on the site.${index === 0 ? ` For example: “${altExample}”` : ''}`}
                     error={altError}
                 >
                     <textarea

@@ -14,6 +14,7 @@ import type { PhotoLimits } from './photos-field';
 import { FIELD_IDS } from './sections';
 import { ThumbnailEditor } from './thumbnail-editor';
 import type { ThumbnailDraft } from './thumbnail-editor';
+import { PhotoSideAction, TurnItOverPanel } from './turn-it-over-field';
 import type { PhotoItem, ThumbnailState, ThumbnailValue } from './types';
 import type { ArtworkEditor } from './use-artwork-editor';
 
@@ -23,7 +24,9 @@ type Source = { src: string; alt: string; width: number; height: number };
  * A piece's photographs with its thumbnail: under each photo "Use as
  * thumbnail" (or, on the one it is cut from, "Edit thumbnail"), and after
  * the list what the thumbnail is now, with Edit, Remove and "Leave this
- * photo out of the piece's photos".
+ * photo out of the piece's photos". Beside each thumbnail button, and in
+ * a panel of its own after the thumbnail's, the piece's front and reverse
+ * for the home page's "Turn it over" (turn-it-over-field.tsx).
  *
  * The thumbnail is one more field of the piece (`values.thumbnail`): a
  * draft saves it by itself, a piece on the site at Save changes, and
@@ -99,13 +102,23 @@ export function PhotosWithThumbnail({
                 limits={limits}
                 suggestions={suggestions}
                 extra={(item, index) => (
-                    <PhotoThumbnailAction
-                        item={item}
-                        index={index}
-                        thumbnail={thumbnail}
-                        ready={sourceOf(item.id) !== null}
-                        onOpen={() => open(item.id)}
-                    />
+                    <div
+                        data-slot="photo-uses"
+                        className="flex flex-wrap items-center gap-x-2 gap-y-3"
+                    >
+                        <PhotoThumbnailAction
+                            item={item}
+                            index={index}
+                            thumbnail={thumbnail}
+                            ready={sourceOf(item.id) !== null}
+                            onOpen={() => open(item.id)}
+                        />
+                        <PhotoSideAction
+                            item={item}
+                            index={index}
+                            editor={editor}
+                        />
+                    </div>
                 )}
             />
 
@@ -114,6 +127,8 @@ export function PhotosWithThumbnail({
                 source={thumbnail ? sourceOf(thumbnail.photo_id) : null}
                 onEdit={() => thumbnail && open(thumbnail.photo_id)}
             />
+
+            <TurnItOverPanel editor={editor} />
 
             {editing && editingSource && (
                 <ThumbnailEditor
@@ -160,13 +175,13 @@ function PhotoThumbnailAction({
     return (
         <div
             data-slot="photo-thumbnail-action"
-            className="flex flex-wrap items-center gap-3"
+            className="flex flex-wrap items-center gap-x-2 gap-y-3"
         >
             {isSource && (
                 <span className="rounded-full border border-border bg-muted px-3 py-1 text-sm font-medium">
                     {thumbnail.hides_source
                         ? 'Thumbnail only: left out of the piece’s photos'
-                        : 'The thumbnail is cut from this photo'}
+                        : 'Thumbnail cut from this photo'}
                 </span>
             )}
             <Button
@@ -428,10 +443,8 @@ function ThumbnailPanel({
                                         id="artwork-thumbnail-hides-hint"
                                         className="block text-muted-foreground"
                                     >
-                                        The thumbnail still uses it, and the
-                                        piece stays on the site. Visitors just
-                                        do not see this photo among the piece’s
-                                        other photos.
+                                        Visitors see this photo as the thumbnail
+                                        only, not on the piece’s page.
                                         {values.photos.length === 1 &&
                                             ' It is the piece’s only photo, so it is still shown on the piece’s own page.'}
                                     </span>

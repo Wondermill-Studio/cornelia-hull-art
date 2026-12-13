@@ -32,7 +32,9 @@ export function errorLinks(
                         ? `photo-${item.id}-label`
                         : parts[2] === 'caption'
                           ? `photo-${item.id}-caption`
-                          : `photo-${item.id}-alt`;
+                          : parts[2] === 'face'
+                            ? `photo-${item.id}-side`
+                            : `photo-${item.id}-alt`;
             }
         }
 
@@ -46,7 +48,7 @@ export function errorLinks(
     return links;
 }
 
-/** Moves the focus to a control, opening More details first if it is there. */
+/** Moves the focus to a control, opening Private note first if it is there. */
 export function goToField(
     item: Pick<Missing, 'field' | 'targetId'>,
     openMore: () => void,

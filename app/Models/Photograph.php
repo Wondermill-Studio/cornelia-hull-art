@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PhotoFace;
 use App\Enums\PhotoState;
 use App\Enums\SizesState;
 use App\Models\Concerns\TrashesNeverDeletes;
@@ -37,6 +38,7 @@ use LogicException;
  * @property int $position
  * @property string|null $label Her working word for it; seen only in the studio (D-241).
  * @property string|null $caption What visitors are shown beside it, if she wrote anything.
+ * @property PhotoFace|null $face The side of the piece it shows for "Turn it over" (D-297); kept only as one of a pair.
  * @property string|null $alt_text
  * @property string $source_path Relative to the originals disk.
  * @property string $original_name
@@ -88,6 +90,7 @@ class Photograph extends Model
         return [
             'state' => PhotoState::class,
             'sizes_state' => SizesState::class,
+            'face' => PhotoFace::class,
             'sizes' => 'array',
             'position' => 'integer',
             'byte_size' => 'integer',

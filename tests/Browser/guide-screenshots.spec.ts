@@ -438,6 +438,18 @@ test.describe('the studio', () => {
 
         await shot(page, 'add-photo', { of: photoTiles(page).nth(0) });
 
+        // Its two sides for the home page's "Turn it over".
+        await page
+            .getByRole('button', { name: 'Turn it over: photo 1' })
+            .click();
+        await page
+            .getByRole('button', { name: 'Use as reverse: photo 2' })
+            .click();
+        await waitForSaved(page);
+        await shot(page, 'turn-it-over', {
+            of: page.locator('[data-field="turn-it-over"]'),
+        });
+
         await page.getByRole('button', { name: 'Next: What it is' }).click();
         await page.getByRole('textbox', { name: /^Title/ }).fill(title);
         await page

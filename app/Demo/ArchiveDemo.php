@@ -235,6 +235,10 @@ final class ArchiveDemo
             }
         }
 
+        // A piece with a reverse view gets its two sides for "Turn it
+        // over", as she would choose them in the studio (D-297).
+        FacesFromLabels::apply($piece);
+
         $published = $this->publishIfComplete($piece, $report);
 
         $report->count('pieces', match (true) {

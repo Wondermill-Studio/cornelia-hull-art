@@ -3,6 +3,12 @@ import type { RecordState } from '@/lib/saving/transport';
 import type { Crop, Preset } from '@/lib/thumbnail/crop';
 import type { ThumbnailMask } from '@/lib/thumbnail/mask';
 
+/** A side of a piece, for the home page's "Turn it over" (App\Enums\PhotoFace). */
+export type PhotoFace = 'front' | 'reverse';
+
+/** The photographs chosen as a piece's two sides, by number. */
+export type Sides = { front: number | null; reverse: number | null };
+
 /** One photograph in the order she arranged (App\Saving\ArtworkForm). */
 export type PhotoItem = {
     id: number;
@@ -10,6 +16,12 @@ export type PhotoItem = {
     label: string;
     /** What visitors are shown beside it; empty for none. */
     caption: string;
+    /**
+     * The side of the piece it shows for "Turn it over". A piece's list
+     * holds a front and a reverse or neither (the server keeps no side
+     * alone); a series' list does not have the field.
+     */
+    face?: PhotoFace | null;
     alt_text: string;
     /** The photograph this one takes the place of (Replace), until saved. */
     replaces: number | null;
@@ -90,15 +102,26 @@ export type ArtworkRecord = RecordState<ArtworkValues> & {
     published_at?: string | null;
     photo_details?: PhotoDetails;
     thumbnail_state?: ThumbnailState;
+    turn_it_over?: TurnItOverState;
     site?: PieceOnSite;
     shop?: PieceInTheShop;
+};
+
+/** Where the piece stands with "Turn it over", as last saved (ArtworkForm::turnItOver()). */
+export type TurnItOverState = {
+    /** It has a front and a reverse. */
+    chosen: boolean;
+    /** It is one of the pieces the home page chooses from now. */
+    on_home_page: boolean;
+    /** How many pieces those are. */
+    pieces: number;
 };
 
 /** "View on site" (App\Support\Studio\ViewOnSite). */
 export type PieceOnSite = {
     /** Its public address, when visitors can see it. */
     url: string | null;
-    /** Otherwise, why there is nothing to open: "Hidden from your site." */
+    /** Otherwise, why there is nothing to open: "Hidden from the site." */
     reason: string | null;
 };
 

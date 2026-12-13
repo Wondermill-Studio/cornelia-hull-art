@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Site;
 
+use App\Enums\PhotoFace;
 use App\Enums\SettingKey;
+use App\Enums\SizesState;
 use App\Enums\StudioPermission;
 use App\Models\Artwork;
 use App\Models\Page;
@@ -12,6 +14,7 @@ use App\Site\PublicCatalog;
 use App\Support\SiteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\Photos\AuthorsThumbnails;
 use Tests\Support\Site\MakesPublicPieces;
 use Tests\TestCase;
 
@@ -23,6 +26,7 @@ use Tests\TestCase;
  */
 class PublicSiteTest extends TestCase
 {
+    use AuthorsThumbnails;
     use MakesPublicPieces;
     use RefreshDatabase;
 
@@ -171,12 +175,23 @@ class PublicSiteTest extends TestCase
         );
     }
 
-    public function test_turn_it_over_needs_a_photograph_labelled_reverse(): void
+    public function test_turn_it_over_needs_a_front_and_a_reverse_chosen_in_the_studio(): void
     {
         $piece = $this->publicPiece(['title' => 'Two sides'], photos: 2);
-        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('turnItOver', null));
+        $second = $piece->photographs()->where('label', 'View 2')->firstOrFail();
+        $first = $piece->photographs()->whereKeyNot($second->id)->firstOrFail();
+        $none = fn () => $this->get('/')->assertInertia(fn (Assert $page) => $page->where('turnItOver', null));
+        $none();
 
-        $piece->photographs()->where('label', 'View 2')->update(['label' => ' reverse ']);
+        // Her labels do nothing (D-297): not "Reverse", and not "Front".
+        $second->forceFill(['label' => 'Reverse'])->save();
+        $none();
+
+        // Nor does one side without the other.
+        $second->forceFill(['face' => PhotoFace::Reverse])->save();
+        $none();
+
+        $first->forceFill(['face' => PhotoFace::Front])->save();
 
         $this->get('/')->assertInertia(fn (Assert $page) => $page
             ->where('turnItOver.title', 'Two sides')
@@ -185,6 +200,61 @@ class PublicSiteTest extends TestCase
             ->where('turnItOver.reverse.label', 'Reverse')
             ->where('turnItOver.href', '/artwork/'.$piece->slug)
         );
+
+        // A side whose photograph cannot be shown yet is no side.
+        $second->forceFill(['sizes' => null, 'sizes_state' => SizesState::Pending])->save();
+        $none();
+    }
+
+    public function test_turn_it_over_shows_any_piece_with_both_sides_and_only_those(): void
+    {
+        $paired = [];
+
+        foreach (['Heron', 'Fox', 'Owl'] as $title) {
+            $piece = $this->publicPiece(['title' => $title], photos: 2);
+            [$front, $reverse] = $piece->photographs()->orderBy('position')->get()->all();
+            $front->forceFill(['face' => PhotoFace::Front])->save();
+            $reverse->forceFill(['face' => PhotoFace::Reverse])->save();
+            $paired[] = $title;
+        }
+
+        // Featured, and first in the list, but with one side only; and a
+        // draft with both: neither is ever shown.
+        $half = $this->publicPiece(['title' => 'Half', 'is_featured' => true, 'sort_order' => 1], photos: 2);
+        $half->photographs()->orderBy('position')->firstOrFail()->forceFill(['face' => PhotoFace::Front])->save();
+        $draft = Artwork::factory()->create(['title' => 'Draft', 'category_id' => $this->collection('stones')->id]);
+        $this->photoOf($draft, attributes: ['face' => PhotoFace::Front]);
+        $this->photoOf($draft, attributes: ['face' => PhotoFace::Reverse]);
+
+        $this->assertSame(3, app(PublicCatalog::class)->turnItOverCount());
+
+        $shown = [];
+
+        for ($view = 0; $view < 40; $view++) {
+            $shown[] = $this->get('/')->assertOk()->viewData('page')['props']['turnItOver']['title'];
+        }
+
+        // Only those three, and (40 views of 3) each of them at least once.
+        $this->assertEqualsCanonicalizing($paired, array_values(array_unique($shown)));
+    }
+
+    public function test_a_side_left_out_of_the_pieces_photos_takes_the_piece_out_of_turn_it_over(): void
+    {
+        $piece = $this->publicPiece(['title' => 'Two sides'], photos: 3);
+        [$front, $reverse] = $piece->photographs()->orderBy('position')->get()->all();
+        $front->forceFill(['face' => PhotoFace::Front])->save();
+        $reverse->forceFill(['face' => PhotoFace::Reverse])->save();
+        $thumbnail = $this->thumbnailOf($piece, $reverse);
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('turnItOver.title', 'Two sides'));
+        $this->assertSame(1, app(PublicCatalog::class)->turnItOverCount());
+
+        // "Thumbnail only" (D-224): the photograph is not among the
+        // piece's photos, so it cannot be a side.
+        $thumbnail->forceFill(['hides_source' => true])->save();
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('turnItOver', null));
+        $this->assertSame(0, app(PublicCatalog::class)->turnItOverCount());
     }
 
     public function test_the_about_teaser_appears_once_the_page_is_published_with_words(): void

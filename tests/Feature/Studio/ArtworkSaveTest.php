@@ -389,7 +389,7 @@ class ArtworkSaveTest extends TestCase
             ->assertOk()
             ->assertJsonPath('outcome', 'saved')
             ->assertJsonPath('record.lock_version', $version + 1)
-            ->assertJsonPath('record.values.photos', [['id' => $cover->id, 'label' => $cover->label ?? '', 'caption' => '', 'alt_text' => 'A fox asleep on a round stone', 'replaces' => null]]);
+            ->assertJsonPath('record.values.photos', [['id' => $cover->id, 'label' => $cover->label ?? '', 'caption' => '', 'face' => null, 'alt_text' => 'A fox asleep on a round stone', 'replaces' => null]]);
 
         $this->assertTrue($added->refresh()->trashed(), 'Discarded photos are removed, not deleted.');
         $this->assertSame($public, $this->publicFiles());
@@ -460,7 +460,7 @@ class ArtworkSaveTest extends TestCase
             'photos' => [['id' => $new->id, 'label' => 'Front', 'alt_text' => 'A fox asleep on a round stone', 'replaces' => $old->id]],
         ]))
             ->assertOk()
-            ->assertJsonPath('record.values.photos', [['id' => $new->id, 'label' => 'Front', 'caption' => '', 'alt_text' => 'A fox asleep on a round stone', 'replaces' => null]])
+            ->assertJsonPath('record.values.photos', [['id' => $new->id, 'label' => 'Front', 'caption' => '', 'face' => null, 'alt_text' => 'A fox asleep on a round stone', 'replaces' => null]])
             ->assertJsonPath('record.photo_details.removed.0.id', $old->id);
 
         $this->assertTrue($old->refresh()->trashed());

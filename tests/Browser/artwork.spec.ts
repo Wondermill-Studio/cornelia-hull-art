@@ -1048,7 +1048,9 @@ test('the selling question: shown only or for sale, and what each brings out', a
     ).toBeChecked();
     await expect(available.getByRole('radio')).toHaveCount(2);
     await expect(
-        details.getByRole('textbox', { name: /^Price \(required\)/ }),
+        details.getByRole('textbox', {
+            name: /^Price in dollars \(required\)/,
+        }),
     ).toBeVisible();
     await details.getByRole('textbox', { name: /^Price/ }).fill('85');
     await waitForSaved(page);
@@ -1062,7 +1064,9 @@ test('the selling question: shown only or for sale, and what each brings out', a
     // Sold: still for sale, and the price is no longer needed.
     await available.getByRole('radio', { name: 'Sold' }).check();
     await expect(
-        details.getByRole('textbox', { name: /^Price \(optional\)/ }),
+        details.getByRole('textbox', {
+            name: /^Price in dollars \(optional\)/,
+        }),
     ).toBeVisible();
     await waitForSaved(page);
 
@@ -1107,7 +1111,7 @@ test('the selling question: shown only or for sale, and what each brings out', a
     expect(problems).toEqual([]);
 });
 
-test('Featured on homepage is in plain view under What it is, saves with the piece and does not put it on the site', async ({
+test('Featured on the home page is in plain view under the title, saves with the piece and does not put it on the site', async ({
     page,
     request,
 }, testInfo) => {
@@ -1119,18 +1123,27 @@ test('Featured on homepage is in plain view under What it is, saves with the pie
     await openPiece(page, piece.id);
     const about = page.locator('[data-section="about"]');
     const featured = about.getByRole('checkbox', {
-        name: 'Featured on homepage',
+        name: 'Featured on the home page',
     });
 
-    // Seen without opening anything, and no longer under More details.
+    // Seen without opening anything, straight after the title.
     await expect(featured).toBeVisible();
+    expect(
+        (
+            await about
+                .locator('[data-field]')
+                .evaluateAll((fields) =>
+                    fields.map((field) => field.getAttribute('data-field')),
+                )
+        ).slice(0, 3),
+    ).toEqual(['title', 'is_featured', 'category_id']);
     await expect(featured).not.toBeChecked();
     await expect(featured).toHaveAttribute('id', 'artwork-featured');
     await expect(
         page.locator('[data-section="details"] [data-field="is_featured"]'),
     ).toHaveCount(0);
     await expect(about.locator('#artwork-featured-hint')).toContainText(
-        'featuring a piece does not put it on the site',
+        'once it is on the site',
     );
     await expect(about.locator('#artwork-featured-hint')).toContainText(
         'in the order of your artwork list',
@@ -1150,11 +1163,14 @@ test('Featured on homepage is in plain view under What it is, saves with the pie
     await page.reload();
     await expect(featured).toBeChecked();
 
-    // The list says so.
+    // The piece is flagged beside its status, and so is its row in the list.
+    await expect(
+        page.locator('[data-slot="piece-flags"] [data-flag="featured"]'),
+    ).toHaveText('Featured');
     await page.goto(`/studio/artwork?search=${encodeURIComponent(title)}`);
-    await expect(page.locator(`[data-piece-id="${piece.id}"]`)).toContainText(
-        'Featured on homepage',
-    );
+    await expect(
+        page.locator(`[data-piece-id="${piece.id}"] [data-flag="featured"]`),
+    ).toHaveText('Featured');
 
     await openPiece(page, piece.id);
     await featured.uncheck();
@@ -1180,7 +1196,7 @@ test('View on site opens the public page in another tab, and is switched off for
     const view = page.locator('[data-slot="view-on-site"]');
     const off = view.getByRole('button', { name: 'View on site' });
     await expect(off).toHaveAttribute('aria-disabled', 'true');
-    await expect(view).toContainText('Not on your site yet.');
+    await expect(view).toContainText('Not on the site yet.');
     await expect(view.getByRole('link')).toHaveCount(0);
     await off.focus();
     await page.keyboard.press('Enter');
@@ -1239,7 +1255,7 @@ test('View on site opens the public page in another tab, and is switched off for
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Hide it' })
         .click();
-    await expect(view).toContainText('Hidden from your site.');
+    await expect(view).toContainText('Hidden from the site.');
     await expect(view.getByRole('link')).toHaveCount(0);
     expect((await page.request.get(`/artwork/${slug}`)).status()).toBe(404);
     expect(problems).toEqual([]);

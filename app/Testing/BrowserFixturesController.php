@@ -546,6 +546,7 @@ final class BrowserFixturesController
                 'position' => $photo->position,
                 'label' => $photo->label,
                 'caption' => $photo->caption,
+                'face' => $photo->face?->value,
                 'alt_text' => $photo->alt_text,
                 'sizes_state' => $photo->sizes_state->value,
                 'removed' => $photo->trashed(),

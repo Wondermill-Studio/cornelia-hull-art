@@ -240,7 +240,7 @@ photos/<sha256>.<ext>      one file per different photo; ext is jpg, png or webp
 - **Text.** Characters are counted as Unicode code points. Both sides trim spaces at the ends. Line breaks are `\n`. There are no other control characters (U+0000 to U+001F, U+007F to U+009F), except a tab, and no half of a surrogate pair. The website escapes a description, then turns blank lines into paragraphs and single line breaks into `<br>`.
 - **A very large photo** (today longer than 3840 pixels) is sent as a smaller WebP copy. Its `sha256`, `ext` and `bytes` are those of the file in the package. Nothing has to be built for it.
 - **One photo on two pieces** is one file in the package, two entries, and two photos on the website, as the website keeps them today.
-- **Not sent:** prices, availability, sales method, prints, featured, tags, notes, file names, and Atelier's **View**. View is a strict file-name word, while the website's photo label is free text. Labels such as "Reverse" are set on the website.
+- **Not sent:** prices, availability, sales method, prints, featured, tags, notes, file names, and Atelier's **View**. View is a strict file-name word, while the website's photo label is free text and private. A piece's front and reverse for "Turn it over" are chosen in the studio (`D-297`); the import never sets or changes them.
 
 ```json
 {

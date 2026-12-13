@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Site;
 
+use App\Enums\PhotoFace;
 use App\Http\Controllers\Controller;
 use App\Models\Artwork;
 use App\Models\Page;
@@ -132,14 +133,14 @@ final class HomeController extends Controller
 
         // The two faces are named by the site, "Front" and "Reverse": they
         // are the names of a choice, not captions. Which photograph is
-        // which was told from her working labels on the server
-        // (PublicPresenter::faces()); those are never sent (D-241).
+        // which she chose in the studio (D-297); her working labels play
+        // no part and are never sent (D-241).
         return array_filter([
             'title' => $piece->title,
             'href' => PublicPresenter::pieceHref($piece->slug),
             'summary' => self::summaryOf($piece),
-            'front' => [...$faces['front']->toArray(), 'label' => 'Front'],
-            'reverse' => [...$faces['reverse']->toArray(), 'label' => 'Reverse'],
+            'front' => [...$faces['front']->toArray(), 'label' => PhotoFace::Front->label()],
+            'reverse' => [...$faces['reverse']->toArray(), 'label' => PhotoFace::Reverse->label()],
         ], fn ($value) => $value !== null);
     }
 

@@ -36,6 +36,8 @@ export type StudioPhoto = {
     label: string | null;
     /** What visitors are shown beside it, if she wrote anything. */
     caption: string | null;
+    /** The side of the piece it shows for "Turn it over", if she chose one. */
+    face?: 'front' | 'reverse' | null;
     alt_text: string | null;
     /** Upright size of the source, in pixels. */
     width: number;

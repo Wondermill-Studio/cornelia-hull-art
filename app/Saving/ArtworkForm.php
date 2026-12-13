@@ -11,6 +11,7 @@ use App\Actions\Photos\StagedPhotos;
 use App\Enums\ActivityAction;
 use App\Enums\Availability;
 use App\Enums\ListingStatus;
+use App\Enums\PhotoFace;
 use App\Enums\PhotoState;
 use App\Enums\ReservationState;
 use App\Enums\SalesMethod;
@@ -31,6 +32,7 @@ use App\Rules\DistinctInColumn;
 use App\Rules\RichTextMaxLength;
 use App\Saving\Concerns\SavesListedPhotos;
 use App\Shop\Orders\PieceInTheShop;
+use App\Site\PublicCatalog;
 use App\Support\ActivityRecorder;
 use App\Support\Studio\ViewOnSite;
 use Closure;
@@ -60,7 +62,7 @@ use Illuminate\Validation\Rule;
  * | availability   | not_for_sale, available or sold (on_hold only if the shop set it)                       |
  * | price          | what she typed: "120", "1,200.50", "$85"; empty is none. Stored in whole cents          |
  * | is_featured    | true or false                                                                           |
- * | photos         | its photographs in order, the first the cover: `{id, label, caption, alt_text, replaces}`        |
+ * | photos         | its photographs in order, the first the cover: `{id, label, caption, face, alt_text, replaces}`  |
  * | removed_photos | photographs she removed, by number                                                      |
  * | thumbnail      | null, or her authored thumbnail: `{photo_id, crop: {x, y, width, height}, preset, mask, hides_source}` |
  * | prints         | print options in order: `{id (null for a new one), label, price, stock ("" unlimited)}` |
@@ -130,6 +132,8 @@ final class ArtworkForm extends RecordForm
     private const NOT_A_PRICE = 'The price must be a number, such as 120.';
 
     private const SAME_PRINT_SIZE = 'Two prints have the same size. Give each a different one.';
+
+    private const FACES_UNREADABLE = 'The front and reverse could not be read. Reload the page.';
 
     private const THUMBNAIL_UNREADABLE = 'The thumbnail could not be read. Open “Edit thumbnail” and choose it again.';
 
@@ -232,6 +236,7 @@ final class ArtworkForm extends RecordForm
             'photos.*.id' => ['required', 'integer', 'distinct', $photo],
             'photos.*.label' => ['nullable', 'string', 'max:'.(int) config('photos.label_max', 100)],
             'photos.*.caption' => ['nullable', 'string', 'max:'.(int) config('photos.caption_max', 200)],
+            'photos.*.face' => ['nullable', 'string', Rule::in(array_column(PhotoFace::cases(), 'value'))],
             'photos.*.alt_text' => [$publish ? 'required' : 'nullable', 'string', 'max:'.(int) config('photos.alt_text_max', 1000)],
             'photos.*.replaces' => ['nullable', 'integer', $photo],
             'removed_photos' => ['array', 'max:200'],
@@ -358,6 +363,8 @@ final class ArtworkForm extends RecordForm
             'photos.*.label.max' => 'Keep the label to :max characters or fewer.',
             'photos.*.caption.string' => 'The caption must be words.',
             'photos.*.caption.max' => 'Keep the caption to :max characters or fewer.',
+            'photos.*.face.string' => self::FACES_UNREADABLE,
+            'photos.*.face.in' => self::FACES_UNREADABLE,
             'photos.*.alt_text.required' => 'Describe what this photo shows, for people who cannot see it.',
             'photos.*.alt_text.string' => 'The description of the photo must be words.',
             'photos.*.alt_text.max' => 'Keep the description of the photo to :max characters or fewer.',
@@ -467,12 +474,17 @@ final class ArtworkForm extends RecordForm
 
     public function values(Model $record): array
     {
+        $photos = Photograph::query()->of($record)->where('state', PhotoState::Live)->inOrder()->get();
+        // A side is only ever one of a pair (SavesListedPhotos::applyFaces).
+        $paired = self::hasBothFaces($photos);
+
         return [
-            'photos' => Photograph::query()->of($record)->where('state', PhotoState::Live)->inOrder()->get()
+            'photos' => $photos
                 ->map(fn (Photograph $photo) => [
                     'id' => $photo->id,
                     'label' => $photo->label ?? '',
                     'caption' => $photo->caption ?? '',
+                    'face' => $paired ? $photo->face?->value : null,
                     'alt_text' => $photo->alt_text ?? '',
                     'replaces' => null,
                 ])->values()->all(),
@@ -517,6 +529,9 @@ final class ArtworkForm extends RecordForm
             'photo_details' => ['photos' => $photos['photos'], 'removed' => $photos['removed']],
             // How the authored thumbnail's files stand, for the thumbnail field.
             'thumbnail_state' => self::thumbnailState($record),
+            // "Turn it over": whether the piece has its two sides, whether
+            // the home page chooses from it now, and from how many pieces.
+            'turn_it_over' => self::turnItOver($record),
             // What the shop is doing with the piece: a hold or a sale of
             // the original, and what was sold of each print size.
             // Its page on the site, or why there is none to open.
@@ -533,6 +548,43 @@ final class ArtworkForm extends RecordForm
     public function afterCommit(Model $record): void
     {
         app(PhotoPublisher::class)->syncOwner($record);
+    }
+
+    /**
+     * Whether these photographs hold a front and a reverse.
+     *
+     * @param  iterable<Photograph>  $photos  Photographs that are part of one piece.
+     */
+    public static function hasBothFaces(iterable $photos): bool
+    {
+        $found = [];
+
+        foreach ($photos as $photo) {
+            if ($photo->face !== null && $photo->state === PhotoState::Live && ! $photo->trashed()) {
+                $found[$photo->face->value] = true;
+            }
+        }
+
+        return count($found) === count(PhotoFace::cases());
+    }
+
+    /**
+     * Where the piece stands with the home page's "Turn it over" (D-297):
+     * `chosen`, it has a front and a reverse; `on_home_page`, it is one of
+     * the pieces the home page chooses from now; `pieces`, how many those
+     * are.
+     *
+     * @return array{chosen: bool, on_home_page: bool, pieces: int}
+     */
+    public static function turnItOver(Artwork $record): array
+    {
+        $catalog = app(PublicCatalog::class);
+
+        return [
+            'chosen' => self::hasBothFaces(Photograph::query()->of($record)->get()),
+            'on_home_page' => $catalog->turnItOverPieces()->whereKey($record->id)->exists(),
+            'pieces' => $catalog->turnItOverCount(),
+        ];
     }
 
     /**

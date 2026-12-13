@@ -23,15 +23,15 @@ final class ViewOnSite
     public static function of(Artwork $artwork): array
     {
         if ($artwork->trashed()) {
-            return self::unavailable('In the trash, so not on your site.');
+            return self::unavailable('In the trash, so not on the site.');
         }
 
         if ($artwork->status === ListingStatus::Archived) {
-            return self::unavailable('Hidden from your site.');
+            return self::unavailable('Hidden from the site.');
         }
 
         if ($artwork->status !== ListingStatus::Published || $artwork->slug === null) {
-            return self::unavailable('Not on your site yet.');
+            return self::unavailable('Not on the site yet.');
         }
 
         if (! app(PublicCatalog::class)->pieces()->whereKey($artwork->id)->exists()) {

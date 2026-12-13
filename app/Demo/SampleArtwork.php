@@ -222,6 +222,9 @@ final class SampleArtwork
             $this->addPhoto($piece, $reference.'-'.($position + 1), $position, $photo[0], $photo[1], $photo[2], $photo[3] ?? 'jpeg', caption: $photo[4] ?? null);
         }
 
+        // Its two sides for "Turn it over", as she would choose them.
+        FacesFromLabels::apply($piece);
+
         // A photograph she removed: in the trash, never on the site.
         if ($sample['removedPhoto'] ?? false) {
             $this->addPhoto($piece, $reference.'-removed', count($photos), 'Removed view', 900, 700, 'jpeg')->delete();

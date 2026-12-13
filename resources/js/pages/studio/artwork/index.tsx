@@ -19,7 +19,12 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { FilterMenu } from '@/components/filter-menu';
 import type { FilterMenuOption } from '@/components/filter-menu';
-import { EmptyState, PageHeader, StatusLabel } from '@/components/studio';
+import {
+    EmptyState,
+    PageHeader,
+    PieceFlag,
+    StatusLabel,
+} from '@/components/studio';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useNearViewport } from '@/hooks/use-near-viewport';
@@ -483,12 +488,9 @@ function PieceRow({
     restoring: number | null;
     onRestore: () => void;
 }) {
-    const details = [
-        piece.collection,
-        piece.availability,
-        piece.price,
-        piece.featured && !piece.trashed ? 'Featured on homepage' : null,
-    ].filter((detail): detail is string => Boolean(detail));
+    const details = [piece.collection, piece.availability, piece.price].filter(
+        (detail): detail is string => Boolean(detail),
+    );
     const titleClass = cn(
         'text-lg font-semibold break-words',
         !piece.hasTitle && 'font-medium text-muted-foreground italic',
@@ -569,7 +571,15 @@ function PieceRow({
                 </p>
             </div>
 
-            <div className="relative shrink-0">
+            <div className="relative flex shrink-0 flex-wrap items-center justify-end gap-2">
+                {/* What she chose for it on the home page, where it is
+                    shown only while the piece is on the site. */}
+                {!piece.trashed && piece.featured && (
+                    <PieceFlag kind="featured" />
+                )}
+                {!piece.trashed && piece.turnItOver && (
+                    <PieceFlag kind="turn-it-over" />
+                )}
                 {piece.trashed ? (
                     <Button
                         type="button"

@@ -22,21 +22,20 @@ export const ARTWORK_SECTIONS: readonly ArtworkSection[] = [
         id: 'photos',
         title: 'Photos',
         description:
-            'The first photo is the one shown first on the site. You can add more later.',
+            'The first photo is the cover, the one visitors see first. You can add more at any time.',
         fields: ['photos', 'removed_photos', 'thumbnail'],
     },
     {
         id: 'about',
         title: 'What it is',
         description:
-            'Its name, which collection it belongs to, its subjects, and whether it is featured on the home page.',
-        fields: ['title', 'category_id', 'subjects', 'summary', 'is_featured'],
+            'Its title, whether the home page features it, and its collection and subjects.',
+        fields: ['title', 'is_featured', 'category_id', 'subjects', 'summary'],
     },
     {
         id: 'details',
         title: 'Details',
-        description:
-            'Fill in what you know. Anything left empty is simply not shown.',
+        description: 'Fill in what you know. Anything left empty is not shown.',
         fields: [
             'year',
             'medium',
@@ -94,5 +93,5 @@ export function sectionOf(field: ArtworkField): SectionId {
     );
 }
 
-/** Fields shown under "More details" rather than at once. */
+/** Fields behind a button of their own ("Private note") rather than shown at once. */
 export const MORE_DETAILS: readonly ArtworkField[] = ['private_note'];

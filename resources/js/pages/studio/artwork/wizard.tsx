@@ -440,7 +440,7 @@ function WizardForPiece({
                             />
                             <p className="text-lg text-muted-foreground">
                                 This is the piece as visitors will read it.
-                                Anything you left empty is simply not shown.
+                                Anything you left empty is not shown.
                             </p>
                         </div>
                         {/* What is missing comes before the picture, so

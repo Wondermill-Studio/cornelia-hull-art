@@ -11,6 +11,7 @@ import {
     ItemListRow,
     PageHeader,
     SaveState,
+    PieceFlag,
     saveStatusLabels,
     showUndoMessage,
     StatusLabel,
@@ -136,6 +137,13 @@ export default function Reference() {
                         <StatusLabel status="draft" label="Draft" />
                         <StatusLabel status="published" label="On the site" />
                         <StatusLabel status="archived" label="Hidden" />
+                    </Demo>
+                </Section>
+
+                <Section id="piece-flags" title="Piece flags">
+                    <Demo className="flex flex-wrap gap-3">
+                        <PieceFlag kind="featured" />
+                        <PieceFlag kind="turn-it-over" />
                     </Demo>
                 </Section>
 

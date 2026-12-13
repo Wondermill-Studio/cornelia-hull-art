@@ -319,12 +319,12 @@ export function PrintsField({
                         <Field
                             id="print-new-label"
                             label="Size"
-                            hint="Such as A4, or Small, 20 x 25 cm."
                             error={draftErrors.label}
                         >
                             <Input
                                 value={draft.label}
                                 maxLength={limits.printLabel}
+                                placeholder="e.g. A4, or Small, 20 x 25 cm"
                                 autoComplete="off"
                                 className="h-11"
                                 onChange={(event) =>
@@ -338,12 +338,12 @@ export function PrintsField({
                         <Field
                             id="print-new-price"
                             label="Price in dollars"
-                            hint="A number, such as 45."
                             error={draftErrors.price}
                         >
                             <Input
                                 value={draft.price}
                                 inputMode="decimal"
+                                placeholder="e.g. 45"
                                 autoComplete="off"
                                 className="h-11"
                                 onChange={(event) =>

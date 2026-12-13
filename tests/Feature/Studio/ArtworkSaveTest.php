@@ -341,6 +341,33 @@ class ArtworkSaveTest extends TestCase
         $this->assertSame(1, $this->activityCount(ActivityAction::Changed), 'A saved change on the site is logged.');
     }
 
+    public function test_the_sentence_can_be_kept_for_the_home_page_alone(): void
+    {
+        // D-300: a tick beside the sentence. Off for every piece until she
+        // ticks it, and saved like any other field.
+        $piece = $this->readyPiece();
+        $this->assertFalse($piece->refresh()->summary_featured_only);
+
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['summary_featured_only' => true]))
+            ->assertOk()
+            ->assertJsonPath('record.values.summary_featured_only', true);
+        $this->assertTrue($piece->refresh()->summary_featured_only);
+
+        // Another field saved afterwards leaves it as it is.
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['summary' => 'A new sentence']))->assertOk();
+        $this->assertTrue($piece->refresh()->summary_featured_only);
+        $this->assertSame('A new sentence', $piece->summary);
+
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['summary_featured_only' => false]))
+            ->assertOk()
+            ->assertJsonPath('record.values.summary_featured_only', false);
+        $this->assertFalse($piece->refresh()->summary_featured_only);
+
+        $this->saveAs($this->editor, $piece, $this->values($piece, ['summary_featured_only' => 'perhaps']))
+            ->assertStatus(422)
+            ->assertJsonPath('errors.summary_featured_only.0', 'Choose yes or no.');
+    }
+
     public function test_a_photo_added_to_a_piece_on_the_site_stays_private_until_save_adopts_it(): void
     {
         $piece = $this->readyPiece();

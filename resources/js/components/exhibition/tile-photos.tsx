@@ -954,7 +954,7 @@ export function useTilePhotos(
 }
 
 /** The feathered edge's width, for `.photo-reveal` (app.css). */
-const revealStyle = {
+export const revealStyle = {
     '--photo-reveal-soft': `${photoReveal.softness * 100}%`,
 } as CSSProperties;
 

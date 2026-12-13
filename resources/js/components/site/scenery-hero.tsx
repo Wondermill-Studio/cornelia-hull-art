@@ -5,8 +5,9 @@ import { PhraseLine } from '@/components/site/phrase-line';
 import { SceneryStage } from '@/components/site/scenery-stage';
 import { SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
+import { useActiveSiteTheme } from '@/lib/site-theme';
 import { cn } from '@/lib/utils';
-import { PageMotion, PageScenery } from '@/motion';
+import { PageMotion, PageScenery, useOwnPage } from '@/motion';
 
 type SceneryHeroProps = {
     /** The display headline. */
@@ -54,6 +55,7 @@ export function SceneryHero({
 }: SceneryHeroProps) {
     const titleId = useId();
     const Heading = `h${level}` as const;
+    const activeTheme = useActiveSiteTheme(useOwnPage().props.theme);
 
     return (
         <section
@@ -112,8 +114,18 @@ export function SceneryHero({
                         {subline}
                     </p>
                 )}
+                {/*
+                 * A new look gives this button a new element (the key).
+                 * It lies on a blurred layer of its own, and the owner
+                 * saw its words gone after choosing a look from the
+                 * footer, with the hero out of sight (13 December 2026).
+                 * That could not be made to happen in a headless browser;
+                 * an element made afresh has no stale drawing and no
+                 * colour change under way to be left behind.
+                 */}
                 {action && (
                     <Button
+                        key={activeTheme.slug}
                         asChild
                         variant="outline"
                         className="mt-4.5 h-auto border-foreground bg-hero-cta px-7.5 py-3.5 text-small font-semibold tracking-eyebrow text-foreground uppercase shadow-none backdrop-blur-xs text-shadow-none hover:bg-hero-cta-hover focus-visible:ring-ring"

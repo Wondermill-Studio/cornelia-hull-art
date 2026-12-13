@@ -13,6 +13,11 @@ import {
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { Offering } from './offering';
 import { chooseOffering, offeringOf } from './offering';
@@ -209,6 +214,7 @@ function TextField({
     field,
     label,
     hint,
+    placeholder,
     max,
     optional = true,
     required = false,
@@ -217,6 +223,8 @@ function TextField({
     field: 'title' | 'year' | 'medium' | 'support' | 'dimensions';
     label: string;
     hint?: string;
+    /** An example, shown in the empty box and gone once she types. */
+    placeholder?: string;
     max: number;
     optional?: boolean;
     required?: boolean;
@@ -235,6 +243,7 @@ function TextField({
                     name={field}
                     value={editor.values[field]}
                     maxLength={max}
+                    placeholder={placeholder}
                     autoComplete="off"
                     className={cn('h-11', field === 'title' && 'h-12 text-lg')}
                     onChange={(event) => set(editor, field, event.target.value)}
@@ -249,6 +258,8 @@ function TextArea({
     field,
     label,
     hint,
+    placeholder,
+    aside,
     max,
     rows = 3,
 }: {
@@ -256,6 +267,10 @@ function TextArea({
     field: 'summary' | 'private_note';
     label: string;
     hint?: string;
+    /** An example, shown in the empty box and gone once she types. */
+    placeholder?: string;
+    /** Something of the field's own beside its label (Field's `aside`). */
+    aside?: ReactNode;
     max: number;
     rows?: number;
 }) {
@@ -265,6 +280,7 @@ function TextArea({
                 id={FIELD_IDS[field]}
                 label={label}
                 hint={hint}
+                aside={aside}
                 error={editor.saver.errors[field]}
                 optional
             >
@@ -273,6 +289,7 @@ function TextArea({
                     rows={rows}
                     value={editor.values[field]}
                     maxLength={max}
+                    placeholder={placeholder}
                     className={TEXTAREA_CLASS}
                     onChange={(event) => set(editor, field, event.target.value)}
                 />
@@ -280,6 +297,61 @@ function TextArea({
         </div>
     );
 }
+
+/**
+ * The tick beside "A sentence about it": the sentence is kept for the
+ * home page, and left off the piece's own page (D-300). What it does is
+ * said three ways, since a tooltip is seen only with a mouse or the
+ * keyboard: in the tooltip, in words read with the tick, and in the line
+ * under the label, which changes with it.
+ */
+function FeaturedOnly({ editor }: { editor: ArtworkEditor }) {
+    const id = FIELD_IDS.summary_featured_only;
+    const error = editor.saver.errors.summary_featured_only;
+
+    return (
+        <div data-field="summary_featured_only" className="grid gap-1">
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <label
+                        className={cn(
+                            TOUCH,
+                            '-my-2 inline-flex cursor-pointer items-center gap-2 rounded-md text-base has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
+                        )}
+                    >
+                        <input
+                            id={id}
+                            type="checkbox"
+                            checked={editor.values.summary_featured_only}
+                            onChange={(event) =>
+                                set(
+                                    editor,
+                                    'summary_featured_only',
+                                    event.target.checked,
+                                )
+                            }
+                            aria-describedby={
+                                error ? `${id}-error ${id}-hint` : `${id}-hint`
+                            }
+                            className="size-5 shrink-0 accent-primary"
+                        />
+                        <span>Featured only</span>
+                    </label>
+                </TooltipTrigger>
+                <TooltipContent side="top" align="end" className="text-sm">
+                    {FEATURED_ONLY_HINT}
+                </TooltipContent>
+            </Tooltip>
+            <span id={`${id}-hint`} className="sr-only">
+                {FEATURED_ONLY_HINT}
+            </span>
+            <FieldError id={`${id}-error`} error={error} />
+        </div>
+    );
+}
+
+const FEATURED_ONLY_HINT =
+    'Hide this from art listing and show only as featured text';
 
 function AboutFields({
     editor,
@@ -437,7 +509,13 @@ function AboutFields({
                 editor={editor}
                 field="summary"
                 label="A sentence about it"
-                hint="Shown under the title. For example: “A sleeping fox on a smooth beach stone.”"
+                hint={
+                    values.summary_featured_only
+                        ? 'Shown as the featured text only, not under the title.'
+                        : 'Shown under the title and as the featured text.'
+                }
+                placeholder="e.g. A sleeping fox on a smooth beach stone."
+                aside={<FeaturedOnly editor={editor} />}
                 max={limits.summary}
                 rows={2}
             />
@@ -471,28 +549,28 @@ function DetailsFields({
                     editor={editor}
                     field="year"
                     label="Year"
-                    hint="Such as 2024, or “about 2010”."
+                    placeholder="e.g. 2024 or about 2010"
                     max={limits.year}
                 />
                 <TextField
                     editor={editor}
                     field="dimensions"
                     label="Size"
-                    hint="Such as 8 x 6 cm."
+                    placeholder="e.g. 8 x 6 cm"
                     max={limits.detail}
                 />
                 <TextField
                     editor={editor}
                     field="medium"
                     label="Made with"
-                    hint="Such as acrylic paint."
+                    placeholder="e.g. Acrylic paint"
                     max={limits.detail}
                 />
                 <TextField
                     editor={editor}
                     field="support"
                     label="Painted on"
-                    hint="Such as a beach stone, or canvas."
+                    placeholder="e.g. Beach stone or canvas"
                     max={limits.detail}
                 />
             </div>
@@ -577,7 +655,8 @@ function DetailsFields({
                         editor={editor}
                         field="private_note"
                         label="Private note"
-                        hint="Only people who use the studio see this. For example: “Frame is chipped.”"
+                        hint="Only people who use the studio see this."
+                        placeholder="e.g. Frame is chipped."
                         max={limits.privateNote}
                     />
                 </CollapsibleContent>
@@ -625,8 +704,8 @@ function SellingFields({
                 label="Price in dollars"
                 hint={
                     forSale
-                        ? 'A number, such as 85. Needed when the piece is Available.'
-                        : 'A number, such as 85. Not shown on the site while the piece is not for sale.'
+                        ? 'Needed when the piece is Available.'
+                        : 'Not shown on the site while the piece is not for sale.'
                 }
                 error={saver.errors.price}
                 optional={!(forSale && available)}
@@ -636,6 +715,7 @@ function SellingFields({
                     name="price"
                     value={values.price}
                     inputMode="decimal"
+                    placeholder="e.g. 85"
                     autoComplete="off"
                     className="h-11"
                     onChange={(event) =>

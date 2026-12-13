@@ -54,6 +54,7 @@ use LogicException;
  * @property string|null $dimensions
  * @property int|null $price_cents
  * @property bool $is_featured
+ * @property bool $summary_featured_only Her sentence is for the home page alone, not the piece's page (D-300).
  * @property int|null $sort_order
  * @property string|null $private_note
  * @property string|null $source_ref
@@ -70,7 +71,7 @@ use LogicException;
  * @property-read ArtworkThumbnail|null $thumbnail Her authored thumbnail, if she made one.
  */
 #[Fillable([
-    'category_id', 'title', 'summary', 'description', 'availability', 'sales_method', 'year', 'medium',
+    'category_id', 'title', 'summary', 'summary_featured_only', 'description', 'availability', 'sales_method', 'year', 'medium',
     'support', 'dimensions', 'price_cents', 'is_featured', 'sort_order', 'private_note',
 ])]
 #[Hidden(['private_note'])]
@@ -92,6 +93,7 @@ class Artwork extends Model implements PhotoOwner
         // before there was a choice were given, D-178).
         'sales_method' => 'display_only',
         'is_featured' => false,
+        'summary_featured_only' => false,
         'lock_version' => 0,
     ];
 
@@ -109,6 +111,7 @@ class Artwork extends Model implements PhotoOwner
             'sales_method' => SalesMethod::class,
             'price_cents' => 'integer',
             'is_featured' => 'boolean',
+            'summary_featured_only' => 'boolean',
             'sort_order' => 'integer',
             'lock_version' => 'integer',
             'published_at' => 'datetime',
@@ -256,6 +259,17 @@ class Artwork extends Model implements PhotoOwner
         return $this->sales_method === SalesMethod::FixedPrice
             && in_array($this->availability, [Availability::Available, Availability::OnHold], true)
             && $this->price_cents !== null && $this->price_cents > 0;
+    }
+
+    /**
+     * Her sentence as the piece's own page may use it: under the title and
+     * as the page's description for search engines. None when she keeps the
+     * sentence for the home page alone (D-300); the Featured part of the
+     * home page and "Turn it over" read `summary` itself.
+     */
+    public function summaryForItsPage(): ?string
+    {
+        return $this->summary_featured_only ? null : $this->summary;
     }
 
     /**

@@ -15,5 +15,10 @@ export {
     ExhibitionStatus,
 } from './exhibition-page';
 export { ExhibitionTile } from './exhibition-tile';
-export { TilePhotoDots, TilePhotoFrame, useTilePhotos } from './tile-photos';
+export {
+    revealStyle,
+    TilePhotoDots,
+    TilePhotoFrame,
+    useTilePhotos,
+} from './tile-photos';
 export type { TileFirstPhoto, TilePhotoCycle } from './tile-photos';

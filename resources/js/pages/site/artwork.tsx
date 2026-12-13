@@ -112,7 +112,12 @@ export default function Artwork({
                 )}
             >
                 <PageMotion className="lg:col-span-7">
-                    <ArtworkViewer views={piece.views} title={piece.title} />
+                    <ArtworkViewer
+                        // Another piece begins at its own first view.
+                        key={piece.slug}
+                        views={piece.views}
+                        title={piece.title}
+                    />
                 </PageMotion>
 
                 <PageMotion

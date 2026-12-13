@@ -27,7 +27,7 @@ final class ArtworkController extends Controller
         $detail = $presenter->detail($piece);
         $collection = $piece->category;
 
-        return $page->render('site/artwork', $piece->title, $piece->summary ?? $piece->description, [
+        return $page->render('site/artwork', $piece->title, $piece->summaryForItsPage() ?? $piece->description, [
             'piece' => $detail->toArray(),
             'breadcrumbs' => array_map(fn (LinkView $link) => $link->toArray(), [
                 new LinkView('Gallery', GalleryFilters::href(null, null)),

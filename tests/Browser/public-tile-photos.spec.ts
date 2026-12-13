@@ -1181,15 +1181,27 @@ test('no gallery photograph is picked up by the browser’s own drag, with one p
         );
     }
 
-    // The artwork page's own picture is as the browser has it.
+    // On the artwork page the main picture is dragged to another view
+    // (D-300), so it is not the browser's to carry off either. Every
+    // other picture there is as the browser has it.
     await page.goto('/artwork/painted-ostrich-egg');
     await settle(page);
+    const elsewhere = await page
+        .locator('main img')
+        .evaluateAll((images: HTMLImageElement[]) =>
+            images.map((image) => ({
+                main: image.closest('[data-viewer-frame]') !== null,
+                draggable: image.draggable,
+            })),
+        );
+    expect(elsewhere.filter((image) => image.main)).toEqual([
+        { main: true, draggable: false },
+    ]);
+    expect(elsewhere.filter((image) => !image.main).length).toBeGreaterThan(0);
     expect(
-        await page
-            .locator('main img')
-            .evaluateAll((images: HTMLImageElement[]) =>
-                images.map((image) => image.draggable),
-            ),
+        elsewhere
+            .filter((image) => !image.main)
+            .map((image) => image.draggable),
     ).not.toContain(false);
 });
 

@@ -6,6 +6,11 @@
             "sha256": "f9d653cb947027be128d551e75782d3752d876f69d6c73e1a001d7363422b314",
             "previous_release_compatible": true,
             "note": "Adds one nullable column, photographs.face, and fills it for pieces with a photograph labelled Reverse. Nothing is renamed, removed or narrowed, and no label is changed, so the release before it, which does not know the column, reads and writes photographs as before (D-297). Reviewed 13 Dec 2026."
+        },
+        "database/migrations/2026_12_13_100000_add_summary_featured_only_to_artworks.php": {
+            "sha256": "6af103f2c97c3595b6ae8f5d5cee4e9b35b1bec1120541c9fdb6362d179b0442",
+            "previous_release_compatible": true,
+            "note": "Adds one column, artworks.summary_featured_only, not null with a default of false. Nothing is renamed, removed or narrowed. The release before it does not know the column: it reads pieces as before, and its inserts and updates leave the column to its default, so it works with the database once this has run (D-300). Reviewed 13 Dec 2026."
         }
     }
 }

@@ -77,6 +77,8 @@ export type ArtworkValues = {
     category_id: number | null;
     subjects: number[];
     summary: string;
+    /** The sentence is for the home page alone, not the piece's page. */
+    summary_featured_only: boolean;
     year: string;
     medium: string;
     support: string;

@@ -636,7 +636,7 @@ function PhotoTile({
                 <Field
                     id={`photo-${item.id}-label`}
                     label="Label, for you only"
-                    hint="A private name to tell your photos apart, such as Detail or Signature. Visitors never see it."
+                    hint="A private name to tell your photos apart. Visitors never see it."
                     error={labelError}
                     optional
                 >
@@ -644,6 +644,7 @@ function PhotoTile({
                         value={item.label}
                         list={suggestionsId}
                         maxLength={limits.photoLabel}
+                        placeholder="e.g. Detail or Signature"
                         autoComplete="off"
                         className="h-11"
                         onChange={(event) =>
@@ -686,13 +687,14 @@ function PhotoTile({
                 <Field
                     id={`photo-${item.id}-alt`}
                     label="What the photo shows"
-                    hint={`One sentence for visitors who cannot see the photo; their computer reads it aloud. Needed before the ${noun} goes on the site.${index === 0 ? ` For example: “${altExample}”` : ''}`}
+                    hint={`One sentence for visitors who cannot see the photo; their computer reads it aloud. Needed before the ${noun} goes on the site.`}
                     error={altError}
                 >
                     <textarea
                         rows={2}
                         value={item.alt_text}
                         maxLength={limits.altText}
+                        placeholder={`e.g. ${altExample}`}
                         className={TEXTAREA_CLASS}
                         onChange={(event) =>
                             editor.setPhotoText(

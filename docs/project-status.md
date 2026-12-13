@@ -10,14 +10,14 @@ started or blocked, something is verified, or a defect is found.
 
 ## Summary
 
-|                    |                                                                                                                                                                                                                                                                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance                  |
-| Working branch     | `public-and-studio-refinements`: the refinements of `D-300`, merged into `main` on 13 December (pull request #17); the record of the deployment is one documents-only commit ahead of `main`                                                                     |
-| `main`             | Everything through `D-302`: Phases 1 to 5, design refinement, deployment engineering, the Atelier commands, Turn it over, and the refinements of `D-300`; CI green; staging runs it (release `20261213T192238Z-f76b8a70937c`)                                    |
-| Open pull requests | #9, Dependabot                                                                                                                                                                                                                                                   |
-| Next gate          | The owner's own look at the `D-300` refinements on staging, and his check of the "Enter the gallery" button in the browser where its words went missing. Then, as before: Cornelia's usability exercise on staging (`D-079`) and the acceptance of Phases 3 to 5 |
-| Blocked on         | Nothing local is blocked                                                                                                                                                                                                                                         |
+|                    |                                                                                                                                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
+| Working branch     | None open. `public-and-studio-refinements` (the refinements of `D-300`) is merged into `main` in full (pull requests #17 and #18, 13 December); later work branches from `main`                                                                 |
+| `main`             | Everything through `D-302`: Phases 1 to 5, design refinement, deployment engineering, the Atelier commands, Turn it over, and the refinements of `D-300`; CI green; staging runs it (release `20261213T192238Z-f76b8a70937c`)                   |
+| Open pull requests | #9, Dependabot                                                                                                                                                                                                                                  |
+| Next gate          | Cornelia's usability exercise on staging (`D-079`) and the acceptance of Phases 3 to 5. The owner tried the `D-300` refinements on staging himself and reported them working (13 December)                                                      |
+| Blocked on         | Nothing local is blocked                                                                                                                                                                                                                        |
 
 Do not merge Phase 3 without the owner's say. The hosting checks no
 longer block local work (`D-123`): they gate staging, production and any
@@ -221,6 +221,12 @@ the browser suite was green, ahead of his own look (`D-302`).
   went from view 1 to view 2 and opened nothing; a press on the picture
   opened the zoom view; Right there went to the other view; no page
   errors. The studio on staging was not signed in to.
+- **The owner's own look (13 December).** He tried the refinements on
+  staging and wrote: "everything has been tested in staging and is
+  working great". He asked for everything to be merged into `main`; the
+  one commit still outside it was this record (pull request #18). He did
+  not say which browser had lost the button's words, so what caused that
+  is still not known.
 - **Verified:** `make ci` in full (2,361 PHP tests passed, 6 skipped; lint, types, PHPStan, the build, the release tool's own tests). The whole browser suite with one retry: 1,116 passed, 546 skipped, none failed, the shop projects included. New tests: the sentence left off the piece's page and kept for the home page; the tick saved; the tick's place, tooltip, words and placeholders in the studio, desktop and phone, with the accessibility check; the drag across the picture, a drag that is not a press, a press that opens the zoom view; the arrow keys and the edge swipe in the zoom view. One older test was brought up to date: the piece page's main picture is no longer the browser's to drag.
 - **Looked at in the headless browser:** the piece's page mid-drag and
   after it (an upright view to one on its side), and the sentence's field

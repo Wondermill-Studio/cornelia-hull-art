@@ -183,6 +183,24 @@ the browser support policy confirmed.
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
 
+## Merged into `main` and bound for staging (13 December)
+
+The owner asked for everything since Phase 2 to be merged into `main` and
+deployed to staging (`D-299`): pull request #14 pointed at `main` and
+merged with a merge commit; #10 to #13 are included in it. This is not
+the acceptance of Phases 3 to 5, which still waits for the exercise on
+staging.
+
+Checked on `b05eaab` before the merge: GitHub CI green on all five jobs;
+the whole PHP suite locally (2,359 passed, 6 skipped); a dry run of the
+real Atelier Catalog package on development. The full local browser suite
+was started and its result is recorded when it finishes.
+
+Next on staging: deploy, run the starting data again (`D-296`), a backup,
+then the package as drafts
+([steps](plans/atelier-catalog-sync.md#bringing-a-package-into-staging)).
+Nothing is published there until the owner says the titles are final.
+
 ## Turn it over chosen in the studio, and the studio's wording (12 December, night)
 
 The owner's request of 12 December

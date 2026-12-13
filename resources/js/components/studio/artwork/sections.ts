@@ -30,7 +30,14 @@ export const ARTWORK_SECTIONS: readonly ArtworkSection[] = [
         title: 'What it is',
         description:
             'Its title, whether the home page features it, and its collection and subjects.',
-        fields: ['title', 'is_featured', 'category_id', 'subjects', 'summary'],
+        fields: [
+            'title',
+            'is_featured',
+            'category_id',
+            'subjects',
+            'summary',
+            'summary_featured_only',
+        ],
     },
     {
         id: 'details',
@@ -68,6 +75,7 @@ export const FIELD_IDS: Record<ArtworkField, string> = {
     category_id: 'artwork-collection',
     subjects: 'artwork-subjects',
     summary: 'artwork-summary',
+    summary_featured_only: 'artwork-summary-featured-only',
     year: 'artwork-year',
     medium: 'artwork-medium',
     support: 'artwork-support',

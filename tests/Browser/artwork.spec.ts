@@ -17,6 +17,7 @@ import {
     tileOrder,
     waitUntilPrepared,
 } from './artwork-support';
+import { accessibilityFindings } from './a11y-support';
 import { signedInAs, test } from './auth';
 import { uniqueTitle } from './saving';
 import { loadEverything, settle, watchForProblems } from './support';
@@ -1179,6 +1180,120 @@ test('Featured on the home page is in plain view under the title, saves with the
     });
     stored = await storedPiece(request, piece.id);
     expect(Number(stored.is_featured)).toBe(0);
+    expect(problems).toEqual([]);
+});
+
+test('“Featured only” sits beside the sentence’s label, says what it does, and keeps the sentence for the home page', async ({
+    page,
+    request,
+}, testInfo) => {
+    const problems = watchForProblems(page);
+    const title = uniqueTitle(testInfo, 'Featured only heron');
+    const piece = await createPiece(request, { title });
+
+    await openPiece(page, piece.id);
+    const field = page.locator('[data-section="about"] [data-field="summary"]');
+    const sentence = field.getByRole('textbox', {
+        name: /^A sentence about it/,
+    });
+    const only = field.getByRole('checkbox', { name: 'Featured only' });
+    const hint = field.locator('#artwork-summary-hint');
+
+    // The example is in the empty box; the line above says where the
+    // sentence is shown.
+    await expect(sentence).toHaveAttribute(
+        'placeholder',
+        'e.g. A sleeping fox on a smooth beach stone.',
+    );
+    await expect(hint).toHaveText(
+        'Shown under the title and as the featured text.',
+    );
+    await expect(only).not.toBeChecked();
+    await expect(only).toHaveAccessibleDescription(
+        'Hide this from art listing and show only as featured text',
+    );
+
+    // In line with the label and at the field's right edge, where there
+    // is room for both; on a phone it takes the line below, at the left.
+    const boxes = await field.evaluate((element) => {
+        const label = element.querySelector('label[for="artwork-summary"]')!;
+        const tick = element.querySelector(
+            '[data-field="summary_featured_only"] label',
+        )!;
+        const box = element.querySelector('textarea')!;
+        const [l, t, b] = [label, tick, box].map((part) =>
+            part.getBoundingClientRect(),
+        );
+
+        return {
+            sameLine: Math.abs(l.top + l.height / 2 - (t.top + t.height / 2)),
+            fromRight: Math.abs(b.right - t.right),
+            tickHeight: t.height,
+            sideways:
+                document.documentElement.scrollWidth >
+                document.documentElement.clientWidth,
+        };
+    });
+    expect(boxes.tickHeight).toBeGreaterThanOrEqual(44);
+    expect(boxes.sideways).toBe(false);
+
+    if (testInfo.project.name === 'desktop') {
+        expect(boxes.fromRight).toBeLessThanOrEqual(1);
+        expect(boxes.sameLine).toBeLessThanOrEqual(2);
+        // The tooltip, for a mouse.
+        await only.hover();
+        await expect(page.getByRole('tooltip')).toHaveText(
+            'Hide this from art listing and show only as featured text',
+        );
+        await page.mouse.move(0, 0);
+    }
+
+    // The other examples are in their boxes too, and gone from the lines
+    // above them.
+    const details = page.locator('[data-section="details"]');
+    for (const [name, example] of [
+        [/^Year/, 'e.g. 2024 or about 2010'],
+        [/^Size/, 'e.g. 8 x 6 cm'],
+        [/^Made with/, 'e.g. Acrylic paint'],
+        [/^Painted on/, 'e.g. Beach stone or canvas'],
+    ] as const) {
+        await expect(details.getByRole('textbox', { name })).toHaveAttribute(
+            'placeholder',
+            example,
+        );
+    }
+    await expect(details).not.toContainText('Such as');
+    mkdirSync(SHOTS, { recursive: true });
+    await details.screenshot({
+        path: `${SHOTS}/artwork--placeholders--${testInfo.project.name}.png`,
+    });
+
+    await sentence.fill('A grey heron waits in the shallows.');
+    await only.check();
+    await expect(hint).toHaveText(
+        'Shown as the featured text only, not under the title.',
+    );
+    await expect(saveState(page)).toHaveAttribute('data-status', 'saved', {
+        timeout: 20_000,
+    });
+    expect(
+        Number((await storedPiece(request, piece.id)).summary_featured_only),
+    ).toBe(1);
+    expect(await accessibilityFindings(page)).toEqual([]);
+    mkdirSync(SHOTS, { recursive: true });
+    await field.screenshot({
+        path: `${SHOTS}/artwork--featured-only--${testInfo.project.name}.png`,
+    });
+
+    await page.reload();
+    await expect(only).toBeChecked();
+    await only.uncheck();
+    await expect(saveState(page)).toHaveAttribute('data-status', 'saved', {
+        timeout: 20_000,
+    });
+    expect(
+        Number((await storedPiece(request, piece.id)).summary_featured_only),
+    ).toBe(0);
     expect(problems).toEqual([]);
 });
 

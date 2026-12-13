@@ -62,6 +62,7 @@ use Illuminate\Validation\Rule;
  * | availability   | not_for_sale, available or sold (on_hold only if the shop set it)                       |
  * | price          | what she typed: "120", "1,200.50", "$85"; empty is none. Stored in whole cents          |
  * | is_featured    | true or false                                                                           |
+ * | summary_featured_only | true or false: the sentence is left off the piece's page (D-300)                  |
  * | photos         | its photographs in order, the first the cover: `{id, label, caption, face, alt_text, replaces}`  |
  * | removed_photos | photographs she removed, by number                                                      |
  * | thumbnail      | null, or her authored thumbnail: `{photo_id, crop: {x, y, width, height}, preset, mask, hides_source}` |
@@ -160,7 +161,7 @@ final class ArtworkForm extends RecordForm
     {
         return [
             'photos', 'removed_photos', 'thumbnail',
-            'title', 'category_id', 'subjects', 'summary',
+            'title', 'category_id', 'subjects', 'summary', 'summary_featured_only',
             'year', 'medium', 'support', 'dimensions', 'description',
             'sales_method', 'availability', 'price', 'prints',
             'is_featured', 'private_note',
@@ -229,6 +230,7 @@ final class ArtworkForm extends RecordForm
                 $this->isPrice(...),
             ],
             'is_featured' => ['boolean'],
+            'summary_featured_only' => ['boolean'],
             'private_note' => ['nullable', 'string', 'max:'.self::PRIVATE_NOTE_MAX],
 
             'photos' => ['array', 'max:'.self::PHOTOS_MAX, ...($publish ? ['min:1', $this->hasAPreparedPhoto(...)] : [])],
@@ -350,6 +352,7 @@ final class ArtworkForm extends RecordForm
             'price.string' => self::NOT_A_PRICE,
             'price.max' => self::NOT_A_PRICE,
             'is_featured.boolean' => 'Choose yes or no.',
+            'summary_featured_only.boolean' => 'Choose yes or no.',
             'private_note.string' => 'The private note must be words.',
             'private_note.max' => 'Keep the private note to :max characters or fewer.',
             'photos.array' => 'The photos could not be read. Reload the page.',
@@ -439,6 +442,10 @@ final class ArtworkForm extends RecordForm
             $record->is_featured = (bool) $values['is_featured'];
         }
 
+        if (array_key_exists('summary_featured_only', $values)) {
+            $record->summary_featured_only = (bool) $values['summary_featured_only'];
+        }
+
         $related = false;
 
         if (array_key_exists('subjects', $values)) {
@@ -494,6 +501,7 @@ final class ArtworkForm extends RecordForm
             'category_id' => $record->category_id,
             'subjects' => $record->subjects()->pluck('subjects.id')->map(intval(...))->sort()->values()->all(),
             'summary' => $record->summary ?? '',
+            'summary_featured_only' => $record->summary_featured_only,
             'year' => $record->year ?? '',
             'medium' => $record->medium ?? '',
             'support' => $record->support ?? '',

@@ -47,6 +47,8 @@ export type StoredPiece = {
     id: number;
     title: string;
     summary: string | null;
+    /** 1 when the sentence is kept for the home page alone. */
+    summary_featured_only: number | boolean;
     slug: string | null;
     status: string;
     category_id: number | null;

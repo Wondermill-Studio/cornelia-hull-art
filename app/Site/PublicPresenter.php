@@ -435,7 +435,7 @@ final class PublicPresenter
             slug: (string) $piece->slug,
             title: $piece->title,
             views: $this->images($piece),
-            summary: self::text($piece->summary),
+            summary: self::text($piece->summaryForItsPage()),
             description: self::richText($piece->description),
             collection: $collection !== null ? new LinkView($collection->name, GalleryFilters::href($collection->slug, null)) : null,
             subjects: array_values($piece->subjects

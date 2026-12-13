@@ -516,6 +516,44 @@ class PublicSiteTest extends TestCase
         );
     }
 
+    public function test_a_sentence_kept_for_the_home_page_is_left_off_the_pieces_page(): void
+    {
+        // D-300: "Featured only" beside the sentence in the studio.
+        $piece = $this->publicPiece([
+            'title' => 'Heron',
+            'summary' => 'A grey heron waits in the shallows.',
+            'description' => '<p>The story of the heron.</p>',
+            'is_featured' => true,
+        ]);
+
+        // As before while it is not ticked: under the title, and beside
+        // the piece in the Featured part of the home page.
+        $this->get('/artwork/'.$piece->slug)->assertInertia(fn (Assert $page) => $page
+            ->where('piece.summary', 'A grey heron waits in the shallows.')
+            ->where('meta.description', 'A grey heron waits in the shallows.')
+        );
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->where('featured.pieces.0.summary', 'A grey heron waits in the shallows.')
+        );
+
+        $piece->forceFill(['summary_featured_only' => true])->saveQuietly();
+
+        // Ticked: the piece's page does not show it, nor give it to search
+        // engines as the page's description; the description stands in,
+        // as it does for a piece with no sentence.
+        $this->get('/artwork/'.$piece->slug)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->missing('piece.summary')
+            ->where('meta.description', 'The story of the heron.')
+        );
+        $this->get('/artwork/'.$piece->slug)->assertDontSee('A grey heron waits in the shallows.');
+
+        // The home page still shows it with the featured piece.
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->where('featured.pieces.0.title', 'Heron')
+            ->where('featured.pieces.0.summary', 'A grey heron waits in the shallows.')
+        );
+    }
+
     public function test_related_pieces_are_the_ones_that_follow_in_the_gallerys_order_and_go_round_at_the_end(): void
     {
         // Seven stones in her order, A to G; one more in another collection

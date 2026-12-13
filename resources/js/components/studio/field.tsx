@@ -17,6 +17,12 @@ export type FieldProps = {
     label: ReactNode;
     /** A short line of help under the label. */
     hint?: ReactNode;
+    /**
+     * Something small of the field's own beside its label, at the right:
+     * a tick that says how the field is used. It has its own label; it is
+     * not the field's control.
+     */
+    aside?: ReactNode;
     /** What went wrong, in plain words. Shown above the control, announced with it. */
     error?: string;
     /** Adds "(required)" to the label and tells assistive technology. */
@@ -42,6 +48,7 @@ export type FieldProps = {
 export function Field({
     label,
     hint,
+    aside,
     error,
     required = false,
     optional = false,
@@ -68,26 +75,35 @@ export function Field({
                 className,
             )}
         >
-            <Label
-                htmlFor={controlId}
-                className="text-base leading-snug font-semibold"
+            <div
+                data-slot="studio-field-heading"
+                className={cn(
+                    aside &&
+                        'flex flex-wrap items-center justify-between gap-x-6 gap-y-1',
+                )}
             >
-                <span>
-                    {label}
-                    {required && (
-                        <span className="font-normal text-muted-foreground">
-                            {' '}
-                            (required)
-                        </span>
-                    )}
-                    {optional && !required && (
-                        <span className="font-normal text-muted-foreground">
-                            {' '}
-                            (optional)
-                        </span>
-                    )}
-                </span>
-            </Label>
+                <Label
+                    htmlFor={controlId}
+                    className="text-base leading-snug font-semibold"
+                >
+                    <span>
+                        {label}
+                        {required && (
+                            <span className="font-normal text-muted-foreground">
+                                {' '}
+                                (required)
+                            </span>
+                        )}
+                        {optional && !required && (
+                            <span className="font-normal text-muted-foreground">
+                                {' '}
+                                (optional)
+                            </span>
+                        )}
+                    </span>
+                </Label>
+                {aside}
+            </div>
 
             {hint && (
                 <p id={hintId} className="text-base text-muted-foreground">

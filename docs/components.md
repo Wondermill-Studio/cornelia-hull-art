@@ -427,6 +427,7 @@ first one's frame, nothing picked up by the browser's drag).
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ArtworkImage`   | One artwork image, whole, lazy-loaded, with its size reserved.                                                                                                                                                                                                                                                                                                                                                                    | `image: ArtworkImageData`, `fit?: 'width' \| 'contain'`, `loading?`                                                                                                                                                                                                                 |
 | `ArtworkCard`    | An artwork in a list: an `ExhibitionTile` (see "Exhibition") given what is known of a piece: its picture, title, medium and year beside the title, and what can be bought (`CommerceFlags`) under it. A link when `href` is given. With `photos`, a visitor can go through the piece's photographs inside the card (see "Photographs inside a tile"). Used by the gallery, related pieces on the artwork page and the styleguide. | `image`, `photos?: TilePhoto[]`, `draggableImage?: boolean` (`false` in the gallery: the browser's own drag does not pick the picture up), `title`, `medium?`, `year?`, `original?: OriginalFlag`, `print?: PrintFlag`, `href?`, `surface?: 'tile' \| 'plain'`, `mask?`, `loading?` |
+| `ArtworkViewer`  | The artwork page's picture: one view of the piece, whole, a choice of views, and "Zoom in"; a drag or swipe across it goes to the next or previous view. See "The artwork page's picture". Also on a made-to-order series' page.                                                                                                                                                                                                  |
 | `CommerceFlags`  | What can be bought of a piece, as two quiet, independent notes in plain text: "Original: $85", "Original: on hold" or "Sold" ("Original available" while the shop is off), and "Print: $15" or "Print: from $15". Either is left out when there is nothing to say. Used by `ArtworkCard` and the artwork page.                                                                                                                    | `original?: OriginalFlag`, `print?: PrintFlag`, `size?: 'card' \| 'page'`                                                                                                                                                                                                           |
 | `PrintPurchase`  | Buying a print, behind a "Buy a print" button that opens a panel in place (Radix Collapsible: `aria-expanded`, `aria-controls`): the sizes as one choice (radio buttons; a size that cannot be bought is shown and cannot be chosen), how many, the chosen size's price, and "Add print to cart" (`AddToCart`). Stays open after a print is added; opens for a refused number. Renders nothing when no size can be bought.        | `href` (where the form posts), `piece` (slug), `title`, `prints: PrintOffer[]`, `quantityMax`, `quantityError?`                                                                                                                                                                     |
 | `AddToCart`      | "Add to cart" for an original, or with `print` "Add print to cart" with a "How many" field. A form post that names the piece and the size, never a price. While it is sent the button says "Adding…" at the same width (`BusyLabel`); with `print`, a refusal about how many is said at that field.                                                                                                                               | `href`, `piece`, `what` (for the button's full name), `print?`, `quantityMax?`, `quantityError?`                                                                                                                                                                                    |
@@ -595,6 +596,38 @@ itself.
       code has arrived, the section takes its new height at once.
 - Not built: rotation by a timer, swiping across the picture, an order of
   its own for the featured pieces.
+
+### The artwork page's picture
+
+`resources/js/components/site/artwork-viewer.tsx` (`ArtworkViewer`), on
+the artwork page and a made-to-order series' page.
+
+- **Whole, always.** Each view is shown whole at its own proportions, no
+  wider than the photograph itself and no taller than 70% of the window.
+  The frame takes the shape of the view on show.
+- **Another view** by its small picture (a radio group: Tab reaches the
+  chosen one; the arrow keys, Home and End choose), or **by a drag or
+  swipe sideways across the picture** (`D-300`). The drag is the gallery
+  tile's, from the same code (`useTilePhotos`, see "Photographs inside a
+  tile"): the same 10 pixels before it is a drag, the same three tenths
+  of the frame's width or a flick to keep it, the same sweep
+  (`.photo-reveal`, `photoReveal`). The view coming in lies over the
+  whole frame on the frame's own ground, and the frame's height goes
+  from the one shape to the other as far as the view has crossed
+  (`--viewer-from`, `--viewer-to`, `--photo-reveal`), so nothing jumps
+  when it is in. With reduced motion the view changes at once.
+- **Zoom.** "Zoom in" is a link to the largest file, and with scripts
+  opens it in a dialog at full size, to be scrolled around. A press on
+  the picture does the same; the press that ends a drag does not. The
+  link is the control with a name: the picture is not a second stop for
+  the keyboard.
+- **In the zoom view**, with more than one view: Left and Right go to the
+  previous and next view (round the ends), wherever the focus is; the
+  dialog's title says which, and is read out. Shift with Left or Right
+  moves the picture sideways instead; up and down scroll as before. A
+  finger pans the picture; a swipe sideways that began with the picture
+  already at that edge (or with nothing to pan) is the next or previous
+  view. Each view opens on its middle.
 
 ### Photographs inside a tile
 

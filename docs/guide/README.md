@@ -140,12 +140,18 @@ small picture that stands for the piece in lists. **Turn it over** is for
 a piece with two sides: see
 [Showing both sides of a piece on the home page](#showing-both-sides-of-a-piece-on-the-home-page).
 
+An empty box may show an example in grey, beginning "e.g.". It is only an
+example: it goes when you start typing, and nothing of it is saved.
+
 **Then the words.** Press **Next** at the bottom to move on:
 
 - **What it is**: its **Title**, **Featured on the home page** (see
   [Featuring a piece on the home page](#featuring-a-piece-on-the-home-page)),
   which **Collection** it belongs to, its **Subjects**, and **A sentence
-  about it**.
+  about it**. The sentence is shown under the title on the piece's page,
+  and beside the piece when it is featured on the home page. Tick
+  **Featured only**, beside the sentence's label, to keep it for the home
+  page and leave it off the piece's own page.
 - **Details**: **Year**, **Size**, **Made with**, **Painted on**, and a
   longer **Description** if you want to tell its story. Leave empty
   whatever you do not know; empty things are not shown.

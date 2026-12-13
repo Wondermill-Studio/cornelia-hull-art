@@ -10,14 +10,14 @@ started or blocked, something is verified, or a defect is found.
 
 ## Summary
 
-|                    |                                                                                                                                                                                                                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance                                                                     |
-| Working branch     | `deployment-engineering`, on `design-refinement-themes` (on `phase-5-shop`); pushed 12 December, CI green                                                                                                                                                                                                           |
-| `main`             | Phases 1 and 2; CI green                                                                                                                                                                                                                                                                                            |
-| Open pull requests | #10, #11 and #12, stacked drafts for Phases 3 to 5; #13 (design refinement) and #14 (deployment engineering), drafts stacked on them; #9, Dependabot                                                                                                                                                                |
-| Next gate          | The owner's authorisation to install private staging, and his actions of [staging-install.md](staging-install.md) §9 (host key, target file, Doppler `stg`, hPanel database and mailbox, recovery key); the installation is done with him, then the acceptance of §7; on it Cornelia's usability exercise (`D-079`) |
-| Blocked on         | Installing staging and anything on the host waits on the owner's approval. Nothing local is blocked                                                                                                                                                                                                                 |
+|                    |                                                                                                                                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
+| Working branch     | `public-and-studio-refinements`, from `main` at `f6b9264` (13 December): the refinements of `D-300`, built and tried on development; not merged, not on staging                                                                                 |
+| `main`             | Everything through `D-299` (Phases 1 to 5, design refinement, deployment engineering, the Atelier commands, Turn it over), merged on 13 December and running on staging; CI green                                                               |
+| Open pull requests | #9, Dependabot                                                                                                                                                                                                                                  |
+| Next gate          | The owner's look at the `D-300` refinements on development; then his word to merge them into `main` and deploy to staging. After that, as before: Cornelia's usability exercise on staging (`D-079`) and the acceptance of Phases 3 to 5        |
+| Blocked on         | Merging and deploying wait on the owner. Nothing local is blocked                                                                                                                                                                               |
 
 Do not merge Phase 3 without the owner's say. The hosting checks no
 longer block local work (`D-123`): they gate staging, production and any
@@ -182,6 +182,39 @@ the browser support policy confirmed.
 
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
+
+## Refinements after staging went up (13 December, `D-300`)
+
+The owner's list after looking at staging, built on
+`public-and-studio-refinements` from `main` (`D-300`; the steward's
+choices are `D-301` and are his to overrule). **Built and tried on
+development. Not merged, not on staging.**
+
+- **The sentence, "Featured only".** A tick beside the label of "A
+  sentence about it" keeps the sentence for the home page and leaves it
+  off the piece's own page. One migration
+  (`add_summary_featured_only_to_artworks`, reviewed for deployment)
+  adds the column; every existing piece is as it was.
+- **Examples in the boxes.** The examples of the piece's fields are now
+  placeholder text beginning "e.g."; the lines above the boxes are
+  shorter for it.
+- **The piece's page.** A drag or swipe across the main picture brings
+  the next or previous view in with the gallery tile's sweep, from the
+  same code; every view stays whole and the frame eases to its shape. A
+  press on the picture opens the zoom view. There, Left and Right go to
+  the other views, and so does a swipe from the picture's edge.
+- **The "Enter the gallery" button. Not confirmed fixed.** The fault
+  (its words gone after a look is chosen from the footer) could not be
+  made to happen: headless Chromium (both modes, and with GPU drawing
+  on), Firefox and WebKit, on the local test site and on staging, at
+  390, 820, 1280, 1440 and 1920 pixels wide, to light and dark looks.
+  The button is now made afresh for each look. **The owner needs to try
+  it in the browser where he saw it, and say which browser that was.**
+- **Verified:** `make ci` in full (2,361 PHP tests passed, 6 skipped; lint, types, PHPStan, the build, the release tool's own tests). The whole browser suite with one retry: 1,116 passed, 546 skipped, none failed, the shop projects included. New tests: the sentence left off the piece's page and kept for the home page; the tick saved; the tick's place, tooltip, words and placeholders in the studio, desktop and phone, with the accessibility check; the drag across the picture, a drag that is not a press, a press that opens the zoom view; the arrow keys and the edge swipe in the zoom view. One older test was brought up to date: the piece page's main picture is no longer the browser's to drag.
+- **Looked at in the headless browser:** the piece's page mid-drag and
+  after it (an upright view to one on its side), and the sentence's field
+  with the tick, on desktop and phone.
+- **Not verified:** NOT_`make ci` in full (2,361 PHP tests passed, 6 skipped; lint, types, PHPStan, the build, the release tool's own tests). The whole browser suite with one retry: 1,116 passed, 546 skipped, none failed, the shop projects included. New tests: the sentence left off the piece's page and kept for the home page; the tick saved; the tick's place, tooltip, words and placeholders in the studio, desktop and phone, with the accessibility check; the drag across the picture, a drag that is not a press, a press that opens the zoom view; the arrow keys and the edge swipe in the zoom view. One older test was brought up to date: the piece page's main picture is no longer the browser's to drag.
 
 ## Merged into `main`, deployed to staging, and the catalog brought in as drafts (13 December)
 

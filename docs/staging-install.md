@@ -225,6 +225,14 @@ prints it.
     ssh -t hostinger 'cd ~/apps/staging/releases/$(cat ~/apps/staging/current) && LARAVEL_STORAGE_PATH=$HOME/apps/staging/shared/storage /opt/alt/php84/usr/bin/php artisan db:seed --class=SiteContentSeeder --force'
     ```
 
+    To put the package's words (`database/seeders/site-content`, `D-293`)
+    over the words that are there, on staging only (it refuses on
+    production, and touches no person, piece or other setting):
+
+    ```sh
+    ssh -t hostinger 'cd ~/apps/staging/releases/$(cat ~/apps/staging/current) && LARAVEL_STORAGE_PATH=$HOME/apps/staging/shared/storage /opt/alt/php84/usr/bin/php artisan db:seed --class=SiteContentReplaceSeeder --force'
+    ```
+
     Then the acceptance of section 7.
 
 ## 6. After the installation

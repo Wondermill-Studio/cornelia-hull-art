@@ -1,0 +1,41 @@
+{
+    "home": {
+        "headline": "Little wonders, painted by hand",
+        "text": "Welcome to my studio. Here woodland paths, still lakes, wild creatures and farmyard friends find their way onto smooth stones, each one chosen for its shape, so no two are ever alike."
+    },
+    "pages": {
+        "about": {
+            "title": "About",
+            "intro": "Finding beauty in the everyday, one painted stone at a time.",
+            "meta": "Cornelia Hull paints stones, small objects and pictures of woodland scenes, wildlife and animals, finding beauty in everyday things."
+        },
+        "contact": {
+            "title": "Contact",
+            "intro": "I would love to hear from you.",
+            "meta": "Get in touch with Cornelia Hull about a piece you have seen, a commission, or an order."
+        },
+        "commissions": {
+            "title": "Commissions",
+            "intro": "A painted stone made just for you: a beloved pet, a favorite place, or an idea of your own.",
+            "meta": "Commission a hand-painted stone or small painting from Cornelia Hull: a pet, a favorite place, or an idea of your own."
+        },
+        "shipping": {
+            "title": "Shipping",
+            "policy": "shipping",
+            "intro": "How your piece is packed and sent on its way.",
+            "meta": "How Cornelia Hull packs and ships original art and prints within the United States."
+        },
+        "returns": {
+            "title": "Returns",
+            "policy": "returns",
+            "intro": "If a piece is not quite right for you.",
+            "meta": "Returns and refunds for original art and prints from Cornelia Hull."
+        },
+        "privacy": {
+            "title": "Privacy",
+            "policy": "privacy",
+            "intro": "What this site collects, and why.",
+            "meta": "How the Cornelia Hull website collects, uses and protects the personal information of visitors and buyers."
+        }
+    }
+}

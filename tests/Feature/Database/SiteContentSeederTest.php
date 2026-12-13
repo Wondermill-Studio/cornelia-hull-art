@@ -10,8 +10,10 @@ use App\Shop\PolicyPages;
 use App\Support\RichText;
 use App\Support\SiteSettings;
 use Database\Seeders\PageSeeder;
+use Database\Seeders\SiteContentReplaceSeeder;
 use Database\Seeders\SiteContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -27,8 +29,8 @@ class SiteContentSeederTest extends TestCase
         $this->seed(SiteContentSeeder::class);
 
         $settings = app(SiteSettings::class);
-        $this->assertSame(SiteContentSeeder::HOME_HEADLINE, $settings->homeHeadline());
-        $this->assertSame(SiteContentSeeder::HOME_TEXT, $settings->homeText());
+        $this->assertSame(SiteContentSeeder::home()['headline'], $settings->homeHeadline());
+        $this->assertSame(SiteContentSeeder::home()['text'], $settings->homeText());
 
         foreach (array_keys(SiteContentSeeder::systemPages()) as $slug) {
             $page = Page::query()->where('slug', $slug)->sole();
@@ -72,7 +74,7 @@ class SiteContentSeederTest extends TestCase
         $this->seed(SiteContentSeeder::class);
 
         $this->assertSame('Her own headline', $settings->homeHeadline());
-        $this->assertSame(SiteContentSeeder::HOME_TEXT, $settings->homeText(), 'The empty welcome is filled.');
+        $this->assertSame(SiteContentSeeder::home()['text'], $settings->homeText(), 'The empty welcome is filled.');
 
         $about->refresh();
         $this->assertSame('Artist Bio', $about->title);
@@ -98,11 +100,60 @@ class SiteContentSeederTest extends TestCase
         $this->assertNull(app(SiteSettings::class)->get(SettingKey::ReturnsPolicyPage));
     }
 
+    public function test_the_replacing_seeder_writes_the_package_over_what_is_there_and_touches_nothing_else(): void
+    {
+        $settings = app(SiteSettings::class);
+        $settings->set(SettingKey::HomeHeadline, 'An older headline');
+        $settings->set(SettingKey::ContactEmail, 'studio@example.com');
+        $this->seed(SiteContentSeeder::class);
+
+        $about = Page::query()->where('slug', 'about')->sole();
+        $about->intro = 'An older line.';
+        $about->body = '<p>Older words.</p>';
+        $about->save();
+        $other = (new Page)->forceFill(['title' => 'Her own page', 'body' => '<p>Hers.</p>']);
+        $other->save();
+        $ids = Page::query()->orderBy('id')->pluck('id')->all();
+
+        $this->seed(SiteContentReplaceSeeder::class);
+
+        $this->assertSame(SiteContentSeeder::home()['headline'], $settings->homeHeadline());
+        $this->assertSame('studio@example.com', $settings->get(SettingKey::ContactEmail));
+        $about->refresh();
+        $this->assertSame(SiteContentSeeder::systemPages()['about']['intro'], $about->intro);
+        $this->assertStringContainsString('Painting on stone', (string) $about->body);
+        $this->assertSame('<p>Hers.</p>', $other->refresh()->body);
+        $this->assertSame($ids, Page::query()->orderBy('id')->pluck('id')->all(), 'The same pages, none made or removed.');
+        $this->assertSame(['shipping', 'returns', 'privacy'], array_keys(app(PolicyPages::class)->onSite()));
+
+        $versions = Page::withTrashed()->pluck('lock_version', 'id')->all();
+        $this->seed(SiteContentReplaceSeeder::class);
+        $this->assertSame($versions, Page::withTrashed()->pluck('lock_version', 'id')->all(), 'Running it again changes nothing.');
+    }
+
+    public function test_the_replacing_seeder_refuses_on_production(): void
+    {
+        config(['site.target' => 'production']);
+        $this->seed(SiteContentSeeder::class);
+        $about = Page::query()->where('slug', 'about')->sole();
+        $about->body = '<p>Her words.</p>';
+        $about->save();
+
+        try {
+            $this->seed(SiteContentReplaceSeeder::class);
+            $this->fail('It ran on production.');
+        } catch (RuntimeException $refused) {
+            $this->assertStringContainsString('production', $refused->getMessage());
+        }
+
+        $this->assertSame('<p>Her words.</p>', $about->refresh()->body);
+    }
+
     public function test_every_word_fits_what_the_studio_allows_and_survives_its_cleaning_unchanged(): void
     {
-        $this->assertLessThanOrEqual(SettingKey::HomeHeadline->limit(), mb_strlen(SiteContentSeeder::HOME_HEADLINE));
-        $this->assertLessThanOrEqual(SettingKey::HomeText->limit(), mb_strlen(SiteContentSeeder::HOME_TEXT));
-        $this->assertSame(SiteContentSeeder::HOME_TEXT, SettingKey::HomeText->normalize(SiteContentSeeder::HOME_TEXT));
+        $this->assertLessThanOrEqual(SettingKey::HomeHeadline->limit(), mb_strlen(SiteContentSeeder::home()['headline']));
+        $this->assertLessThanOrEqual(SettingKey::HomeText->limit(), mb_strlen(SiteContentSeeder::home()['text']));
+        $this->assertSame(SiteContentSeeder::home()['text'], SettingKey::HomeText->normalize(SiteContentSeeder::home()['text']));
 
         foreach ([...SiteContentSeeder::systemPages(), ...SiteContentSeeder::policies()] as $key => $content) {
             $this->assertLessThanOrEqual(PageForm::TITLE_MAX, mb_strlen($content['title']), $key);

@@ -187,8 +187,9 @@ the browser support policy confirmed.
 
 The owner's list after looking at staging, built on
 `public-and-studio-refinements` from `main` (`D-300`; the steward's
-choices are `D-301` and are his to overrule). **Built and tried on
-development. Not merged, not on staging.**
+choices are `D-301` and are his to overrule). Built and tried on
+development; merged into `main` and deployed to staging at his word once
+the browser suite was green, ahead of his own look (`D-302`).
 
 - **The sentence, "Featured only".** A tick beside the label of "A
   sentence about it" keeps the sentence for the home page and leaves it

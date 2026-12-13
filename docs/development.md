@@ -140,7 +140,7 @@ everything.
     ```
 
     `make migrate` only adds what is missing. `make seed` adds the roles,
-    the three collections, the four subjects and the two system pages if
+    the three collections, the six subjects and the two system pages if
     they are not there.
 
 2. **Create your owner account**, if there is none yet.

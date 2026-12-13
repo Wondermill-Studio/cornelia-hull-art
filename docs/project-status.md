@@ -212,8 +212,9 @@ piece's address is made from its title when it is published).
   written. The studio was not opened with the imported pieces (it needs
   the owner's second factor). No real save in the studio was made during
   an import; the tests imitate one.
-- **For the owner:** the choices of `D-295`; whether Florals and People
-  go into the starting data or are added on staging by hand; the catalog
+- **For the owner:** the choices of `D-295`; Florals and People are now in the
+  starting data (`D-296`, his decision; staging gets them when the
+  seeders are run again after the next deploy); the catalog
   sends `support` and `medium` in lower case ("stone", "charcoal") and
   the site shows them as sent; the gallery shows the highest piece
   number first, because the pieces are published in number order.

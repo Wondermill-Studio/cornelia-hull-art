@@ -24,7 +24,7 @@ class SeedersTest extends TestCase
             Category::query()->inOrder()->get()->map(fn (Category $c) => [$c->name, $c->singular, $c->slug, $c->sort_order])->all(),
         );
         $this->assertSame(
-            [['Landscapes', 'landscapes'], ['Wildlife', 'wildlife'], ['Animals and Pets', 'animals-and-pets'], ['Whimsy', 'whimsy']],
+            [['Landscapes', 'landscapes'], ['Wildlife', 'wildlife'], ['Animals and Pets', 'animals-and-pets'], ['Whimsy', 'whimsy'], ['Florals', 'florals'], ['People', 'people']],
             Subject::query()->inOrder()->get()->map(fn (Subject $s) => [$s->name, $s->slug])->all(),
         );
 
@@ -51,7 +51,7 @@ class SeedersTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame($before, [Category::query()->get()->toArray(), Subject::query()->get()->toArray(), Page::query()->get()->toArray()]);
-        $this->assertSame([3, 4, 3], [Category::count(), Subject::count(), Page::count()]);
+        $this->assertSame([3, 6, 3], [Category::count(), Subject::count(), Page::count()]);
     }
 
     public function test_running_it_again_does_not_overwrite_her_work(): void
@@ -73,7 +73,7 @@ class SeedersTest extends TestCase
         $this->assertSame('<p>My story</p>', Page::query()->where('slug', 'about')->value('body'));
         $this->assertSame('Wild things', Subject::query()->where('slug', 'wildlife')->value('name'));
         $this->assertSame(1, Subject::onlyTrashed()->count(), 'a trashed subject is not brought back or duplicated');
-        $this->assertSame(3, Subject::query()->count());
+        $this->assertSame(5, Subject::query()->count());
     }
 
     public function test_running_it_again_leaves_the_collections_as_she_arranged_them(): void

@@ -93,9 +93,9 @@ confirm or change.
   on the originals disk that no photograph names. Nothing deletes there
   (`D-039`); `photos:reconcile` reports it for a person to look at. The
   next run stores the photo again.
-- **Florals and People** were added to the development site as Site
-  settings would add them. The starting data (`SubjectSeeder`) still has
-  four subjects; on staging they must be added before the first import.
+- **Florals and People** are now in the starting data (`SubjectSeeder`,
+  `D-296`, the owner's decision). On a site that was seeded before, run
+  `db:seed` again: it only adds what has never existed.
 
 ## Part B: the design as handed over
 

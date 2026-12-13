@@ -31,6 +31,11 @@ class SubjectsTest extends TestCase
         parent::setUp();
 
         $this->seed(SubjectSeeder::class);
+
+        // These tests are written around the first four starting subjects,
+        // with Whimsy last; the two added later (D-296) are set aside.
+        DB::table('subjects')->whereIn('slug', ['florals', 'people'])->delete();
+
         $this->actingAs(User::factory()->administrator()->create());
     }
 
@@ -290,7 +295,9 @@ class SubjectsTest extends TestCase
 
         $this->seed(SubjectSeeder::class);
 
-        $this->assertSame(['Landscapes', 'Birds', 'Animals and Pets'], $this->names());
-        $this->assertSame(4, Subject::withTrashed()->count());
+        // It adds what has never existed (here the two set aside in setUp),
+        // and leaves the rename and the removal as they are.
+        $this->assertSame(['Landscapes', 'Birds', 'Animals and Pets', 'Florals', 'People'], $this->names());
+        $this->assertSame(6, Subject::withTrashed()->count());
     }
 }

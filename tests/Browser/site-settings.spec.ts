@@ -656,7 +656,7 @@ test.describe('subjects', () => {
         await page.goto(SETTINGS);
         await settle(page);
 
-        // The four starting subjects, each saying how many pieces use it.
+        // The first four starting subjects, each saying how many pieces use it.
         const before = await subjectNames(page);
         expect(before.slice(0, 4)).toEqual([
             'Landscapes',

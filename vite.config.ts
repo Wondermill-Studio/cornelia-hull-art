@@ -273,6 +273,8 @@ export default defineConfig({
             'resources/views/mail/*',
             // The shared Atelier Catalog examples: kept byte for byte.
             'tests/Fixtures/atelier-examples/**',
+            // The site's words, as the studio's editor stores them (D-293).
+            'database/seeders/site-content/pages/**',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

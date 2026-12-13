@@ -224,9 +224,18 @@ with the owner's SSH agent at his word:
 - The copied package removed from the host; the site keeps
   `catalog.json` and `result.json` under its private storage.
 
-**Nothing is published on staging.** `atelier:publish` waits for the
-owner's word that the titles are final, and for his decision about the
-host's password (`D-290`).
+**Published on staging** the same day, at the owner's word after he had
+looked ("everything looks great… let's go ahead and publish"):
+`atelier:publish --site=staging` published all 130 in eight seconds.
+Checked: 130 published with 130 different web addresses, the one earlier
+draft still a draft; `photos:reconcile` finds 255 public photographs in
+place and nothing to restore or remove; the home page, the gallery and a
+piece's page answer, and the gallery's photographs load. Staging has no
+host password (`D-290`), so these pages can be opened by anyone with the
+address; they carry `noindex` and `robots.txt` turns crawlers away. The
+owner has not said the titles are final: **production is not to be
+published until he does**, since a piece's web address comes from its
+title there and does not change.
 
 **Not verified:** the drafts as they look in staging's studio (it needs
 the owner's sign-in). **The full local browser suite has not passed in

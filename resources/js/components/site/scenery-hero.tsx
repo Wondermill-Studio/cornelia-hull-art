@@ -1,10 +1,12 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { Eyebrow } from '@/components/site/eyebrow';
-import { SceneryImage } from '@/components/site/scenery-image';
+import { PhraseLine } from '@/components/site/phrase-line';
+import { SceneryStage } from '@/components/site/scenery-stage';
 import { SiteLink } from '@/components/site/site-link';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { PageMotion, PageScenery } from '@/motion';
 
 type SceneryHeroProps = {
     /** The display headline. */
@@ -24,14 +26,20 @@ type SceneryHeroProps = {
      * (fetchpriority="high"). Turn off when the hero is not at the top.
      */
     priority?: boolean;
+    /**
+     * Allow the hero's bottom fade to bleed 10rem below the section (e.g.
+     * softly behind the Featured panel on the home page).
+     */
+    bleedBottom?: boolean;
     className?: string;
 };
 
 /**
- * Full-width scenery from the active theme (hero.svg) with the display
+ * Full-width scenery from the active theme (hero.webp) with the display
  * headline. The scenery is decoration: it has an empty alt and sits behind
- * the text, fading into the page at the bottom. The section's height does
- * not depend on the image, so nothing moves when it arrives.
+ * the text, fading into the page at the bottom and dissolving softly into
+ * horizon mist on ultrawide monitors. The section's height does not depend
+ * on the image, so nothing moves when it arrives.
  */
 export function SceneryHero({
     title,
@@ -41,6 +49,7 @@ export function SceneryHero({
     children,
     level = 1,
     priority = true,
+    bleedBottom = false,
     className,
 }: SceneryHeroProps) {
     const titleId = useId();
@@ -49,33 +58,52 @@ export function SceneryHero({
     return (
         <section
             aria-labelledby={titleId}
-            className={cn('relative isolate overflow-hidden', className)}
+            className={cn(
+                'relative isolate',
+                bleedBottom ? 'overflow-x-clip' : 'overflow-hidden',
+                className,
+            )}
         >
-            <SceneryImage
-                file="hero.svg"
-                loading={priority ? 'eager' : 'lazy'}
-                fetchPriority={priority ? 'high' : 'auto'}
-                className="absolute inset-0 -z-20 size-full object-cover object-top"
-            />
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-56 bg-linear-to-b from-transparent to-background to-70%"
-            />
             {/*
-             * The section keeps the scenery's own proportions (1440 × 940)
-             * from 832px up to 1920px wide, so the sky stays behind the
-             * text. Wider than that, the bottom (which fades out) is
-             * cropped; narrower, the sides are.
+             * On a page with a transition the scenery and the words are
+             * separate parts: the scenery stays while the words come and
+             * go (docs/motion.md). Elsewhere both are plain blocks.
              */}
-            <div className="mx-auto flex min-h-[clamp(34rem,65.3vw,78.375rem)] max-w-7xl flex-col items-center gap-3.5 px-5 pt-32 pb-24 text-center text-shadow-scenery sm:px-10 lg:pt-37.5">
+            <PageScenery className="pointer-events-none absolute inset-0 -z-10">
+                <SceneryStage
+                    variant="hero"
+                    extendedFade={bleedBottom}
+                    priority={priority}
+                />
+            </PageScenery>
+            {/*
+             * The 3.21:1 panoramic painting fills edge-to-edge up to QHD wide
+             * displays with balanced vertical framing, and dissolves smoothly
+             * into atmospheric mist past its natural extended width.
+             */}
+            <PageMotion className="mx-auto flex min-h-[clamp(34rem,54vw,56rem)] max-w-7xl flex-col items-center gap-3.5 px-5 pt-32 pb-28 text-center text-shadow-scenery sm:px-10 lg:pt-33 lg:pb-40">
+                {/*
+                 * The headline and the line above it are a title over a
+                 * picture, pressed and dragged over by accident: they are
+                 * not selectable (`select-none`). Ordinary text is.
+                 */}
+                {/*
+                 * A tagline of several phrases keeps each phrase whole:
+                 * one line where it fits, one phrase to a line where it
+                 * does not (PhraseLine, which needs the container).
+                 */}
                 {eyebrow && (
-                    <Eyebrow className="text-small tracking-eyebrow text-foreground sm:text-[0.9375rem] sm:tracking-[0.26em]">
-                        {eyebrow}
+                    <Eyebrow className="@container w-full text-small tracking-eyebrow text-foreground select-none sm:text-[0.9375rem] sm:tracking-[0.26em]">
+                        {typeof eyebrow === 'string' ? (
+                            <PhraseLine text={eyebrow} />
+                        ) : (
+                            eyebrow
+                        )}
                     </Eyebrow>
                 )}
                 <Heading
                     id={titleId}
-                    className="text-display text-balance text-foreground"
+                    className="text-display text-balance text-foreground select-none"
                 >
                     {title}
                 </Heading>
@@ -88,13 +116,13 @@ export function SceneryHero({
                     <Button
                         asChild
                         variant="outline"
-                        className="mt-4.5 h-auto border-foreground bg-background/35 px-7.5 py-3.5 text-small tracking-eyebrow text-foreground uppercase shadow-none hover:bg-accent focus-visible:ring-ring"
+                        className="mt-4.5 h-auto border-foreground bg-hero-cta px-7.5 py-3.5 text-small font-semibold tracking-eyebrow text-foreground uppercase shadow-none backdrop-blur-xs text-shadow-none hover:bg-hero-cta-hover focus-visible:ring-ring"
                     >
                         <SiteLink href={action.href}>{action.label}</SiteLink>
                     </Button>
                 )}
                 {children}
-            </div>
+            </PageMotion>
         </section>
     );
 }

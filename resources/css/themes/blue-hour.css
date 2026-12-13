@@ -1,0 +1,80 @@
+/*
+ * Blue Hour & Deep Pines: museum-lit twilight slate-indigo with quiet alpine
+ * dusk light, warm ivory ink, and antique-gold accents. A dark theme; the
+ * registry marks it `scheme: dark`, so Tailwind's dark: variant applies inside
+ * it. Token reference: docs/theming.md.
+ */
+[data-theme='blue-hour'] {
+    color-scheme: dark;
+
+    --background: #151d26;
+    --foreground: #f0f2ed;
+    --card: #1d2732;
+    --card-foreground: #f0f2ed;
+    --popover: #1d2732;
+    --popover-foreground: #f0f2ed;
+    --primary: #dfb87b;
+    --primary-foreground: #151d26;
+    --secondary: rgb(255 255 255 / 0.08);
+    --secondary-foreground: #f0f2ed;
+    --muted: #253240;
+    --muted-foreground: #a8b5c2;
+    --accent: rgb(42 56 72 / 0.78);
+    --accent-foreground: #f0f2ed;
+    /* Fill behind white text, and the readable text colour on the page. */
+    --destructive: #b4433c;
+    --destructive-foreground: #f29d93;
+    --border: #2c3b4b;
+    --input: #637587;
+    --ring: #dfb87b;
+    --radius: 0rem;
+
+    --link: #e4c28e;
+    --eyebrow: #dab078;
+    --glass: rgb(26 36 48 / 0.72);
+    --glass-border: rgb(240 242 237 / 0.14);
+    --glass-blur: 16px;
+    --tile: rgb(20 28 38 / 0.85);
+    --header: transparent;
+    --header-fade: linear-gradient(
+        to bottom,
+        rgb(21 29 38 / 0.58),
+        rgb(21 29 38 / 0)
+    );
+    --header-blur: 0px;
+    --scenery: #1d2936;
+    --scenery-deep: #18222e;
+    --ripple: #c9d5e2;
+    --hero-cta: rgb(21 29 38 / 0.45);
+    --hero-cta-hover: rgb(42 56 72 / 0.78);
+    --footer-veil: rgb(21 29 38 / 0.56);
+    --hero-wash: linear-gradient(
+        to bottom,
+        #182330 0%,
+        #233344 30%,
+        #303e4d 48%,
+        #1d2a38 68%,
+        #17212c 86%,
+        var(--background) 98%
+    );
+    --footer-wash: linear-gradient(
+        to bottom,
+        var(--background) 8%,
+        #1f2c3a 46%,
+        #1a2633 72%,
+        var(--background) 100%
+    );
+    --scenery-text-shadow:
+        0 2px 20px rgb(15 22 31 / 0.92), 0 0 5px rgb(15 22 31 / 0.78);
+    --scenery-logo-shadow: drop-shadow(0 2px 10px rgb(15 22 31 / 0.94))
+        drop-shadow(0 0 2.5px rgb(15 22 31 / 0.82));
+    --panel-radius: 1.5rem;
+    --tile-radius: 0.875rem;
+
+    --heading-font: var(--font-eb-garamond, 'EB Garamond'), Georgia, serif;
+    --body-font:
+        var(--font-source-sans-3, 'Source Sans 3'), ui-sans-serif, system-ui,
+        sans-serif;
+    --heading-weight: 400;
+    --display-size: clamp(3rem, 1.1rem + 5.5vw, 5.25rem);
+}

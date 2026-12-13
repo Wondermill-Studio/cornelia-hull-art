@@ -11,9 +11,11 @@ import {
 // Not from '@/components/rich-text': the index also exports the editor
 // itself, and the demo loads that lazily.
 import { RichTextDemo } from '@/components/rich-text/rich-text-demo';
+import { MotionReference } from '@/components/styleguide/motion-reference';
 import {
     ArtworkCardDemo,
     CategoryCardsDemo,
+    FilterMenuDemo,
     FilterPillsDemo,
     GalleryDemo,
     PanelDemo,
@@ -83,7 +85,7 @@ export const styleguideSections: StyleguideSection[] = [
         id: 'glass',
         title: 'Frosted glass over scenery',
         description:
-            'The theme’s hero.svg behind the site header and a glass Panel.',
+            'The theme’s hero.webp behind the site header and a glass Panel.',
         component: GlassOverScenery,
     },
     {
@@ -102,14 +104,14 @@ export const styleguideSections: StyleguideSection[] = [
         id: 'site-header',
         title: 'Site header',
         description:
-            'SiteHeader: wordmark and main navigation; a menu sheet on small screens.',
+            'SiteHeader: artist signature mark and main navigation; a menu sheet on small screens.',
         component: SiteHeaderDemo,
     },
     {
         id: 'scenery-hero',
         title: 'Scenery hero',
         description:
-            'SceneryHero: the theme’s hero.svg with the display headline.',
+            'SceneryHero: the theme’s hero.webp with the display headline.',
         component: SceneryHeroDemo,
     },
     {
@@ -131,10 +133,17 @@ export const styleguideSections: StyleguideSection[] = [
         component: FilterPillsDemo,
     },
     {
+        id: 'filter-menu',
+        title: 'Filter menu',
+        description:
+            'FilterMenu: one filter as an icon button that opens a menu of links.',
+        component: FilterMenuDemo,
+    },
+    {
         id: 'artwork-card',
         title: 'Artwork card',
         description:
-            'ArtworkCard: the whole image, never cropped; details only when known.',
+            'ArtworkCard: the whole image; details only when known. Given more photographs, they can be gone through inside the card, covering the first one’s frame.',
         component: ArtworkCardDemo,
     },
     {
@@ -165,8 +174,16 @@ export const styleguideSections: StyleguideSection[] = [
     {
         id: 'site-footer',
         title: 'Site footer',
-        description: 'SiteFooter: shoreline scenery, cairn, links, copyright.',
+        description:
+            'SiteFooter: full shoreline and quiet content-page colophon, links, copyright.',
         component: SiteFooterDemo,
+    },
+    {
+        id: 'motion',
+        title: 'Motion',
+        description:
+            'The motion tokens, every named preset, and a playground for trying other values (docs/motion.md).',
+        component: MotionReference,
     },
     // Append new sections here.
 ];

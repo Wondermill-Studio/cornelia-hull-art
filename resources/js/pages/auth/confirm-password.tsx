@@ -14,16 +14,17 @@ import PasskeyVerify from '@/components/passkey-verify';
 export default function ConfirmPassword() {
     return (
         <>
-            <Head title="Confirm password" />
+            <Head title="Confirm it’s you" />
 
             <PasskeyVerify
                 routes={{
                     options: confirmOptions(),
                     submit: confirmStore(),
                 }}
-                label="Confirm with passkey"
-                loadingLabel="Confirming..."
-                separator="Or confirm with password"
+                label="Use my passkey"
+                loadingLabel="Waiting for your passkey…"
+                separator="Or type your password"
+                when="confirm"
             />
 
             <Form {...store.form()} resetOnSuccess={['password']}>
@@ -34,7 +35,6 @@ export default function ConfirmPassword() {
                             <PasswordInput
                                 id="password"
                                 name="password"
-                                placeholder="Password"
                                 autoComplete="current-password"
                                 autoFocus
                             />
@@ -49,7 +49,7 @@ export default function ConfirmPassword() {
                                 data-test="confirm-password-button"
                             >
                                 {processing && <Spinner />}
-                                Confirm password
+                                Continue
                             </Button>
                         </div>
                     </div>
@@ -60,7 +60,7 @@ export default function ConfirmPassword() {
 }
 
 ConfirmPassword.layout = {
-    title: 'Confirm password',
+    title: 'Confirm it’s you',
     description:
-        'This is a secure area of the application. Please confirm your password before continuing.',
+        'To keep your account safe, the studio asks for your password again before this. It will not ask again for the next 15 minutes.',
 };

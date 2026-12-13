@@ -1,0 +1,19 @@
+# The operator's container for the release tool's operations on a real
+# target (make release-remote; tools/release/README.md, "Operating a
+# target"). PHP 8.4 on the command line, as the tool needs it, and an SSH
+# client. No key ever enters it: the operator's running SSH agent is
+# reached through its socket, mounted at run time, and the target's
+# settings, when needed, come in a read-only folder that is removed on
+# exit.
+FROM docker.io/library/php:8.4-cli-bookworm
+
+# sodium, zlib, json, mbstring, phar and pdo come with the image; the
+# tool needs nothing else of PHP. openssh-client: ssh and ssh-add.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssh-client \
+    && rm -rf /var/lib/apt/lists/* \
+    && php -r 'foreach (["sodium", "zlib", "json", "mbstring", "phar"] as $e) { if (! extension_loaded($e)) { fwrite(STDERR, "missing $e\n"); exit(1); } }'
+
+ENV HOME=/tmp
+WORKDIR /app
+ENTRYPOINT ["php", "tools/release/bin/release"]

@@ -1,6 +1,10 @@
+# No folder listings, whatever modules the host has (the public photo
+# folders must not be listable).
+Options -Indexes
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
-        Options -MultiViews -Indexes
+        Options -MultiViews
     </IfModule>
 
     RewriteEngine On
@@ -22,4 +26,9 @@
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
+</IfModule>
+
+# The site's icon manifest (site.webmanifest), under its proper type.
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
 </IfModule>

@@ -9,3 +9,6 @@
 CHANGELOG.md export-ignore
 README.md export-ignore
 .github/workflows/browser-tests.yml export-ignore
+
+# The shared Atelier Catalog example packages: kept byte for byte.
+tests/Fixtures/atelier-examples/** -text

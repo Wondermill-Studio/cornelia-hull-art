@@ -28,10 +28,10 @@
 | Tests                          | `php artisan test`                              |
 | Production build               | `npm run build`                                 |
 
-Interface changes are also checked in a headless browser: `make e2e` runs
-the browser tests and `make screenshots` captures the styleguide pages. See
-[docs/browser-testing.md](docs/browser-testing.md). These are not part of CI
-yet, so run them before handing work over.
+Interface changes are also checked in a headless browser. `make e2e` runs
+the browser tests against an isolated instance of the application, never
+the development site; `make e2e-gate` runs the small subset CI runs. See
+[docs/browser-testing.md](docs/browser-testing.md).
 
 ## Keeping project knowledge current
 

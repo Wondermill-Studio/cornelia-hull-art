@@ -1,0 +1,46 @@
+# A disposable target shaped like the Hostinger account (make release-rehearsal,
+# tools/release/README.md): one ordinary user, PHP 8.4 by the host's full path
+# with the host's disabled functions, a web server honouring .htaccess, SSH by
+# key, a cron-like runner every minute, and a private root above a fixed
+# website folder. MariaDB 12.3 runs beside it (compose.yaml). The same image is
+# the operator's machine, which runs the release tool over SSH.
+#
+# What it cannot show: LiteSpeed itself (Apache reads the same .htaccess), the
+# web server running as another user than PHP (here both are u100), CageFS,
+# and the host's limits on processes and new database connections.
+FROM docker.io/library/php:8.4-apache-bookworm
+
+COPY --from=ghcr.io/mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        openssh-server openssh-client mariadb-client curl ca-certificates procps \
+    && rm -rf /var/lib/apt/lists/* \
+    && install-php-extensions gd imagick exif zip intl pdo_mysql bcmath gmp pcntl opcache \
+    && a2enmod rewrite headers
+
+# The account: one user, its website folder made by "the host", with a
+# placeholder page as Hostinger leaves one.
+RUN useradd -m -s /bin/bash u100 \
+    && usermod -p '*' u100 \
+    && install -d -o u100 -g u100 -m 0711 /home/u100 \
+    && install -d -o u100 -g u100 -m 0755 /home/u100/domains /home/u100/domains/staging.corneliahull.com /home/u100/domains/staging.corneliahull.com/public_html \
+    && echo '<?php echo "placeholder";' > /home/u100/domains/staging.corneliahull.com/public_html/default.php \
+    && chown u100:u100 /home/u100/domains/staging.corneliahull.com/public_html/default.php \
+    && ssh-keygen -A
+
+# PHP 8.4 where the host has it, with the host's disabled functions on the
+# command line (the web's are set in the site's configuration).
+COPY host-php.ini /usr/local/etc/php/host.ini
+RUN mkdir -p /opt/alt/php84/usr/bin \
+    && printf '#!/bin/sh\nexec /usr/local/bin/php -d disable_functions=system,exec,shell_exec,passthru,popen,symlink,link -c /usr/local/etc/php/host.ini "$@"\n' > /opt/alt/php84/usr/bin/php \
+    && chmod 0755 /opt/alt/php84/usr/bin/php
+
+COPY site.conf /etc/apache2/sites-available/000-default.conf
+COPY sshd.conf /etc/ssh/sshd_config.d/rehearsal.conf
+COPY entrypoint.sh /usr/local/bin/rehearsal-entrypoint
+RUN chmod 0755 /usr/local/bin/rehearsal-entrypoint
+
+ENV APACHE_RUN_USER=u100 APACHE_RUN_GROUP=u100
+ENTRYPOINT ["rehearsal-entrypoint"]
+CMD ["target"]

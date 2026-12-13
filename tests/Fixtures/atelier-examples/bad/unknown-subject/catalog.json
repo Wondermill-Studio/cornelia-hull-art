@@ -1,0 +1,60 @@
+{
+  "format": "atelier-catalog-sync",
+  "version": 1,
+  "package": "d4786a9b3643592a0c2192e8ef6870f3",
+  "made_at": "2026-01-01T10:00:00Z",
+  "kind": "full",
+  "practice": true,
+  "pieces": [
+    {
+      "id": "cf1c0e8348a64edcb5407a0578310696",
+      "number": "ART-0001",
+      "collection": "stones",
+      "subjects": [
+        "no-such-subject"
+      ],
+      "medium": null,
+      "support": null,
+      "dimensions": null,
+      "date": null,
+      "summary": null,
+      "description": null,
+      "title": "Example one",
+      "photos": [
+        {
+          "id": "fc69e6aadc3645618f2b1b3ecb9ce2f0",
+          "number": "IMG-0001",
+          "sha256": "0ebc429c4da38f153540c51271012565d05c7c3566ef3c1d99bb19da6e2e4f65",
+          "ext": "jpg",
+          "bytes": 2090,
+          "alt_text": "Photograph of an example",
+          "caption": null
+        }
+      ]
+    },
+    {
+      "id": "ed87168e00205eaa267bdf219d41c71d",
+      "number": "ART-0002",
+      "collection": "stones",
+      "subjects": [],
+      "medium": null,
+      "support": null,
+      "dimensions": null,
+      "date": null,
+      "summary": null,
+      "description": null,
+      "title": "Example two",
+      "photos": [
+        {
+          "id": "849656c74675371ec11e0055f0a761ad",
+          "number": "IMG-0002",
+          "sha256": "6b81db545ae68dec4694963b5e02df62779aaf3faf0e1d5eff572459d7ffa02c",
+          "ext": "jpg",
+          "bytes": 1930,
+          "alt_text": "Photograph of an example",
+          "caption": null
+        }
+      ]
+    }
+  ]
+}

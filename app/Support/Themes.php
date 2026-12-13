@@ -12,6 +12,9 @@ use RuntimeException;
  */
 final class Themes
 {
+    /** Cookie holding a visitor's chosen public theme slug (unencrypted, same-site). */
+    public const COOKIE = 'site_theme';
+
     public function __construct(
         private readonly Config $config,
         private readonly Application $app,
@@ -42,14 +45,26 @@ final class Themes
     }
 
     /**
-     * The theme the site shows to visitors.
-     *
-     * The slug comes from config for now; when site settings arrive this is
-     * the one place to read the stored choice instead. An unknown slug falls
-     * back to the first registered theme so a stale setting never breaks the
-     * site.
+     * The theme the site shows to visitors: the one chosen in Site settings,
+     * else the one config/site.php names as the default. A slug that is no
+     * longer registered (a stale setting) falls through to the default, and
+     * that to the first registered theme, so the site never breaks.
      */
     public function active(): Theme
+    {
+        $chosen = $this->app->make(SiteSettings::class)->theme();
+
+        if (($theme = $this->find($chosen)) !== null) {
+            return $theme;
+        }
+
+        return $this->defaultTheme();
+    }
+
+    /**
+     * The theme config/site.php names as the default, or the first one.
+     */
+    public function defaultTheme(): Theme
     {
         $slug = $this->config->get('site.default_theme');
 
@@ -61,8 +76,19 @@ final class Themes
     }
 
     /**
-     * The theme for this request: the active one, or outside production the
-     * one named by `?theme=` when it is a registered slug.
+     * The headline for the home page: the one typed in Site settings, else
+     * the one that goes with the theme.
+     */
+    public function homeHeadline(?Theme $theme = null): string
+    {
+        return $this->app->make(SiteSettings::class)->homeHeadline() ?? ($theme ?? $this->active())->headline;
+    }
+
+    /**
+     * The theme for this request:
+     * 1. Outside production, `?theme=` when it is a registered slug.
+     * 2. The visitor's own choice in the `site_theme` cookie, when registered.
+     * 3. The default theme chosen in Site settings (falling back to config).
      */
     public function forRequest(Request $request): Theme
     {
@@ -72,7 +98,26 @@ final class Themes
             return $theme;
         }
 
+        $chosen = $request->cookie(self::COOKIE);
+
+        if (is_string($chosen) && ($theme = $this->find($chosen)) !== null) {
+            return $theme;
+        }
+
         return $this->active();
+    }
+
+    /**
+     * Every registered theme in registry order, shaped for the public theme picker.
+     *
+     * @return list<array{slug: string, name: string, scheme: 'light'|'dark', swatch: string}>
+     */
+    public function pickerOptions(): array
+    {
+        return array_values(array_map(
+            static fn (Theme $theme): array => $theme->toPickerOption(),
+            $this->all(),
+        ));
     }
 
     private function first(): Theme

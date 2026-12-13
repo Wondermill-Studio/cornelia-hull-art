@@ -160,7 +160,22 @@ const groups: SwatchGroup[] = [
             {
                 token: 'ripple',
                 swatchClassName: 'bg-ripple',
-                usage: 'Glints on the water in the footer',
+                usage: 'Water highlight tint',
+            },
+            {
+                token: 'hero-cta',
+                swatchClassName: 'bg-hero-cta',
+                usage: 'Hero button surface over scenery',
+            },
+            {
+                token: 'hero-cta-hover',
+                swatchClassName: 'bg-hero-cta-hover',
+                usage: 'Hero button hover surface',
+            },
+            {
+                token: 'footer-veil',
+                swatchClassName: 'bg-footer-veil',
+                usage: 'Soft footer scrim behind navigation',
             },
         ],
     },
@@ -235,6 +250,10 @@ const otherTokens: { token: string; usage: string }[] = [
     { token: 'tile-radius', usage: 'Artwork tiles (rounded-tile)' },
     { token: 'glass-blur', usage: 'Frosted panel blur (backdrop-blur-glass)' },
     { token: 'header-blur', usage: 'Header blur (backdrop-blur-header)' },
+    {
+        token: 'scenery-logo-shadow',
+        usage: 'Contour-hugging signature halo over overlay header scenery',
+    },
     { token: 'heading-font', usage: 'Headings (font-heading)' },
     { token: 'body-font', usage: 'Everything else (font-body)' },
     { token: 'heading-weight', usage: 'Weight of text-display and text-h1–h4' },

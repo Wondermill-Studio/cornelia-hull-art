@@ -1,7 +1,8 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { MoreLink } from '@/components/site/site-link';
 import { styleguideSections } from '@/components/styleguide/sections';
 import { cn } from '@/lib/utils';
+import { useOwnPage } from '@/motion';
 import { styleguide } from '@/routes';
 import { home as styleguideHome } from '@/routes/styleguide';
 import type { ThemeScheme } from '@/types';
@@ -11,10 +12,12 @@ type ThemeOption = {
     name: string;
     scheme: ThemeScheme;
     description: string;
+    /** "Lora and Mulish": named here, not in the studio. */
+    typefaces: string;
 };
 
 export default function Styleguide({ themes }: { themes: ThemeOption[] }) {
-    const { theme } = usePage().props;
+    const { theme } = useOwnPage().props;
     const current = themes.find((option) => option.slug === theme.slug);
 
     return (
@@ -28,7 +31,8 @@ export default function Styleguide({ themes }: { themes: ThemeOption[] }) {
                     <h1 className="text-h1">{theme.name}</h1>
                     {current && (
                         <p className="max-w-2xl text-body text-muted-foreground">
-                            {current.description} A {current.scheme} theme.
+                            {current.description} Set in {current.typefaces}. A{' '}
+                            {current.scheme} theme.
                         </p>
                     )}
                     {/* Plain links: a theme change reloads the whole page. */}

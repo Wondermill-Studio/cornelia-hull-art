@@ -22,7 +22,7 @@ export function desktopOnly(testInfo: TestInfo): boolean {
 /** Opens the styleguide and waits until the lazily loaded editors are in. */
 export async function openDemo(
     page: Page,
-    theme: ThemeSlug = 'misty-lake',
+    theme: ThemeSlug = 'morning-mist',
 ): Promise<string[]> {
     const problems = watchForProblems(page);
 

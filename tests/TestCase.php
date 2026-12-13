@@ -3,6 +3,7 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Vite;
 use Laravel\Fortify\Features;
 use RuntimeException;
 
@@ -15,6 +16,13 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // While Vite's dev server runs, public/hot makes every page ask it
+        // for assets, and CI, which has only the build, sees other pages.
+        // Where there is a build, use it, as CI does.
+        if (is_file(public_path('build/manifest.json'))) {
+            Vite::useHotFile(storage_path('framework/testing/no-hot-file'));
+        }
 
         $database = (string) config('database.connections.'.config('database.default').'.database');
 

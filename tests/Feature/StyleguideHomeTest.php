@@ -17,11 +17,11 @@ class StyleguideHomeTest extends TestCase
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
             ->component('site/styleguide-home')
-            ->where('theme.slug', 'misty-lake')
-            ->where('theme.assetBase', asset('themes/misty-lake'))
+            ->where('theme.slug', 'morning-mist')
+            ->where('theme.assetBase', asset('themes/morning-mist'))
             ->has('themes', count(config('site.themes')))
             ->has('themes.0', fn (Assert $theme) => $theme
-                ->hasAll(['slug', 'name', 'scheme', 'description'])
+                ->hasAll(['slug', 'name', 'scheme', 'description', 'typefaces'])
             )
         );
     }
@@ -35,15 +35,15 @@ class StyleguideHomeTest extends TestCase
 
     public function test_home_sample_previews_a_theme_from_the_query_string()
     {
-        $response = $this->get(route('styleguide.home', ['theme' => 'alpine-dusk']));
+        $response = $this->get(route('styleguide.home', ['theme' => 'blue-hour']));
 
         $response->assertInertia(fn (Assert $page) => $page
-            ->where('theme.slug', 'alpine-dusk')
+            ->where('theme.slug', 'blue-hour')
             ->where('theme.scheme', 'dark')
-            ->where('theme.assetBase', asset('themes/alpine-dusk'))
+            ->where('theme.assetBase', asset('themes/blue-hour'))
         );
-        $response->assertSee('data-theme="alpine-dusk" data-scheme="dark"', false);
-        $this->assertMatchesRegularExpression($this->themeStylesheetPattern('alpine-dusk'), (string) $response->getContent());
+        $response->assertSee('data-theme="blue-hour" data-scheme="dark"', false);
+        $this->assertMatchesRegularExpression($this->themeStylesheetPattern('blue-hour'), (string) $response->getContent());
     }
 
     public function test_home_sample_uses_the_themed_middleware()

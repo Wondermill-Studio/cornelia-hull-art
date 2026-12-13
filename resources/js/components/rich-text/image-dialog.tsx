@@ -110,7 +110,7 @@ function ImageForm({
                 setUploadError(
                     error instanceof Error && error.message
                         ? error.message
-                        : 'The picture could not be uploaded. Please try again.',
+                        : 'The picture could not be added. Please try again.',
                 );
             }
         } finally {

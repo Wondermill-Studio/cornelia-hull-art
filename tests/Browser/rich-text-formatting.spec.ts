@@ -212,7 +212,7 @@ test.describe('rich text formatting', () => {
             await expect(editor.button('Heading')).toBeFocused();
 
             // The ring must not touch the fill: where the ring colour is the
-            // fill colour (Alpine dusk) it would otherwise disappear. A gap
+            // fill colour (Blue Hour) it would otherwise disappear. A gap
             // in a different colour has to sit between them.
             const { fill, rings } = await editor
                 .button('Heading')

@@ -1,0 +1,13 @@
+{
+    "name": "staging",
+    "root": "/home/ACCOUNT/apps/staging",
+    "public": "/home/ACCOUNT/domains/staging.corneliahull.com/public_html",
+    "php": "/opt/alt/php84/usr/bin/php",
+    "transport": "ssh",
+    "ssh": {
+        "host": "HOST",
+        "port": 65002,
+        "user": "ACCOUNT",
+        "known_hosts": "tools/release/targets/staging.known_hosts"
+    }
+}

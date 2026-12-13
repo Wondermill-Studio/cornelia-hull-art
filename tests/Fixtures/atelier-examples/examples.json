@@ -1,0 +1,187 @@
+[
+  {
+    "folder": "good/first",
+    "expected": "accept",
+    "why": "Four pieces. Photos 1 and 2 have an order. Pieces 2 and 3 share one photo: one file, two entries. Every kind of file, and texts with signs, accents and line breaks."
+  },
+  {
+    "folder": "good/later",
+    "expected": "accept",
+    "why": "Made a day after `good/first`. Piece 1 has another title, no summary, photo 1 gone, photo 2 now first and photo 6 new. Pieces 2 and 3 are the same. Piece 5 is not in it. Piece 6 is new, and its photo is the file that was photo 1."
+  },
+  {
+    "folder": "bad/other-format",
+    "expected": "refuse",
+    "why": "`format` is another word."
+  },
+  {
+    "folder": "bad/newer-version",
+    "expected": "refuse",
+    "why": "`version` is 2."
+  },
+  {
+    "folder": "bad/other-kind",
+    "expected": "refuse",
+    "why": "`kind` is \"changes\", which version 1 does not have yet."
+  },
+  {
+    "folder": "bad/time-that-does-not-exist",
+    "expected": "refuse",
+    "why": "`made_at` is 30 February."
+  },
+  {
+    "folder": "bad/unknown-key",
+    "expected": "refuse",
+    "why": "A piece has a `price`."
+  },
+  {
+    "folder": "bad/missing-key",
+    "expected": "refuse",
+    "why": "A piece has no `summary` key. It should be there, as null."
+  },
+  {
+    "folder": "bad/empty-text",
+    "expected": "refuse",
+    "why": "A `summary` is an empty text, not null."
+  },
+  {
+    "folder": "bad/title-too-long",
+    "expected": "refuse",
+    "why": "A title of 161 characters."
+  },
+  {
+    "folder": "bad/title-of-two-lines",
+    "expected": "refuse",
+    "why": "A line break in a title."
+  },
+  {
+    "folder": "bad/windows-line-break",
+    "expected": "refuse",
+    "why": "A line break in a `description` is `\\r\\n`, not `\\n`."
+  },
+  {
+    "folder": "bad/control-character",
+    "expected": "refuse",
+    "why": "A title has U+0092 in it, which is what a badly converted Windows apostrophe leaves."
+  },
+  {
+    "folder": "bad/no-alt-text",
+    "expected": "refuse",
+    "why": "A photo's `alt_text` is null."
+  },
+  {
+    "folder": "bad/no-photos",
+    "expected": "refuse",
+    "why": "A piece without photos."
+  },
+  {
+    "folder": "bad/id-in-capitals",
+    "expected": "refuse",
+    "why": "A hidden ID in capitals."
+  },
+  {
+    "folder": "bad/piece-twice",
+    "expected": "refuse",
+    "why": "Two pieces with the same `id`."
+  },
+  {
+    "folder": "bad/number-twice",
+    "expected": "refuse",
+    "why": "Two pieces with the same `number`."
+  },
+  {
+    "folder": "bad/subject-twice",
+    "expected": "refuse",
+    "why": "A subject listed twice."
+  },
+  {
+    "folder": "bad/photo-twice",
+    "expected": "refuse",
+    "why": "One piece has the same photo `id` twice."
+  },
+  {
+    "folder": "bad/photo-number-twice",
+    "expected": "refuse",
+    "why": "One piece has the same photo `number` twice."
+  },
+  {
+    "folder": "bad/same-file-twice",
+    "expected": "refuse",
+    "why": "One piece has two photos that are the same file."
+  },
+  {
+    "folder": "bad/file-with-two-sizes",
+    "expected": "refuse",
+    "why": "The same fingerprint has another size at the second piece."
+  },
+  {
+    "folder": "bad/path-in-fingerprint",
+    "expected": "refuse",
+    "why": "A fingerprint that is a path out of the folder."
+  },
+  {
+    "folder": "bad/not-json",
+    "expected": "refuse",
+    "why": "`catalog.json` stops halfway."
+  },
+  {
+    "folder": "bad/byte-order-mark",
+    "expected": "refuse",
+    "why": "`catalog.json` starts with a byte-order mark."
+  },
+  {
+    "folder": "bad/not-utf-8",
+    "expected": "refuse",
+    "why": "`catalog.json` has a byte that is not UTF-8."
+  },
+  {
+    "folder": "bad/no-catalog",
+    "expected": "refuse",
+    "why": "There is no `catalog.json`."
+  },
+  {
+    "folder": "bad/extra-file",
+    "expected": "refuse",
+    "why": "A file that does not belong there, beside `catalog.json`."
+  },
+  {
+    "folder": "bad/extra-photo",
+    "expected": "refuse",
+    "why": "A photo that is not listed."
+  },
+  {
+    "folder": "bad/missing-photo",
+    "expected": "refuse",
+    "why": "A listed photo is not there."
+  },
+  {
+    "folder": "bad/changed-photo",
+    "expected": "refuse",
+    "why": "A photo with the right size and another content."
+  },
+  {
+    "folder": "bad/cut-off-photo",
+    "expected": "refuse",
+    "why": "A photo that is not complete, as after a broken upload."
+  },
+  {
+    "folder": "bad/wrong-type",
+    "expected": "refuse",
+    "why": "A JPEG that is listed and named as PNG."
+  },
+  {
+    "folder": "bad/unknown-collection",
+    "expected": "refuse-later",
+    "why": "A collection the website does not have."
+  },
+  {
+    "folder": "bad/unknown-subject",
+    "expected": "refuse-later",
+    "why": "A subject the website does not have."
+  },
+  {
+    "folder": "bad/package-id-used-before",
+    "expected": "refuse-later",
+    "why": "It has the package id of `good/first` and other contents. Refused when `good/first` was brought in before."
+  }
+]

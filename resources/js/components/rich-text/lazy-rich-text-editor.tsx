@@ -34,7 +34,7 @@ export function LazyRichTextEditor(props: RichTextEditorProps) {
                 minHeight: `calc(${typeof minHeight === 'number' ? `${minHeight}px` : minHeight} + 4rem)`,
             }}
         >
-            Loading the editor...
+            Loading the editor…
             {name && (
                 <input
                     type="hidden"

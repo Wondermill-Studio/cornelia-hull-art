@@ -1,0 +1,121 @@
+{
+  "format": "atelier-catalog-sync",
+  "version": 1,
+  "package": "f25c05dec15f5fbf91f6f5c59e66f999",
+  "made_at": "2026-01-01T10:00:00Z",
+  "kind": "full",
+  "practice": true,
+  "pieces": [
+    {
+      "id": "cf1c0e8348a64edcb5407a0578310696",
+      "number": "ART-0001",
+      "collection": "stones",
+      "subjects": [
+        "landscapes",
+        "whimsy"
+      ],
+      "medium": "Acrylic",
+      "support": "Stone",
+      "dimensions": "4 × 3 in",
+      "date": "c. 2005",
+      "summary": "A short summary.",
+      "description": "First paragraph, with <b>signs</b> & more that are only text.\n\nSecond paragraph,\nwith a line break.",
+      "title": "Example stone",
+      "photos": [
+        {
+          "id": "fc69e6aadc3645618f2b1b3ecb9ce2f0",
+          "number": "IMG-0001",
+          "sha256": "f78a31622471a663f04e41d6afa6c52ed68e97ad073422a116258d3fb52812fb",
+          "ext": "jpg",
+          "bytes": 7901,
+          "alt_text": "A painted stone with a red field and a pale circle",
+          "caption": "Front"
+        },
+        {
+          "id": "849656c74675371ec11e0055f0a761ad",
+          "number": "IMG-0002",
+          "sha256": "35f673d0dc6d5c470c5a8abed40057ff19bc23a6cad926e3c8b7d19ffc2b8418",
+          "ext": "jpg",
+          "bytes": 7873,
+          "alt_text": "The same stone from the side.\nIt stands on a table.",
+          "caption": null
+        }
+      ]
+    },
+    {
+      "id": "ed87168e00205eaa267bdf219d41c71d",
+      "number": "ART-0002",
+      "collection": "painted-objects",
+      "subjects": [],
+      "medium": null,
+      "support": null,
+      "dimensions": null,
+      "date": null,
+      "summary": null,
+      "description": null,
+      "title": "Example pair, left",
+      "photos": [
+        {
+          "id": "c09d47e6903d3ad64b23c7b6a9bfb721",
+          "number": "IMG-0003",
+          "sha256": "920ef7cbeca2cb2ed2fd12fefbc3988816896c51dfcc2be9677ea40379ddef62",
+          "ext": "png",
+          "bytes": 17333,
+          "alt_text": "Photograph of Example pair, left",
+          "caption": null
+        }
+      ]
+    },
+    {
+      "id": "11496e24dbfa9ec0c425f88e64f6d258",
+      "number": "ART-0003",
+      "collection": "painted-objects",
+      "subjects": [],
+      "medium": null,
+      "support": null,
+      "dimensions": null,
+      "date": null,
+      "summary": null,
+      "description": null,
+      "title": "Example pair, right",
+      "photos": [
+        {
+          "id": "c09d47e6903d3ad64b23c7b6a9bfb721",
+          "number": "IMG-0003",
+          "sha256": "920ef7cbeca2cb2ed2fd12fefbc3988816896c51dfcc2be9677ea40379ddef62",
+          "ext": "png",
+          "bytes": 17333,
+          "alt_text": "Photograph of Example pair, right",
+          "caption": null
+        }
+      ]
+    },
+    {
+      "id": "83108bca07abc7741d36edaa2a7c6e9c",
+      "number": "ART-0005",
+      "collection": "paintings-and-drawings",
+      "subjects": [
+        "animals-and-pets",
+        "wildlife"
+      ],
+      "medium": null,
+      "support": null,
+      "dimensions": null,
+      "date": null,
+      "summary": null,
+      "description": null,
+      "title": "Étude “Über” 🎨",
+      "photos": [
+        {
+          "id": "7c34dbc02250c769078106da31178297",
+          "number": "IMG-0004",
+          "sha256": "c346b5b75f71d5ee52cb097df05e31cf59019c6f6e44f3d8984ffb5c40e64799",
+          "ext": "webp",
+          "bytes": 4048,
+          "alt_text": "Photograph of Étude “Über” 🎨",
+          "caption": null
+        }
+      ]
+    }
+  ]
+}

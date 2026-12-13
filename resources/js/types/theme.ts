@@ -9,5 +9,14 @@ export type SiteTheme = {
     assetBase: string;
 };
 
+/** One theme choice shown in the public footer theme picker. */
+export type SiteThemeOption = {
+    slug: string;
+    name: string;
+    scheme: ThemeScheme;
+    /** Pigment dot colour defined in config/site.php. */
+    swatch: string;
+};
+
 /** Scenery files every theme provides in public/themes/{slug}/. */
-export type ThemeAsset = 'hero.svg' | 'shore.svg' | 'cairn.svg';
+export type ThemeAsset = 'hero.webp' | 'shore.webp';

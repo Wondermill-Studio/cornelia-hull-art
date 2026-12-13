@@ -1,5 +1,5 @@
 // Components
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePage } from '@inertiajs/react';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -7,14 +7,28 @@ import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
 export default function VerifyEmail({ status }: { status?: string }) {
+    const { auth } = usePage().props;
+
     return (
         <>
-            <Head title="Email verification" />
+            <Head title="Confirm your email address" />
+
+            {status === 'verification-link-not-sent' && (
+                <div
+                    role="status"
+                    className="mb-4 text-center text-base font-medium text-foreground"
+                >
+                    This is a test site that only sends email to listed
+                    addresses, so the email to {auth.user.email} was not sent.
+                </div>
+            )}
 
             {status === 'verification-link-sent' && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    A new verification link has been sent to the email address
-                    you provided during registration.
+                <div
+                    role="status"
+                    className="mb-4 text-center text-base font-medium text-foreground"
+                >
+                    We have sent a new link to your email address.
                 </div>
             )}
 
@@ -23,14 +37,14 @@ export default function VerifyEmail({ status }: { status?: string }) {
                     <>
                         <Button disabled={processing} variant="secondary">
                             {processing && <Spinner />}
-                            Resend verification email
+                            Send the email again
                         </Button>
 
                         <TextLink
                             href={logout()}
                             className="mx-auto block text-sm"
                         >
-                            Log out
+                            Sign out
                         </TextLink>
                     </>
                 )}
@@ -40,7 +54,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
 }
 
 VerifyEmail.layout = {
-    title: 'Email verification',
+    title: 'Confirm your email address',
     description:
-        'Please verify your email address by clicking on the link we just emailed to you.',
+        'We have emailed you a link. Open it to confirm that this is your email address.',
 };

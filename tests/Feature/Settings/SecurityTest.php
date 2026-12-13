@@ -13,7 +13,7 @@ class SecurityTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_security_page_is_displayed()
+    public function test_the_password_two_factor_and_passkey_pages_are_displayed()
     {
         $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
 
@@ -25,66 +25,86 @@ class SecurityTest extends TestCase
             'confirmPassword' => true,
         ]);
 
-        $user = User::factory()->create();
+        $user = User::factory()->editor()->create();
 
         $this->actingAs($user)
             ->withSession(['auth.password_confirmed_at' => time()])
-            ->get(route('security.edit'))
+            ->get(route('user-password.edit'))
             ->assertInertia(fn (Assert $page) => $page
-                ->component('settings/security')
-                ->where('canManagePasskeys', true)
-                ->where('passkeys', [])
+                ->component('studio/account/password')
+                ->has('passwordRules'),
+            );
+
+        $this->actingAs($user)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->get(route('two-factor.edit'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('studio/account/two-factor')
                 ->where('canManageTwoFactor', true)
-                ->where('twoFactorEnabled', false),
+                // Everyone in the studio has a second factor (D-065).
+                ->where('twoFactorEnabled', true)
+                ->where('hasPasskey', false)
+                ->where('requiresConfirmation', true),
+            );
+
+        $this->actingAs($user)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->get(route('passkey.edit'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('studio/account/passkeys')
+                ->where('canManagePasskeys', true)
+                ->where('passkeys', []),
             );
     }
 
-    public function test_security_page_requires_password_confirmation_when_enabled()
+    public function test_each_sign_in_page_requires_password_confirmation()
     {
-        $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
+        $user = User::factory()->editor()->create();
 
-        $user = User::factory()->create();
-
-        Features::twoFactorAuthentication([
-            'confirm' => true,
-            'confirmPassword' => true,
-        ]);
-
-        $response = $this->actingAs($user)
-            ->get(route('security.edit'));
-
-        $response->assertRedirect(route('password.confirm'));
+        foreach (['user-password.edit', 'two-factor.edit', 'passkey.edit'] as $route) {
+            $this->actingAs($user)
+                ->get(route($route))
+                ->assertRedirect(route('password.confirm'));
+        }
     }
 
-    public function test_security_page_renders_without_two_factor_when_feature_is_disabled()
+    public function test_the_sign_in_pages_render_when_two_factor_and_passkeys_are_switched_off()
     {
         $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
 
         config(['fortify.features' => []]);
 
-        $user = User::factory()->create();
+        $user = User::factory()->editor()->create();
 
         $this->actingAs($user)
             ->withSession(['auth.password_confirmed_at' => time()])
-            ->get(route('security.edit'))
+            ->get(route('two-factor.edit'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('settings/security')
-                ->where('canManagePasskeys', false)
-                ->where('passkeys', [])
+                ->component('studio/account/two-factor')
                 ->where('canManageTwoFactor', false)
                 ->missing('twoFactorEnabled')
                 ->missing('requiresConfirmation'),
+            );
+
+        $this->actingAs($user)
+            ->withSession(['auth.password_confirmed_at' => time()])
+            ->get(route('passkey.edit'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('studio/account/passkeys')
+                ->where('canManagePasskeys', false)
+                ->where('passkeys', []),
             );
     }
 
     public function test_password_can_be_updated()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->editor()->create();
 
         $response = $this
             ->actingAs($user)
-            ->from(route('security.edit'))
+            ->from(route('user-password.edit'))
             ->put(route('user-password.update'), [
                 'current_password' => 'password',
                 'password' => 'new-password',
@@ -93,18 +113,18 @@ class SecurityTest extends TestCase
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('security.edit'));
+            ->assertRedirect(route('user-password.edit'));
 
         $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
     }
 
     public function test_correct_password_must_be_provided_to_update_password()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->editor()->create();
 
         $response = $this
             ->actingAs($user)
-            ->from(route('security.edit'))
+            ->from(route('user-password.edit'))
             ->put(route('user-password.update'), [
                 'current_password' => 'wrong-password',
                 'password' => 'new-password',
@@ -113,6 +133,6 @@ class SecurityTest extends TestCase
 
         $response
             ->assertSessionHasErrors('current_password')
-            ->assertRedirect(route('security.edit'));
+            ->assertRedirect(route('user-password.edit'));
     }
 }

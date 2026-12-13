@@ -6,7 +6,6 @@ use App\Support\Theme;
 use App\Support\Themes;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\View;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -29,8 +28,6 @@ class ApplySiteTheme
         $theme = $this->themes->forRequest($request);
 
         $request->attributes->set(Theme::class, $theme);
-
-        View::share('siteTheme', $theme);
 
         return $next($request);
     }

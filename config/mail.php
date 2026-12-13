@@ -45,7 +45,11 @@ return [
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            // Seconds to wait on the mail server at each step. Emails are
+            // sent during the request, which holds its session's lock
+            // (config/session.php, block_lock_seconds) meanwhile; without a
+            // limit, PHP's default of 60 seconds would outlast that lock.
+            'timeout' => env('MAIL_TIMEOUT', 5),
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
@@ -113,6 +117,26 @@ return [
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | The Emails' Dress
+    |--------------------------------------------------------------------------
+    |
+    | Every email the site sends is written as lines (a notification's
+    | MailMessage) and set in one frame: resources/views/vendor/mail. The
+    | theme is that folder's html/themes/studio.blade.php, which takes its
+    | colours from App\Notifications\MailDress (the default site theme's).
+    |
+    */
+
+    'markdown' => [
+        'theme' => 'studio',
+
+        'paths' => [
+            resource_path('views/vendor/mail'),
+        ],
     ],
 
 ];

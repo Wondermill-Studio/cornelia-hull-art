@@ -110,8 +110,12 @@ return [
     | window expires and users are asked to re-enter their password via the
     | confirmation screen. By default, the timeout lasts for three hours.
     |
+    | Here: 15 minutes. The plan asks for a password or passkey "confirmed
+    | within the last few minutes" before sensitive changes; a passkey
+    | confirmation sets the same timestamp (Session\Store::passwordConfirmed).
+    |
     */
 
-    'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+    'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 900),
 
 ];

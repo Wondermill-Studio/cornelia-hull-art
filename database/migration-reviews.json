@@ -1,0 +1,5 @@
+{
+    "version": 1,
+    "about": "Reviews of migrations for deployment (tools/release plan, D-281, docs/plans/deployment-engineering.md). A migration a release adds must be reviewed here before it can be deployed: its SHA-256, and whether the release before it still works with the database once it has run (previous_release_compatible). A changed file needs a new review. The first installation runs every migration and needs none.",
+    "reviews": {}
+}

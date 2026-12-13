@@ -20,6 +20,8 @@ final readonly class Theme
     /**
      * @param  'light'|'dark'  $scheme
      * @param  array<string, FontStyles>  $fonts  Family name => weights per style.
+     * @param  string  $headline  The home page headline that goes with the theme.
+     * @param  string  $swatch  The dot colour shown in the public footer theme picker.
      */
     public function __construct(
         public string $slug,
@@ -28,6 +30,8 @@ final readonly class Theme
         public string $background,
         public string $description,
         public array $fonts = [],
+        public string $headline = '',
+        public string $swatch = '',
     ) {}
 
     /**
@@ -46,14 +50,31 @@ final readonly class Theme
         /** @var array<string, FontStyles> $fonts */
         $fonts = $entry['fonts'] ?? [];
 
+        $background = (string) ($entry['background'] ?? '');
+
         return new self(
             slug: $slug,
             name: (string) ($entry['name'] ?? $slug),
             scheme: $scheme,
-            background: (string) ($entry['background'] ?? ''),
+            background: $background,
             description: (string) ($entry['description'] ?? ''),
             fonts: $fonts,
+            headline: (string) ($entry['headline'] ?? ''),
+            swatch: (string) ($entry['swatch'] ?? $background),
         );
+    }
+
+    /**
+     * The theme's typefaces in words, "Lora and Mulish": for the
+     * styleguide, not for the studio, where a look is described by its
+     * colours and scenery alone.
+     */
+    public function typefaces(): string
+    {
+        $families = array_keys($this->fonts);
+        $last = array_pop($families);
+
+        return $families === [] ? (string) $last : implode(', ', $families).' and '.$last;
     }
 
     public function isDark(): bool
@@ -133,6 +154,21 @@ final readonly class Theme
             'name' => $this->name,
             'scheme' => $this->scheme,
             'assetBase' => $this->assetUrl(),
+        ];
+    }
+
+    /**
+     * What the public theme picker needs for each registered theme.
+     *
+     * @return array{slug: string, name: string, scheme: 'light'|'dark', swatch: string}
+     */
+    public function toPickerOption(): array
+    {
+        return [
+            'slug' => $this->slug,
+            'name' => $this->name,
+            'scheme' => $this->scheme,
+            'swatch' => $this->swatch,
         ];
     }
 }

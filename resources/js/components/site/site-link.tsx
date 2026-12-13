@@ -1,6 +1,7 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import type { ComponentProps, MouseEvent } from 'react';
 import { cn } from '@/lib/utils';
+import { useOwnPage } from '@/motion';
 
 /** Keyboard focus ring for links and controls on the public site. */
 export const focusRing =
@@ -16,7 +17,7 @@ type SiteLinkProps = Omit<
     onClick?: (event: MouseEvent<Element>) => void;
     /**
      * Render a plain anchor even for a same-site path, so following it is a
-     * full page load (e.g. a theme switch).
+     * full page load (e.g. a development `?theme=` preview).
      */
     native?: boolean;
 };
@@ -45,10 +46,11 @@ function pathOf(url: string): string {
 
 /**
  * Whether an href points at the current page, comparing paths only. Hash
- * links and other sites are never current.
+ * links and other sites are never current. In a page that is being left,
+ * "current" stays that page (useOwnPage).
  */
 export function useIsCurrentPath(): (href: string) => boolean {
-    const { url } = usePage();
+    const { url } = useOwnPage();
 
     return (href) => isSitePath(href) && pathOf(href) === pathOf(url);
 }

@@ -208,8 +208,9 @@ piece's address is made from its title when it is published).
   console error, no broken picture.
 - **Verified:** `make ci` passed on the finished tree (2,349 PHP tests,
   6 skipped; formatting, lint, types, PHPStan and the build).
-- **Not verified:** anything on a host; the procedure for a host is not
-  written. The studio was not opened with the imported pieces (it needs
+- **Not verified:** anything on a host. The steps for staging are
+  written ([plans/atelier-catalog-sync.md](plans/atelier-catalog-sync.md),
+  Part A) and have not been run. The studio was not opened with the imported pieces (it needs
   the owner's second factor). No real save in the studio was made during
   an import; the tests imitate one.
 - **For the owner:** the choices of `D-295`; Florals and People are now in the

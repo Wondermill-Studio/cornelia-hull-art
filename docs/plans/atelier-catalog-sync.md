@@ -32,9 +32,54 @@ PACKAGE=/path/to/package make atelier-import
 make atelier-publish ARGS="--site=development"
 ```
 
-On a host, the package is copied to a private folder outside the website
-folder and the releases, and the commands are run there with
-`php artisan`. That procedure is not written or rehearsed yet.
+### Bringing a package into staging
+
+Written from the staging runbook ([staging-install.md](../staging-install.md));
+**not yet run on the host**. The owner runs each step, or is there when
+it is run. The commands use his `hostinger` SSH entry.
+
+1. **Deploy a release that carries the commands** (runbook §6: `plan`,
+   then `deploy`).
+2. **Run the starting data again**, so Florals and People exist
+   (`D-296`). It adds only what has never existed:
+
+    ```sh
+    ssh -t hostinger 'cd ~/apps/staging/releases/$(cat ~/apps/staging/current) && LARAVEL_STORAGE_PATH=$HOME/apps/staging/shared/storage /opt/alt/php84/usr/bin/php artisan db:seed --force'
+    ```
+
+3. **Take a backup and pull it** (runbook §6, `backup staging --pull`),
+   so the state before the first import can be had back.
+4. **Copy the package to a private folder on the host**, outside the
+   website folder and the releases. About 211 MB:
+
+    ```sh
+    ssh hostinger 'mkdir -p -m 700 ~/apps/staging/shared/atelier-incoming'
+    rsync -a --info=progress2 /path/to/.website-packages/<package id>/ hostinger:apps/staging/shared/atelier-incoming/<package id>/
+    ```
+
+5. **Dry run.** It checks the site's identity and every file, writes
+   nothing, and says what would happen:
+
+    ```sh
+    ssh -t hostinger 'cd ~/apps/staging/releases/$(cat ~/apps/staging/current) && LARAVEL_STORAGE_PATH=$HOME/apps/staging/shared/storage /opt/alt/php84/usr/bin/php artisan atelier:import ~/apps/staging/shared/atelier-incoming/<package id> --dry-run'
+    ```
+
+6. **Import.** The same command without `--dry-run`; it asks for the
+   site's name (`staging`). On development it took about five minutes for
+   130 pieces; the host may be slower. If the connection drops, run it
+   again: it finishes what is missing and doubles nothing.
+7. **Look at the drafts in the studio.** Nothing is public yet.
+8. **Remove the copied package** once the import is complete
+   (`rm -rf ~/apps/staging/shared/atelier-incoming/<package id>`): the
+   site keeps the photos and `catalog.json` itself.
+9. **Publish only when the owner says the titles are final**, and after
+   deciding about the host's password (`D-290`): `php artisan
+   atelier:publish`, in the same way.
+
+Not known until it is tried there: how long making 255 photos' sizes
+takes on the host, whether its command-line PHP has the memory for the
+largest photos (3,840 pixels a side), and whether a long SSH command is
+cut off. A dry run and a second run are both safe.
 
 ### Where the code is
 

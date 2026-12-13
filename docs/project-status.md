@@ -183,6 +183,45 @@ the browser support policy confirmed.
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
 
+## Atelier Catalog: the first package brought into development (12 December, night)
+
+The owner's request of 12 December: build `atelier:import` and
+`atelier:publish` as the catalog implementer's handover describes, and
+load the first real package into the development site
+([plans/atelier-catalog-sync.md](plans/atelier-catalog-sync.md), `D-294`,
+`D-295`). **Built and tried on development. Nothing was done on staging,
+and nothing is to be published on staging or production until the owner
+says the titles are final** (121 of 130 are still marked proposed, and a
+piece's address is made from its title when it is published).
+
+- **Built:** both commands, with no migration; 72 tests, among them every
+  one of the 37 shared example packages with the answer it expects.
+- **On development:** the real package (`6d51f09d…`, 130 pieces, 255
+  photos, 253 files, 211 MB) passed every check and was brought in in
+  about five minutes: 130 drafts, all complete, nothing public. A second
+  run would change nothing (dry run). `atelier:publish` then published
+  all 130 in fifteen seconds, with 765 public photo files;
+  `photos:reconcile` found nothing to put right. Florals and People were
+  added as subjects first.
+- **Looked at in the headless browser:** the home page, the gallery and
+  one piece, at 1440 and 390 pixels: 130 pieces, no failed request, no
+  console error, no broken picture.
+- **Verified:** `make ci` passed on the finished tree (2,349 PHP tests,
+  6 skipped; formatting, lint, types, PHPStan and the build).
+- **Not verified:** anything on a host; the procedure for a host is not
+  written. The studio was not opened with the imported pieces (it needs
+  the owner's second factor). No real save in the studio was made during
+  an import; the tests imitate one.
+- **For the owner:** the choices of `D-295`; whether Florals and People
+  go into the starting data or are added on staging by hand; the catalog
+  sends `support` and `medium` in lower case ("stone", "charcoal") and
+  the site shows them as sent; the gallery shows the highest piece
+  number first, because the pieces are published in number order.
+- **A mix-up in the shared checkout:** this work was begun on a branch of
+  its own, and another session's commit (`8004a57`) took its unfinished
+  files and pushed them to `deployment-engineering`. Nothing private was
+  among them. The work was finished on `deployment-engineering`.
+
 ## Private staging: installed (12 December, night)
 
 The owner installed staging with the release tool (`c9786db`, release

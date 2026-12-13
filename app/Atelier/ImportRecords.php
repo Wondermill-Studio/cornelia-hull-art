@@ -265,7 +265,7 @@ final class ImportRecords
     {
         $beside = $path.'.writing';
 
-        if ($this->disk()->put($beside, $contents) !== true || ! $this->disk()->move($beside, $path)) {
+        if ($this->disk()->put($beside, $contents, 'private') !== true || ! $this->disk()->move($beside, $path)) {
             throw new RuntimeException('The site\'s private storage could not be written.');
         }
     }

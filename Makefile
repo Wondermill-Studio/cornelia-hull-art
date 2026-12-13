@@ -15,7 +15,7 @@ E2E_RUN := DC='$(DC)' IMAGE='$(IMAGE)' sh containers/e2e/run.sh
 E2E_SERVICES := e2e-app e2e-queue e2e-scheduler e2e-mail
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks release-deps release-test release hostdb-up hostdb-down hostdb-test hostdb-check release-rehearsal-image release-rehearsal release-rehearsal-down release-operator-image release-remote
+.PHONY: help doctor image up down restart logs ps shell migrate seed fresh tinker demo-catalog demo-series atelier-import atelier-publish test lint fix test-db types build ci browser-image e2e e2e-gate e2e-browsers screenshots guide-screenshots hooks release-deps release-test release hostdb-up hostdb-down hostdb-test hostdb-check release-rehearsal-image release-rehearsal release-rehearsal-down release-operator-image release-remote
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -74,6 +74,17 @@ demo-catalog: ## Fill the local site from the artwork archive, read-only (ARTWOR
 	@[ -n "$(ARTWORK_ARCHIVE)" ] || { echo 'Say where the archive is: ARTWORK_ARCHIVE=/path/to/archive make demo-catalog ARGS="--dry-run"'; exit 1; }
 	@[ -d "$(ARTWORK_ARCHIVE)/Catalog" ] || { echo "ARTWORK_ARCHIVE has no Catalog folder with the ledgers in it."; exit 1; }
 	@$(DC) run --rm --no-deps -T -e DEV_ROLE=one-off -v "$(ARTWORK_ARCHIVE):/archive:ro" app php artisan demo:catalog --archive=/archive $(ARGS)
+
+# An Atelier Catalog package holds unpublished work and lives outside the
+# project. One short-lived container gets it as /atelier-package, read-only,
+# for this one command. See docs/development.md.
+atelier-import: ## Bring an Atelier Catalog package into the local site as drafts (PACKAGE=/path ARGS="--dry-run")
+	@[ -n "$(PACKAGE)" ] || { echo 'Say where the package is: PACKAGE=/path/to/package make atelier-import ARGS="--dry-run"'; exit 1; }
+	@[ -f "$(PACKAGE)/catalog.json" ] || { echo "PACKAGE has no catalog.json in it."; exit 1; }
+	@$(DC) run --rm --no-deps -T -e DEV_ROLE=one-off -v "$(PACKAGE):/atelier-package:ro" app php artisan atelier:import /atelier-package $(ARGS)
+
+atelier-publish: ## Publish the complete drafts from Atelier Catalog on the local site (ARGS="--site=development --except=ART-0007")
+	$(EXEC) php artisan atelier:publish $(ARGS)
 
 demo-series: ## Add sample made-to-order series, painted in code (ARGS="--remove" moves them to the trash)
 	$(EXEC) php artisan demo:series $(ARGS)

@@ -337,6 +337,28 @@ What to know:
   a receiving mechanism on the website that is not yet designed
   (`D-277`), and a general archive importer on the website is deferred.
 
+### An Atelier Catalog package
+
+The real catalog comes from the owner's catalog tool as a package: a
+folder with `catalog.json` and `photos/`
+([plans/atelier-catalog-sync.md](plans/atelier-catalog-sync.md)). It holds
+unpublished work and real photographs, so it stays outside the project and
+is never committed. One short-lived container gets it read-only for one
+command:
+
+```sh
+PACKAGE=/path/to/package make atelier-import ARGS="--dry-run"   # checks everything, writes nothing
+PACKAGE=/path/to/package make atelier-import                    # makes the pieces as drafts, with their photos
+make atelier-publish ARGS="--site=development"                  # publishes the drafts that are complete
+```
+
+The collections and subjects a package names must be on the site first
+(Site settings). Bringing the same package in again changes nothing and
+finishes a run that stopped. What happened to each piece is kept in
+`storage/app/private/atelier/packages/<id>/result.json`. The tests use
+the made-up example packages in `tests/Fixtures/atelier-examples`, which
+are shared with the catalog tool and must not be edited here.
+
 ### Payments while the shop is being built
 
 Phase 5 is in progress. Everything runs on the fake gateway. A Stripe

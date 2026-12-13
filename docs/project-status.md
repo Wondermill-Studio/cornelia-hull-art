@@ -213,7 +213,9 @@ from outside: the pages answer 200 and show the new words.
 **Found:** the deploy's check closed staging because commission requests
 were on with no contact email in Site settings; with the owner's answer,
 commissions were switched off there and the site reopened
-(`recover --apply`). To switch them back on: add the contact email first.
+(`recover --apply`). He then gave the contact email
+(studio@corneliahull.com); it was set in Site settings, commissions were
+switched back on, and `site:check-target` passes.
 
 **Development reset for the catalog import test** (the owner's request,
 13 December): the database was dumped and the photographs moved, not

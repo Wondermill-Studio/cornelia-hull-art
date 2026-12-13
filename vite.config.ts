@@ -271,6 +271,8 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            // The shared Atelier Catalog examples: kept byte for byte.
+            'tests/Fixtures/atelier-examples/**',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

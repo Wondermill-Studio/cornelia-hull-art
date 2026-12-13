@@ -1,5 +1,11 @@
 {
     "version": 1,
     "about": "Reviews of migrations for deployment (tools/release plan, D-281, docs/plans/deployment-engineering.md). A migration a release adds must be reviewed here before it can be deployed: its SHA-256, and whether the release before it still works with the database once it has run (previous_release_compatible). A changed file needs a new review. The first installation runs every migration and needs none.",
-    "reviews": {}
+    "reviews": {
+        "database/migrations/2026_12_12_100000_add_face_to_photographs.php": {
+            "sha256": "f9d653cb947027be128d551e75782d3752d876f69d6c73e1a001d7363422b314",
+            "previous_release_compatible": true,
+            "note": "Adds one nullable column, photographs.face, and fills it for pieces with a photograph labelled Reverse. Nothing is renamed, removed or narrowed, and no label is changed, so the release before it, which does not know the column, reads and writes photographs as before (D-297). Reviewed 13 Dec 2026."
+        }
+    }
 }

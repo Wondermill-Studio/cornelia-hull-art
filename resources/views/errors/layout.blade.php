@@ -53,6 +53,7 @@
         <meta name="robots" content="noindex">
         @if ($theme)
             <meta name="color-scheme" content="{{ $theme->colorScheme() }}">
+            <meta name="darkreader-lock">
         @endif
         <title>{{ $title ?? $heading }} · {{ $siteName }}</title>
 

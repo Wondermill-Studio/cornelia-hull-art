@@ -190,8 +190,12 @@ built and why: [the plan](plans/exhibition-refinements.md).
 
 - **Washed-out hero text.** Two causes reproduced and corrected: a browser
   that darkens light pages by itself (headline contrast 1.3), and a theme
-  whose stylesheet failed or was slow (2.6). Which one was seen is not
-  confirmed: the screenshot did not reach the steward.
+  whose stylesheet failed or was slow (2.6). The owner's screenshot (an
+  iPhone) points to a third, of the first kind: a dark mode that rewrites
+  colours, very likely Dark Reader or a browser built on it, which the
+  first correction did not stop. The public pages now carry its opt-out
+  tag. That it works is from Dark Reader's source, not from a trial: to be
+  confirmed on the reporter's iPhone.
 - **Verified:** `make ci`; the whole browser suite in Chromium with one
   retry (1,176 passed, 550 skipped, none failed, the shop projects
   included), run by hand because `make e2e` could not start (below); the

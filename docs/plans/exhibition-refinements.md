@@ -7,8 +7,8 @@ and [project-status.md](../project-status.md) what was verified.
 
 ## The washed-out hero text
 
-The report came with no screenshot that reached the steward, so what its
-browser did is not known. Contrast was measured from the pixels of
+The screenshot came after the first corrections were built; what it shows
+is below the table. Contrast was measured from the pixels of
 rendered pages, not from computed styles, on the build that was on `main`:
 
 | Case                                                                          | Headline's contrast | Finding                                                                                                                                       |
@@ -18,9 +18,23 @@ rendered pages, not from computed styles, on the build that was on `main`:
 | A theme whose stylesheet is slow or fails                                     | 2.6                 | **Unreadable.** The look was changed all the same: the new painting behind the fallback palette's ink, in the wrong typeface, on a white page |
 | Back, Forward and changes of look in mid-transition, three engines            | 9.8 or more         | No defect. Opacity always settled at 1                                                                                                        |
 
-Pale words on a light painting are the first cause, dark words on a dark
-painting the second. Both are corrected; which of them was seen is for
-whoever has the screenshot to say.
+Pale words on a light painting are the first kind, dark words on a dark
+painting the second. Both are corrected.
+
+**The screenshot (15 December; an iPhone, one of two reports).** Morning
+Mist's painting untouched, its words a warm pale grey, `rgb(211, 207, 201)`,
+which is no colour of ours. Safari does not recolour pages by itself.
+Dark Reader's formula, worked by hand, makes about `(212, 208, 202)` of
+Morning Mist's ink, so the likely cause is a dark mode built on it: an
+extension for Safari, or a browser's own (Firefox for iOS lists
+`darkreader` among its dependencies). This is an inference from the
+colours; the visitor's browser and extensions are not known.
+
+`color-scheme: only light` does not stop it: Dark Reader reads that as "not
+a dark page" and goes on. It heeds `<meta name="darkreader-lock">`, which
+the public pages and their error pages now carry. Its source says so for
+its usual ("dynamic") mode; the tag has not been tried here against Dark
+Reader itself, nor on an iPhone.
 
 ## What was built
 

@@ -175,7 +175,9 @@ twin beside it in `text/`.
   the theme's file, the meta and on a change of look. Without `only`, a
   browser that darkens light pages by itself recolours the words and leaves
   the painting behind them, and the hero washes out. Forced colours are
-  untouched by it.
+  untouched by it. Dark Reader and the dark modes built on it do not heed
+  `only light`; `<meta name="darkreader-lock">` in the document's head is
+  for them.
 - **Client.** Pages in `resources/js/pages/site/` get `ThemedLayout`, which
   wraps them in `ThemeScope` (the same two attributes on a `div`).
   `ThemeScope` can also show a theme inside another page, as long as that

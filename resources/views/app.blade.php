@@ -32,6 +32,14 @@
             {{-- "only": see App\Support\Theme::colorScheme() --}}
             <meta name="color-scheme" content="{{ $siteTheme->colorScheme() }}">
 
+            {{--
+                The same, for dark modes that rewrite a page's colours
+                themselves (Dark Reader, and browsers and extensions built
+                on it): they do not heed color-scheme, and leave pale words
+                on a light painting. The visitor has a dark look of ours.
+            --}}
+            <meta name="darkreader-lock">
+
             {{-- Paint the theme's background before the stylesheets load --}}
             <style>
                 html {

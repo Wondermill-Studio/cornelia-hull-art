@@ -358,6 +358,18 @@ class ThemeTest extends TestCase
             ->assertSee('<meta name="color-scheme" content="only dark">', false);
     }
 
+    public function test_a_public_page_asks_dark_modes_that_rewrite_colours_to_leave_it_alone(): void
+    {
+        $lock = '<meta name="darkreader-lock">';
+
+        $this->get(route('home'))->assertOk()->assertSee($lock, false);
+        $this->get(route('home', ['theme' => 'blue-hour']))->assertSee($lock, false);
+        $this->get('/no-such-page')->assertNotFound()->assertSee($lock, false);
+
+        // The studio has no painting for its words to be lost on.
+        $this->get(route('login'))->assertOk()->assertDontSee($lock, false);
+    }
+
     public function test_a_visitor_who_has_chosen_nothing_is_given_both_looks_to_go_by_their_device(): void
     {
         $response = $this->get(route('home'));

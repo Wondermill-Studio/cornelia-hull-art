@@ -6,6 +6,15 @@
      * studio request in the same process.
      */
     $siteTheme = \App\Http\Middleware\ApplySiteTheme::themeOf(request());
+    /*
+     * The look for a browser that asks for dark pages, when the visitor has
+     * chosen none. Only the browser knows whether it does, so the page
+     * carries both looks' colours and a line of script chooses before
+     * anything is drawn.
+     */
+    $darkTheme = \App\Http\Middleware\ApplySiteTheme::darkThemeOf(request());
+    $themeStyles = app(\App\Support\ThemeStyles::class);
+    $siteThemes = array_filter([$siteTheme, $darkTheme]);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}"
@@ -20,14 +29,45 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
         @if ($siteTheme)
-            <meta name="color-scheme" content="{{ $siteTheme->scheme }}">
+            {{-- "only": see App\Support\Theme::colorScheme() --}}
+            <meta name="color-scheme" content="{{ $siteTheme->colorScheme() }}">
 
             {{-- Paint the theme's background before the stylesheets load --}}
             <style>
                 html {
                     background-color: {{ $siteTheme->background }};
                 }
+                @if ($darkTheme)
+                    html[data-theme='{{ $darkTheme->slug }}'] {
+                        background-color: {{ $darkTheme->background }};
+                    }
+                @endif
             </style>
+
+            @if ($darkTheme)
+                {{--
+                    The scheme the browser asks for, before the first paint.
+                    resources/js/lib/site-theme.ts takes it from here: the
+                    pages are drawn in the look chosen, and follow the
+                    device if it changes. Nothing is stored.
+                --}}
+                <script data-theme-for-device>
+                    (function() {
+                        const looks = {{ \Illuminate\Support\Js::from([
+                            'light' => $siteTheme->slug,
+                            'dark' => [...$darkTheme->toInertia(), 'headline' => app(\App\Support\Themes::class)->homeHeadline($darkTheme)],
+                        ]) }};
+
+                        window.siteThemeForDevice = looks;
+
+                        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                            document.documentElement.dataset.theme = looks.dark.slug;
+                            document.documentElement.dataset.scheme = looks.dark.scheme;
+                            document.querySelector('meta[name="color-scheme"]').content = 'only ' + looks.dark.scheme;
+                        }
+                    })();
+                </script>
+            @endif
         @else
             {{-- Inline script to detect system dark mode preference and apply it immediately --}}
             <script>
@@ -66,7 +106,23 @@
         @fonts($siteTheme ? $siteTheme->fontAliases() : ['instrument-sans'])
 
         @viteReactRefresh
-        @vite(array_filter(['resources/css/app.css', $siteTheme?->stylesheet(), 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"]))
+        @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        {{--
+            The theme's colours, in the page itself: they cannot be slower
+            than it or fail without it (App\Support\ThemeStyles). After
+            app.css, whose neutral values they replace.
+        --}}
+        @foreach ($siteThemes as $theme)
+            <style data-site-theme-css="{{ $theme->slug }}">{!! $themeStyles->tokens($theme) !!}</style>
+        @endforeach
+        @if ($darkTheme)
+            {{-- Its typefaces, fetched only where it is the look shown. --}}
+            @foreach ($themeStyles->fonts($darkTheme) as $font)
+                @if ($font['css'] !== '' && ! in_array($font['alias'], $siteTheme->fontAliases(), true))
+                    <style data-site-font-alias="{{ $font['alias'] }}">{!! $font['css'] !!}</style>
+                @endif
+            @endforeach
+        @endif
         {{--
             Public pages give their title, description, own address, picture
             for link previews and "noindex" as the `meta` prop
@@ -137,6 +193,7 @@
                 </p>
             </noscript>
         @endunless
+        @includeWhen($siteTheme !== null, 'arrival')
         <x-inertia::app />
     </body>
 </html>

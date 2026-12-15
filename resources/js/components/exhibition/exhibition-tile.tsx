@@ -6,6 +6,7 @@ import {
     useTilePhotos,
 } from '@/components/exhibition/tile-photos';
 import type { TileFirstPhoto } from '@/components/exhibition/tile-photos';
+import { TilePlacard } from '@/components/exhibition/tile-placard';
 import { ArtworkThumbnail } from '@/components/site/artwork-thumbnail';
 import { focusRing, SiteLink } from '@/components/site/site-link';
 import { resolveMask } from '@/lib/thumbnail/mask';
@@ -55,6 +56,14 @@ type ExhibitionTileProps = {
      * its place. It is inside the tile's link, so it holds no control.
      */
     children?: ReactNode;
+    /**
+     * For a list that can put the words away. `true`: the tile is its
+     * picture alone, with an "i" over the corner that opens the words
+     * (TilePlacard); the picture keeps its size and the tile is shorter.
+     * They are still in the link, unseen, so its name does not change.
+     * `false`: the words are under the picture. Left out, they always are.
+     */
+    labelsHidden?: boolean;
     /** Makes the whole tile a link. */
     href?: string;
     /**
@@ -75,7 +84,8 @@ type ExhibitionTileProps = {
  *
  * With `photos`, the tile is a link and, beside it, a row of dots over the
  * foot of the picture: buttons cannot go inside a link. The link is still
- * the whole tile, with one place in the tab order.
+ * the whole tile, with one place in the tab order. The "i" of a tile
+ * without its words is beside the link in the same way.
  */
 export function ExhibitionTile({
     image,
@@ -85,6 +95,7 @@ export function ExhibitionTile({
     title,
     detail,
     children,
+    labelsHidden,
     href,
     surface = 'tile',
     loading,
@@ -92,6 +103,9 @@ export function ExhibitionTile({
 }: ExhibitionTileProps) {
     const cycle = useTilePhotos(image, photos);
     const cycles = cycle.count > 1;
+    // Something lies over the picture, or may: the same elements either
+    // way, so that putting the words away draws no picture again.
+    const overlaid = cycles || labelsHidden !== undefined;
     const shape = resolveMask(mask, image.mask);
     // Where a list asks that nothing be picked up, a drag across the one
     // picture must not end as a click either (the frame's rule, below).
@@ -112,7 +126,7 @@ export function ExhibitionTile({
             className={cn(
                 'flex flex-col gap-2.5',
                 surface === 'tile' && 'rounded-tile bg-tile p-3 sm:p-4',
-                !href && !cycles && className,
+                !href && !overlaid && className,
             )}
         >
             {cycles ? (
@@ -125,7 +139,9 @@ export function ExhibitionTile({
             ) : (
                 picture
             )}
-            <figcaption className="flex flex-col gap-2">
+            <figcaption
+                className={cn('flex flex-col gap-2', labelsHidden && 'sr-only')}
+            >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-0.5">
                     <span
                         data-tile-title=""
@@ -147,7 +163,7 @@ export function ExhibitionTile({
         </figure>
     );
 
-    if (!cycles) {
+    if (!overlaid) {
         return href ? (
             <SiteLink
                 href={href}
@@ -163,12 +179,18 @@ export function ExhibitionTile({
     }
 
     return (
-        <div className={cn('relative', className)} {...cycle.tileProps}>
+        <div
+            className={cn('relative', className)}
+            {...(cycles ? cycle.tileProps : undefined)}
+        >
             {href ? (
                 <SiteLink
                     href={href}
-                    draggable={false}
+                    draggable={
+                        cycles || draggableImage === false ? false : undefined
+                    }
                     className={cn('group block rounded-tile', focusRing)}
+                    {...(guarded ? dragNotClick.link : undefined)}
                 >
                     {tile}
                 </SiteLink>
@@ -176,10 +198,11 @@ export function ExhibitionTile({
                 tile
             )}
             {/*
-             * The dots, over the foot of the picture: a box of the frame's
-             * own place and shape (the tile's padding, the first picture's
-             * proportions, never wider than the picture), laid over the
-             * tile and letting everything but the dots through.
+             * The dots, over the foot of the picture, and the "i", over
+             * its corner: a box of the frame's own place and shape (the
+             * tile's padding, the first picture's proportions, never wider
+             * than the picture), laid over the tile and letting everything
+             * but those through.
              */}
             <div
                 className={cn(
@@ -194,7 +217,14 @@ export function ExhibitionTile({
                         aspectRatio: `${image.width} / ${image.height}`,
                     }}
                 >
-                    <TilePhotoDots cycle={cycle} title={title} />
+                    {cycles && <TilePhotoDots cycle={cycle} title={title} />}
+                    {labelsHidden && (
+                        <div className="absolute top-0 right-0">
+                            <TilePlacard title={title} detail={detail}>
+                                {children}
+                            </TilePlacard>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

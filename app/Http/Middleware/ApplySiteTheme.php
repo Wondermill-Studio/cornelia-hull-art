@@ -33,6 +33,16 @@ class ApplySiteTheme
     }
 
     /**
+     * The theme a browser that asks for dark pages puts in its place before
+     * the page is drawn, or null where there is none to put
+     * (Themes::darkForRequest()).
+     */
+    public static function darkThemeOf(Request $request): ?Theme
+    {
+        return self::themeOf($request) === null ? null : app(Themes::class)->darkForRequest($request);
+    }
+
+    /**
      * The theme applied to this request, or null on studio routes.
      */
     public static function themeOf(Request $request): ?Theme

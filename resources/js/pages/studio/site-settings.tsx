@@ -22,6 +22,8 @@ import type { CollectionRow, SubjectRow, ThemeChoice } from '@/types';
 
 type Settings = {
     theme: string;
+    /** For devices set to dark; empty when they see the same as everyone. */
+    darkTheme: string;
     homeHeadline: string;
     homeText: string;
     contactEmail: string;
@@ -54,6 +56,7 @@ type Props = {
 /** Where each setting's message leads. */
 const FIELD_IDS = {
     theme: 'site-theme',
+    dark_theme: 'site-dark-theme',
     home_headline: 'site-home-headline',
     home_text: 'site-home-text',
     contact_email: 'site-contact-email',
@@ -153,6 +156,7 @@ export default function SiteSettings({
 
     const dirty =
         values.theme !== settings.theme ||
+        values.darkTheme !== settings.darkTheme ||
         values.homeHeadline !== settings.homeHeadline ||
         values.homeText !== settings.homeText ||
         values.contactEmail !== settings.contactEmail ||
@@ -201,6 +205,7 @@ export default function SiteSettings({
             update.url(),
             {
                 theme: values.theme,
+                dark_theme: values.darkTheme,
                 home_headline: values.homeHeadline,
                 home_text: values.homeText,
                 contact_email: values.contactEmail,
@@ -297,6 +302,33 @@ export default function SiteSettings({
                     canPreview={canPreview}
                     error={errors.theme}
                 />
+
+                <div className="max-w-2xl">
+                    <Field
+                        id={FIELD_IDS.dark_theme}
+                        label="For devices set to dark"
+                        hint="Many people keep their phone or computer in dark mode. The first time they come, they can be shown a dark look instead of your default. As soon as a visitor chooses a look, theirs is the one they see."
+                        error={errors.dark_theme}
+                    >
+                        <select
+                            name="dark_theme"
+                            value={values.darkTheme}
+                            onChange={(event) =>
+                                change('darkTheme', event.target.value)
+                            }
+                            className="h-11 w-full rounded-md border border-input bg-background px-3 text-base focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                            <option value="">The same look as everyone</option>
+                            {themes
+                                .filter((theme) => theme.scheme === 'dark')
+                                .map((theme) => (
+                                    <option key={theme.slug} value={theme.slug}>
+                                        {theme.name}
+                                    </option>
+                                ))}
+                        </select>
+                    </Field>
+                </div>
 
                 <section
                     aria-labelledby="home-words-heading"

@@ -238,11 +238,12 @@ test.describe('without scripts', () => {
             // switched off by the test tool still reads <noscript> as
             // text, unlike a browser whose user turned scripts off; so
             // its markup is put into the page here to see how it looks.)
-            const markup = await page.locator('noscript').textContent();
+            const said = page.locator('noscript:not([data-arrival-unneeded])');
+            const markup = await said.textContent();
             expect(markup).toContain(
                 'This site needs JavaScript to show its pages.',
             );
-            await page.locator('noscript').evaluate((element) => {
+            await said.evaluate((element) => {
                 const shown = document.createElement('div');
                 shown.innerHTML = element.textContent ?? '';
                 element.replaceWith(shown);

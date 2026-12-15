@@ -61,6 +61,7 @@ class SiteSettingsScreenTest extends TestCase
                 ->component('studio/site-settings')
                 ->where('settings', [
                     'theme' => 'blue-hour',
+                    'darkTheme' => 'blue-hour',
                     'homeHeadline' => 'Quiet things',
                     'homeText' => '',
                     'contactEmail' => 'cornelia@example.com',
@@ -106,6 +107,23 @@ class SiteSettingsScreenTest extends TestCase
         $this->assertSame('cornelia@example.com', $settings->contactEmail());
     }
 
+    public function test_the_look_for_dark_devices_is_saved_cleared_and_logged(): void
+    {
+        $this->put('/studio/site-settings', $this->form(['dark_theme' => '']))->assertSessionHasNoErrors();
+        $this->assertNull((new SiteSettings)->darkTheme());
+        $this->assertSame('Look for dark devices: the same as everyone', ActivityLogEntry::query()->latest('id')->first()->summary);
+        $this->get('/studio/site-settings')
+            ->assertInertia(fn (Assert $page) => $page->where('settings.darkTheme', ''));
+
+        $this->put('/studio/site-settings', $this->form(['dark_theme' => 'blue-hour']))->assertSessionHasNoErrors();
+        $this->assertSame('blue-hour', (new SiteSettings)->darkTheme());
+        $this->assertSame('Look for dark devices: Blue Hour & Deep Pines', ActivityLogEntry::query()->latest('id')->first()->summary);
+
+        // A save that does not speak of it leaves it.
+        $this->put('/studio/site-settings', $this->form())->assertSessionHasNoErrors();
+        $this->assertSame('blue-hour', (new SiteSettings)->darkTheme());
+    }
+
     public function test_emptying_the_optional_values_clears_them(): void
     {
         app(SiteSettings::class)->setMany(['home_headline' => 'Mine', 'home_text' => 'Words', 'contact_email' => 'a@example.com']);
@@ -123,6 +141,7 @@ class SiteSettingsScreenTest extends TestCase
         $cases = [
             'theme' => ['theme', 'no-such-theme', 'Choose one of the looks.'],
             'no theme' => ['theme', '', 'Choose one of the looks.'],
+            'a light look for dark devices' => ['dark_theme', 'rose-dawn', 'Choose one of the dark looks, or the same look for everyone.'],
             'long headline' => ['home_headline', str_repeat('x', 101), 'The headline can be up to 100 characters.'],
             'long text' => ['home_text', str_repeat('x', 601), 'The words under the headline can be up to 600 characters.'],
             'not an email' => ['contact_email', 'not-an-email', 'That doesn’t look like an email address. It should look like name@example.com.'],

@@ -3,7 +3,7 @@
  * foliage, and a cool slate-blue lake vista. Token reference: docs/theming.md.
  */
 [data-theme='birch-shore'] {
-    color-scheme: light;
+    color-scheme: only light;
 
     --background: #eceeeb;
     --foreground: #1c232b;
@@ -67,6 +67,11 @@
         0 1px 16px rgb(236 238 235 / 0.92), 0 0 6px rgb(236 238 235 / 0.85);
     --scenery-logo-shadow: drop-shadow(0 1px 8px rgb(236 238 235 / 0.94))
         drop-shadow(0 0 3px rgb(236 238 235 / 0.88));
+    /* Marks laid on a photograph (docs/theming.md, "Indicators"). */
+    --indicator: rgb(231 239 246 / 0.62);
+    --indicator-strong: rgb(231 239 246 / 0.95);
+    --indicator-edge: rgb(28 35 43 / 0.55);
+    --indicator-foreground: #1c232b;
     --panel-radius: 1.375rem;
     --tile-radius: 0.75rem;
 

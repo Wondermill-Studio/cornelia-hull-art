@@ -52,7 +52,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="robots" content="noindex">
         @if ($theme)
-            <meta name="color-scheme" content="{{ $theme->scheme }}">
+            <meta name="color-scheme" content="{{ $theme->colorScheme() }}">
         @endif
         <title>{{ $title ?? $heading }} · {{ $siteName }}</title>
 
@@ -61,7 +61,7 @@
         <style>
             html {
                 @if ($theme)
-                    color-scheme: {{ $theme->scheme }};
+                    color-scheme: {{ $theme->colorScheme() }};
                     background-color: {{ $theme->background }};
                 @endif
                 color: CanvasText;

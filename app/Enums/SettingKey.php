@@ -20,6 +20,7 @@ use InvalidArgumentException;
 enum SettingKey: string
 {
     case Theme = 'theme';
+    case DarkTheme = 'dark_theme';
     case HomeHeadline = 'home_headline';
     case HomeText = 'home_text';
     case ContactEmail = 'contact_email';
@@ -44,6 +45,9 @@ enum SettingKey: string
         return match ($this) {
             // One source of truth for the fallback theme.
             self::Theme => is_string($theme = config('site.default_theme')) ? $theme : 'morning-mist',
+            // For a browser that asks for dark pages; stored as nothing when
+            // every visitor is to see the same.
+            self::DarkTheme => is_string($theme = config('site.default_dark_theme')) && $theme !== '' ? $theme : null,
             self::HomeHeadline => null,
             self::HomeText => '',
             self::ContactEmail => null,
@@ -67,7 +71,7 @@ enum SettingKey: string
     public function limit(): int
     {
         return match ($this) {
-            self::Theme => 100,
+            self::Theme, self::DarkTheme => 100,
             // One line at the top of the home page, set very large.
             self::HomeHeadline => 100,
             // A short welcome: a few sentences.

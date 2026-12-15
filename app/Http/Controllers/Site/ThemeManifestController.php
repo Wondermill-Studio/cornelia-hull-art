@@ -4,49 +4,23 @@ namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
 use App\Support\Themes;
-use Illuminate\Foundation\ViteException;
+use App\Support\ThemeStyles;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Vite;
 
 /**
- * Serves the stylesheet URL, WOFF2 font CSS and metadata for one registered
- * theme so the public site can switch themes smoothly in place without a full
- * page reload or scroll jump (D-212).
+ * Serves the tokens, WOFF2 font CSS and metadata for one registered theme so
+ * the public site can switch themes smoothly in place without a full page
+ * reload or scroll jump (D-212). The tokens come as text in the one answer,
+ * so a look arrives whole or not at all (App\Support\ThemeStyles).
  */
 final class ThemeManifestController extends Controller
 {
-    public function __invoke(string $slug, Themes $themes): JsonResponse
+    public function __invoke(string $slug, Themes $themes, ThemeStyles $styles): JsonResponse
     {
         $theme = $themes->find($slug);
 
         if ($theme === null) {
             abort(404);
-        }
-
-        try {
-            $stylesheetUrl = Vite::asset($theme->stylesheet());
-        } catch (ViteException) {
-            $stylesheetUrl = '';
-        }
-
-        $fonts = [];
-
-        foreach ($theme->fontDefinitions() as $definition) {
-            try {
-                $html = (string) Vite::fonts([$definition['alias']]);
-            } catch (ViteException) {
-                $html = '';
-            }
-
-            $css = preg_match('/<style[^>]*>(.*?)<\/style>/is', $html, $match) === 1
-                ? trim($match[1])
-                : '';
-
-            $fonts[] = [
-                'alias' => $definition['alias'],
-                'family' => $definition['family'],
-                'css' => $css,
-            ];
         }
 
         return response()
@@ -57,8 +31,8 @@ final class ThemeManifestController extends Controller
                 'background' => $theme->background,
                 'assetBase' => $theme->assetUrl(),
                 'headline' => $themes->homeHeadline($theme),
-                'stylesheetUrl' => $stylesheetUrl,
-                'fonts' => $fonts,
+                'css' => $styles->tokens($theme),
+                'fonts' => $styles->fonts($theme),
             ])
             ->header('Cache-Control', 'no-cache')
             ->header('X-Robots-Tag', 'noindex');

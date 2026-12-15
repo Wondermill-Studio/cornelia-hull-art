@@ -73,6 +73,15 @@ final class SiteSettings
     }
 
     /**
+     * The theme for visitors whose browser asks for dark pages, or null when
+     * they are shown the same as everyone (Themes::dark()).
+     */
+    public function darkTheme(): ?string
+    {
+        return $this->get(SettingKey::DarkTheme);
+    }
+
+    /**
      * The headline typed in Site settings, or null when there is none, in
      * which case the theme's own is used (Themes::homeHeadline()).
      */

@@ -2,6 +2,20 @@ import type { Auth } from '@/types/auth';
 import type { SiteTheme, SiteThemeOption } from '@/types/theme';
 import type { FlashToast } from '@/types/ui';
 
+declare global {
+    interface Window {
+        /**
+         * The looks a visitor who has chosen none is given, by what their
+         * browser asks for (resources/views/app.blade.php). Absent when they
+         * have chosen, and where everyone is shown the same.
+         */
+        siteThemeForDevice?: {
+            light: string;
+            dark: SiteTheme & { headline: string };
+        };
+    }
+}
+
 declare module 'react' {
     interface InputHTMLAttributes<T> {
         passwordrules?: string;

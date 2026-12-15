@@ -39,12 +39,12 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * Matches a theme's stylesheet link in rendered HTML, whether Vite's dev
-     * server is serving the source file or the page uses the compiled build
-     * (as in CI), where the file name carries a hash.
+     * Matches a theme's own colours in rendered HTML: they are in the page
+     * itself (App\Support\ThemeStyles), and the block has to have come with
+     * something in it.
      */
     protected function themeStylesheetPattern(string $slug = '[a-z0-9-]+'): string
     {
-        return '#<link[^>]+href="[^"]*(?:resources/css/themes/'.$slug.'\.css|/build/assets/'.$slug.'-[\w-]+\.css)"#';
+        return '#<style data-site-theme-css="'.$slug.'">[^<]*--background:#';
     }
 }

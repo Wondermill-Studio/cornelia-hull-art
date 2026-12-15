@@ -38,6 +38,8 @@ const morphingHeight =
     'calc(var(--viewer-from) + (var(--viewer-to) - var(--viewer-from)) * var(--photo-reveal, 0))';
 /** How far a finger travels across the full-size picture before it is a swipe, in CSS pixels. */
 const zoomSwipeDistance = 60;
+/** How far a press may travel in the full-size picture and still be a press, in CSS pixels. */
+const zoomPressSlack = 10;
 /** How far Shift with an arrow key moves the full-size picture, in CSS pixels. */
 const zoomKeyScroll = 120;
 
@@ -73,8 +75,9 @@ function captionLine(view: PublicImage, index: number, count: number): string {
  *
  * "Zoom in" is a link to the largest file, so it works without scripts;
  * with them it opens the picture in a dialog at its full size, to be
- * scrolled around, and Escape closes it. A click on the picture itself
- * does the same. In the dialog the Left and Right arrow keys go to the
+ * scrolled around. A click on the picture itself does the same. In the
+ * dialog a click or a tap anywhere but on a control closes it, the picture
+ * included, and so does Escape. There the Left and Right arrow keys go to the
  * previous and the next view (with Shift they move the picture sideways
  * instead), and so does a swipe that begins with the picture already at
  * that edge.
@@ -107,6 +110,8 @@ function Viewer({
     // A finger down on the full-size picture: where, and where the
     // picture was scrolled to then.
     const touch = useRef<{ x: number; y: number; left: number } | null>(null);
+    // Where the press that may close the dialog began.
+    const pressed = useRef<{ x: number; y: number } | null>(null);
     const view = views[chosen] ?? views[0];
     const side = over ? (over.way > 0 ? 'next' : 'previous') : undefined;
 
@@ -177,6 +182,45 @@ function Viewer({
         // Each opening starts on the middle again.
         centredAt.current = null;
         setZoomed(true);
+    };
+
+    /**
+     * A press anywhere in the dialog, the picture included, puts it away.
+     * Not one on a control, which has its own meaning; nor the end of a
+     * swipe or of a selection; nor one on the region's scroll bar; nor the
+     * second half of the double click that opened it.
+     */
+    const onZoomClick = (event: MouseEvent<HTMLElement>) => {
+        const from = pressed.current;
+        const at = event.target as Element;
+        const region = zoomRegion.current;
+
+        pressed.current = null;
+
+        if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.detail > 1 ||
+            !from ||
+            Math.hypot(event.clientX - from.x, event.clientY - from.y) >
+                zoomPressSlack ||
+            at.closest('a, button')
+        ) {
+            return;
+        }
+
+        if (region && at === region) {
+            const box = region.getBoundingClientRect();
+
+            if (
+                event.clientX - box.left > region.clientWidth ||
+                event.clientY - box.top > region.clientHeight
+            ) {
+                return;
+            }
+        }
+
+        setZoomed(false);
     };
 
     const choose = (index: number) => {
@@ -468,6 +512,15 @@ function Viewer({
                             zoomLink.current?.focus();
                         }}
                         onKeyDown={onZoomKeyDown}
+                        onPointerDown={(event) => {
+                            pressed.current = event.isPrimary
+                                ? { x: event.clientX, y: event.clientY }
+                                : null;
+                        }}
+                        onPointerCancel={() => {
+                            pressed.current = null;
+                        }}
+                        onClick={onZoomClick}
                         className="fixed inset-0 z-50 flex flex-col bg-background text-foreground ease-enter animation-duration-base outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
                     >
                         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 sm:px-6">
@@ -509,7 +562,7 @@ function Viewer({
                                 touch.current = null;
                             }}
                             className={cn(
-                                'flex flex-1 overflow-auto p-4 outline-none sm:p-6',
+                                'flex flex-1 cursor-zoom-out overflow-auto p-4 outline-none select-none sm:p-6',
                                 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                             )}
                         >
@@ -523,6 +576,8 @@ function Viewer({
                                 height={view.height}
                                 alt={view.alt}
                                 decoding="async"
+                                // Never picked up and carried off as a file.
+                                draggable={false}
                                 onLoad={() => centreZoom(zoomRegion.current)}
                                 className="m-auto block h-auto max-w-none"
                             />

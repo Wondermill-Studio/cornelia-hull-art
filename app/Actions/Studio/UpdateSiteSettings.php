@@ -37,7 +37,7 @@ final class UpdateSiteSettings
     public function __construct(private readonly SiteSettings $settings, private readonly Themes $themes) {}
 
     /**
-     * @param  array<string, mixed>  $input  Already validated: theme, home_headline, home_text, contact_email, and any of the shop's (self::SHOP), the shipping rate in whole cents.
+     * @param  array<string, mixed>  $input  Already validated: theme, home_headline, home_text, contact_email, and any of dark_theme and the shop's (self::SHOP), the shipping rate in whole cents.
      * @return list<string> What changed, as in the activity log; empty when nothing did.
      */
     public function __invoke(array $input): array
@@ -58,6 +58,11 @@ final class UpdateSiteSettings
             SettingKey::ContactEmail->value => $this->settings->contactEmail(),
         ];
 
+        if (array_key_exists('dark_theme', $input)) {
+            $new[SettingKey::DarkTheme->value] = SettingKey::DarkTheme->normalize($input['dark_theme']);
+            $old[SettingKey::DarkTheme->value] = $this->settings->darkTheme();
+        }
+
         foreach (self::SHOP as $name => $key) {
             if (array_key_exists($name, $input)) {
                 $new[$key->value] = $key->normalize($input[$name]);
@@ -69,6 +74,12 @@ final class UpdateSiteSettings
 
         if ($old['theme'] !== $new['theme']) {
             $changes[] = 'Theme: '.$this->themeName((string) $old['theme']).' to '.$this->themeName((string) $new['theme']);
+        }
+
+        $dark = SettingKey::DarkTheme->value;
+
+        if (array_key_exists($dark, $new) && $old[$dark] !== $new[$dark]) {
+            $changes[] = $new[$dark] === null ? 'Look for dark devices: the same as everyone' : 'Look for dark devices: '.$this->themeName((string) $new[$dark]);
         }
 
         foreach ([

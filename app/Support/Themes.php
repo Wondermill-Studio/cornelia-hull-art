@@ -88,9 +88,64 @@ final class Themes
      * The theme for this request:
      * 1. Outside production, `?theme=` when it is a registered slug.
      * 2. The visitor's own choice in the `site_theme` cookie, when registered.
-     * 3. The default theme chosen in Site settings (falling back to config).
+     * 3. The default theme chosen in Site settings (falling back to config);
+     *    a browser that asks for a dark page then changes it for
+     *    darkForRequest() before anything is drawn.
      */
     public function forRequest(Request $request): Theme
+    {
+        return $this->chosenFor($request) ?? $this->active();
+    }
+
+    /**
+     * The theme a visitor who has chosen none is given when their browser
+     * asks for dark pages: the one named in Site settings (falling back to
+     * config). Null when there is nothing to decide: they have chosen, or
+     * the site shows everyone the same look.
+     *
+     * Which of the two it is, only the browser knows (a request does not
+     * say), so the page carries both and a line of script in its head
+     * chooses (resources/views/app.blade.php). It is not a choice of the
+     * visitor's, so nothing is remembered of it.
+     */
+    public function darkForRequest(Request $request): ?Theme
+    {
+        if ($this->chosenFor($request) !== null) {
+            return null;
+        }
+
+        $dark = $this->dark();
+
+        return $dark === null || $dark->slug === $this->active()->slug ? null : $dark;
+    }
+
+    /**
+     * The look for visitors whose browser asks for dark pages, or null when
+     * they see what everyone sees.
+     */
+    public function dark(): ?Theme
+    {
+        $slug = $this->app->make(SiteSettings::class)->darkTheme();
+
+        return $slug === null ? null : ($this->darkOnes()[$slug] ?? null);
+    }
+
+    /**
+     * The registered themes that are dark: the only ones that can be shown
+     * to a browser that asks for dark pages.
+     *
+     * @return array<string, Theme>
+     */
+    public function darkOnes(): array
+    {
+        return array_filter($this->all(), fn (Theme $theme): bool => $theme->scheme === 'dark');
+    }
+
+    /**
+     * What this request itself asks for: a preview, or the visitor's own
+     * choice. Null when it asks for nothing registered.
+     */
+    private function chosenFor(Request $request): ?Theme
     {
         $preview = $request->query('theme');
 
@@ -100,11 +155,7 @@ final class Themes
 
         $chosen = $request->cookie(self::COOKIE);
 
-        if (is_string($chosen) && ($theme = $this->find($chosen)) !== null) {
-            return $theme;
-        }
-
-        return $this->active();
+        return is_string($chosen) ? $this->find($chosen) : null;
     }
 
     /**

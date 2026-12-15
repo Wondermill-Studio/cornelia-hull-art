@@ -122,6 +122,97 @@ test('zoom shows the largest size at its own size, and closes with Escape', asyn
     expect(problems).toEqual([]);
 });
 
+test('a press anywhere in the zoom closes it, the picture included; a drag, a swipe and a control do not', async ({
+    page,
+}) => {
+    const problems = watchForProblems(page);
+
+    await page.goto('/artwork/heron-at-first-light');
+    await settle(page);
+
+    const zoom = page.getByRole('link', { name: /Zoom in/ });
+    const dialog = page.getByRole('dialog');
+    const region = dialog.getByRole('region');
+    const open = async () => {
+        await zoom.click();
+        await expect(dialog).toBeVisible();
+        await page.waitForTimeout(350);
+    };
+
+    // On the picture.
+    await open();
+    const box = (await region.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.click(x, y);
+    await expect(dialog).toHaveCount(0);
+    await expect(zoom).toBeFocused();
+
+    // The picture is not picked up by the mouse: no drag begins, and the
+    // end of one is not a press.
+    await open();
+    await page.evaluate(() => {
+        const state = window as unknown as { __dragged: number };
+        state.__dragged = 0;
+        document.addEventListener('dragstart', (event) => {
+            if (!event.defaultPrevented) {
+                state.__dragged += 1;
+            }
+        });
+    });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 90, y + 20, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    await expect(dialog).toBeVisible();
+    expect(
+        await page.evaluate(
+            () => (window as unknown as { __dragged: number }).__dragged,
+        ),
+    ).toBe(0);
+    await expect(dialog).toHaveAccessibleName(
+        'Heron at First Light, view 1 of 3',
+    );
+
+    // The arrows still turn it, and "Close" is its own control.
+    await page.keyboard.press('ArrowRight');
+    await expect(dialog).toHaveAccessibleName(/The reeds on the back$/);
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(zoom).toBeFocused();
+
+    // A double press on the page's picture opens it and leaves it open.
+    const frame = (await page.locator('[data-viewer-frame]').boundingBox())!;
+    await page.mouse.dblclick(
+        frame.x + frame.width / 2,
+        frame.y + Math.min(frame.height / 2, 200),
+    );
+    await page.waitForTimeout(500);
+    await expect(dialog).toBeVisible();
+
+    expect(problems).toEqual([]);
+});
+
+test('a tap on the full-size picture closes it', async ({ page }, testInfo) => {
+    test.skip(
+        testInfo.project.name !== 'public-mobile',
+        'a finger, checked on the phone',
+    );
+
+    await page.goto('/artwork/heron-at-first-light');
+    await settle(page);
+    await page.getByRole('link', { name: /Zoom in/ }).tap();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.waitForTimeout(350);
+
+    const box = (await dialog.getByRole('region').boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(dialog).toHaveCount(0);
+});
+
 const SHOTS = 'storage/app/browser/screenshots/viewer';
 
 /** The viewer's frame as it is now. */

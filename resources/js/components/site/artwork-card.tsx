@@ -37,6 +37,11 @@ type ArtworkCardProps = {
     original?: OriginalFlag;
     /** Prints that can be bought now, with their lowest price. */
     print?: PrintFlag;
+    /**
+     * For a list that can put the words away (ExhibitionTile): `true`, the
+     * picture alone with an "i" that opens them.
+     */
+    labelsHidden?: boolean;
     /** Makes the whole card a link. */
     href?: string;
     /**

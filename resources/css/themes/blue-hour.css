@@ -5,7 +5,7 @@
  * it. Token reference: docs/theming.md.
  */
 [data-theme='blue-hour'] {
-    color-scheme: dark;
+    color-scheme: only dark;
 
     --background: #151d26;
     --foreground: #f0f2ed;
@@ -68,6 +68,11 @@
         0 2px 20px rgb(15 22 31 / 0.92), 0 0 5px rgb(15 22 31 / 0.78);
     --scenery-logo-shadow: drop-shadow(0 2px 10px rgb(15 22 31 / 0.94))
         drop-shadow(0 0 2.5px rgb(15 22 31 / 0.82));
+    /* Marks laid on a photograph (docs/theming.md, "Indicators"). */
+    --indicator: rgb(26 39 54 / 0.62);
+    --indicator-strong: rgb(26 39 54 / 0.95);
+    --indicator-edge: rgb(232 238 240 / 0.75);
+    --indicator-foreground: #f0f2ed;
     --panel-radius: 1.5rem;
     --tile-radius: 0.875rem;
 

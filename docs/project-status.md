@@ -6,14 +6,14 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 12 December 2026
+**Last updated:** 15 December 2026
 
 ## Summary
 
 |                    |                                                                                                                                                                                                                                                 |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
-| Working branch     | None open. `public-and-studio-refinements` (the refinements of `D-300`) is merged into `main` in full (pull requests #17 and #18, 13 December); later work branches from `main`                                                                 |
+| Working branch     | `exhibition-refinements` (`D-303`, `D-304`): built and verified locally; not pushed, no pull request, not deployed. Waiting for the owner's look and his word                                                                                   |
 | `main`             | Everything through `D-302`: Phases 1 to 5, design refinement, deployment engineering, the Atelier commands, Turn it over, and the refinements of `D-300`; CI green; staging runs it (release `20261213T192238Z-f76b8a70937c`)                   |
 | Open pull requests | #9, Dependabot                                                                                                                                                                                                                                  |
 | Next gate          | Cornelia's usability exercise on staging (`D-079`) and the acceptance of Phases 3 to 5. The owner tried the `D-300` refinements on staging himself and reported them working (13 December)                                                      |
@@ -182,6 +182,39 @@ the browser support policy confirmed.
 
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
+
+## Theme compatibility and exhibition refinements (15 December, `D-303`)
+
+On `exhibition-refinements`, from `main` at `ea55e14`. What was found,
+built and why: [the plan](plans/exhibition-refinements.md).
+
+- **Washed-out hero text.** Two causes reproduced and corrected: a browser
+  that darkens light pages by itself (headline contrast 1.3), and a theme
+  whose stylesheet failed or was slow (2.6). Which one was seen is not
+  confirmed: the screenshot did not reach the steward.
+- **Verified:** `make ci`; the whole browser suite in Chromium with one
+  retry (1,176 passed, 550 skipped, none failed, the shop projects
+  included), run by hand because `make e2e` could not start (below); the
+  Firefox and WebKit selection, now with the theme and arrival tests (315
+  and 487 passed; the exceptions are below). The hero's contrast read from
+  rendered pixels in all five themes at three sizes: 4.6 or more for the
+  headline, 7.0 or more for the button, and the same figures with
+  Chromium's own darkening on.
+- **Loading, against `main`, throttled:** first paint about twice as early,
+  largest paint the same within noise, no layout shift. The headline is
+  seen about half a second later on fast 4G and about a second later on
+  slow 4G, while the arrival waits for the typefaces and the painting.
+- **Known, not from this work:** Firefox's test build crashes under the
+  accessibility checker on the studio's artwork editor ("Featured only");
+  it does the same on `main`. The zoom view's swipe cannot be tested in
+  WebKit, which lets no script make a `Touch`.
+- **Not verified:** real Safari, iOS, Firefox and phones; browser-enforced
+  dark pages anywhere but Chromium (Samsung Internet and others); a real
+  screen reader; anything of this on staging.
+- **The machine:** Podman has no free locks (2,048, nearly all leaked by
+  containers long gone), so nothing new can be started and `make e2e`
+  fails. `podman system renumber` repairs it; it needs every container on
+  the machine stopped, so it is the owner's to allow.
 
 ## Refinements after staging went up (13 December, `D-300`)
 

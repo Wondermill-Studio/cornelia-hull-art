@@ -73,8 +73,8 @@ class ShopSettingsTest extends TestCase
             ->where('shopChecks.blocking', [])
             ->where('shopChecks.policiesRequired', false)
             ->where('shopChecks.advice', ['There is no returns page or privacy page chosen that is on your site. Buyers are shown a link to each of these pages you choose; one that is not chosen is not linked.'])
-            // The settings the screen had before are as they were.
-            ->has('settings', 4)
+            // The shop's are apart from the look, the home page and the email.
+            ->has('settings', 5)
         );
     }
 

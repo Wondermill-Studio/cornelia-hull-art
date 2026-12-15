@@ -61,6 +61,9 @@ const studio = [
     'problems',
     // The home page's line of phrases is laid out with container units.
     'site-home',
+    // The first paint: the look by the device's setting, and the arrival.
+    'site-theme-device',
+    'site-arrival',
 ].map((name) => new RegExp(`(^|/)${name}\\.spec\\.ts$`));
 
 export default defineConfig({

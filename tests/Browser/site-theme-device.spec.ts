@@ -255,7 +255,10 @@ test('a look that cannot be had whole is not shown', async ({ page }) => {
 
 test('with the system’s own contrast colours the words are the system’s', async ({
     page,
+    browserName,
 }) => {
+    test.skip(browserName === 'webkit', 'WebKit has no such mode');
+
     await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
     await page.goto('/');
     await settle(page);

@@ -79,8 +79,9 @@ test('a painting and typefaces that never come hold it back a second and no more
     const ready = await page.evaluate(() => performance.now());
     await expect(arrival(page)).toHaveCount(0);
 
+    // Noted on the frame after it went.
+    await expect.poll(gone).not.toBeNull();
     const at = await gone();
-    expect(at).not.toBeNull();
     // 1000 for the files, 500 to lift, and a slow machine's share.
     expect(at! - ready).toBeLessThan(2500);
     await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();

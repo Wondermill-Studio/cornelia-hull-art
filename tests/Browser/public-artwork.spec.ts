@@ -464,10 +464,15 @@ test('at full size the left and right arrows go to the other views, and Shift wi
 
 test('at full size a swipe from the picture’s edge is the next view; one that pans the picture is not', async ({
     page,
+    browserName,
 }, testInfo) => {
     test.skip(
         testInfo.project.name !== 'public-mobile',
         'a finger, checked on the phone',
+    );
+    test.skip(
+        browserName === 'webkit',
+        'WebKit lets no script make a Touch, and the test is made of them',
     );
 
     await page.goto('/artwork/heron-at-first-light');

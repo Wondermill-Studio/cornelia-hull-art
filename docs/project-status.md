@@ -231,7 +231,8 @@ the browser suite was green, ahead of his own look (`D-302`).
 - **Looked at in the headless browser:** the piece's page mid-drag and
   after it (an upright view to one on its side), and the sentence's field
   with the tick, on desktop and phone.
-- **Not verified:** NOT_`make ci` in full (2,361 PHP tests passed, 6 skipped; lint, types, PHPStan, the build, the release tool's own tests). The whole browser suite with one retry: 1,116 passed, 546 skipped, none failed, the shop projects included. New tests: the sentence left off the piece's page and kept for the home page; the tick saved; the tick's place, tooltip, words and placeholders in the studio, desktop and phone, with the accessibility check; the drag across the picture, a drag that is not a press, a press that opens the zoom view; the arrow keys and the edge swipe in the zoom view. One older test was brought up to date: the piece page's main picture is no longer the browser's to drag.
+- **Not verified:** real Safari, iOS and Firefox; real phones and touch;
+  what had made the hero's button lose its words on the owner's browser.
 
 ## Merged into `main`, deployed to staging, and the catalog brought in as drafts (13 December)
 

@@ -269,6 +269,26 @@ and everything about buying. The two pages are not given one data model:
   says of a series: her summary, if any, and `SeriesPrice`. It has no
   controls. See "The made-to-order list" below.
 
+**Without the words** (`D-303`). A list that passes `labelsHidden`
+(`true` or `false`; the gallery does) can put the words under its pieces
+away:
+
+- `ArtworkLabelsToggle` stands beside the filters, outside their group: 44
+  pixels, the filters' two looks, `aria-pressed`, and a tooltip with what
+  pressing it does. `lib/artwork-labels.ts` holds the answer for the whole
+  visit, so it is the same across filters, more pieces and coming back from
+  a piece; it is written to `localStorage` only when the toggle is pressed,
+  and removed when it is released.
+- The picture keeps its size; the tile is shorter and the grid closes up.
+  The words stay in the tile's link, unseen, so its name does not change.
+- `TilePlacard` is the "i" in the picture's corner (`.photo-info`, the
+  dots' tokens) and the card it opens, with exactly what the tile would
+  have said and nothing fetched. It is beside the link and outside the
+  frame that photographs are dragged across. A clear sheet under the open
+  card takes the press that closes it, so that press neither opens a piece
+  nor turns a photograph; a press on another piece's "i" opens that one.
+  Escape, and Tab past its "Close", give the focus back.
+
 **Another exhibition** would be composed the same way, with its own page
 and server data:
 
@@ -621,6 +641,10 @@ the artwork page and a made-to-order series' page.
   the picture does the same; the press that ends a drag does not. The
   link is the control with a name: the picture is not a second stop for
   the keyboard.
+- **Leaving the zoom.** Escape, "Close", or a press or tap anywhere else,
+  the picture included (`D-303`). Not the end of a drag or a swipe (more
+  than 10 pixels), a press on a scroll bar, or the second half of a double
+  click. The browser's own drag cannot pick the picture up.
 - **In the zoom view**, with more than one view: Left and Right go to the
   previous and next view (round the ends), wherever the focus is; the
   dialog's title says which, and is read out. Shift with Left or Right
@@ -680,15 +704,14 @@ server sends them none).
   follow the link when it is let go (`useDragIsNotAClick`). Nothing is
   drawn and nothing said; any other click, a tap and the keyboard open
   the piece as ever.
-- **The dots** are `.photo-dots` and `.photo-dot` in `app.css`: 6 pixels to
-  see, inside a button of 24 by 24; the chosen one has a 1 pixel ring 2
-  pixels off. They are black in every theme because the owner asked for
-  black: `--photo-dot`, set on `.photo-dots`, is the one place that colour
-  is written, and `--photo-dot-halo` beside it is the thin light edge that
-  keeps dot and ring visible on a dark photograph. Neither is a theme
-  token. Keyboard focus is a ring in the same pair, dark on a light disc,
-  not the theme's ring colour: a photograph's lightness does not follow
-  the theme. Five dots at most: with more photographs the row shows the five
+- **The dots** are `.photo-dots` and `.photo-dot` in `app.css`: 7 pixels to
+  see, inside a button of 24 by 24; the chosen one is nearly solid with a
+  ring 3 pixels off. Their colour is the theme's (`--indicator` and its
+  three companions, `D-303`): light with its hue in a light theme, dark
+  with it in the dark one, a little of the photograph showing through. A
+  fine edge of the opposite lightness keeps them visible on any
+  photograph, whose lightness does not follow the theme. Keyboard focus is
+  a ring in the same colours, not the theme's ring colour. Five dots at most: with more photographs the row shows the five
   around the chosen one (the buttons keep their true numbers).
 - **Loading.** Nothing but the first picture is in the page or fetched
   until a visitor shows interest in the tile: a mouse resting on it for

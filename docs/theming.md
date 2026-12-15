@@ -55,34 +55,36 @@ theme in the browser tests, add its slug to `themes` in
 Each theme sets these. `:root` in `resources/css/app.css` has neutral
 fallbacks, and `@theme inline` there turns them into utilities.
 
-| Token                                        | Utility                                                  | For                                                                             |
-| -------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `--background`, `--foreground`               | `bg-background`, ...                                     | Page and body text                                                              |
-| `--card`, `--popover` (+ `-foreground`)      | `bg-card`, ...                                           | Solid panels; menus and dialogs                                                 |
-| `--primary` (+ `-foreground`)                | `bg-primary`, ...                                        | Main buttons, the current filter                                                |
-| `--secondary` (+ `-foreground`)              | `bg-secondary`, ...                                      | Quiet buttons, other filters                                                    |
-| `--muted`, `--muted-foreground`              | `bg-muted`, ...                                          | Quiet surfaces; secondary text                                                  |
-| `--accent` (+ `-foreground`)                 | `bg-accent`, ...                                         | Hover on ghost and outline buttons                                              |
-| `--destructive`                              | `bg-destructive`                                         | Fill behind white text                                                          |
-| `--destructive-foreground`                   | `text-destructive-foreground`                            | Error text on the page                                                          |
-| `--border`, `--input`, `--ring`              | `border-border`, ...                                     | Dividers; field edges (3:1); focus                                              |
-| `--radius`                                   | `rounded-lg`/`md`/`sm`                                   | Buttons, fields, badges                                                         |
-| `--link`                                     | `text-link`                                              | Text links                                                                      |
-| `--eyebrow`                                  | `text-eyebrow`                                           | Small caps labels above headings                                                |
-| `--glass`, `--glass-border`, `--glass-blur`  | `bg-glass`, `border-glass-border`, `backdrop-blur-glass` | Frosted panels over scenery                                                     |
-| `--tile`                                     | `bg-tile`                                                | Artwork tiles on a frosted panel                                                |
-| `--header`, `--header-fade`, `--header-blur` | `bg-header`, `bg-header-fade`, `backdrop-blur-header`    | Overlay header fill, top scrim gradient, and optional blur                      |
-| `--scenery`, `--scenery-deep`                | `from-scenery`, `via-scenery-deep`                       | Scenery base tones used in gradient fallbacks and previews                      |
-| `--ripple`                                   | `via-ripple`, `bg-ripple`                                | Highlight water glint tone                                                      |
-| `--hero-cta`, `--hero-cta-hover`             | `bg-hero-cta`, `hover:bg-hero-cta-hover`                 | Translucent hero call-to-action fill and hover state                            |
-| `--footer-veil`                              | `via-footer-veil`                                        | Mid-stop translucent veil behind footer links over shoreline scenery            |
-| `--hero-wash`, `--footer-wash`               | `bg-hero-wash`, `bg-footer-wash`                         | Horizon-matched atmospheric gradients behind ultrawide mist flanks              |
-| `--scenery-text-shadow`                      | `text-shadow-scenery`                                    | Soft halo behind text over hero and shoreline scenery                           |
-| `--scenery-logo-shadow`                      | `.site-brand-signature-wrap--scenery`                    | Contour-hugging `drop-shadow` halo behind the signature logo on overlay headers |
-| `--panel-radius`, `--tile-radius`            | `rounded-panel`, `rounded-tile`                          | Panels; tiles                                                                   |
-| `--heading-font`, `--body-font`              | `font-heading`, `font-body`                              | Font stacks                                                                     |
-| `--heading-weight`                           | via `text-display`, `text-h1`–`h5`                       | Heading weight                                                                  |
-| `--display-size`                             | `text-display`                                           | Hero headline size                                                              |
+| Token                                        | Utility                                                  | For                                                                              |
+| -------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `--background`, `--foreground`               | `bg-background`, ...                                     | Page and body text                                                               |
+| `--card`, `--popover` (+ `-foreground`)      | `bg-card`, ...                                           | Solid panels; menus and dialogs                                                  |
+| `--primary` (+ `-foreground`)                | `bg-primary`, ...                                        | Main buttons, the current filter                                                 |
+| `--secondary` (+ `-foreground`)              | `bg-secondary`, ...                                      | Quiet buttons, other filters                                                     |
+| `--muted`, `--muted-foreground`              | `bg-muted`, ...                                          | Quiet surfaces; secondary text                                                   |
+| `--accent` (+ `-foreground`)                 | `bg-accent`, ...                                         | Hover on ghost and outline buttons                                               |
+| `--destructive`                              | `bg-destructive`                                         | Fill behind white text                                                           |
+| `--destructive-foreground`                   | `text-destructive-foreground`                            | Error text on the page                                                           |
+| `--border`, `--input`, `--ring`              | `border-border`, ...                                     | Dividers; field edges (3:1); focus                                               |
+| `--radius`                                   | `rounded-lg`/`md`/`sm`                                   | Buttons, fields, badges                                                          |
+| `--link`                                     | `text-link`                                              | Text links                                                                       |
+| `--eyebrow`                                  | `text-eyebrow`                                           | Small caps labels above headings                                                 |
+| `--glass`, `--glass-border`, `--glass-blur`  | `bg-glass`, `border-glass-border`, `backdrop-blur-glass` | Frosted panels over scenery                                                      |
+| `--tile`                                     | `bg-tile`                                                | Artwork tiles on a frosted panel                                                 |
+| `--header`, `--header-fade`, `--header-blur` | `bg-header`, `bg-header-fade`, `backdrop-blur-header`    | Overlay header fill, top scrim gradient, and optional blur                       |
+| `--scenery`, `--scenery-deep`                | `from-scenery`, `via-scenery-deep`                       | Scenery base tones used in gradient fallbacks and previews                       |
+| `--ripple`                                   | `via-ripple`, `bg-ripple`                                | Highlight water glint tone                                                       |
+| `--hero-cta`, `--hero-cta-hover`             | `bg-hero-cta`, `hover:bg-hero-cta-hover`                 | Translucent hero call-to-action fill and hover state                             |
+| `--footer-veil`                              | `via-footer-veil`                                        | Mid-stop translucent veil behind footer links over shoreline scenery             |
+| `--indicator`, `--indicator-strong`          | `.photo-dot`, `.photo-info` in `app.css`                 | Marks laid on a photograph: translucent, and nearly solid when chosen or hovered |
+| `--indicator-edge`, `--indicator-foreground` | The same                                                 | The marks' fine contrasting edge; the "i" and the focus ring on them             |
+| `--hero-wash`, `--footer-wash`               | `bg-hero-wash`, `bg-footer-wash`                         | Horizon-matched atmospheric gradients behind ultrawide mist flanks               |
+| `--scenery-text-shadow`                      | `text-shadow-scenery`                                    | Soft halo behind text over hero and shoreline scenery                            |
+| `--scenery-logo-shadow`                      | `.site-brand-signature-wrap--scenery`                    | Contour-hugging `drop-shadow` halo behind the signature logo on overlay headers  |
+| `--panel-radius`, `--tile-radius`            | `rounded-panel`, `rounded-tile`                          | Panels; tiles                                                                    |
+| `--heading-font`, `--body-font`              | `font-heading`, `font-body`                              | Font stacks                                                                      |
+| `--heading-weight`                           | via `text-display`, `text-h1`–`h5`                       | Heading weight                                                                   |
+| `--display-size`                             | `text-display`                                           | Hero headline size                                                               |
 
 Shared, not per theme: `text-h1`–`text-h5`, `text-lead`, `text-body`,
 `text-small`, `text-caption`, `tracking-eyebrow`, `tracking-caps`.
@@ -147,8 +149,10 @@ twin beside it in `text/`.
 
 - **Server.** Public routes use the `themed` middleware
   (`App\Http\Middleware\ApplySiteTheme`). The root view then puts
-  `data-theme` and `data-scheme` on `<html>` and loads only that theme's
-  stylesheet and fonts, so the first paint is right. `App\Support\Themes`
+  `data-theme` and `data-scheme` on `<html>`, and the theme's tokens in
+  the page itself (`App\Support\ThemeStyles`), so the first paint is right
+  and the colours can be neither later than the page nor missing from it.
+  `App\Support\Themes`
   picks the theme in order: outside production, `?theme={slug}` previews any
   registered theme; otherwise, a valid `site_theme` cookie holds the
   visitor's chosen theme; otherwise, new visitors see the default theme
@@ -156,6 +160,22 @@ twin beside it in `text/`.
   `config('site.default_theme')` and then the first registered theme). Every
   Inertia page gets the active `theme` prop, and themed routes also share
   `siteThemes` for the public picker and home-logo cycling.
+- **The device's setting.** A visitor who has chosen nothing (no cookie, no
+  preview) is given the dark look when their browser asks for dark pages
+  (`prefers-color-scheme`), and the default otherwise. The server cannot
+  know which, so the page carries both looks' tokens, and a short script in
+  its head changes `data-theme`, `data-scheme` and the meta before anything
+  is drawn. The page follows the device while it is open. Nothing is
+  stored: only a press on the picker or the home logo writes the cookie,
+  and from then on the device has no say. Which dark look is Studio -> Site
+  settings, "For devices set to dark" (falling back to
+  `config('site.default_dark_theme')`); "The same look as everyone" turns
+  it off.
+- **One palette each.** `color-scheme` is `only light` or `only dark`, in
+  the theme's file, the meta and on a change of look. Without `only`, a
+  browser that darkens light pages by itself recolours the words and leaves
+  the painting behind them, and the hero washes out. Forced colours are
+  untouched by it.
 - **Client.** Pages in `resources/js/pages/site/` get `ThemedLayout`, which
   wraps them in `ThemeScope` (the same two attributes on a `div`).
   `ThemeScope` can also show a theme inside another page, as long as that
@@ -167,8 +187,8 @@ twin beside it in `text/`.
   so a client-side visit between the studio and the site becomes a full
   page load and gets the right stylesheet, fonts and scheme. A visitor's
   change of theme is not a page load (`D-212`): `lib/site-theme.ts` asks
-  `/themes/{slug}/manifest` for the theme's stylesheet and fonts, loads
-  them, and changes `data-theme` and `data-scheme` in place, with the
+  `/themes/{slug}/manifest` for the theme's tokens (as text, in the same
+  answer) and fonts, puts them in the page, and changes `data-theme` and `data-scheme` in place, with the
   browser's View Transition cross-fade where it has one
   ([motion.md](motion.md)). Only the development preview `?theme=` is a
   full page load to another theme.

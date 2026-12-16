@@ -13,8 +13,8 @@ started or blocked, something is verified, or a defect is found.
 |                    |                                                                                                                                                                                                                                                 |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
-| Working branch     | `exhibition-refinements` (`D-303`, `D-304`): built and verified locally; not pushed, no pull request, not deployed. Waiting for the owner's look and his word                                                                                   |
-| `main`             | Everything through `D-302`: Phases 1 to 5, design refinement, deployment engineering, the Atelier commands, Turn it over, and the refinements of `D-300`; CI green; staging runs it (release `20261213T192238Z-f76b8a70937c`)                   |
+| Working branch     | None. Every earlier branch was merged or discarded, and deleted, on 15 December at the owner's word, the never-run drafts of `wip/domain-drafts` among them; the next work starts from `main`                                                   |
+| `main`             | Everything through `D-304`; CI green; staging runs it (release `20261216T000430Z-4541ced3ef43`)                                                                                                                                                 |
 | Open pull requests | #9, Dependabot                                                                                                                                                                                                                                  |
 | Next gate          | Cornelia's usability exercise on staging (`D-079`) and the acceptance of Phases 3 to 5. The owner tried the `D-300` refinements on staging himself and reported them working (13 December)                                                      |
 | Blocked on         | Nothing local is blocked                                                                                                                                                                                                                        |
@@ -212,9 +212,18 @@ built and why: [the plan](plans/exhibition-refinements.md).
   accessibility checker on the studio's artwork editor ("Featured only");
   it does the same on `main`. The zoom view's swipe cannot be tested in
   WebKit, which lets no script make a `Touch`.
+- **Merged and deployed (15 December, at the owner's word).** Pull request
+  #19, all five GitHub jobs green, merged as `4541ced`; release
+  `20261216T000430Z-4541ced3ef43` deployed to staging over
+  `20261213T192238Z-f76b8a70937c`, no migrations. Tried there in headless
+  WebKit as an iPhone, light and dark, and Chromium: the right look for
+  each, no choice stored, labels and placard work, no page errors. The
+  people who reported the washed-out words have yet to look again.
+- **GitHub's browser gate had no photographs** until this work: the job
+  never linked the public storage. It does now.
 - **Not verified:** real Safari, iOS, Firefox and phones; browser-enforced
   dark pages anywhere but Chromium (Samsung Internet and others); a real
-  screen reader; anything of this on staging.
+  screen reader.
 - **The machine:** Podman has no free locks (2,048, nearly all leaked by
   containers long gone), so nothing new can be started and `make e2e`
   fails. `podman system renumber` repairs it; it needs every container on
@@ -2286,10 +2295,6 @@ signed-in area now lives under `/studio`. Public registration is off
 These exist only in the owner's checkout, not in the repository:
 
 - `.design-reference/`: the design boards (git-ignored).
-- Branch `wip/domain-drafts`: unreviewed, never-run drafts for Phase 3
-  (enums, models, migrations, a settings store, a Hostinger deploy
-  workflow). Raw material, not finished work. It includes 3D `Spin` drafts
-  that must be left out until after launch.
 - `.git-sha1-backup/`: the pre-conversion history (`D-027`). The owner may
   delete it.
 

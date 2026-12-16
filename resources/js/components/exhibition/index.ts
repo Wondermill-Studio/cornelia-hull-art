@@ -1,6 +1,7 @@
 // What an exhibition page is built from: the gallery and made to order
 // today. docs/components.md, "Exhibition", says what each is, what a page
 // gives it and what stays the page's own.
+export { ArtworkLabelsToggle } from './artwork-labels-toggle';
 export {
     ExhibitionGrid,
     exhibitionTileSizes,

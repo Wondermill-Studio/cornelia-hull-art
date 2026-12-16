@@ -283,9 +283,7 @@ test('only a piece with several photographs has dots, small ones with room to pr
     for (const dot of measured) {
         expect(dot.width).toBe(24);
         expect(dot.height).toBe(24);
-        expect(dot.dot.slice(0, 2)).toEqual(['6px', '6px']);
-        // Black, however the browser writes it.
-        expect(dot.colour).toMatch(/^(oklch\(0 0 0\)|rgb\(0, 0, 0\))$/);
+        expect(dot.dot.slice(0, 2)).toEqual(['7px', '7px']);
         expect(dot.y).toBeGreaterThanOrEqual(frame.y);
         expect(dot.y + dot.height).toBeLessThanOrEqual(
             frame.y + frame.height + 0.5,
@@ -293,8 +291,16 @@ test('only a piece with several photographs has dots, small ones with room to pr
         expect(dot.y + dot.height).toBeGreaterThan(frame.y + frame.height - 8);
     }
 
-    expect(measured[0].ring?.slice(0, 2)).toEqual(['12px', '1px']);
+    // Light with the theme's hue (its default is a light one): the chosen
+    // one nearly solid and ringed with the same, the others seen through.
+    const alpha = (colour: string) =>
+        Number(/rgba\(232, 241, 237, ([\d.]+)\)/.exec(colour)?.[1] ?? NaN);
+    expect(alpha(measured[0].colour)).toBeGreaterThan(0.9);
+    expect(measured[0].ring?.[0]).toBe('15px');
     expect(measured[0].ring?.[2]).toBe(measured[0].colour);
+    for (const dot of measured.slice(1)) {
+        expect(alpha(dot.colour)).toBeLessThan(0.75);
+    }
     expect(measured.slice(1).map((dot) => dot.ring)).toEqual([
         null,
         null,

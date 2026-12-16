@@ -56,6 +56,11 @@ return [
 
     'default_theme' => 'morning-mist',
 
+    // The look for a visitor who has chosen none and whose browser asks for
+    // dark pages (prefers-color-scheme), until Site settings says otherwise
+    // (App\Support\Themes::darkForRequest()). Null: the same for everyone.
+    'default_dark_theme' => 'blue-hour',
+
     'themes' => [
         'morning-mist' => [
             'name' => 'Morning Mist & Spruce',

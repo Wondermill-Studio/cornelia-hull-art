@@ -83,6 +83,18 @@ final readonly class Theme
     }
 
     /**
+     * The theme's scheme as the page declares it: "only light" or "only
+     * dark". Each theme has its one palette, painted to go with its scenery.
+     * Without "only", a browser that darkens pages by itself recolours the
+     * words and leaves the painting, and the hero's words wash out. Each
+     * theme's stylesheet says the same.
+     */
+    public function colorScheme(): string
+    {
+        return "only {$this->scheme}";
+    }
+
+    /**
      * Public URL of the theme's scenery folder, or of a file inside it.
      */
     public function assetUrl(string $path = ''): string

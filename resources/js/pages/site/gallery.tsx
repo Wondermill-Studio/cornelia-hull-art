@@ -3,6 +3,7 @@ import { DollarSign, Layers, Tag } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import {
+    ArtworkLabelsToggle,
     ExhibitionControls,
     ExhibitionEmpty,
     ExhibitionGrid,
@@ -16,6 +17,7 @@ import { FilterMenu } from '@/components/filter-menu';
 import { ArtworkCard } from '@/components/site/artwork-card';
 import { focusRing, MoreLink, SiteLink } from '@/components/site/site-link';
 import { publicPage } from '@/layouts/public-layout';
+import { useArtworkLabelsHidden } from '@/lib/artwork-labels';
 import { cn } from '@/lib/utils';
 import { useArrivedEarlier, useIsLeavingPage, useOwnPage } from '@/motion';
 import type { GalleryFilterOption, PieceCard, PublicPageProps } from '@/types';
@@ -92,6 +94,9 @@ function lookAhead(): number {
  * link with the real address of the next page. They join the one grid,
  * which never moves a piece already on the screen (MasonryGrid).
  *
+ * After the filters, a toggle puts the words under the pieces away, for
+ * looking at the pieces alone (ArtworkLabelsToggle).
+ *
  * The page's composition, the grid and the tile are the exhibition's
  * (components/exhibition), shared with made to order. What is the
  * gallery's own is here: its filters, its batches and their addresses,
@@ -118,6 +123,7 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
     const more = useRef<HTMLAnchorElement>(null);
     const list = useRef<HTMLDivElement>(null);
     const shown = pieces.length;
+    const labelsHidden = useArtworkLabelsHidden();
     const firstPage =
         pagination.page - Math.ceil(shown / pagination.perPage) + 1;
     const firstShown = (Math.max(firstPage, 1) - 1) * pagination.perPage + 1;
@@ -275,41 +281,44 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
                 title="Gallery"
                 id="gallery-title"
                 controls={
-                    filtered && (
-                        <ExhibitionControls
-                            label="Filter the gallery"
-                            data-test="gallery-filters"
-                        >
-                            {filters.collections.length > 1 && (
-                                <FilterMenu
-                                    label="Collection"
-                                    icon={Layers}
-                                    options={filters.collections}
-                                    value={filters.collection ?? 'all'}
-                                    link={SiteLink}
-                                />
-                            )}
-                            {filters.subjects.length > 1 && (
-                                <FilterMenu
-                                    label="Subject"
-                                    icon={Tag}
-                                    options={filters.subjects}
-                                    value={filters.subject ?? 'all'}
-                                    link={SiteLink}
-                                />
-                            )}
-                            {filters.purchases.length > 1 && (
-                                <FilterMenu
-                                    label="Purchasing"
-                                    icon={DollarSign}
-                                    options={filters.purchases}
-                                    value={filters.purchase ?? 'all'}
-                                    link={SiteLink}
-                                    align="end"
-                                />
-                            )}
-                        </ExhibitionControls>
-                    )
+                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                        {filtered && (
+                            <ExhibitionControls
+                                label="Filter the gallery"
+                                data-test="gallery-filters"
+                            >
+                                {filters.collections.length > 1 && (
+                                    <FilterMenu
+                                        label="Collection"
+                                        icon={Layers}
+                                        options={filters.collections}
+                                        value={filters.collection ?? 'all'}
+                                        link={SiteLink}
+                                    />
+                                )}
+                                {filters.subjects.length > 1 && (
+                                    <FilterMenu
+                                        label="Subject"
+                                        icon={Tag}
+                                        options={filters.subjects}
+                                        value={filters.subject ?? 'all'}
+                                        link={SiteLink}
+                                    />
+                                )}
+                                {filters.purchases.length > 1 && (
+                                    <FilterMenu
+                                        label="Purchasing"
+                                        icon={DollarSign}
+                                        options={filters.purchases}
+                                        value={filters.purchase ?? 'all'}
+                                        link={SiteLink}
+                                        align="end"
+                                    />
+                                )}
+                            </ExhibitionControls>
+                        )}
+                        {shown > 0 && <ArtworkLabelsToggle />}
+                    </div>
                 }
             />
 
@@ -358,6 +367,7 @@ export default function Gallery({ filters, pieces, pagination }: GalleryProps) {
                             }}
                             photos={piece.photos}
                             draggableImage={false}
+                            labelsHidden={labelsHidden}
                             medium={piece.medium}
                             year={piece.year}
                             original={piece.original}

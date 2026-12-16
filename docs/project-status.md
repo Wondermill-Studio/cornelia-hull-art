@@ -6,14 +6,14 @@ started or blocked, something is verified, or a defect is found.
 - What the project is and how we work: [project-brief.md](project-brief.md)
 - Why things are the way they are: [decisions.md](decisions.md)
 
-**Last updated:** 12 December 2026
+**Last updated:** 15 December 2026
 
 ## Summary
 
 |                    |                                                                                                                                                                                                                                                 |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
-| Working branch     | None open. `public-and-studio-refinements` (the refinements of `D-300`) is merged into `main` in full (pull requests #17 and #18, 13 December); later work branches from `main`                                                                 |
+| Working branch     | `exhibition-refinements` (`D-303`, `D-304`): built and verified locally; not pushed, no pull request, not deployed. Waiting for the owner's look and his word                                                                                   |
 | `main`             | Everything through `D-302`: Phases 1 to 5, design refinement, deployment engineering, the Atelier commands, Turn it over, and the refinements of `D-300`; CI green; staging runs it (release `20261213T192238Z-f76b8a70937c`)                   |
 | Open pull requests | #9, Dependabot                                                                                                                                                                                                                                  |
 | Next gate          | Cornelia's usability exercise on staging (`D-079`) and the acceptance of Phases 3 to 5. The owner tried the `D-300` refinements on staging himself and reported them working (13 December)                                                      |
@@ -183,6 +183,43 @@ the browser support policy confirmed.
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
 
+## Theme compatibility and exhibition refinements (15 December, `D-303`)
+
+On `exhibition-refinements`, from `main` at `ea55e14`. What was found,
+built and why: [the plan](plans/exhibition-refinements.md).
+
+- **Washed-out hero text.** Two causes reproduced and corrected: a browser
+  that darkens light pages by itself (headline contrast 1.3), and a theme
+  whose stylesheet failed or was slow (2.6). The owner's screenshot (an
+  iPhone) points to a third, of the first kind: a dark mode that rewrites
+  colours, very likely Dark Reader or a browser built on it, which the
+  first correction did not stop. The public pages now carry its opt-out
+  tag. That it works is from Dark Reader's source, not from a trial: to be
+  confirmed on the reporter's iPhone.
+- **Verified:** `make ci`; the whole browser suite in Chromium with one
+  retry (1,176 passed, 550 skipped, none failed, the shop projects
+  included), run by hand because `make e2e` could not start (below); the
+  Firefox and WebKit selection, now with the theme and arrival tests (315
+  and 487 passed; the exceptions are below). The hero's contrast read from
+  rendered pixels in all five themes at three sizes: 4.6 or more for the
+  headline, 7.0 or more for the button, and the same figures with
+  Chromium's own darkening on.
+- **Loading, against `main`, throttled:** first paint about twice as early,
+  largest paint the same within noise, no layout shift. The headline is
+  seen about half a second later on fast 4G and about a second later on
+  slow 4G, while the arrival waits for the typefaces and the painting.
+- **Known, not from this work:** Firefox's test build crashes under the
+  accessibility checker on the studio's artwork editor ("Featured only");
+  it does the same on `main`. The zoom view's swipe cannot be tested in
+  WebKit, which lets no script make a `Touch`.
+- **Not verified:** real Safari, iOS, Firefox and phones; browser-enforced
+  dark pages anywhere but Chromium (Samsung Internet and others); a real
+  screen reader; anything of this on staging.
+- **The machine:** Podman has no free locks (2,048, nearly all leaked by
+  containers long gone), so nothing new can be started and `make e2e`
+  fails. `podman system renumber` repairs it; it needs every container on
+  the machine stopped, so it is the owner's to allow.
+
 ## Refinements after staging went up (13 December, `D-300`)
 
 The owner's list after looking at staging, built on
@@ -231,7 +268,8 @@ the browser suite was green, ahead of his own look (`D-302`).
 - **Looked at in the headless browser:** the piece's page mid-drag and
   after it (an upright view to one on its side), and the sentence's field
   with the tick, on desktop and phone.
-- **Not verified:** NOT_`make ci` in full (2,361 PHP tests passed, 6 skipped; lint, types, PHPStan, the build, the release tool's own tests). The whole browser suite with one retry: 1,116 passed, 546 skipped, none failed, the shop projects included. New tests: the sentence left off the piece's page and kept for the home page; the tick saved; the tick's place, tooltip, words and placeholders in the studio, desktop and phone, with the accessibility check; the drag across the picture, a drag that is not a press, a press that opens the zoom view; the arrow keys and the edge swipe in the zoom view. One older test was brought up to date: the piece page's main picture is no longer the browser's to drag.
+- **Not verified:** real Safari, iOS and Firefox; real phones and touch;
+  what had made the hero's button lose its words on the owner's browser.
 
 ## Merged into `main`, deployed to staging, and the catalog brought in as drafts (13 December)
 

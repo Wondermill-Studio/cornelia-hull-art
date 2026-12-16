@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Component } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { endArrival } from '@/lib/arrival';
 import { home as studioHome } from '@/routes/studio';
 
 /*
@@ -177,6 +178,12 @@ export class AppErrorBoundary extends Component<
 
     static getDerivedStateFromError() {
         return { failed: true };
+    }
+
+    // The first page is on the screen, or the words in its place: what
+    // covered a public page until then lifts (lib/arrival.ts).
+    componentDidMount() {
+        endArrival();
     }
 
     render() {

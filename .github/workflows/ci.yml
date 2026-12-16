@@ -247,6 +247,10 @@ jobs:
         run: npm run build
       - name: Reset the instance (migrate:fresh and seed; refuses non-_test databases)
         run: php artisan e2e:reset --no-interaction
+      # As containers/e2e/entrypoint.sh does: without it every photograph is
+      # a 403 and the pages are tested with none.
+      - name: Link the public storage
+        run: php artisan storage:link --relative
       - name: Start the instance
         run: |
           mkdir -p "$RUNNER_TEMP/e2e"

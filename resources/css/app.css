@@ -230,6 +230,10 @@
     --sidebar-ring: oklch(0.87 0 0);
 
     /* Site token fallbacks; each theme sets its own. */
+    --indicator: oklch(0.98 0 0 / 0.62);
+    --indicator-strong: oklch(0.98 0 0 / 0.95);
+    --indicator-edge: oklch(0.145 0 0 / 0.55);
+    --indicator-foreground: oklch(0.145 0 0);
     --link: var(--primary);
     --eyebrow: var(--muted-foreground);
     --glass: color-mix(in oklab, var(--background) 60%, transparent);
@@ -717,21 +721,20 @@
     }
 
     /*
-     * Photo indicators on a gallery tile (TilePhotoDots, tile-photos.tsx):
-     * a row of dots over the foot of the picture, one for each photograph.
-     * The owner asked for black dots, so their colour is not a theme token:
-     * --photo-dot is the one place it is written, the same in every theme,
-     * and --photo-dot-halo is the thin light edge that keeps a dot and its
-     * ring visible on a dark or busy photograph.
+     * Marks laid on a photograph: the row of dots at its foot, one for each
+     * photograph of the piece (TilePhotoDots, tile-photos.tsx), and the
+     * small "i" in its corner (TilePlacard, tile-placard.tsx). Both are of
+     * one substance, the theme's `--indicator` tokens: a little of the
+     * photograph shows through, light with the theme's hue in a light theme
+     * and dark with it in a dark one, and a fine edge of the opposite
+     * lightness keeps them visible on any photograph, whose lightness does
+     * not follow the theme.
      *
-     * The button is 24 pixels square (the least a target may be, WCAG
-     * 2.5.8); what is seen of it is a 6 pixel dot. The chosen one has a
-     * 1 pixel ring 2 pixels away from it, 12 pixels across in all.
+     * A dot's button is 24 pixels square (the least a target may be, WCAG
+     * 2.5.8); what is seen of it is a 7 pixel dot. The chosen one is nearly
+     * solid, with a ring of the same 3 pixels away from it.
      */
     .photo-dots {
-        --photo-dot: oklch(0 0 0);
-        --photo-dot-halo: oklch(1 0 0 / 0.85);
-
         position: absolute;
         inset-inline: 0;
         bottom: 2px;
@@ -756,34 +759,85 @@
 
     .photo-dot::before {
         content: '';
-        width: 6px;
-        height: 6px;
+        width: 7px;
+        height: 7px;
         border-radius: 9999px;
-        background-color: var(--photo-dot);
-        box-shadow: 0 0 0 1px var(--photo-dot-halo);
+        background-color: var(--indicator);
+        box-shadow: 0 0 0 1px var(--indicator-edge);
+        transition: background-color var(--motion-duration-fast)
+            var(--motion-ease-standard);
+    }
+
+    .photo-dot:hover::before,
+    .photo-dot[aria-current='true']::before {
+        background-color: var(--indicator-strong);
     }
 
     .photo-dot[aria-current='true']::after {
         content: '';
         position: absolute;
-        width: 12px;
-        height: 12px;
-        border: 1px solid var(--photo-dot);
+        width: 15px;
+        height: 15px;
+        border: 1.5px solid var(--indicator-strong);
         border-radius: 9999px;
         box-shadow:
-            0 0 0 1px var(--photo-dot-halo),
-            inset 0 0 0 1px var(--photo-dot-halo);
+            0 0 0 1px var(--indicator-edge),
+            inset 0 0 0 1px var(--indicator-edge);
     }
 
-    /* Keyboard focus: a ring round the whole button in the dots' own
-       pair, dark on a light disc, so that it shows on any photograph in
-       any theme. A photograph's lightness does not follow the theme, so
-       the theme's ring colour is not used here. */
+    /* The "i" in the corner: a 26 pixel disc in a 44 pixel button. */
+    .photo-info {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 9999px;
+        color: var(--indicator-foreground);
+        cursor: pointer;
+        pointer-events: auto;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .photo-info__disc {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 9999px;
+        background-color: var(--indicator);
+        box-shadow: 0 0 0 1px var(--indicator-edge);
+        transition: background-color var(--motion-duration-fast)
+            var(--motion-ease-standard);
+    }
+
+    .photo-info:hover .photo-info__disc,
+    .photo-info[data-state='open'] .photo-info__disc {
+        background-color: var(--indicator-strong);
+    }
+
+    /* Keyboard focus, in the marks' own pair, which shows on any
+       photograph; the theme's ring colour might not. */
     .photo-dot:focus-visible {
-        outline: 2px solid var(--photo-dot);
+        outline: 2px solid var(--indicator-foreground);
         outline-offset: -2px;
-        background-color: var(--photo-dot-halo);
-        box-shadow: 0 0 0 1px var(--photo-dot-halo);
+        background-color: var(--indicator-strong);
+        box-shadow: 0 0 0 1px var(--indicator-strong);
+    }
+
+    .photo-dot:focus-visible::before {
+        background-color: var(--indicator-foreground);
+    }
+
+    .photo-info:focus-visible {
+        outline: none;
+    }
+
+    .photo-info:focus-visible .photo-info__disc {
+        background-color: var(--indicator-strong);
+        outline: 2px solid var(--indicator-foreground);
+        outline-offset: 1px;
+        box-shadow: 0 0 0 5px var(--indicator-strong);
     }
 
     @media (forced-colors: active) {
@@ -795,6 +849,12 @@
         .photo-dot[aria-current='true']::after {
             border-color: ButtonText;
             forced-color-adjust: none;
+        }
+
+        .photo-info__disc {
+            border: 1px solid ButtonText;
+            background-color: ButtonFace;
+            color: ButtonText;
         }
     }
 

@@ -22,7 +22,8 @@ type ThemeManifest = {
     background: string;
     assetBase: string;
     headline: string;
-    stylesheetUrl: string;
+    /** The theme's tokens, as text (App\Support\ThemeStyles). */
+    css: string;
     fonts: ThemeFontManifest[];
 };
 
@@ -30,16 +31,28 @@ type ActiveThemeOverride = SiteTheme & {
     headline: string;
 };
 
-let initialDocumentTheme: string | null | undefined;
-let activeOverride: ActiveThemeOverride | null = null;
+/** How long a look may take to arrive before the change is given up. */
+const MANIFEST_TIMEOUT_MS = 10_000;
+
+/**
+ * The look on the page when it is not the one the server named: chosen by
+ * the visitor, or put there for a browser that asks for dark pages.
+ */
+let activeOverride: ActiveThemeOverride | null = themeForDevice();
+/**
+ * The look the server named for this document. It stays the one shown until
+ * another has arrived whole, even if a later answer names another.
+ */
+let documentTheme: SiteTheme | null = null;
 let inFlight = false;
+/** How many times the visitor has chosen a look on this page. */
+let choices = 0;
 let cooldownActive = false;
 let cooldownTimer: number | null = null;
 
 const themeListeners = new Set<() => void>();
 const cooldownListeners = new Set<() => void>();
 const manifestCache = new Map<string, Promise<ThemeManifest>>();
-const loadedStylesheets = new Set<string>();
 const loadedFontAliases = new Set<string>();
 
 function notifyTheme(): void {
@@ -54,16 +67,22 @@ function notifyCooldown(): void {
     }
 }
 
-function getInitialDocumentTheme(): string | null {
-    if (typeof document === 'undefined') {
+/**
+ * The look a script in the document's head put in place because the browser
+ * asks for dark pages and the visitor has chosen none
+ * (resources/views/app.blade.php). It chose before anything was drawn; this
+ * only takes note, so that the first drawing agrees with it.
+ */
+function themeForDevice(): ActiveThemeOverride | null {
+    if (typeof window === 'undefined') {
         return null;
     }
 
-    if (initialDocumentTheme === undefined) {
-        initialDocumentTheme = document.documentElement.dataset.theme ?? null;
-    }
+    const dark = window.siteThemeForDevice?.dark;
 
-    return initialDocumentTheme;
+    return dark && document.documentElement.dataset.theme === dark.slug
+        ? dark
+        : null;
 }
 
 function delay(ms: number): Promise<void> {
@@ -76,6 +95,13 @@ function writeThemeCookie(slug: string): void {
     const maxAge = 365 * 24 * 60 * 60;
     const secure = window.location.protocol === 'https:' ? ';Secure' : '';
     document.cookie = `${SITE_THEME_COOKIE}=${encodeURIComponent(slug)};path=/;max-age=${maxAge};SameSite=Lax${secure}`;
+}
+
+/** Whether a choice of hers is remembered, made here or in another tab. */
+function hasChosenTheme(): boolean {
+    return document.cookie
+        .split('; ')
+        .some((entry) => entry.startsWith(`${SITE_THEME_COOKIE}=`));
 }
 
 function stripPreviewQueryParam(): void {
@@ -99,6 +125,7 @@ function fetchThemeManifest(slug: string): Promise<ThemeManifest> {
     const request = fetch(`/themes/${encodeURIComponent(slug)}/manifest`, {
         headers: { Accept: 'application/json' },
         credentials: 'same-origin',
+        signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS),
     })
         .then(async (response) => {
             if (!response.ok) {
@@ -117,55 +144,29 @@ function fetchThemeManifest(slug: string): Promise<ThemeManifest> {
     return request;
 }
 
-function loadThemeStylesheet(slug: string, url: string): Promise<void> {
-    if (
-        typeof document === 'undefined' ||
-        url === '' ||
-        slug === getInitialDocumentTheme() ||
-        loadedStylesheets.has(slug)
-    ) {
-        loadedStylesheets.add(slug);
-
-        return Promise.resolve();
+/**
+ * Put a theme's tokens in the document. They came with the manifest, so
+ * there is no second file to be slow or fail; without them the look is
+ * refused, because its painting behind another palette's words cannot be
+ * read.
+ */
+function addThemeTokens(slug: string, css: string): void {
+    if (css === '') {
+        throw new Error(`The look ${slug} came without its colours`);
     }
 
-    const existing = Array.from(
-        document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
-    ).some(
-        (link) =>
-            link.dataset.siteThemeCss === slug ||
-            link.href === url ||
-            link.getAttribute('href') === url,
-    );
+    const there = Array.from(
+        document.querySelectorAll<HTMLElement>('style[data-site-theme-css]'),
+    ).some((style) => style.dataset.siteThemeCss === slug);
 
-    if (existing) {
-        loadedStylesheets.add(slug);
-
-        return Promise.resolve();
+    if (there) {
+        return;
     }
 
-    return new Promise((resolve) => {
-        const link = document.createElement('link');
-        let settled = false;
-
-        const finish = () => {
-            if (settled) {
-                return;
-            }
-
-            settled = true;
-            loadedStylesheets.add(slug);
-            resolve();
-        };
-
-        link.rel = 'stylesheet';
-        link.href = url;
-        link.dataset.siteThemeCss = slug;
-        link.addEventListener('load', finish, { once: true });
-        link.addEventListener('error', finish, { once: true });
-        document.head.append(link);
-        window.setTimeout(finish, 4000);
-    });
+    const style = document.createElement('style');
+    style.dataset.siteThemeCss = slug;
+    style.textContent = css;
+    document.head.append(style);
 }
 
 async function loadThemeFonts(fonts: ThemeFontManifest[]): Promise<void> {
@@ -272,7 +273,8 @@ function applyDocumentTheme(
     );
 
     if (colorSchemeMeta) {
-        colorSchemeMeta.content = scheme;
+        // "only", as the server writes it (App\Support\Theme::colorScheme()).
+        colorSchemeMeta.content = `only ${scheme}`;
     }
 }
 
@@ -359,7 +361,22 @@ export function useActiveSiteTheme(serverTheme: SiteTheme): SiteTheme {
         getServerThemeOverrideSnapshot,
     );
 
-    return override ?? serverTheme;
+    return override ?? themeOfDocument(serverTheme);
+}
+
+/**
+ * The look the server named when this document was loaded. A later answer
+ * may name another (the default was changed in the studio meanwhile): that
+ * one is shown once it is here (followServerTheme), not before.
+ */
+function themeOfDocument(serverTheme: SiteTheme): SiteTheme {
+    if (typeof window === 'undefined') {
+        return serverTheme;
+    }
+
+    documentTheme ??= serverTheme;
+
+    return documentTheme;
 }
 
 /**
@@ -404,34 +421,140 @@ export function useHomeLogoCooldown(): boolean {
     );
 }
 
+/** Everything a look needs, fetched; nothing on the page changes yet. */
+async function fetchLook(slug: string): Promise<ThemeManifest> {
+    const manifest = await fetchThemeManifest(slug);
+
+    addThemeTokens(manifest.slug, manifest.css);
+    await Promise.all([
+        loadThemeFonts(manifest.fonts),
+        preloadThemeScenery(manifest.assetBase),
+    ]);
+
+    return manifest;
+}
+
 /**
- * Ensure the stylesheet and fonts for a server-rendered theme slug are present
- * on the document (e.g. if a server-side default theme changed mid-session).
+ * Put a look that has arrived on the page: the document, the scenery and the
+ * headline in one step, cross-fading where the browser can.
  */
-export function ensureThemeLoaded(theme: SiteTheme): void {
-    if (
-        typeof window === 'undefined' ||
-        theme.slug === getInitialDocumentTheme() ||
-        loadedStylesheets.has(theme.slug)
-    ) {
+async function showLook(manifest: ThemeManifest): Promise<void> {
+    const commit = () => {
+        applyDocumentTheme(manifest.slug, manifest.scheme, manifest.background);
+        flushSync(() => {
+            activeOverride = {
+                slug: manifest.slug,
+                name: manifest.name,
+                scheme: manifest.scheme,
+                assetBase: manifest.assetBase,
+                headline: manifest.headline,
+            };
+            notifyTheme();
+        });
+    };
+
+    const reduced = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+    ).matches;
+    const doc = document as Document & {
+        startViewTransition?: (update: () => void) => {
+            finished: Promise<void>;
+        };
+    };
+
+    if (reduced || typeof doc.startViewTransition !== 'function') {
+        commit();
+
         return;
     }
 
-    void fetchThemeManifest(theme.slug)
-        .then(async (manifest) => {
-            await Promise.all([
-                loadThemeStylesheet(manifest.slug, manifest.stylesheetUrl),
-                loadThemeFonts(manifest.fonts),
-            ]);
-            applyDocumentTheme(
-                manifest.slug,
-                manifest.scheme,
-                manifest.background,
-            );
-        })
-        .catch(() => {
-            // Leave existing styles untouched if offline.
-        });
+    document.documentElement.dataset.themeTransition = '';
+
+    try {
+        const transition = doc.startViewTransition(commit);
+        await transition.finished.catch(() => undefined);
+    } finally {
+        delete document.documentElement.dataset.themeTransition;
+    }
+}
+
+/**
+ * Change the look without the visitor having asked: nothing is remembered,
+ * and one that cannot be had leaves the page as it is. It stands in
+ * nobody's way: a look chosen while this one is being fetched is the one
+ * shown.
+ */
+async function showUnasked(slug: string): Promise<void> {
+    if (inFlight || document.documentElement.dataset.theme === slug) {
+        return;
+    }
+
+    const before = choices;
+
+    try {
+        const manifest = await fetchLook(slug);
+
+        if (choices === before) {
+            await showLook(manifest);
+        }
+    } catch {
+        // The look on the page stays, whole.
+    }
+}
+
+/**
+ * The server has named another look than this document was loaded with: the
+ * default was changed in the studio meanwhile. Shown once it has arrived,
+ * unless the page already has a look of its own.
+ */
+export function followServerTheme(theme: SiteTheme): void {
+    if (
+        typeof window !== 'undefined' &&
+        activeOverride === null &&
+        theme.slug !== themeOfDocument(theme).slug
+    ) {
+        void showUnasked(theme.slug);
+    }
+}
+
+/**
+ * While the visitor has chosen no look, the page goes on following the
+ * device: dark at dusk if that is what it is set to, and light again.
+ */
+export function followDevice(): (() => void) | undefined {
+    const looks = window.siteThemeForDevice;
+
+    if (!looks) {
+        return undefined;
+    }
+
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    let following = false;
+    const onChange = async () => {
+        if (following) {
+            return;
+        }
+
+        following = true;
+
+        // Once more after each change, for a device that changed again (or
+        // back) while the look was on its way.
+        for (let asked: boolean | null = null; asked !== query.matches;) {
+            asked = query.matches;
+
+            if (hasChosenTheme()) {
+                break;
+            }
+
+            await showUnasked(asked ? looks.dark.slug : looks.light);
+        }
+
+        following = false;
+    };
+
+    query.addEventListener('change', onChange);
+
+    return () => query.removeEventListener('change', onChange);
 }
 
 type SelectThemeOptions = {
@@ -441,7 +564,7 @@ type SelectThemeOptions = {
 
 /**
  * Remember the visitor's chosen theme in the `site_theme` cookie and switch
- * smoothly in place (preloading CSS, fonts and scenery, then cross-fading via
+ * smoothly in place (fetching colours, fonts and scenery, then cross-fading via
  * the View Transition API when available) without reloading or losing scroll.
  * Falls back to a clean reload if the manifest cannot be fetched, unless the
  * page holds something typed: then nothing changes and a notice says so.
@@ -451,12 +574,17 @@ export function selectSiteTheme(
     currentSlug: string,
     options: SelectThemeOptions = {},
 ): boolean {
-    if (
-        typeof window === 'undefined' ||
-        inFlight ||
-        slug === '' ||
-        slug === currentSlug
-    ) {
+    if (typeof window === 'undefined' || inFlight || slug === '') {
+        return false;
+    }
+
+    choices += 1;
+
+    if (slug === currentSlug) {
+        // The look she already has, pressed: now it is her choice, and the
+        // device no longer decides.
+        writeThemeCookie(slug);
+
         return false;
     }
 
@@ -470,56 +598,11 @@ export function selectSiteTheme(
 
     void (async () => {
         try {
-            const manifest = await fetchThemeManifest(slug);
-
-            await Promise.all([
-                loadThemeStylesheet(manifest.slug, manifest.stylesheetUrl),
-                loadThemeFonts(manifest.fonts),
-                preloadThemeScenery(manifest.assetBase),
-            ]);
+            const manifest = await fetchLook(slug);
 
             writeThemeCookie(manifest.slug);
             stripPreviewQueryParam();
-
-            const commit = () => {
-                applyDocumentTheme(
-                    manifest.slug,
-                    manifest.scheme,
-                    manifest.background,
-                );
-                flushSync(() => {
-                    activeOverride = {
-                        slug: manifest.slug,
-                        name: manifest.name,
-                        scheme: manifest.scheme,
-                        assetBase: manifest.assetBase,
-                        headline: manifest.headline,
-                    };
-                    notifyTheme();
-                });
-            };
-
-            const reduced = window.matchMedia(
-                '(prefers-reduced-motion: reduce)',
-            ).matches;
-            const doc = document as Document & {
-                startViewTransition?: (update: () => void) => {
-                    finished: Promise<void>;
-                };
-            };
-
-            if (!reduced && typeof doc.startViewTransition === 'function') {
-                document.documentElement.dataset.themeTransition = '';
-
-                try {
-                    const transition = doc.startViewTransition(commit);
-                    await transition.finished.catch(() => undefined);
-                } finally {
-                    delete document.documentElement.dataset.themeTransition;
-                }
-            } else {
-                commit();
-            }
+            await showLook(manifest);
         } catch {
             // Network or manifest failure. A page with something typed
             // into it is left exactly as it is, in the look it has, and

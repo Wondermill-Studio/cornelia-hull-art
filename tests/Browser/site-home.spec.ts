@@ -56,7 +56,9 @@ for (const theme of themes) {
                     () =>
                         getComputedStyle(document.documentElement).colorScheme,
                 ),
-            ).toBe(scheme);
+                // "only": no browser is to recolour it. Engines write the
+                // two words in either order.
+            ).toMatch(new RegExp(`^(only ${scheme}|${scheme} only)$`));
         });
 
         test('hides scenery from assistive technology', async ({ page }) => {
@@ -221,13 +223,11 @@ test('the studio keeps its own look, without a site theme', async ({
     await expect(page.locator('[data-theme]')).toHaveCount(0);
     await expect(page.locator('[data-scheme]')).toHaveCount(0);
     expect(
-        await page.evaluate(() =>
-            Array.from(document.querySelectorAll('link[rel=stylesheet]')).some(
-                (link) =>
-                    (link as HTMLLinkElement).href.includes('/css/themes/'),
-            ),
+        await page.evaluate(
+            () =>
+                document.querySelectorAll('style[data-site-theme-css]').length,
         ),
-    ).toBe(false);
+    ).toBe(0);
 });
 
 test('a dark system setting does not change a light theme', async ({

@@ -43,6 +43,8 @@ class SiteSettingsController extends Controller
             'settings' => [
                 // The theme the site shows now; always one of the registered ones.
                 'theme' => $active->slug,
+                // For devices set to dark; empty when they see the same.
+                'darkTheme' => $themes->dark()->slug ?? '',
                 'homeHeadline' => $settings->homeHeadline() ?? '',
                 'homeText' => $settings->homeText(),
                 'contactEmail' => $settings->contactEmail() ?? '',

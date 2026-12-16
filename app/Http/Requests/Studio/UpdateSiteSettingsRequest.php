@@ -46,6 +46,8 @@ class UpdateSiteSettingsRequest extends FormRequest
 
         return [
             'theme' => ['required', 'string', Rule::in(array_keys(app(Themes::class)->all()))],
+            // Left out: as it is. Empty: the same look for everyone.
+            'dark_theme' => ['sometimes', 'nullable', 'string', Rule::in(array_keys(app(Themes::class)->darkOnes()))],
             'home_headline' => ['nullable', 'string', 'max:'.SettingKey::HomeHeadline->limit()],
             'home_text' => ['nullable', 'string', 'max:'.SettingKey::HomeText->limit()],
             // The same check the store makes (filter_var), so they cannot disagree.
@@ -69,6 +71,8 @@ class UpdateSiteSettingsRequest extends FormRequest
         return [
             'theme.required' => 'Choose one of the looks.',
             'theme.in' => 'Choose one of the looks.',
+            'dark_theme.string' => 'Choose one of the dark looks, or the same look for everyone.',
+            'dark_theme.in' => 'Choose one of the dark looks, or the same look for everyone.',
             'home_headline.max' => 'The headline can be up to :max characters.',
             'home_text.max' => 'The words under the headline can be up to :max characters.',
             'contact_email.email' => 'That doesn’t look like an email address. It should look like name@example.com.',
@@ -109,7 +113,7 @@ class UpdateSiteSettingsRequest extends FormRequest
             }
         }
 
-        return array_intersect_key($validated, array_flip(['theme', 'home_headline', 'home_text', 'contact_email', ...array_keys(UpdateSiteSettings::SHOP)]));
+        return array_intersect_key($validated, array_flip(['theme', 'dark_theme', 'home_headline', 'home_text', 'contact_email', ...array_keys(UpdateSiteSettings::SHOP)]));
     }
 
     /**

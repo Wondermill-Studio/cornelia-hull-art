@@ -485,6 +485,23 @@ engine, and `photoReveal` is not a layer of the page transitions'
 inheritance: a theme changes its timing through the `--motion-*` tokens
 it names.
 
+## Arrival: the first load only
+
+`resources/views/arrival.blade.php`, over a themed page while it is put
+together for the first time (`D-303`): the theme's background at once and,
+only if it takes more than 0.3 seconds, three pebbles that settle one after
+another over a ripple. `lib/arrival.ts` lifts it when the page is drawn and
+its typefaces and the painting at its head are in. Nothing further down is
+waited for, there is no least time, and a slow or failed file holds it at
+most one second after the page is drawn.
+
+It cannot keep anyone out: it takes no press, `<noscript>` removes it, and
+its own style hides it after eight seconds if the scripts never run. It is
+hidden from a screen reader. Going from page to page never shows it: that
+is the page transition's. Under reduced motion the pebbles are simply there
+and it goes without a fade. Its style is in the page and its colours are
+the theme's tokens, which are there before it.
+
 ## Reduced motion
 
 For a visitor who asks for reduced motion nothing animates (`D-050`):

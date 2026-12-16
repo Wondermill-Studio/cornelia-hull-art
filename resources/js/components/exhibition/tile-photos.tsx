@@ -1063,7 +1063,7 @@ type TilePhotoDotsProps = {
  * One dot for each photograph, the chosen one ringed (`.photo-dot` in
  * app.css). A group of buttons with one place in the tab order: Left and
  * Right go round, Home and End to the first and last. Each visible dot is
- * 6 pixels across inside a 24 pixel button. With more than five
+ * 7 pixels across inside a 24 pixel button. With more than five
  * photographs, five dots are shown, around the chosen one.
  */
 export function TilePhotoDots({ cycle, title, className }: TilePhotoDotsProps) {

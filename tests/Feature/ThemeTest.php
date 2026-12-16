@@ -319,7 +319,7 @@ class ThemeTest extends TestCase
                 'background',
                 'assetBase',
                 'headline',
-                'stylesheetUrl',
+                'css',
                 'fonts' => [['alias', 'family', 'css']],
             ]);
 
@@ -331,6 +331,95 @@ class ThemeTest extends TestCase
 
         $this->getJson(route('themes.manifest', ['slug' => 'no-such-theme']))
             ->assertNotFound();
+    }
+
+    public function test_a_look_comes_with_its_colours_and_never_as_a_file_of_its_own(): void
+    {
+        foreach (array_keys((array) config('site.themes')) as $slug) {
+            $css = (string) $this->getJson(route('themes.manifest', ['slug' => $slug]))->json('css');
+
+            $this->assertMatchesRegularExpression('/\[data-theme=[\'"]?'.$slug.'[\'"]?\]/', $css);
+            $this->assertStringContainsString('--foreground:', $css);
+            $this->assertStringContainsString('--indicator:', $css);
+            $this->assertMatchesRegularExpression('/color-scheme:\s*(only (light|dark)|(light|dark) only)/', $css);
+            $this->assertStringNotContainsString('</style', $css);
+
+            $html = (string) $this->get(route('home', ['theme' => $slug]))->getContent();
+            $this->assertMatchesRegularExpression($this->themeStylesheetPattern($slug), $html);
+            $this->assertDoesNotMatchRegularExpression('#<link[^>]+/'.$slug.'-[\w-]+\.css#', $html);
+        }
+    }
+
+    public function test_a_page_says_its_one_scheme_so_that_a_browser_does_not_recolour_it(): void
+    {
+        $this->get(route('home', ['theme' => 'rose-dawn']))
+            ->assertSee('<meta name="color-scheme" content="only light">', false);
+        $this->get(route('home', ['theme' => 'blue-hour']))
+            ->assertSee('<meta name="color-scheme" content="only dark">', false);
+    }
+
+    public function test_a_public_page_asks_dark_modes_that_rewrite_colours_to_leave_it_alone(): void
+    {
+        $lock = '<meta name="darkreader-lock">';
+
+        $this->get(route('home'))->assertOk()->assertSee($lock, false);
+        $this->get(route('home', ['theme' => 'blue-hour']))->assertSee($lock, false);
+        $this->get('/no-such-page')->assertNotFound()->assertSee($lock, false);
+
+        // The studio has no painting for its words to be lost on.
+        $this->get(route('login'))->assertOk()->assertDontSee($lock, false);
+    }
+
+    public function test_a_visitor_who_has_chosen_nothing_is_given_both_looks_to_go_by_their_device(): void
+    {
+        $response = $this->get(route('home'));
+        $html = (string) $response->getContent();
+
+        $response
+            ->assertSee('data-theme="morning-mist" data-scheme="light"', false)
+            ->assertSee('window.siteThemeForDevice', false)
+            ->assertSee('(prefers-color-scheme: dark)', false);
+        $this->assertMatchesRegularExpression($this->themeStylesheetPattern('morning-mist'), $html);
+        $this->assertMatchesRegularExpression($this->themeStylesheetPattern('blue-hour'), $html);
+        $this->assertNull($response->getCookie(Themes::COOKIE, false), 'a look the device asked for is not a choice of hers');
+    }
+
+    public function test_a_choice_or_a_preview_leaves_nothing_for_the_device_to_decide(): void
+    {
+        foreach ([
+            $this->withUnencryptedCookie(Themes::COOKIE, 'rose-dawn')->get(route('home')),
+            $this->withUnencryptedCookie(Themes::COOKIE, '')->get(route('home', ['theme' => 'rose-dawn'])),
+        ] as $response) {
+            $response->assertDontSee('siteThemeForDevice', false);
+            $this->assertDoesNotMatchRegularExpression($this->themeStylesheetPattern('blue-hour'), (string) $response->getContent());
+        }
+    }
+
+    public function test_site_settings_decide_what_a_dark_device_is_shown(): void
+    {
+        $settings = app(SiteSettings::class);
+        $this->assertSame('blue-hour', $settings->darkTheme());
+
+        $settings->set('dark_theme', null);
+        $this->get(route('home'))->assertDontSee('siteThemeForDevice', false);
+
+        // The same look as the default, a light one and one no longer
+        // registered: nothing to choose between.
+        $settings->setMany(['theme' => 'blue-hour', 'dark_theme' => 'blue-hour']);
+        $this->get(route('home'))->assertDontSee('siteThemeForDevice', false);
+
+        $settings->setMany(['theme' => 'morning-mist', 'dark_theme' => 'rose-dawn']);
+        $this->get(route('home'))->assertDontSee('siteThemeForDevice', false);
+
+        $settings->set('dark_theme', 'retired-theme');
+        $this->get(route('home'))->assertOk()->assertDontSee('siteThemeForDevice', false);
+    }
+
+    public function test_the_studio_is_given_no_look_by_the_device(): void
+    {
+        $this->get(route('login'))
+            ->assertDontSee('siteThemeForDevice', false)
+            ->assertDontSee('data-arrival', false);
     }
 
     public function test_cookie_theme_switches_share_the_public_inertia_version(): void

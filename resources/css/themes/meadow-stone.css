@@ -4,7 +4,7 @@
  * Token reference: docs/theming.md.
  */
 [data-theme='meadow-stone'] {
-    color-scheme: light;
+    color-scheme: only light;
 
     --background: #f0ece4;
     --foreground: #211e19;
@@ -67,6 +67,11 @@
         0 1px 18px rgb(240 236 228 / 0.85), 0 0 4px rgb(240 236 228 / 0.7);
     --scenery-logo-shadow: drop-shadow(0 1px 9px rgb(240 236 228 / 0.88))
         drop-shadow(0 0 2px rgb(240 236 228 / 0.75));
+    /* Marks laid on a photograph (docs/theming.md, "Indicators"). */
+    --indicator: rgb(246 239 225 / 0.62);
+    --indicator-strong: rgb(246 239 225 / 0.95);
+    --indicator-edge: rgb(33 30 25 / 0.55);
+    --indicator-foreground: #211e19;
     --panel-radius: 1.375rem;
     --tile-radius: 0.75rem;
 

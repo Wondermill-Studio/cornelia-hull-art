@@ -1,4 +1,4 @@
-import type { ConsoleMessage, Page, Request } from '@playwright/test';
+import type { ConsoleMessage, Locator, Page, Request } from '@playwright/test';
 
 export const themes = [
     'morning-mist',
@@ -150,7 +150,68 @@ export function watchForProblems(
 }
 
 /**
- * Waits until fonts and eagerly loaded images are in, so layout is final.
+ * The contrast of an element's words as they are on the screen, read from
+ * the pixels of a picture of it: between the ground (the middle of all its
+ * lightnesses) and its darkest and its lightest ink. Computed styles cannot
+ * say this: a browser that darkens pages by itself changes what is drawn
+ * and reports the colours the page asked for.
+ */
+export async function drawnContrast(
+    element: Locator,
+): Promise<{ dark: number; light: number }> {
+    const picture = (await element.screenshot()).toString('base64');
+
+    return element.page().evaluate(async (data) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d')!;
+        context.drawImage(image, 0, 0);
+
+        const linear = (value: number) => {
+            const part = value / 255;
+
+            return part <= 0.03928
+                ? part / 12.92
+                : ((part + 0.055) / 1.055) ** 2.4;
+        };
+        const pixels = context.getImageData(
+            0,
+            0,
+            image.width,
+            image.height,
+        ).data;
+        const lightness: number[] = [];
+
+        for (let at = 0; at < pixels.length; at += 4) {
+            lightness.push(
+                0.2126 * linear(pixels[at]) +
+                    0.7152 * linear(pixels[at + 1]) +
+                    0.0722 * linear(pixels[at + 2]),
+            );
+        }
+
+        lightness.sort((a, b) => a - b);
+
+        const at = (part: number) =>
+            lightness[Math.floor((lightness.length - 1) * part)];
+        const ratio = (a: number, b: number) =>
+            (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+        return {
+            dark: ratio(at(0.5), at(0.01)),
+            light: ratio(at(0.5), at(0.995)),
+        };
+    }, picture);
+}
+
+/**
+ * Waits until fonts and eagerly loaded images are in and what covers a
+ * public page while it is put together has lifted, so layout is final.
  * Lazy images are skipped: they only load once scrolled near.
  */
 export async function settle(page: Page): Promise<void> {
@@ -174,6 +235,7 @@ export async function settle(page: Page): Promise<void> {
                 ),
         );
     });
+    await page.waitForFunction(() => !document.querySelector('[data-arrival]'));
 }
 
 /**

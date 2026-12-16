@@ -13,9 +13,9 @@ started or blocked, something is verified, or a defect is found.
 |                    |                                                                                                                                                                                                                                                 |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
-| Working branch     | None. Every earlier branch was merged or discarded, and deleted, on 15 December at the owner's word, the never-run drafts of `wip/domain-drafts` among them; the next work starts from `main`                                                   |
+| Working branch     | `collection-curation`, from `main`: the collection curation and interaction refinements (`D-305`, `D-306`), built and verified locally, not yet pushed                                                                                          |
 | `main`             | Everything through `D-304`; CI green; staging runs it (release `20261216T000430Z-4541ced3ef43`)                                                                                                                                                 |
-| Open pull requests | #9, Dependabot                                                                                                                                                                                                                                  |
+| Open pull requests | None                                                                                                                                                                                                                                            |
 | Next gate          | Cornelia's usability exercise on staging (`D-079`) and the acceptance of Phases 3 to 5. The owner tried the `D-300` refinements on staging himself and reported them working (13 December)                                                      |
 | Blocked on         | Nothing local is blocked                                                                                                                                                                                                                        |
 
@@ -182,6 +182,45 @@ the browser support policy confirmed.
 
 **Decided by the owner at the closeout** (11 December, `D-258` to
 `D-265`): every point that was listed here. See below.
+
+## Collection curation and interaction refinements (15 December, `D-305`, `D-306`)
+
+Built on `collection-curation`; the record is in
+[plans/collection-curation.md](plans/collection-curation.md), the steward's
+choices in `D-307`. Not deployed anywhere.
+
+- For each collection: "Show on home page" and a cover, in Site settings; the
+  cover also from the piece's editor; the flag "Collection cover".
+- The home page's collections in any number, and none.
+- A cover moved to another collection is replaced by the first piece by ID.
+- Words in a photograph's tile can be selected; each photograph of "Turn it
+  over" opens the piece at that photograph.
+- One migration, two added columns on `categories`, reviewed as compatible
+  with the release before it. It has run on the development database.
+
+**Verified**
+
+- `make ci` in full on the finished tree.
+- The whole browser suite in Chromium at three sizes: 1,218 passed, none
+  failed. The rows of 0 to 8 collections, the choices and their question, a
+  cover changed in another window, the fields and buttons of a photograph's
+  tile, and both links of "Turn it over" with reload, Back and a bad key
+  are among them.
+- The Firefox and WebKit selection: 331 passed in Firefox and 513 in WebKit.
+  One Firefox test fails because Playwright's Firefox crashes in the
+  accessibility checker; it does so on the former `main` as well. One WebKit
+  test of the zoom needed a second try, and then passed 15 times in 15.
+- By eye: 0, 1, 2, 3, 4, 5 and 7 collections, between them in all five
+  looks and at three widths; the list, the question and the flag on a
+  desktop and a phone.
+
+**Not verified**
+
+- Nothing has been tried on staging, on a real phone or by touch: choosing a
+  cover and selecting words with a finger were not tested. The order of
+  photographs by touch goes by the buttons, which were not changed.
+- The home page's speed on the host with the new reads; the number of reads
+  was counted, not their time there.
 
 ## Theme compatibility and exhibition refinements (15 December, `D-303`)
 

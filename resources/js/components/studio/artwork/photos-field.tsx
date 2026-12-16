@@ -8,7 +8,7 @@ import {
     Trash2,
     Upload,
 } from 'lucide-react';
-import type { DragEvent, ReactNode } from 'react';
+import type { DragEvent, PointerEvent, ReactNode } from 'react';
 import { useId, useRef, useState } from 'react';
 import { Field } from '@/components/studio';
 import { DecisionDialog } from '@/components/studio/decision-dialog';
@@ -66,6 +66,36 @@ export { Picture, TEXTAREA_CLASS, TOUCH };
 
 /** Moves a photo's tile within the list by dragging. */
 const DRAG_TYPE = 'application/x-studio-photo';
+
+/** What a press inside a tile belongs to, rather than to the tile. */
+const CONTROLS =
+    'input, textarea, select, button, a[href], [role="checkbox"], [contenteditable="true"]';
+
+/**
+ * A tile is dragged from anywhere on it but its controls: there a press
+ * writes, selects words or does what the button says. So the tile is not
+ * draggable while the pointer is over one. It is settled on the way there
+ * and on the press itself, before the browser looks (a finger is nowhere
+ * before its press), and not again until the press is over: words selected
+ * past the edge of their field are still being selected.
+ *
+ * Written to the element, not to React's state, so that it holds by the
+ * time the browser decides whether the press is a drag.
+ */
+function settleDraggable(event: PointerEvent<HTMLElement>) {
+    if (event.type === 'pointerover' && event.buttons !== 0) {
+        return;
+    }
+
+    event.currentTarget.draggable = !isControl(event.target);
+}
+
+function isControl(target: EventTarget): boolean {
+    const element =
+        target instanceof Element ? target : (target as Node).parentElement;
+
+    return element?.closest(CONTROLS) != null;
+}
 
 function hasFiles(event: DragEvent): boolean {
     return Array.from(event.dataTransfer.types).includes('Files');
@@ -551,7 +581,15 @@ function PhotoTile({
             data-slot="photo-tile"
             data-photo-id={item.id}
             draggable
+            onPointerOver={settleDraggable}
+            onPointerDownCapture={settleDraggable}
             onDragStart={(event) => {
+                // Words selected in a field and carried off: the browser's
+                // own drag, of the words and not of the photo.
+                if (isControl(event.target)) {
+                    return;
+                }
+
                 event.dataTransfer.setData(DRAG_TYPE, String(item.id));
                 event.dataTransfer.effectAllowed = 'move';
                 onDragStart();

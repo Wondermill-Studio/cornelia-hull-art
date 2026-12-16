@@ -13,7 +13,7 @@ started or blocked, something is verified, or a defect is found.
 |                    |                                                                                                                                                                                                                                                 |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Current phase      | Deployment engineering (`D-281`), now with the hosting findings taken in: the host is suitable for private staging. The engineering and design refinement milestone accepted on 11 December (`D-280`); Phases 3 to 5 built, awaiting acceptance |
-| Working branch     | `exhibition-refinements`: merged (pull request #19); only this record of it is newer                                                                                                                                                            |
+| Working branch     | None. Every earlier branch was merged or discarded, and deleted, on 15 December at the owner's word, the never-run drafts of `wip/domain-drafts` among them; the next work starts from `main`                                                   |
 | `main`             | Everything through `D-304`; CI green; staging runs it (release `20261216T000430Z-4541ced3ef43`)                                                                                                                                                 |
 | Open pull requests | #9, Dependabot                                                                                                                                                                                                                                  |
 | Next gate          | Cornelia's usability exercise on staging (`D-079`) and the acceptance of Phases 3 to 5. The owner tried the `D-300` refinements on staging himself and reported them working (13 December)                                                      |
@@ -2295,10 +2295,6 @@ signed-in area now lives under `/studio`. Public registration is off
 These exist only in the owner's checkout, not in the repository:
 
 - `.design-reference/`: the design boards (git-ignored).
-- Branch `wip/domain-drafts`: unreviewed, never-run drafts for Phase 3
-  (enums, models, migrations, a settings store, a Hostinger deploy
-  workflow). Raw material, not finished work. It includes 3D `Spin` drafts
-  that must be left out until after launch.
 - `.git-sha1-backup/`: the pre-conversion history (`D-027`). The owner may
   delete it.
 

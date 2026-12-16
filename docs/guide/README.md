@@ -457,6 +457,19 @@ The links at the top of Site settings take you straight to each part of
 the page. The first row is saved with **Save changes**; **Collections**
 and **Subjects**, in the second row, are saved the moment you change them.
 
+Each collection has two choices for the home page. Untick **Show on home
+page** to leave it off there; it stays in your gallery. **Choose cover**
+opens a list of its pieces that visitors can see: pick the one whose
+picture should stand for the collection. Type part of a title to find one.
+With no choice, the first piece in the collection is used. If you take the
+cover off the site, the first piece stands in until you put it back. If you
+move the cover to another collection, the piece that was added first takes
+its place.
+
+You can also choose the cover from the piece itself: open it and press
+**Make this the collection’s cover**, under **Featured on the home page**.
+A piece that is its collection's cover says **Collection cover** at the top.
+
 Below that, **Words on the home page** holds the **Headline** visitors
 read first, and **A few words under the headline**. Leave the headline
 empty to use the one that comes with the look.

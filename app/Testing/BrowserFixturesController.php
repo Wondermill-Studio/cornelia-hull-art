@@ -65,6 +65,9 @@ final class BrowserFixturesController
             // The sample pieces of demo:artwork, for the public pages' tests.
             Route::post('demo-artwork', [self::class, 'loadDemoArtwork']);
             Route::get('artwork/{id}', [self::class, 'showArtwork'])->whereNumber('id');
+            // A collection of a test's own, with pieces (collection-covers.spec.ts).
+            Route::post('collections', [self::class, 'createCollection']);
+            Route::delete('collections/{id}', [self::class, 'removeCollection'])->whereNumber('id');
             Route::delete('settings', [self::class, 'resetSettings']);
             // The shop (tests/Browser/shop-support.ts).
             Route::put('shop', [self::class, 'setShop']);
@@ -245,6 +248,49 @@ final class BrowserFixturesController
             ])->values()->all();
 
         return new JsonResponse(['pieces' => $pieces]);
+    }
+
+    /**
+     * A collection with pieces on the site, each with two real photographs,
+     * in the order of their titles as given, behind every other piece in
+     * the gallery. It is left off the home page,
+     * which the public pages' tests are looking at meanwhile, until its
+     * test shows it there.
+     */
+    public function createCollection(Request $request): JsonResponse
+    {
+        $name = $request->string('name')->toString();
+        $collection = Category::query()->create(['name' => $name, 'singular' => $name, 'sort_order' => 900]);
+        $collection->forceFill(['on_home_page' => false])->save();
+        $pieces = [];
+
+        foreach (array_values($request->array('pieces')) as $at => $title) {
+            $piece = app(SampleArtwork::class)->extra('e2e-collection:'.Str::uuid(), [
+                'title' => (string) $title,
+                'collection' => 'stones',
+                'availability' => Availability::NotForSale,
+                'photos' => [[null, 900, 1200], [null, 1200, 900]],
+            ]);
+            DB::table('artworks')->where('id', $piece->id)->update([
+                'category_id' => $collection->id,
+                'published_at' => now()->subYears(20)->subDays($at),
+            ]);
+            $pieces[] = ['id' => $piece->id, 'title' => $piece->title, 'slug' => $piece->slug];
+        }
+
+        return new JsonResponse(['id' => $collection->id, 'name' => $collection->name, 'pieces' => $pieces], 201);
+    }
+
+    /**
+     * Removes such a collection when its test is done. Its pieces stay on
+     * the site, in none that shows: taken off it, their pictures would be
+     * gone from under another test's page.
+     */
+    public function removeCollection(int $id): Response
+    {
+        Category::query()->whereKey($id)->delete();
+
+        return response()->noContent();
     }
 
     /**

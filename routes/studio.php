@@ -10,6 +10,7 @@ use App\Http\Controllers\Settings\TrustedDeviceController;
 use App\Http\Controllers\Studio\ActivityController;
 use App\Http\Controllers\Studio\ArtworkController;
 use App\Http\Controllers\Studio\CollectionController;
+use App\Http\Controllers\Studio\CollectionCoverController;
 use App\Http\Controllers\Studio\HomeController;
 use App\Http\Controllers\Studio\InquiryController;
 use App\Http\Controllers\Studio\InvitationController as StudioInvitationController;
@@ -252,6 +253,16 @@ Route::prefix('studio')
                 ->name('appearance.edit');
         });
 
+        // "Make this the collection's cover", in a piece's editor: the same
+        // change as in Site settings, for whoever may make it there (D-305).
+        Route::prefix('artwork/{artwork}/collection-cover')
+            ->middleware($needs(StudioPermission::ManageSiteSettings))
+            ->whereNumber('artwork')
+            ->group(function () {
+                Route::get('/', [CollectionCoverController::class, 'show'])->name('studio.artwork.collection-cover.show');
+                Route::put('/', [CollectionCoverController::class, 'update'])->name('studio.artwork.collection-cover.update');
+            });
+
         // Site settings: the theme, the home page words and the contact email
         // (one Save), and the gallery's collections and subjects (each change
         // at once).
@@ -275,6 +286,9 @@ Route::prefix('studio')
                 Route::prefix('collections/{collection}')->whereNumber('collection')->group(function () {
                     Route::put('/', [CollectionController::class, 'update'])->name('studio.site-settings.collections.update');
                     Route::post('move', [CollectionController::class, 'move'])->name('studio.site-settings.collections.move');
+                    Route::put('home-page', [CollectionController::class, 'homePage'])->name('studio.site-settings.collections.home-page');
+                    Route::get('covers', [CollectionCoverController::class, 'choices'])->name('studio.site-settings.collections.covers');
+                    Route::put('cover', [CollectionController::class, 'cover'])->name('studio.site-settings.collections.cover');
                     Route::delete('/', [CollectionController::class, 'destroy'])->name('studio.site-settings.collections.destroy');
                     Route::post('restore', [CollectionController::class, 'restore'])->withTrashed()->name('studio.site-settings.collections.restore');
                 });

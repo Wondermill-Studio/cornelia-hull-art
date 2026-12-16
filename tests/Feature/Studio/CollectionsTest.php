@@ -79,7 +79,7 @@ class CollectionsTest extends TestCase
         Artwork::factory()->trashed()->create(['category_id' => $stones->id]);
 
         $this->get('/studio/site-settings')->assertInertia(fn (Assert $page) => $page
-            ->where('collections.0', ['id' => $stones->id, 'name' => 'Stones', 'singular' => 'Stone', 'pieces' => 2])
+            ->where('collections.0', ['id' => $stones->id, 'name' => 'Stones', 'singular' => 'Stone', 'pieces' => 2, 'onHomePage' => true, 'cover' => null, 'asleep' => null])
             ->where('collections.1.name', 'Painted objects')
             ->where('collections.1.pieces', 0)
             ->where('collections.2.name', 'Paintings and drawings')

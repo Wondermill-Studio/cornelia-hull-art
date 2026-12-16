@@ -1,7 +1,7 @@
-import { FlipHorizontal2, Star } from 'lucide-react';
+import { FlipHorizontal2, Layers, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export type PieceFlagKind = 'featured' | 'turn-it-over';
+export type PieceFlagKind = 'featured' | 'turn-it-over' | 'collection-cover';
 
 export type PieceFlagProps = {
     kind: PieceFlagKind;
@@ -11,16 +11,19 @@ export type PieceFlagProps = {
 const flags = {
     featured: { icon: Star, label: 'Featured' },
     'turn-it-over': { icon: FlipHorizontal2, label: 'Turn it over' },
+    'collection-cover': { icon: Layers, label: 'Collection cover' },
 } as const;
 
 /**
  * A mark on a piece that says where on the home page she has put it: the
- * Featured section, or the pieces "Turn it over" chooses from. In words
+ * Featured section, the pieces "Turn it over" chooses from, or the picture
+ * of its collection. In words
  * with an icon, never colour alone, and drawn apart from <StatusLabel>:
  * a flag says what she chose for the piece, not where the piece stands.
  *
  *     <PieceFlag kind="featured" />
  *     <PieceFlag kind="turn-it-over" />
+ *     <PieceFlag kind="collection-cover" />
  */
 export function PieceFlag({ kind, className }: PieceFlagProps) {
     const { icon: Icon, label } = flags[kind];

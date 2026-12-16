@@ -383,11 +383,104 @@ final class PublicCatalog
     }
 
     /**
-     * The first public piece of a collection, for its card on the home page.
+     * The home page's collections, in her order: those she shows there
+     * (D-305) that have public pieces, each with how many and its cover.
+     *
+     * @return list<array{collection: Category, count: int, cover: Artwork|null}>
      */
-    public function firstOf(Category $collection): ?Artwork
+    public function homeCollections(): array
     {
-        return $this->cards($this->pieces()->where('artworks.category_id', $collection->id)->inDefaultOrder()->limit(1))->first();
+        $shown = array_values(array_filter(
+            $this->collectionCounts(),
+            fn (array $entry): bool => $entry['count'] > 0 && $entry['collection']->on_home_page,
+        ));
+        $covers = $this->covers(array_column($shown, 'collection'));
+
+        return array_map(fn (array $entry): array => [...$entry, 'cover' => $covers[$entry['collection']->id] ?? null], $shown);
+    }
+
+    /**
+     * The pieces that may be a collection's cover: the public ones in it.
+     *
+     * @return Builder<Artwork>
+     */
+    public function coverChoices(Category $collection): Builder
+    {
+        return $this->pieces()->where('artworks.category_id', $collection->id);
+    }
+
+    /**
+     * The same, in the gallery's order, with what their small pictures need.
+     *
+     * @return Collection<int, Artwork>
+     */
+    public function coverChoicesWithPictures(Category $collection): Collection
+    {
+        return $this->cards($this->coverChoices($collection)->inDefaultOrder());
+    }
+
+    /**
+     * The piece that stands for each collection: the one she chose, while
+     * it is public and in that collection; otherwise the collection's first
+     * public piece, as before there was a choice. A collection with no
+     * public piece has none. Her choice is never changed here: a chosen
+     * piece that is taken off the site and put back is the cover again.
+     *
+     * However many collections there are, this is at most two small reads
+     * and one read of the pieces found.
+     *
+     * @param  iterable<Category>  $collections
+     * @return array<int, Artwork> Collection id => piece.
+     */
+    public function covers(iterable $collections): array
+    {
+        $chosen = [];
+
+        foreach ($collections as $collection) {
+            $chosen[$collection->id] = $collection->cover_artwork_id;
+        }
+
+        if ($chosen === []) {
+            return [];
+        }
+
+        /** @var array<int, int> $ids Collection id => piece id. */
+        $ids = [];
+        $wanted = array_values(array_filter($chosen));
+
+        if ($wanted !== []) {
+            foreach ($this->pieces()->whereKey($wanted)->get(['artworks.id', 'artworks.category_id']) as $piece) {
+                $in = $piece->category_id;
+
+                if ($in !== null && ($chosen[$in] ?? null) === $piece->id) {
+                    $ids[$in] = $piece->id;
+                }
+            }
+        }
+
+        // The first piece of each of the others, all in one read.
+        $firsts = null;
+
+        foreach (array_keys(array_diff_key($chosen, $ids)) as $collectionId) {
+            $first = $this->pieces()->where('artworks.category_id', $collectionId)->inDefaultOrder()->limit(1)
+                ->select(['artworks.id', 'artworks.category_id'])->toBase();
+            $firsts = $firsts === null ? $first : $firsts->unionAll($first);
+        }
+
+        foreach ($firsts?->get() ?? [] as $row) {
+            $ids[(int) $row->category_id] = (int) $row->id;
+        }
+
+        $pieces = $ids === [] ? new Collection : $this->cards($this->pieces()->whereKey(array_values($ids)))->keyBy('id');
+        $covers = [];
+
+        foreach ($ids as $collectionId => $id) {
+            if (($piece = $pieces->get($id)) !== null) {
+                $covers[$collectionId] = $piece;
+            }
+        }
+
+        return $covers;
     }
 
     /**

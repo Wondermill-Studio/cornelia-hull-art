@@ -17,6 +17,8 @@ export type ConfirmDialogProps = {
     title: string;
     /** What will happen, and how to undo it. */
     description?: ReactNode;
+    /** Shown under the description: a picture of what is asked about. */
+    children?: ReactNode;
     /** Says what the button does: "Move to trash", never just "OK". */
     confirmLabel: string;
     /** The safe choice, focused when the dialog opens. */
@@ -58,6 +60,7 @@ export type ConfirmDialogProps = {
 export function ConfirmDialog({
     title,
     description,
+    children,
     confirmLabel,
     cancelLabel = 'Cancel',
     onConfirm,
@@ -121,6 +124,7 @@ export function ConfirmDialog({
                         </DialogDescription>
                     )}
                 </DialogHeader>
+                {children}
                 <DialogFooter className="gap-3 [&_[data-slot=button]]:text-base">
                     <Button
                         ref={cancelRef}

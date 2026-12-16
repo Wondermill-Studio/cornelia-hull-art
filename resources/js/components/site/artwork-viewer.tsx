@@ -9,8 +9,10 @@ import { cn } from '@/lib/utils';
 import type { PublicImage } from '@/types';
 
 type ArtworkViewerProps = {
-    /** The piece's views in order; the first is shown first. */
+    /** The piece's views in order. */
     views: PublicImage[];
+    /** The place of the view shown first, from 0. */
+    startAt?: number;
     /** The piece's title, to name the views and the zoomed picture. */
     title: string;
     /** The accessible name of the choice of views. */
@@ -89,6 +91,7 @@ export function ArtworkViewer(props: ArtworkViewerProps) {
 
 function Viewer({
     views,
+    startAt = 0,
     title,
     viewsLabel = 'Views of this piece',
     arriving = false,
@@ -96,7 +99,7 @@ function Viewer({
 }: ArtworkViewerProps) {
     const first = useMemo(() => ({ ...views[0], sizes: mainSizes }), [views]);
     const others = useMemo(() => views.slice(1), [views]);
-    const cycle = useTilePhotos(first, others);
+    const cycle = useTilePhotos(first, others, startAt);
     const { chosen, shown, over, count } = cycle;
     const [zoomed, setZoomed] = useState(false);
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);

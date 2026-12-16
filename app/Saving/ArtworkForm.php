@@ -15,9 +15,11 @@ use App\Enums\PhotoFace;
 use App\Enums\PhotoState;
 use App\Enums\ReservationState;
 use App\Enums\SalesMethod;
+use App\Enums\StudioPermission;
 use App\Jobs\GenerateThumbnail;
 use App\Models\Artwork;
 use App\Models\ArtworkThumbnail;
+use App\Models\Category;
 use App\Models\OrderItem;
 use App\Models\Photograph;
 use App\Models\PrintOption;
@@ -34,6 +36,7 @@ use App\Saving\Concerns\SavesListedPhotos;
 use App\Shop\Orders\PieceInTheShop;
 use App\Site\PublicCatalog;
 use App\Support\ActivityRecorder;
+use App\Support\Studio\CollectionCovers;
 use App\Support\Studio\ViewOnSite;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
@@ -540,6 +543,8 @@ final class ArtworkForm extends RecordForm
             // "Turn it over": whether the piece has its two sides, whether
             // the home page chooses from it now, and from how many pieces.
             'turn_it_over' => self::turnItOver($record),
+            // The cover of its collection on the home page (D-305).
+            'collection_cover' => self::collectionCover($record),
             // What the shop is doing with the piece: a hold or a sale of
             // the original, and what was sold of each print size.
             // Its page on the site, or why there is none to open.
@@ -592,6 +597,30 @@ final class ArtworkForm extends RecordForm
             'chosen' => self::hasBothFaces(Photograph::query()->of($record)->get()),
             'on_home_page' => $catalog->turnItOverPieces()->whereKey($record->id)->exists(),
             'pieces' => $catalog->turnItOverCount(),
+        ];
+    }
+
+    /**
+     * Whether she chose the piece as its collection's cover, and whether
+     * whoever is looking may change that. The rest is asked for only when
+     * she presses the button (CollectionCoverController), not at each save.
+     *
+     * `in_use` is false while her choice cannot be shown and another piece
+     * stands in for it (PublicCatalog::covers()).
+     *
+     * @return array{collection: array{id: int, name: string}|null, is_cover: bool, in_use: bool, can_choose: bool}
+     */
+    public static function collectionCover(Artwork $record): array
+    {
+        $collection = $record->category_id !== null ? Category::query()->find($record->category_id) : null;
+        $viewer = Auth::user();
+        $isCover = CollectionCovers::isChosen($record, $collection);
+
+        return [
+            'collection' => $collection !== null ? ['id' => $collection->id, 'name' => $collection->name] : null,
+            'is_cover' => $isCover,
+            'in_use' => $isCover && $collection !== null && app(PublicCatalog::class)->coverChoices($collection)->whereKey($record->id)->exists(),
+            'can_choose' => $viewer instanceof User && $viewer->holds(StudioPermission::ManageSiteSettings),
         ];
     }
 

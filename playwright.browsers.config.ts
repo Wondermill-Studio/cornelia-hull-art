@@ -52,6 +52,8 @@ const studio = [
     'account-security',
     'artwork',
     'artwork-states',
+    // Dragging a tile and selecting words in it are each browser's own.
+    'collection-covers',
     'pages',
     'autosave',
     'a11y-studio',

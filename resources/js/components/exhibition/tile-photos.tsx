@@ -261,22 +261,25 @@ function bezier(
 /**
  * The state of one tile's photographs. Each tile has its own; it lasts as
  * long as the tile is on the page (more pieces loading does not disturb
- * it).
+ * it). `startAt` is the photograph on show to begin with; the piece's page
+ * may begin at another than the first, a tile never does.
  */
 export function useTilePhotos(
     first: TileFirstPhoto,
     photos: TilePhoto[],
+    startAt = 0,
 ): TilePhotoCycle {
     const count = photos.length + 1;
-    const [chosen, setChosen] = useState(0);
+    const start = startAt > 0 && startAt < count ? startAt : 0;
+    const [chosen, setChosen] = useState(start);
     const [view, setView] = useState<{ shown: number; over: Reveal | null }>({
-        shown: 0,
+        shown: start,
         over: null,
     });
     const frame = useRef<HTMLDivElement>(null);
-    const latest = useRef(0);
+    const latest = useRef(start);
     // What the frame holds, as `view` will say once React has drawn it.
-    const shown = useRef(0);
+    const shown = useRef(start);
     const over = useRef<Reveal | null>(null);
     // How far the photograph coming in has crossed the frame, 0 to 1; made
     // when a tile is first used.
@@ -289,10 +292,11 @@ export function useTilePhotos(
     const catching = useRef<Playing | null>(null);
     const caught = useRef(1);
     const tokens = useRef<MotionTokens | null>(null);
-    // Alternates asked for (kept, so the browser keeps them decoded), the
-    // ones that have arrived, and the `sizes` each was asked for with.
+    // Photographs asked for (kept, so the browser keeps them decoded), the
+    // ones that have arrived (the page itself draws the one it begins
+    // with), and the `sizes` each was asked for with.
     const asked = useRef(new Map<number, HTMLImageElement>());
-    const arrived = useRef(new Set<number>());
+    const arrived = useRef(new Set<number>([start]));
     const sizes = useRef(new Map<number, string>());
     const drag = useRef<Drag | null>(null);
     const whenHidden = useRef<(() => void) | null>(null);
@@ -324,6 +328,7 @@ export function useTilePhotos(
         // Numbered by place, so no longer about the same photographs.
         asked.current.clear();
         arrived.current.clear();
+        arrived.current.add(0);
         sizes.current.clear();
         latest.current = 0;
         shown.current = 0;
@@ -357,7 +362,7 @@ export function useTilePhotos(
      * the frame and so is fitted by its height.
      */
     const coverSizes = useCallback(
-        (photo: TilePhoto): string | undefined => {
+        (photo: Pick<TilePhoto, 'width' | 'height'>): string | undefined => {
             const box = frame.current?.getBoundingClientRect();
 
             if (!box || box.width === 0 || box.height === 0) {
@@ -376,7 +381,7 @@ export function useTilePhotos(
 
     const fetchPhoto = useCallback(
         (index: number): Promise<void> => {
-            const photo = photos[index - 1];
+            const photo = index === 0 ? first : photos[index - 1];
 
             if (!photo || arrived.current.has(index)) {
                 return Promise.resolve();
@@ -385,7 +390,7 @@ export function useTilePhotos(
             let image = asked.current.get(index);
 
             if (!image) {
-                const asSizes = coverSizes(photo);
+                const asSizes = index === 0 ? first.sizes : coverSizes(photo);
                 image = new Image();
                 image.decoding = 'async';
 
@@ -396,7 +401,10 @@ export function useTilePhotos(
                     sizes.current.set(index, asSizes);
                 }
 
-                image.srcset = photo.srcSet;
+                if (photo.srcSet) {
+                    image.srcset = photo.srcSet;
+                }
+
                 image.src = photo.src;
                 asked.current.set(index, image);
             }
@@ -412,7 +420,7 @@ export function useTilePhotos(
                 },
             );
         },
-        [photos, coverSizes],
+        [first, photos, coverSizes],
     );
 
     /** How far the photograph coming in has crossed, written to the frame. */
@@ -560,7 +568,7 @@ export function useTilePhotos(
             latest.current = next;
             setChosen(next);
 
-            if (next === 0 || arrived.current.has(next)) {
+            if (arrived.current.has(next)) {
                 sweepTo(next, side);
             } else {
                 // What is on show stays until the new one can be drawn.
@@ -631,7 +639,7 @@ export function useTilePhotos(
                     return;
                 }
 
-                if (index !== 0 && !arrived.current.has(index)) {
+                if (!arrived.current.has(index)) {
                     void fetchPhoto(index).then(() => {
                         if (!arrived.current.has(index)) {
                             held.failed.add(index);

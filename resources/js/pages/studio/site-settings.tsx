@@ -18,7 +18,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChangesGuard } from '@/hooks/use-unsaved-changes-guard';
 import { NOT_CONFIRMED, submission } from '@/lib/submission';
 import { update } from '@/routes/studio/site-settings';
-import type { CollectionRow, SubjectRow, ThemeChoice } from '@/types';
+import type {
+    CollectionRow,
+    ShownCollectionRow,
+    SubjectRow,
+    ThemeChoice,
+} from '@/types';
 
 type Settings = {
     theme: string;
@@ -47,7 +52,7 @@ type Props = {
         subjectName: number;
         collectionName: number;
     };
-    collections: CollectionRow[];
+    collections: ShownCollectionRow[];
     removedCollections: CollectionRow[];
     subjects: SubjectRow[];
     removedSubjects: SubjectRow[];

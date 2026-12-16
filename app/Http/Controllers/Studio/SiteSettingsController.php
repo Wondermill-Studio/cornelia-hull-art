@@ -15,6 +15,7 @@ use App\Saving\ArtworkForm;
 use App\Shop\PolicyPages;
 use App\Shop\ShopReadiness;
 use App\Support\SiteSettings;
+use App\Support\Studio\CollectionCovers;
 use App\Support\Theme;
 use App\Support\Themes;
 use Illuminate\Http\RedirectResponse;
@@ -34,8 +35,10 @@ use Inertia\Response;
  */
 class SiteSettingsController extends Controller
 {
-    public function show(Themes $themes, SiteSettings $settings, ShopReadiness $readiness): Response
+    public function show(Themes $themes, SiteSettings $settings, ShopReadiness $readiness, CollectionCovers $covers): Response
     {
+        $collections = Category::query()->inOrder()->withCount('artworks')->get();
+        $standing = $covers->of($collections);
         $active = $themes->active();
         $missing = $readiness->missingPoliciesNow();
 
@@ -86,8 +89,13 @@ class SiteSettingsController extends Controller
                 'subjectName' => ManageSubjects::NAME_MAX,
                 'collectionName' => ManageCollections::NAME_MAX,
             ],
-            'collections' => Category::query()->inOrder()->withCount('artworks')->get()
-                ->map($this->collectionRow(...))->values()->all(),
+            // Each with whether the home page shows it and the piece that
+            // stands for it there (D-305).
+            'collections' => $collections->map(fn (Category $collection): array => [
+                ...$this->collectionRow($collection),
+                'onHomePage' => $collection->on_home_page,
+                ...$standing[$collection->id],
+            ])->values()->all(),
             'removedCollections' => Category::onlyTrashed()->orderBy('name')->orderBy('id')->withCount('artworks')->get()
                 ->map($this->collectionRow(...))->values()->all(),
             'subjects' => Subject::query()->inOrder()->withCount('artworks')->get()

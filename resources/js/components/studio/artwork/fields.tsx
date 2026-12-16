@@ -19,6 +19,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { CollectionCoverField } from './collection-cover-field';
 import type { Offering } from './offering';
 import { chooseOffering, offeringOf } from './offering';
 import { TEXTAREA_CLASS, TOUCH } from './photos-field';
@@ -437,6 +438,7 @@ function AboutFields({
                     id="artwork-featured-error"
                     error={saver.errors.is_featured}
                 />
+                <CollectionCoverField editor={editor} />
             </div>
 
             <ChoiceGroup

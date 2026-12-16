@@ -1,5 +1,5 @@
-import { ArtworkThumbnail } from '@/components/site/artwork-thumbnail';
-import { CategoryCard } from '@/components/site/category-card';
+import { CollectionCards } from '@/components/site/collection-cards';
+import type { HomeCollection } from '@/components/site/collection-cards';
 import { FeaturedPieces } from '@/components/site/featured-pieces';
 import { Panel } from '@/components/site/panel';
 import { QuoteBlock } from '@/components/site/quote-block';
@@ -14,32 +14,8 @@ import { PageMotion } from '@/motion';
 import type { FeaturedPiece, PublicImage, PublicPageProps } from '@/types';
 
 /**
- * The width a collection's picture is drawn at on its pebble, by the width
- * of the window, for its `sizes`: two thirds (66%) of the card
- * (CategoryCard's inset), and the card is 300 pixels wide unless its
- * column is narrower. On a phone the cards are one under another; from
- * `sm` there are as many columns as collections, up to three, sharing the
- * window less the section's padding and the gaps. The picture is shown
- * whole inside that place, so an upright one is narrower still.
- */
-const collectionSizes: Record<1 | 2 | 3, string> = {
-    1: '198px',
-    2: [
-        '(min-width: 704px) 198px',
-        '(min-width: 640px) calc((100vw - 104px) * 0.33)',
-        '198px',
-    ].join(', '),
-    3: [
-        '(min-width: 1108px) 198px',
-        '(min-width: 1024px) calc((100vw - 208px) * 0.22)',
-        '(min-width: 640px) calc((100vw - 128px) * 0.22)',
-        '198px',
-    ].join(', '),
-};
-
-/**
- * The same for the two faces of "Turn it over" (TurnItOver): two squares
- * of one size side by side from 28rem of their own space, one at a time
+ * The width a face of "Turn it over" (TurnItOver) is drawn at, by the width
+ * of the window, for its `sizes`: two squares of one size side by side from 28rem of their own space, one at a time
  * in less. Their space is the window less the section's and the panel's
  * padding and border and, from `lg`, seven of the panel's twelve columns;
  * the panel is never wider than 84rem, which it reaches in a window of
@@ -64,18 +40,14 @@ type HomeProps = PublicPageProps & {
         galleryHref: string;
     };
     featured: { pieces: FeaturedPiece[] } | null;
-    collections: {
-        name: string;
-        href: string;
-        count: number;
-        image?: PublicImage;
-    }[];
+    collections: HomeCollection[];
     turnItOver: {
         title: string;
         href: string;
         summary?: string;
-        front: PublicImage & { label: string };
-        reverse: PublicImage & { label: string };
+        /** Each with the link that opens the piece at that photograph. */
+        front: PublicImage & { label: string; href: string };
+        reverse: PublicImage & { label: string; href: string };
     } | null;
     about: {
         title: string;
@@ -132,50 +104,7 @@ export default function Home({
                             title="Find your way in"
                             align="center"
                         />
-                        <ul
-                            className={cn(
-                                'grid w-full max-w-7xl gap-10 sm:gap-6',
-                                collections.length === 1
-                                    ? 'sm:grid-cols-1'
-                                    : collections.length === 2
-                                      ? 'sm:grid-cols-2'
-                                      : 'sm:grid-cols-3',
-                            )}
-                        >
-                            {collections.map((collection, index) => (
-                                <li
-                                    key={collection.href}
-                                    className="flex justify-center"
-                                >
-                                    <CategoryCard
-                                        name={collection.name}
-                                        count={collection.count}
-                                        href={collection.href}
-                                        shape={(index % 3) as 0 | 1 | 2}
-                                        illustration={
-                                            collection.image ? (
-                                                <ArtworkThumbnail
-                                                    fit="contain"
-                                                    thumbnail={{
-                                                        ...collection.image,
-                                                        alt: '',
-                                                    }}
-                                                    sizes={
-                                                        collectionSizes[
-                                                            Math.min(
-                                                                collections.length,
-                                                                3,
-                                                            ) as 1 | 2 | 3
-                                                        ]
-                                                    }
-                                                />
-                                            ) : undefined
-                                        }
-                                        className="w-full max-w-75"
-                                    />
-                                </li>
-                            ))}
-                        </ul>
+                        <CollectionCards collections={collections} />
                     </section>
                 )}
 
@@ -209,12 +138,14 @@ export default function Home({
                                 <TurnItOver
                                     className="lg:order-first lg:col-span-7"
                                     label={`Show a side of ${turnItOver.title}`}
+                                    title={turnItOver.title}
                                     front={{
                                         image: {
                                             ...turnItOver.front,
                                             sizes: faceSizes,
                                         },
                                         label: turnItOver.front.label,
+                                        href: turnItOver.front.href,
                                     }}
                                     reverse={{
                                         image: {
@@ -222,6 +153,7 @@ export default function Home({
                                             sizes: faceSizes,
                                         },
                                         label: turnItOver.reverse.label,
+                                        href: turnItOver.reverse.href,
                                     }}
                                 />
                             </section>

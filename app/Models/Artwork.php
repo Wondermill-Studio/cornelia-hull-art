@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\Studio\ManageCollections;
 use App\Casts\CleanRichText;
 use App\Enums\Availability;
 use App\Enums\ListingStatus;
@@ -120,6 +121,15 @@ class Artwork extends Model implements PhotoOwner
 
     protected static function booted(): void
     {
+        // A collection whose cover is moved away gets another (D-306).
+        static::updated(function (Artwork $artwork): void {
+            $from = $artwork->getOriginal('category_id');
+
+            if ($from !== null && $artwork->wasChanged('category_id')) {
+                app(ManageCollections::class)->pieceMoved($artwork, (int) $from);
+            }
+        });
+
         static::saving(function (Artwork $artwork): void {
             if ($artwork->status === ListingStatus::Published && ($artwork->slug === null || $artwork->published_at === null)) {
                 throw new LogicException('A piece goes on the site with publish(), which gives it its address and first-published time.');

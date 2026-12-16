@@ -139,12 +139,29 @@ final class PublicPresenter
     }
 
     /**
+     * Which of the piece's views (images()) a link to one photograph asks
+     * for, by its place; null for the usual first one.
+     */
+    public function viewNamed(Artwork $piece, mixed $key): ?int
+    {
+        $shown = array_values(array_filter(
+            PieceMedia::of($piece, $this->publisher)->viewer(),
+            fn (Photograph $photo): bool => $this->image($photo, $piece) !== null,
+        ));
+
+        return PhotoLink::find($key, $shown) ?: null;
+    }
+
+    /**
      * The two faces of a piece for "Turn it over": the photographs she
      * chose as its front and its reverse in the studio (D-297). Her
      * working labels play no part (D-241). Null unless both are among the
      * photographs the piece's page shows.
      *
-     * @return array{front: ImageView, reverse: ImageView}|null
+     * Each with the link that opens the piece's page at that photograph
+     * (PhotoLink).
+     *
+     * @return array{front: array{image: ImageView, href: string}, reverse: array{image: ImageView, href: string}}|null
      */
     public function faces(Artwork $piece): ?array
     {
@@ -157,9 +174,17 @@ final class PublicPresenter
             return null;
         }
 
-        $faces = ['front' => $this->image($front, $piece), 'reverse' => $this->image($reverse, $piece)];
+        $frontImage = $this->image($front, $piece);
+        $reverseImage = $this->image($reverse, $piece);
 
-        return $faces['front'] !== null && $faces['reverse'] !== null ? $faces : null;
+        if ($frontImage === null || $reverseImage === null) {
+            return null;
+        }
+
+        return [
+            'front' => ['image' => $frontImage, 'href' => PhotoLink::href($piece, $front)],
+            'reverse' => ['image' => $reverseImage, 'href' => PhotoLink::href($piece, $reverse)],
+        ];
     }
 
     /**

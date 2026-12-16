@@ -155,6 +155,9 @@ export default function EditArtwork({ piece, options, limits }: Props) {
                             {record.turn_it_over?.chosen && (
                                 <PieceFlag kind="turn-it-over" />
                             )}
+                            {editor.collectionCover?.in_use && (
+                                <PieceFlag kind="collection-cover" />
+                            )}
                         </div>
                         <ViewOnSite
                             site={record.site}

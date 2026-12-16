@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Site;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Shop\CartController;
 use App\Site\GalleryFilters;
+use App\Site\PhotoLink;
 use App\Site\PublicCatalog;
 use App\Site\PublicPage;
 use App\Site\PublicPresenter;
@@ -29,6 +30,9 @@ final class ArtworkController extends Controller
 
         return $page->render('site/artwork', $piece->title, $piece->summaryForItsPage() ?? $piece->description, [
             'piece' => $detail->toArray(),
+            // The view a link to one photograph asked for, by its place
+            // (PhotoLink); null for the first, as every other link opens it.
+            'openAt' => $presenter->viewNamed($piece, $request->query(PhotoLink::PARAMETER)),
             'breadcrumbs' => array_map(fn (LinkView $link) => $link->toArray(), [
                 new LinkView('Gallery', GalleryFilters::href(null, null)),
                 ...($collection !== null ? [new LinkView($collection->name, GalleryFilters::href($collection->slug, null))] : []),

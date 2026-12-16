@@ -29,6 +29,7 @@ import type {
     ArtworkField,
     ArtworkRecord,
     ArtworkValues,
+    CollectionCoverState,
     PhotoFace,
     PhotoItem,
     PieceProps,
@@ -349,6 +350,20 @@ export function useArtworkEditor(piece: PieceProps) {
         setThumbnailMoved(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [replacementId]);
+
+    // ---- Collection cover ------------------------------------------------
+
+    // Chosen at once and apart from the piece's own saving, so the answer
+    // is held here until the next save brings the stored one again.
+    const storedCover = record.collection_cover ?? null;
+    const [coverAnswer, setCoverAnswer] = useState<{
+        of: CollectionCoverState | null;
+        now: CollectionCoverState;
+    } | null>(null);
+    const collectionCover =
+        coverAnswer && coverAnswer.of === storedCover
+            ? coverAnswer.now
+            : storedCover;
 
     // ---- Turn it over ----------------------------------------------------
 
@@ -806,6 +821,9 @@ export function useArtworkEditor(piece: PieceProps) {
         setThumbnail,
         thumbnailMoved,
         thumbnailChecked: () => setThumbnailMoved(false),
+        collectionCover,
+        setCollectionCover: (now: CollectionCoverState) =>
+            setCoverAnswer({ of: storedCover, now }),
         sides,
         pressSide,
         clearSides,

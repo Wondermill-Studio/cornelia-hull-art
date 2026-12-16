@@ -50,6 +50,26 @@ class CollectionController extends Controller
         return back();
     }
 
+    /** "Show on home page", for one collection. */
+    public function homePage(Request $request, Category $collection): RedirectResponse
+    {
+        $request->validate(['shown' => ['required', 'boolean']]);
+
+        $this->collections->showOnHomePage($collection, $request->boolean('shown'));
+
+        return back();
+    }
+
+    /** The piece that stands for it there; none leaves it to its first piece. */
+    public function cover(Request $request, Category $collection): RedirectResponse
+    {
+        $request->validate(['artwork' => ['present', 'nullable', 'integer']]);
+
+        $this->collections->chooseCover($collection, $request->input('artwork') === null ? null : $request->integer('artwork'));
+
+        return back();
+    }
+
     public function destroy(Category $collection): RedirectResponse
     {
         $this->collections->remove($collection);

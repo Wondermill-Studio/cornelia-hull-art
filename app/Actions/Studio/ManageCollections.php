@@ -3,9 +3,13 @@
 namespace App\Actions\Studio;
 
 use App\Enums\ActivityAction;
+use App\Models\Artwork;
 use App\Models\Category;
+use App\Site\PublicCatalog;
 use App\Support\ActivityRecorder;
+use App\Support\Studio\CollectionCovers;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The gallery's collections (Stones, Painted objects, ...) as Site settings
@@ -116,6 +120,107 @@ final class ManageCollections
             }
 
             ActivityRecorder::record(ActivityAction::SettingsChanged, $collection, "Collections: moved “{$collection->name}” {$direction}");
+        });
+    }
+
+    /**
+     * Whether the home page shows the collection among its others (D-305).
+     * The gallery, its filters and the pieces are not touched by it.
+     */
+    public function showOnHomePage(Category $collection, bool $shown): void
+    {
+        DB::transaction(function () use ($collection, $shown): void {
+            $stored = Category::query()->lockForUpdate()->findOrFail($collection->id);
+
+            if ($stored->on_home_page === $shown) {
+                return;
+            }
+
+            $stored->forceFill(['on_home_page' => $shown])->save();
+
+            ActivityRecorder::record(ActivityAction::SettingsChanged, $stored, $shown
+                ? "Collections: “{$stored->name}” is shown on the home page"
+                : "Collections: “{$stored->name}” is no longer shown on the home page");
+        });
+    }
+
+    /**
+     * Chooses the piece that stands for the collection on the home page, or
+     * with null none, which leaves it to the collection's first piece. Only
+     * a piece visitors can see, in that collection, can be chosen
+     * (PublicCatalog::coverChoices()). The piece itself is not changed.
+     *
+     * @param  int|false|null  $seen  The choice she was shown before she decided: if it is another by now, nothing is changed. False not to ask.
+     * @return bool False when the choice was not the one she had seen.
+     *
+     * @throws ValidationException
+     */
+    public function chooseCover(Category $collection, ?int $pieceId, int|false|null $seen = false): bool
+    {
+        return DB::transaction(function () use ($collection, $pieceId, $seen): bool {
+            // The piece before the collection, the order in which a piece's
+            // own save takes them (pieceMoved()): so neither waits for the
+            // other, and the piece is not moved away meanwhile.
+            if ($pieceId !== null) {
+                Artwork::withTrashed()->whereKey($pieceId)->lockForUpdate()->value('id');
+            }
+
+            $stored = Category::query()->lockForUpdate()->findOrFail($collection->id);
+
+            if ($stored->cover_artwork_id === $pieceId) {
+                return true;
+            }
+
+            if ($seen !== false && $stored->cover_artwork_id !== $seen) {
+                return false;
+            }
+
+            $piece = null;
+
+            if ($pieceId !== null) {
+                $piece = app(PublicCatalog::class)->coverChoices($stored)->whereKey($pieceId)->first();
+
+                if ($piece === null) {
+                    $asked = Artwork::withTrashed()->find($pieceId);
+
+                    throw ValidationException::withMessages(['artwork' => $asked !== null
+                        ? CollectionCovers::refusal($asked, $stored)
+                        : 'Choose one of the pieces in this collection.']);
+                }
+            }
+
+            $stored->forceFill(['cover_artwork_id' => $piece?->id])->save();
+
+            ActivityRecorder::record(ActivityAction::SettingsChanged, $stored, $piece !== null
+                ? "Collections: “{$piece->title}” is the cover of “{$stored->name}”"
+                : "Collections: “{$stored->name}” has no chosen cover now");
+
+            return true;
+        });
+    }
+
+    /**
+     * A piece has left a collection (App\Models\Artwork, at every save that
+     * moves one). If it was that collection's cover, the first of the
+     * pieces that may be one, by number, is set in its place (D-306); with
+     * none, the collection has no chosen cover. It does not become the
+     * cover again by being moved back.
+     */
+    public function pieceMoved(Artwork $piece, int $from): void
+    {
+        DB::transaction(function () use ($piece, $from): void {
+            $stored = Category::withTrashed()->lockForUpdate()->find($from);
+
+            if ($stored === null || $stored->cover_artwork_id !== $piece->id) {
+                return;
+            }
+
+            $next = app(PublicCatalog::class)->coverChoices($stored)->whereKeyNot($piece->id)->orderBy('artworks.id')->first();
+            $stored->forceFill(['cover_artwork_id' => $next?->id])->save();
+
+            ActivityRecorder::record(ActivityAction::SettingsChanged, $stored, $next !== null
+                ? "Collections: “{$next->title}” is the cover of “{$stored->name}”, as its cover was moved to another collection"
+                : "Collections: “{$stored->name}” has no chosen cover now, as its cover was moved to another collection");
         });
     }
 

@@ -4,6 +4,7 @@ export { ActionBar } from './action-bar';
 export type { ActionBarProps } from './action-bar';
 export { ConfirmDialog } from './confirm-dialog';
 export type { ConfirmDialogProps } from './confirm-dialog';
+export { CoverPicture } from './cover-picture';
 export { EmptyState } from './empty-state';
 export type { EmptyStateProps } from './empty-state';
 export { Field } from './field';

@@ -1,5 +1,6 @@
 import type { StudioStatus } from '@/components/studio/status-label';
 import type { StudioRole } from './auth';
+import type { PublicImage } from './public';
 
 /** One piece as the studio's lists receive it (App\Support\Studio\ArtworkSummary). */
 export type ArtworkSummary = {
@@ -87,6 +88,22 @@ export type CollectionRow = {
     singular: string;
     /** How many pieces (not in the trash) are in it. */
     pieces: number;
+};
+
+/** A piece that stands for a collection, or may (App\Support\Studio\CollectionCovers). */
+export type CoverPiece = {
+    id: number;
+    title: string;
+    picture: PublicImage | null;
+};
+
+/** One that is showing, with what she chose for it on the home page (D-305). */
+export type ShownCollectionRow = CollectionRow & {
+    onHomePage: boolean;
+    /** The piece that stands for it now; null while none of its pieces can be seen. */
+    cover: (CoverPiece & { chosen: boolean }) | null;
+    /** The piece she chose, while it cannot be shown, and why. */
+    asleep: { title: string; reason: string } | null;
 };
 
 /** One line of the activity log, ready to show. */

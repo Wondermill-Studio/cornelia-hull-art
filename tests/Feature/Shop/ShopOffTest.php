@@ -55,7 +55,7 @@ class ShopOffTest extends TestCase
 
         // The non-shop keys each public page carries, written out.
         $shared = ['errors', 'name', 'auth', 'theme', 'siteThemes', 'mailToListedOnly'];
-        $this->assertSame([...$shared, 'piece', 'breadcrumbs', 'related', 'askHref', 'site', 'meta'], array_keys($this->props('/artwork/'.$piece->slug)));
+        $this->assertSame([...$shared, 'piece', 'openAt', 'breadcrumbs', 'related', 'askHref', 'site', 'meta'], array_keys($this->props('/artwork/'.$piece->slug)));
 
         $detail = $this->props('/artwork/'.$piece->slug)['piece'];
         $this->assertSame([], array_values(array_diff(array_keys($detail), ['slug', 'title', 'views', 'original', 'summary', 'description', 'collection', 'subjects', 'year', 'medium', 'support', 'dimensions', 'prints'])));

@@ -105,8 +105,21 @@ export type ArtworkRecord = RecordState<ArtworkValues> & {
     photo_details?: PhotoDetails;
     thumbnail_state?: ThumbnailState;
     turn_it_over?: TurnItOverState;
+    collection_cover?: CollectionCoverState;
     site?: PieceOnSite;
     shop?: PieceInTheShop;
+};
+
+/** Whether the piece is its collection's cover, as last saved (ArtworkForm::collectionCover()). */
+export type CollectionCoverState = {
+    /** The collection it is in; null for none, or one that was removed. */
+    collection: { id: number; name: string } | null;
+    /** She chose it as that collection's cover. */
+    is_cover: boolean;
+    /** And visitors can see it, so it is the one shown. */
+    in_use: boolean;
+    /** Whoever is signed in may change the cover. */
+    can_choose: boolean;
 };
 
 /** Where the piece stands with "Turn it over", as last saved (ArtworkForm::turnItOver()). */

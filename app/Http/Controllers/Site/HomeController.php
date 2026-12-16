@@ -86,8 +86,9 @@ final class HomeController extends Controller
     }
 
     /**
-     * The collections that have public pieces, each with its count and the
-     * first piece's image as its illustration.
+     * The collections she shows here that have public pieces, each with its
+     * count and the picture of its cover: the piece she chose, or the
+     * collection's first (PublicCatalog::homeCollections()).
      *
      * @return list<array<string, mixed>>
      */
@@ -95,13 +96,8 @@ final class HomeController extends Controller
     {
         $collections = [];
 
-        foreach ($catalog->collectionCounts() as ['collection' => $collection, 'count' => $count]) {
-            if ($count === 0) {
-                continue;
-            }
-
-            $first = $catalog->firstOf($collection);
-            $image = $first !== null ? $presenter->thumbnail($first) : null;
+        foreach ($catalog->homeCollections() as ['collection' => $collection, 'count' => $count, 'cover' => $cover]) {
+            $image = $cover !== null ? $presenter->thumbnail($cover) : null;
 
             $collections[] = array_filter([
                 'name' => $collection->name,
@@ -139,8 +135,8 @@ final class HomeController extends Controller
             'title' => $piece->title,
             'href' => PublicPresenter::pieceHref($piece->slug),
             'summary' => self::summaryOf($piece),
-            'front' => [...$faces['front']->toArray(), 'label' => PhotoFace::Front->label()],
-            'reverse' => [...$faces['reverse']->toArray(), 'label' => PhotoFace::Reverse->label()],
+            'front' => [...$faces['front']['image']->toArray(), 'label' => PhotoFace::Front->label(), 'href' => $faces['front']['href']],
+            'reverse' => [...$faces['reverse']['image']->toArray(), 'label' => PhotoFace::Reverse->label(), 'href' => $faces['reverse']['href']],
         ], fn ($value) => $value !== null);
     }
 

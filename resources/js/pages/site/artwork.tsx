@@ -23,6 +23,8 @@ import type {
 
 type ArtworkProps = PublicPageProps & {
     piece: PieceDetail;
+    /** The view a link to one photograph asked for (App\Site\PhotoLink), from 0; null for the first. */
+    openAt?: number | null;
     breadcrumbs: PublicLink[];
     related: { title: string; href: string; pieces: PieceCard[] };
     /** The Contact form with this piece attached, when Contact is on the site. */
@@ -71,6 +73,7 @@ const cardOnSharedRows = cn(
 
 export default function Artwork({
     piece,
+    openAt,
     breadcrumbs,
     related,
     askHref,
@@ -113,9 +116,11 @@ export default function Artwork({
             >
                 <PageMotion className="lg:col-span-7">
                     <ArtworkViewer
-                        // Another piece begins at its own first view.
-                        key={piece.slug}
+                        // Another piece begins at its own first view, or
+                        // at the one its link named.
+                        key={`${piece.slug}:${openAt ?? 0}`}
                         views={piece.views}
+                        startAt={openAt ?? 0}
                         title={piece.title}
                     />
                 </PageMotion>

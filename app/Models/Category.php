@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
@@ -25,9 +26,12 @@ use Illuminate\Support\Carbon;
  * @property string $slug
  * @property string|null $description
  * @property int $sort_order
+ * @property bool $on_home_page Shown among the home page's collections (D-305). Nothing else follows it.
+ * @property int|null $cover_artwork_id The piece she chose to stand for it there. Kept while the piece is off the site or in the trash, but used only while it qualifies (PublicCatalog::covers()); replaced when the piece is moved to another collection (D-306).
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
+ * @property-read Artwork|null $coverArtwork The chosen piece, one in the trash included.
  */
 #[Fillable(['name', 'singular', 'description', 'sort_order'])]
 class Category extends Model
@@ -36,17 +40,28 @@ class Category extends Model
     use HasFactory, HasStableSlug, SoftDeletes;
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['on_home_page' => true];
+
+    /**
      * @return array<string, mixed>
      */
     protected function casts(): array
     {
-        return ['sort_order' => 'integer'];
+        return ['sort_order' => 'integer', 'on_home_page' => 'boolean', 'cover_artwork_id' => 'integer'];
     }
 
     /** @return HasMany<Artwork, $this> */
     public function artworks(): HasMany
     {
         return $this->hasMany(Artwork::class);
+    }
+
+    /** @return BelongsTo<Artwork, $this> */
+    public function coverArtwork(): BelongsTo
+    {
+        return $this->belongsTo(Artwork::class, 'cover_artwork_id')->withTrashed();
     }
 
     /**

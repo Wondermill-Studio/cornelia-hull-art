@@ -27,16 +27,20 @@ import {
     submission,
 } from '@/lib/submission';
 import {
+    cover,
     destroy,
+    homePage,
     move,
     restore,
     store,
     update,
 } from '@/routes/studio/site-settings/collections';
-import type { CollectionRow } from '@/types';
+import { CoverPicture } from '@/components/studio/cover-picture';
+import type { CollectionRow, CoverPiece, ShownCollectionRow } from '@/types';
+import { CoverPicker } from './cover-picker';
 
 type Props = {
-    collections: CollectionRow[];
+    collections: ShownCollectionRow[];
     removed: CollectionRow[];
     /** The longest a name may be (App\Actions\Studio\ManageCollections). */
     nameLimit: number;
@@ -204,6 +208,45 @@ export function CollectionsSection({ collections, removed, nameLimit }: Props) {
             },
         );
 
+    /** A choice about the home page: kept at once, and said. */
+    const keep = (
+        url: string,
+        data: Record<string, boolean | number | null>,
+        done: string,
+        sent = submission(),
+    ) =>
+        router.put(url, data, {
+            errorBag: ERROR_BAG,
+            headers: sent.headers,
+            preserveScroll: true,
+            onStart: () => setBusy(true),
+            onFinish: () => setBusy(false),
+            onError: (errors) =>
+                toast.error(Object.values(errors)[0] ?? ACTION_NOT_CONFIRMED),
+            onSuccess: () =>
+                sent.confirmed()
+                    ? toast.success(done)
+                    : toast.error(ACTION_NOT_CONFIRMED),
+        });
+
+    const showOnHomePage = (collection: CollectionRow, shown: boolean) =>
+        keep(
+            homePage.url(collection.id),
+            { shown },
+            shown
+                ? `“${collection.name}” is shown on the home page.`
+                : `“${collection.name}” is not shown on the home page. It is still in your gallery.`,
+        );
+
+    const chooseCover = (collection: CollectionRow, piece: CoverPiece | null) =>
+        keep(
+            cover.url(collection.id),
+            { artwork: piece?.id ?? null },
+            piece
+                ? `“${piece.title}” is the cover of “${collection.name}”.`
+                : `“${collection.name}” uses its first piece as its cover.`,
+        );
+
     const remove = (collection: CollectionRow, sent = submission()) =>
         router.delete(destroy.url(collection.id), {
             headers: sent.headers,
@@ -264,6 +307,12 @@ export function CollectionsSection({ collections, removed, nameLimit }: Props) {
                                 moveCollection(collection, index, direction)
                             }
                             onRemove={() => setRemoving(collection)}
+                            onShowOnHomePage={(shown) =>
+                                showOnHomePage(collection, shown)
+                            }
+                            onChooseCover={(piece) =>
+                                chooseCover(collection, piece)
+                            }
                         />
                     ))}
                 </ItemList>
@@ -406,7 +455,7 @@ export function CollectionsSection({ collections, removed, nameLimit }: Props) {
 }
 
 type ItemProps = {
-    collection: CollectionRow;
+    collection: ShownCollectionRow;
     index: number;
     count: number;
     nameLimit: number;
@@ -416,6 +465,8 @@ type ItemProps = {
     onStopEditing: () => void;
     onMove: (direction: 'up' | 'down') => void;
     onRemove: () => void;
+    onShowOnHomePage: (shown: boolean) => void;
+    onChooseCover: (piece: CoverPiece | null) => void;
 };
 
 /** One collection: its name, what one piece is called and how many are in it. */
@@ -430,6 +481,8 @@ function CollectionItem({
     onStopEditing,
     onMove,
     onRemove,
+    onShowOnHomePage,
+    onChooseCover,
 }: ItemProps) {
     return (
         <ItemListRow
@@ -450,52 +503,140 @@ function CollectionItem({
                     onDone={onStopEditing}
                 />
             ) : (
-                <div className="mt-3 flex flex-wrap items-center gap-2 [&_[data-slot=button]]:text-base">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy || index === 0}
-                        data-move-collection={`${collection.id}:up`}
-                        aria-label={`Move up: ${collection.name}`}
-                        onClick={() => onMove('up')}
-                    >
-                        <ArrowUp aria-hidden="true" />
-                        Move up
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy || index === count - 1}
-                        data-move-collection={`${collection.id}:down`}
-                        aria-label={`Move down: ${collection.name}`}
-                        onClick={() => onMove('down')}
-                    >
-                        <ArrowDown aria-hidden="true" />
-                        Move down
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        aria-label={`Rename ${collection.name}`}
-                        onClick={onEdit}
-                    >
-                        <Pencil aria-hidden="true" />
-                        Rename
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        aria-label={`Remove ${collection.name}`}
-                        onClick={onRemove}
-                    >
-                        <Trash2 aria-hidden="true" />
-                        Remove…
-                    </Button>
-                </div>
+                <>
+                    <HomePageChoices
+                        collection={collection}
+                        busy={busy}
+                        onShow={onShowOnHomePage}
+                        onChooseCover={onChooseCover}
+                    />
+                    <div className="mt-4 flex flex-wrap items-center gap-2 [&_[data-slot=button]]:text-base">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy || index === 0}
+                            data-move-collection={`${collection.id}:up`}
+                            aria-label={`Move up: ${collection.name}`}
+                            onClick={() => onMove('up')}
+                        >
+                            <ArrowUp aria-hidden="true" />
+                            Move up
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy || index === count - 1}
+                            data-move-collection={`${collection.id}:down`}
+                            aria-label={`Move down: ${collection.name}`}
+                            onClick={() => onMove('down')}
+                        >
+                            <ArrowDown aria-hidden="true" />
+                            Move down
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy}
+                            aria-label={`Rename ${collection.name}`}
+                            onClick={onEdit}
+                        >
+                            <Pencil aria-hidden="true" />
+                            Rename
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy}
+                            aria-label={`Remove ${collection.name}`}
+                            onClick={onRemove}
+                        >
+                            <Trash2 aria-hidden="true" />
+                            Remove…
+                        </Button>
+                    </div>
+                </>
             )}
         </ItemListRow>
+    );
+}
+
+/**
+ * What the home page makes of the collection: whether it is there at all,
+ * and the piece whose picture stands for it. Neither touches the gallery.
+ */
+function HomePageChoices({
+    collection,
+    busy,
+    onShow,
+    onChooseCover,
+}: {
+    collection: ShownCollectionRow;
+    busy: boolean;
+    onShow: (shown: boolean) => void;
+    onChooseCover: (piece: CoverPiece | null) => void;
+}) {
+    const { cover: now, asleep } = collection;
+
+    return (
+        <div
+            role="group"
+            aria-label={`${collection.name} on the home page`}
+            className="mt-3 space-y-3"
+        >
+            <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 rounded-sm text-base has-[:disabled]:cursor-default has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring">
+                <input
+                    type="checkbox"
+                    checked={collection.onHomePage}
+                    // Not `disabled`, which would drop the focus.
+                    aria-disabled={busy || undefined}
+                    onChange={(event) => {
+                        if (!busy) {
+                            onShow(event.target.checked);
+                        }
+                    }}
+                    className="size-5 shrink-0 accent-primary"
+                />
+                <span className="font-medium">Show on home page</span>
+            </label>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 [&_[data-slot=button]]:text-base">
+                <div
+                    data-slot="collection-cover"
+                    className="flex min-w-0 flex-[1_1_14rem] items-center gap-3"
+                >
+                    <CoverPicture piece={now} className="size-16" />
+                    <div className="min-w-0 text-base">
+                        <p className="break-words">
+                            {now ? (
+                                <>
+                                    Cover:{' '}
+                                    <span className="font-medium">
+                                        {now.title}
+                                    </span>
+                                </>
+                            ) : (
+                                'No cover yet'
+                            )}
+                        </p>
+                        <p className="text-muted-foreground">
+                            {asleep
+                                ? `You chose “${asleep.title}”, which ${asleep.reason}. ${now ? 'The first piece is used meanwhile.' : 'No other piece can be shown.'}`
+                                : now?.chosen
+                                  ? 'The chosen cover.'
+                                  : now
+                                    ? 'None is chosen: the first piece in the gallery’s order.'
+                                    : 'It is on the home page once one of its pieces is on the site.'}
+                        </p>
+                    </div>
+                </div>
+                {(now || asleep) && (
+                    <CoverPicker
+                        collection={collection}
+                        busy={busy}
+                        onChoose={onChooseCover}
+                    />
+                )}
+            </div>
+        </div>
     );
 }
 

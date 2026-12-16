@@ -11,6 +11,11 @@
             "sha256": "6af103f2c97c3595b6ae8f5d5cee4e9b35b1bec1120541c9fdb6362d179b0442",
             "previous_release_compatible": true,
             "note": "Adds one column, artworks.summary_featured_only, not null with a default of false. Nothing is renamed, removed or narrowed. The release before it does not know the column: it reads pieces as before, and its inserts and updates leave the column to its default, so it works with the database once this has run (D-300). Reviewed 13 Dec 2026."
+        },
+        "database/migrations/2026_12_16_100000_add_home_page_choices_to_categories.php": {
+            "sha256": "cbe642e8314c2a3230ae8be6fea26fab06486eac5bea611c0da31820c7c39f99",
+            "previous_release_compatible": true,
+            "note": "Adds two columns to categories: on_home_page, not null with a default of true, and cover_artwork_id, nullable, with a foreign key to artworks that is set to null if the piece were ever deleted. Nothing is renamed, removed or narrowed. The release before it does not know the columns: it reads collections as before, its inserts and updates leave them to their defaults, and it never deletes a piece for good, so it works with the database once this has run (D-305). Reviewed 15 Dec 2026."
         }
     }
 }
